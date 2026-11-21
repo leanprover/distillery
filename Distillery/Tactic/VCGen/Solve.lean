@@ -470,6 +470,36 @@ def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Arr
   hole.assign <| doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)
   return some (h', ys)
 
+/-- Generalize the argument `t := xs[i]` of the abstract hole of `goal` to a variable `y` with the
+entry `hy : PureRefinement c y True Eq`, if the value solver recorded the solution
+`PureRefinement c t True Eq` with a proof `p` in scope: the goal `G[t]` follows from the new goal
+`∀ y, PureRefinement c y True Eq → G[y]` at `t` and `p`. Under `Eq`, the entry determines `y = c`,
+so the new goal says no more than `G[t]`. `none` without such a solution. -/
+def generalizeHoleArg? (goal : MVarId) (info : WRPApp) (xs : Array Expr) (i : Nat) :
+    VCGenM (Option MVarId) := goal.withContext do
+  let t := xs[i]!
+  let some (ty, prf) := (← pureSolutionsExt.getState)[t]? | return none
+  let ty ← instantiateMVarsS ty
+  unless (ty.getArg! 5).isAppOf ``Eq do return none
+  let lctx ← getLCtx
+  if (← instantiateMVarsS prf).hasAnyFVar (!lctx.contains ·) || ty.hasAnyFVar (!lctx.contains ·) then
+    return none
+  let T ← Sym.inferType t
+  let target ← goal.getType
+  let relArgs := target.getAppArgs
+  let abs ← instantiateMVarsIfMVarAppS info.abs
+  let abs' ← mkAppNS abs.getAppFn (xs.set! i (← mkBVarS 1))
+  let rhs ← mkAppNS (← mkAppNS info.head (info.args.set! (WRPApp.progIdx + 1) abs')) info.excessArgs
+  let body ← mkAppNS target.getAppFn (relArgs.set! (relArgs.size - 1) rhs)
+  let entryTy ← mkAppNS ty.getAppFn (ty.getAppArgs.set! 3 (← mkBVarS 0))
+  let newTy ← mkForallS `y .default T (← mkForallS `hy .default entryTy body)
+  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon newTy) (← goal.getTag)
+  goal.assign (mkApp2 g t prf)
+  let .goal _ g ← Sym.introN g.mvarId! 2
+    | throwError "distill: failed to introduce the argument {t} of an abstract hole"
+  trace[Elab.Tactic.Do.vcgen] "generalize the hole argument {t}"
+  return some g
+
 /-- Fill an unassigned hole in the abstract program of `goal` with a fresh metavariable `?b` of the
 goal's context, which a rule then assigns. A bare hole is assigned `?b`. A hole `?h xs` applied to
 distinct free variables gets the delayed assignment `?h xs := ?b`. A hole applied to closed terms,
@@ -483,7 +513,7 @@ subsingleton argument inverts to nothing. The result is a hole `?h'` applied to 
 every case the goal's abstract program becomes the cell. The frontend resolves the delayed
 assignments after the run. Returns the new goal and, for a filled hole, the hole's declaration,
 the hole's arguments and `?b`. -/
-def fillAbstractHole (goal : MVarId) (info : WRPApp) :
+partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
     VCGenM (MVarId × Option (MetavarDecl × Array Expr × Expr)) := do
   let mut goal := goal
   let mut filled : Option (MetavarDecl × Array Expr × Expr) := none
@@ -519,6 +549,13 @@ def fillAbstractHole (goal : MVarId) (info : WRPApp) :
         filled := some (← h'.mvarId!.getDecl, ys, b)
         assignDelayedMVar h'.mvarId! ys b.mvarId!
         goal ← setAbs goal info b
+      else if let some i := xs.findIdx? fun x => !x.isFVar && x.hasFVar then
+        -- A compound argument `t`, such as the abstract value `x + 1` of a `pure`, becomes a variable
+        -- `y` with the entry `PureRefinement c y True Eq` from the value solver's solution for `t`,
+        -- and the hole is a pattern again.
+        if let some g ← generalizeHoleArg? goal info xs i then
+          let some info' := isWRPApp? (← g.getType).appArg! | return (g, none)
+          return ← g.withContext (fillAbstractHole g info')
   return (goal, filled)
 
 /-- `true` iff the abstract program of the filled hole `filled` uses only the hole's context and the

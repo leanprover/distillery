@@ -213,7 +213,14 @@ of consequence is cached for each `WP` instance and number of states, and the sp
 same. A split that jumps to an abstract join point keeps `Q`, since the spec of the join point
 states `Q`.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/Have`,
+A hole applied to a compound abstract value, such as the continuation `?k (x + 1)` after
+`pure (x + 1)` or the handler `?h (x + 1)` after `throw (x + 1)`, is no pattern. The value solver
+records each solution `PureRefinement c t True Eq` without a guard. For a compound argument `t` with
+such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRefinement c y True Eq →
+G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
+the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
+
+**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/Have`, `Regress/HoleArg`,
 `Regress/JoinPoint`, `Regress/Split`.
 
 ### D6. Pure refinements

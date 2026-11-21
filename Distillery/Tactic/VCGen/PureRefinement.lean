@@ -99,6 +99,12 @@ structure PureEnvs where
 
 initialize pureEnvExt : SymExtension PureEnvs ← registerSymExtension (pure {})
 
+/-- The solutions of the value solver without a guard: for an abstract value `t`, the proof of
+`PureRefinement c t True R` and its type. `fillAbstractHole` gives a hole applied to `t` the entry
+of a variable `y := t` from it. -/
+initialize pureSolutionsExt : SymExtension (Std.HashMap Expr (Expr × Expr)) ←
+  registerSymExtension (pure {})
+
 /-- A `Refinement` spec of the invocation: its proof with the metavariables abstracted, its level
 parameters, and the number of leading binders of its type. -/
 structure RefinementSpec where
@@ -273,6 +279,9 @@ def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
     if let some eav := eav? then
       prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_val_eq us)
         #[args[0]!, args[1]!, args[2]!, av₀, P, args[5]!, av, prf, eav]
+    if P.isConstOf ``True && av.hasFVar && !av.isFVar then
+      let ty ← mkAppNS head (((args.set! 3 av).set! 4 P))
+      pureSolutionsExt.modifyState (·.insert av (ty, prf))
     let av' ← instantiateMVarsS args[3]!
     let eqType ← mkAppNS (← mkConstS ``Eq [.succ us[1]!]) #[args[1]!, av, av']
     let hval ← shareCommon (← mkFreshExprSyntheticOpaqueMVar eqType (tag := `hval))
