@@ -176,6 +176,27 @@ def elabRemainingInvariants (alts : Std.HashMap Nat Syntax)
     unless handled.contains n do
       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
 
+/-- The number of occurrences of the loose variable `i` in `e`, counted up to 2. -/
+partial def looseBVarUses (e : Expr) (i : Nat) : Nat :=
+  if !e.hasLooseBVars then 0 else
+  match e with
+  | .bvar j => if j == i then 1 else 0
+  | .app f a => min 2 (looseBVarUses f i + looseBVarUses a i)
+  | .lam _ t b _ | .forallE _ t b _ => min 2 (looseBVarUses t i + looseBVarUses b (i + 1))
+  | .letE _ t v b _ =>
+    min 2 (looseBVarUses t i + looseBVarUses v i + looseBVarUses b (i + 1))
+  | .mdata _ b | .proj _ _ b => looseBVarUses b i
+  | _ => 0
+
+/-- Substitute a `let` or `have` whose variable occurs at most once in its body. A list literal of
+32 or more elements elaborates to a tree of such bindings, one for each chunk of the list, and the
+substitution gives back the chain of `List.cons`, without copying a value. -/
+def zetaLinear : Sym.Simp.Simproc := fun e => do
+  let .letE _ _ v b _ := e | return .rfl
+  unless looseBVarUses b 0 ≤ 1 do return .rfl
+  let e' ← Sym.instantiateRevBetaS b #[v]
+  return .step e' (← Sym.mkEqRefl e')
+
 @[tactic distillTac]
 def elabDistill : Tactic := fun stx => withMainContext do
   -- An identifier of a definition is unfolded; any other term is a spec of this invocation.
@@ -193,7 +214,7 @@ def elabDistill : Tactic := fun stx => withMainContext do
   let holeDecl? ← hole?.mapM (·.getDecl)
   let thms ← vcgenSimpExt.getTheorems
   let simpMethods : Sym.Simp.Methods :=
-    { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher
+    { pre := Sym.Simp.beta >> zetaLinear >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher
       post := Sym.Simp.evalGround { maxExponent := distill.maxExponent.get (← getOptions) } >>
         thms.rewrite }
   -- The `with` clause is a `grind` step, as for `vcgen`.
