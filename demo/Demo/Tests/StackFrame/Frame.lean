@@ -73,11 +73,31 @@ sym_simp_def pushPopFrame [Host] [Embeds pushPop] (rbx r12 sp : BitVec 64) (ra :
     pushPopFrame₀ rbx r12 sp sp ra
   using kraken [pushPopFrame₀]
 
+/--
+info: def Distillery.Kraken.Tests.StackFrame.pushPopFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rbx r12 sp ra => do
+  zoom Region.frame (store 8 (sp - 8#64) rbx)
+  zoom Region.frame (store 8 (sp - 8#64 - 8#64) r12)
+  throw ra
+-/
+#guard_msgs in
+#print pushPopFrame
+
 #print pushPopFrame
 
 sym_simp_def localsFrame [Host] [Embeds locals] (rdi rsi sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     localsFrame₀ rdi rsi sp sp ra
   using kraken [localsFrame₀]
+
+/--
+info: def Distillery.Kraken.Tests.StackFrame.localsFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rdi rsi sp ra => do
+  zoom Region.frame (store 8 (sp - 16#64 + 8#64) rdi)
+  zoom Region.frame (store 8 (sp - 16#64) rsi)
+  throw ra
+-/
+#guard_msgs in
+#print localsFrame
 
 #print localsFrame
 
@@ -85,17 +105,46 @@ sym_simp_def bytesFrame [Host] [Embeds bytes] (rax sp : BitVec 64) (ra : Int64) 
     bytesFrame₀ rax sp sp ra
   using kraken [bytesFrame₀]
 
+/--
+info: def Distillery.Kraken.Tests.StackFrame.bytesFrame : BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rax sp ra => do
+  zoom Region.frame (store 1 (sp - 16#64 + 3#64) rax)
+  throw ra
+-/
+#guard_msgs in
+#print bytesFrame
+
 #print bytesFrame
 
 sym_simp_def halvesFrame [Host] [Embeds halves] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     halvesFrame₀ rax sp sp ra
   using kraken [halvesFrame₀]
 
+/--
+info: def Distillery.Kraken.Tests.StackFrame.halvesFrame : BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rax sp ra => do
+  zoom Region.frame (store 2 (sp - 8#64 - 2#64) rax)
+  zoom Region.frame (store 2 (sp - 8#64 + 5#64) rax)
+  throw ra
+-/
+#guard_msgs in
+#print halvesFrame
+
 #print halvesFrame
 
 sym_simp_def redZoneFrame [Host] [Embeds redZone] (rdi rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     redZoneFrame₀ rdi rax sp sp ra
   using kraken [redZoneFrame₀]
+
+/--
+info: def Distillery.Kraken.Tests.StackFrame.redZoneFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rdi rax sp ra => do
+  zoom Region.frame (store 8 (sp - 8#64) rdi)
+  zoom Region.frame (store 1 (sp - 11#64) rax)
+  throw ra
+-/
+#guard_msgs in
+#print redZoneFrame
 
 #print redZoneFrame
 

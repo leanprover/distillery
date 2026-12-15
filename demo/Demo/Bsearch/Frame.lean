@@ -30,6 +30,25 @@ sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : BlockM FState (Bit
     bsearchFrame₀ rdi rsi rdx rax rsp
   using kraken [bsearchFrame₀]
 
+/--
+info: def Distillery.Kraken.bsearchFrame : BitVec 64 →
+  BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → BlockM FState (BitVec 64) :=
+fun rdi rsi rdx rax rsp => do
+  let a ←
+    { }.forIn (0#64, rsi, rax) fun x a =>
+        condState (fun x => CondCode.be.cmp a.snd.fst a.fst)
+          (pure (ForInStep.done (a.fst, a.snd.fst, 18446744073709551615#64))) do
+          let x ← loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+          condState (fun x_1 => CondCode.l.cmp x rdx)
+              (pure (ForInStep.yield (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)))
+              (condState (fun x_1 => CondCode.le.cmp x rdx)
+                (pure (ForInStep.done (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)))
+                (pure (ForInStep.yield (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd))))
+  pure a.snd.snd
+-/
+#guard_msgs in
+#print bsearchFrame
+
 theorem bsearchFrame.refines (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
     ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
       (bsearchRegs₀ rdi rsi rdx rax rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]

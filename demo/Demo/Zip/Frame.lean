@@ -28,6 +28,22 @@ sym_simp_def zipWithAddFrame (rdi rsi rdx rcx rsp : BitVec 64) (ra : Int64) : Bl
     zipWithAddFrame₀ rdi rsi rdx rcx rsp ra
   using kraken [zipWithAddFrame₀]
 
+/--
+info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →
+  BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
+fun rdi rsi rdx rcx rsp ra =>
+  condState (fun x => CondCode.le.cmp (rcx &&& rcx) 0#64) (throw ra) do
+    let _ ←
+      { }.forIn 0#64 fun x i => do
+          let x ← loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
+          let x_1 ← loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
+          storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
+          condState (fun x => CondCode.nz.cmp rcx (i + 1#64)) (pure (ForInStep.yield (i + 1#64))) (throw ra)
+    pure PUnit.unit
+-/
+#guard_msgs in
+#print zipWithAddFrame
+
 theorem zipWithAddFrame.refines (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64) :
     ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
       (zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
