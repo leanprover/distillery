@@ -26,7 +26,7 @@ def updV (p : Nat) (v : Option Int) (h : VHeap) : VHeap := fun a => if a = p the
 
 /-- `wp` over `StateT VHeap Demonic` runs the program and reads off the result. -/
 theorem wp_run {α} (x : StateT VHeap Demonic α) (Q : α → VHeap → Prop) (E : EStack⟨⟩) (h : VHeap) :
-    wp x Q E h = (x h).wpD fun p => Q p.1 p.2 := rfl
+    wp x Q E h = wp (x h) (fun p => Q p.1 p.2) E := rfl
 
 /-- Guarded load: fail unless `p` is valid. -/
 def loadV (p : Nat) : StateT VHeap Demonic Int := fun h =>
@@ -39,13 +39,13 @@ def storeV (p : Nat) (v : Int) : StateT VHeap Demonic PUnit :=
 /-- Loading guards on validity: an invalid address yields `⊥`. -/
 theorem wp_loadV (p : Nat) (Q : Int → VHeap → Prop) (E : EStack⟨⟩) :
     wp (loadV p) Q E = fun h => match h p with | some v => Q v h | none => (⊥ : Prop) := by
-  funext h; rw [wp_run]; cases hp : h p <;> simp [loadV, hp, Demonic.fail, bot_prop_eq]
+  funext h; rw [wp_run]; cases hp : h p <;> simp [loadV, hp, bot_prop_eq]
 
 /-- Storing guards on validity. -/
 theorem wp_storeV (p : Nat) (v : Int) (Q : PUnit → VHeap → Prop) (E : EStack⟨⟩) :
     wp (storeV p v) Q E = fun h => match h p with
       | some _ => Q ⟨⟩ (updV p (some v) h) | none => (⊥ : Prop) := by
-  funext h; rw [wp_run]; cases hp : h p <;> simp [storeV, hp, Demonic.fail, bot_prop_eq]
+  funext h; rw [wp_run]; cases hp : h p <;> simp [storeV, hp, bot_prop_eq]
 
 /-- Increment at `p`: the denotation of guarded load then guarded store (one validity guard). -/
 def incr (p : Nat) : StateT VHeap Demonic PUnit :=
@@ -54,7 +54,7 @@ def incr (p : Nat) : StateT VHeap Demonic PUnit :=
 theorem wp_incr (p : Nat) (Q : PUnit → VHeap → Prop) (E : EStack⟨⟩) :
     wp (incr p) Q E = fun h => match h p with
       | some v => Q ⟨⟩ (updV p (some (v + 1)) h) | none => (⊥ : Prop) := by
-  funext h; rw [wp_run]; cases hp : h p <;> simp [incr, hp, Demonic.fail, bot_prop_eq]
+  funext h; rw [wp_run]; cases hp : h p <;> simp [incr, hp, bot_prop_eq]
 
 /-- Functional correctness of `incr`, as a Hoare triple. The precondition `h p = some n` carries
 validity; the postcondition records the incremented value. -/

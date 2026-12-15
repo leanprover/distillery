@@ -66,7 +66,7 @@ theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop
     (fun _ X => Concretization.ofStateRel_pred_iSup J X) _ fun g hg _ => ?_
   refine ⟨wrp_intro fun Qa E => ?_⟩
   intro cs hcs
-  simp only [_root_.top_meet, Concretization.ofStateRel_pred] at hcs
+  simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred] at hcs
   obtain ⟨as, hJ, hwp⟩ := hcs
   rw [FixLoop.wp_step_eq] at hwp
   rw [FixLoop.forIn_eq_forIn, FixLoop.wp_forIn_eq]
@@ -78,12 +78,12 @@ theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop
     exact ⟨(), as, hJ, hwp⟩
   · simp only [hc, ↓reduceIte, WPMonadExact.wp_bind_eq, WPMonadExact.wp_pure_eq] at hwp ⊢
     have hcb := (wrp_transport hbody.le_wrp (fun _ as' => wp (g ()) Qa E as') E) cs
-      (by simp only [_root_.top_meet, Concretization.ofStateRel_pred]; exact ⟨as, hJ, hwp⟩)
+      (by simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred]; exact ⟨as, hJ, hwp⟩)
     simp only [Concretization.ofStateRel_post_top] at hcb
     refine WP.wp_monotone_post (x := cbody) ?_ cs hcb
     rintro _ cs' ⟨_, as', hJ', hwp'⟩
     exact (wrp_transport (hg ()).le_wrp Qa E) cs'
-      (by simp only [_root_.top_meet, Concretization.ofStateRel_pred]; exact ⟨as', hJ', hwp'⟩)
+      (by simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred]; exact ⟨as', hJ', hwp'⟩)
 
 theorem refines_relEq_self {σ α} (P : σ → Prop) (a : StateT σ Demonic α) :
     ⦃P⦄ a ⪯[Concretization.ofStateRel (Eq : σ → σ → Prop)] a ⦃fun cv av => ⌜cv = av⌝⦄ := by

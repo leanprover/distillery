@@ -40,9 +40,8 @@ def runPost (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) 
 
 theorem wp_run_eq (x : ExceptT κ (StateT σ Demonic) α) (Q : α → σ → Prop)
     (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp x Q E s = (x.run.run s).wpD (runPost Q E) := by
+    wp x Q E s = wp (x.run.run s) (runPost Q E) E.2 := by
   rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq]
-  show (x.run.run s).wpD _ = _
   congr 1
   funext p
   rcases p with ⟨_ | _, _⟩ <;> rfl
@@ -51,7 +50,7 @@ theorem wp_and {x : ExceptT κ (StateT σ Demonic) α} {Q₁ Q₂ : α → σ �
     {E₁ E₂ : (κ → σ → Prop) × EStack⟨⟩} {s : σ} (h₁ : wp x Q₁ E₁ s) (h₂ : wp x Q₂ E₂ s) :
     wp x (fun a s' => Q₁ a s' ∧ Q₂ a s') (fun l s' => E₁.1 l s' ∧ E₂.1 l s', E₁.2) s := by
   rw [wp_run_eq] at h₁ h₂ ⊢
-  refine (x.run.run s).mono (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
+  refine WP.wp_monotone_post (x := x.run.run s) (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
   rcases r with ⟨_ | _, _⟩ <;> exact hr
 
 theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
@@ -62,9 +61,7 @@ theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × 
 theorem wp_tryCatch (x : ExceptT κ (StateT σ Demonic) α) (h : κ → ExceptT κ (StateT σ Demonic) α)
     (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (tryCatch x h) Q E s = wp x Q (fun l => wp (h l) Q E, E.2) s := by
-  rw [wp_run_eq, wp_run_eq]
-  show ((ExceptT.tryCatch x h).run.run s).wpD _ = _
-  simp only [ExceptT.tryCatch, ExceptT.run_mk, StateT.run_bind, Demonic.wpD_bind]
+  rw [wp_run_eq, wp_run_eq, ExceptT.run_tryCatch, StateT.run_bind, Demonic.wp_bind_eq]
   congr 1
   funext p
   rcases p with ⟨l | a, s'⟩
@@ -76,7 +73,7 @@ theorem ext_wp {x y : ExceptT κ (StateT σ Demonic) α}
     (h' : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp y Q E s → wp x Q E s) :
     x = y := by
   have key : ∀ (u : ExceptT κ (StateT σ Demonic) α) s (P : Except κ α × σ → Prop),
-      wp u (fun a st => P (.ok a, st)) (fun e st => P (.error e, st), estack⟨⟩) s = (u.run.run s).wpD P := by
+      wp u (fun a st => P (.ok a, st)) (fun e st => P (.error e, st), estack⟨⟩) s = wp (u.run.run s) P estack⟨⟩ := by
     intro u s P
     rw [wp_run_eq]
     congr 1
@@ -85,7 +82,7 @@ theorem ext_wp {x y : ExceptT κ (StateT σ Demonic) α}
   apply ExceptT.ext
   apply StateT.ext
   intro s
-  refine Demonic.ext (funext fun P => propext ⟨fun hx => ?_, fun hy => ?_⟩)
+  refine Demonic.ext fun P _ => propext ⟨fun hx => ?_, fun hy => ?_⟩
   · rw [← key] at hx ⊢; exact h _ _ s hx
   · rw [← key] at hy ⊢; exact h' _ _ s hy
 
@@ -230,7 +227,7 @@ theorem wp_cfgStep_leave (hs : stay s = false) : wp (cfgStep stay T f l) Q E s =
 theorem wp_cfgStep_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b)
     (hs : stay s = true) :
     wp (cfgStep stay T f l) Q E s = wp b Q (fun l' => wp (f l') Q E, E.2) s := by
-  rw [wp_run_eq, wp_run_eq b, cfgStep_run_some _ _ _ hl hs, Demonic.wpD_bind]
+  rw [wp_run_eq, wp_run_eq b, cfgStep_run_some _ _ _ hl hs, Demonic.wp_bind_eq]
   congr 1
   funext p
   rcases p with ⟨l' | ⟨⟩, s'⟩
@@ -817,7 +814,7 @@ theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ →
       fun y hy => Classical.choice (ih y.1 Q E y.2 hy)⟩
     rw [wp_cfgStep_some stay T (hl := hb) (hs := hs), wp_run_eq] at hw
     rw [wp_run_eq]
-    refine (b.run.run s).mono (fun r hr => ?_) hw
+    refine WP.wp_monotone_post (x := b.run.run s) (fun r hr => ?_) hw
     rcases r with ⟨_ | _, _⟩
     · exact hr
     · trivial

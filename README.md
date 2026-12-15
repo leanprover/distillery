@@ -78,8 +78,8 @@ translation and each patch, with a test for each.
   abstract side of a refinement needs.
 * `Distillery/Demonic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
   of abstract programs, the predicate transformers `PredTrans` that are `Conjunctive`, where undefined
-  behaviour (`abort`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
-  (`select`, `unknown`) is a demonic choice; the flat order with `abort` at the bottom,
+  behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
+  (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
   and `wp` lemmas for `StateT σ Demonic`.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstractions `ofStateRepr` and `ofStateRel`, purification, identity and composition.

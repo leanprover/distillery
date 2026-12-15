@@ -394,7 +394,7 @@ end
 
 theorem wp_BlockM_eq {σ α : Type} (x : BlockM σ α) (Qa : α → σ → Prop)
     (Ea : (Int64 → σ → Prop) × EStack⟨⟩) (st : σ) :
-    wp x Qa Ea st = (x.run.run st).wpD (BlockLoop.runPost Qa Ea) :=
+    wp x Qa Ea st = wp (x.run.run st) (BlockLoop.runPost Qa Ea) Ea.2 :=
   BlockLoop.wp_run_eq x Qa Ea st
 
 theorem BlockM.run_bind {σ α β : Type} (x : BlockM σ α) (k : α → BlockM σ β) (st : σ) :
@@ -571,7 +571,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       refine ⟨hJ₀, hw, fun _ => True, ?_, fun a' v _ hwv =>
         ⟨Classical.choice (nonempty_cfgSafe st T hwv), fun _ h => nomatch h⟩⟩
       rw [wp_BlockM_eq] at hw ⊢
-      refine (Demonic.mono _ (fun r _ => ?_) hw)
+      refine WP.wp_monotone_post (Pred := Prop) (fun r _ => ?_) hw
       rcases r with ⟨_ | _, _⟩ <;> trivial
     | some l =>
       rw [hl] at hI

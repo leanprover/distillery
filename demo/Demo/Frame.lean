@@ -185,8 +185,7 @@ theorem wp_zoom {α : Type} (r : Region) (x : BlockM DataMem α) (Q : α → FSt
     (E : (Int64 → FState → Prop) × EStack⟨⟩) (s : FState) :
     wp (zoom r x) Q E s
       = wp x (fun v m => Q v (s.set r m)) (fun l m => E.1 l (s.set r m), estack⟨⟩) (s.get r) := by
-  rw [wp_BlockM_eq, wp_BlockM_eq]
-  show ((x.run.run (s.get r)).wpD fun p => BlockLoop.runPost Q E (p.1, s.set r p.2)) = _
+  rw [wp_BlockM_eq, wp_BlockM_eq, zoom, ExceptT.run_mk, StateT.run, Demonic.wp_map_eq]
   congr 1
   funext p
   rcases p with ⟨_ | _, _⟩ <;> rfl

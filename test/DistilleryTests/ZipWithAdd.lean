@@ -288,7 +288,7 @@ theorem refines_stepL2 (a b out : Addr) (n : USize) :
       ⦃fun _ _ => ⊤⦄ := by
   refine ⟨wrp_intro fun Q E => ?_⟩
   intro cs hpre
-  simp only [_root_.top_meet, ofStateRel_pred] at hpre
+  simp only [Lean.Order.top_meet, ofStateRel_pred] at hpre
   obtain ⟨⟨i, h⟩, ⟨hh, hi, hn, ha, hb, hout⟩, habs⟩ := hpre
   subst hh
   rw [wp_stepL2] at habs
@@ -327,7 +327,7 @@ theorem refines_getSizeN (a b out : Addr) (n : USize) :
       ⪯[ofStateRel (invL2 a b out n)] (pure n : StateT (USize × Heap) Demonic USize) ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Q E => ?_⟩
   intro cs hpre
-  simp only [_root_.top_meet, ofStateRel_pred] at hpre
+  simp only [Lean.Order.top_meet, ofStateRel_pred] at hpre
   obtain ⟨⟨i, h⟩, hJ, habs⟩ := hpre
   simp only [StateT.wp_apply_eq, StateT.run_pure, Demonic.wp_pure_eq] at habs
   obtain ⟨hh, hi, hn, ha, hb, hout⟩ := hJ
@@ -481,7 +481,7 @@ theorem refines_stepL3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
       ⪯[ofStateRel (invL3 a b out n a_arr b_arr)] (stepL3 a_arr b_arr) ⦃fun _ _ => ⊤⦄ := by
   refine ⟨wrp_intro fun Q E => ?_⟩
   intro ch hpre
-  simp only [_root_.top_meet, ofStateRel_pred] at hpre
+  simp only [Lean.Order.top_meet, ofStateRel_pred] at hpre
   obtain ⟨⟨i, oa⟩, ⟨hc, ho, hsa, hsb, hav⟩, habs⟩ := hpre
   obtain ⟨ic, heap⟩ := ch
   simp only at hc ho hsa hsb hav
@@ -574,7 +574,7 @@ theorem refines_L3L4 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
     simp only [StateT.wp_apply_eq, StateT.run_pure, Demonic.wp_pure_eq]
     simpa using hsp
   have hcl := wrp_transport (refines_L1L3 a b out n a_arr b_arr hd).le_wrp (fun v p => Q v p.2) E s (by
-    simp only [_root_.top_meet, Concretization.comp, Function.comp, ofStateRel_pred]
+    simp only [Lean.Order.top_meet, Concretization.comp, Function.comp, ofStateRel_pred]
     exact ⟨(0, s.heap), ⟨rfl, hloc⟩, (0, slice out n.toNat s.heap), ⟨rfl, rfl, hsa, hsb, hav⟩, hwp⟩)
   refine WP.wp_monotone_post (x := loopL1 >>= fun _ => getSize "n") ?_ s hcl
   intro cv s' hpost'

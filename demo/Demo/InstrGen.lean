@@ -22,8 +22,8 @@ namespace Distillery.Kraken
 
 /-- `x` runs on related states to related states with the same result. -/
 def MonoRun (M : DataMem → DataMem → Prop) {α : Type} (x : BlockM MachineData α) : Prop :=
-  ∀ a b, StRel M a b → ∀ P : Except Int64 α × MachineData → Prop, (x.run.run a).wpD P →
-    (x.run.run b).wpD fun r => ∃ s, StRel M s r.2 ∧ P (r.1, s)
+  ∀ a b, StRel M a b → ∀ P : Except Int64 α × MachineData → Prop, wp (x.run.run a) P estack⟨⟩ →
+    wp (x.run.run b) (fun r => ∃ s, StRel M s r.2 ∧ P (r.1, s)) estack⟨⟩
 
 section
 variable {M : DataMem → DataMem → Prop}
@@ -33,7 +33,7 @@ theorem MonoRun.wp {α : Type} {x : BlockM MachineData α} (hx : MonoRun M x) {a
     (h : wp x Q E a) :
     wp x (fun v b' => ∃ a', StRel M a' b' ∧ Q v a') (fun l b' => ∃ a', StRel M a' b' ∧ E.1 l a', E.2) b := by
   rw [wp_BlockM_eq] at h ⊢
-  refine (x.run.run b).mono (fun r hr => ?_) (hx a b hab _ h)
+  refine WP.wp_monotone_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
   obtain ⟨s, hs, hq⟩ := hr
   obtain ⟨e, s'⟩ := r
   cases e with
@@ -93,8 +93,8 @@ theorem monoRun_throw {α : Type} (l : Int64) : MonoRun M (throw l : BlockM Mach
 theorem monoRun_bind {α β : Type} {x : BlockM MachineData α} {k : α → BlockM MachineData β}
     (hx : MonoRun M x) (hk : ∀ v, MonoRun M (k v)) : MonoRun M (x >>= k) := by
   intro a b hab P h
-  rw [BlockM.run_bind, Demonic.wpD_bind] at h ⊢
-  refine (x.run.run b).mono (fun r hr => ?_) (hx a b hab _ h)
+  rw [BlockM.run_bind, Demonic.wp_bind_eq] at h ⊢
+  refine WP.wp_monotone_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
   obtain ⟨s, hs, hq⟩ := hr
   obtain ⟨e, s'⟩ := r
   cases e with

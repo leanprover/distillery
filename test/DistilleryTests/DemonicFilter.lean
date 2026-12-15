@@ -4,7 +4,7 @@ import Distillery.Demonic
 # A non-principal element of `Demonic`
 
 `eventually` returns any large enough natural number: its filter is the Fréchet filter on `Nat`.
-`eventually` is no `select p`, its outcome set `Demonic.Internal.outs eventually` is empty, and the
+`eventually` is no `select p`, its outcome set `outs eventually` is empty, and the
 `wp` of `Demonic Nat` preserves no infinite meet.
 -/
 
@@ -18,20 +18,28 @@ def eventually : Demonic Nat :=
     (fun ⟨n, hn⟩ ⟨n', hn'⟩ => ⟨max n n', fun m hm =>
       ⟨hn m (Nat.le_trans (Nat.le_max_left _ _) hm), hn' m (Nat.le_trans (Nat.le_max_right _ _) hm)⟩⟩)
 
-theorem eventually_ne (k : Nat) : eventually.wpD (· ≠ k) :=
-  ⟨k + 1, fun _ hm he => by subst he; exact Nat.not_succ_le_self _ hm⟩
+theorem wp_eventually (Q : Nat → Prop) (E : EStack⟨⟩) :
+    wp eventually Q E = ∃ n, ∀ m, n ≤ m → Q m := rfl
 
-theorem not_eventually_false : ¬eventually.wpD fun _ => False :=
-  fun ⟨n, hn⟩ => hn n (Nat.le_refl n)
+/-- The values that every set of the filter of `x` contains. -/
+def outs {α : Type} (x : Demonic α) (a : α) : Prop := ∀ Q, wp x Q estack⟨⟩ → Q a
 
-theorem outs_eventually (a : Nat) : ¬Demonic.Internal.outs eventually a :=
+theorem eventually_ne (k : Nat) : wp eventually (· ≠ k) estack⟨⟩ := by
+  rw [wp_eventually]
+  exact ⟨k + 1, fun _ hm he => by subst he; exact Nat.not_succ_le_self _ hm⟩
+
+theorem not_eventually_false : ¬wp eventually (fun _ => False) estack⟨⟩ := by
+  rw [wp_eventually]
+  exact fun ⟨n, hn⟩ => hn n (Nat.le_refl n)
+
+theorem outs_eventually (a : Nat) : ¬outs eventually a :=
   fun h => h _ (eventually_ne a) rfl
 
 theorem eventually_ne_select (p : Nat → Prop) : eventually ≠ Demonic.select p := fun h =>
-  not_eventually_false (h ▸ fun a hp => (h ▸ eventually_ne a : (Demonic.select p).wpD (· ≠ a)) a hp rfl)
+  not_eventually_false (h ▸ fun a hp => (h ▸ eventually_ne a : wp (Demonic.select p) (· ≠ a) estack⟨⟩) a hp rfl)
 
-theorem not_wpD_outs : ¬eventually.wpD (Demonic.Internal.outs eventually) :=
-  fun h => not_eventually_false (eventually.mono (fun a ha => outs_eventually a ha) h)
+theorem not_wp_outs : ¬wp eventually (outs eventually) estack⟨⟩ :=
+  fun h => not_eventually_false (WP.wp_monotone_post (x := eventually) (fun a ha => outs_eventually a ha) h)
 
 theorem not_infConjunctive :
     ¬(iInf (fun k : ULift Nat => wp eventually (fun a => a ≠ k.down) estack⟨⟩)
