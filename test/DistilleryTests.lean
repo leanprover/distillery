@@ -36,7 +36,6 @@ import DistilleryTests.Regress.BlockLoop
 import DistilleryTests.Regress.CatchExit
 import DistilleryTests.Regress.IdentityEntry
 import DistilleryTests.Regress.OuterKeys
-import DistilleryTests.Regress.SimpGrind
 import DistilleryTests.Regress.Invariants
 import DistilleryTests.Regress.ValEq
 import DistilleryTests.Regress.RuleBacktrack

@@ -700,7 +700,7 @@ end
 -- The steps of functions with a stack frame also fold `x + ofInt (-d)` before visiting the subterms
 -- of a term.
 register_sym_simp krakenStack where
-  pre := beta >> proj >> matcher >> reduce_control >> rewrite kraken_sym_simp_pre with self_or_grind
+  pre := beta >> proj >> reduce_control >> rewrite kraken_sym_simp_pre with self_or_grind
     >> rewrite [add_ofInt_neg] with self_or_grind
   post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
   discharger := self_or_grind

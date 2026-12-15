@@ -43,16 +43,16 @@ example : cfgLoop (fun _ => true) twoBack 0 = condState (fun _ => true) (FixLoop
 
 -- The `Sym.simp` variant of the structuring steps on `M`.
 register_sym_simp blockLoopM where
-  pre := beta >> proj >> matcher >> reduce_control >>
+  pre := beta >> proj >> reduce_control >>
     rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
       BlockLoop.tryCatch_pure, tryCatch_forIn_bind, tryCatch_map_forIn, tryCatch_forIn]
-      with self_or_grind
+      with self
   post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
     Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
     BlockLoop.throw_bind, forIn_throw, forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
     ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.condState,
-    condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self_or_grind
-  discharger := self_or_grind
+    condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self
+  discharger := self
   maxDischargeDepth := 64
 
 def chain : Table Nat (M Unit) := [(0, throw 1), (1, throw 2), (2, throw 7)]
@@ -95,16 +95,16 @@ theorem set_bind_condState {β : Type} (t : Nat) (c : Nat → Bool) (x y : N β)
 
 -- The `Sym.simp` variant of the structuring steps on `N`.
 register_sym_simp blockLoopN where
-  pre := beta >> proj >> matcher >> reduce_control >>
+  pre := beta >> proj >> reduce_control >>
     rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-      tryCatch_set_bind, tryCatch_condState, condState_bind, set_bind_condState] with self_or_grind
+      tryCatch_set_bind, tryCatch_condState, condState_bind, set_bind_condState] with self
   post := ground >> ctor_eq >> rewrite sym_simp >>
     rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
       Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
       BlockLoop.throw_bind, bind_assoc, forIn_bind_throw, forIn_throw, condState_condState_left,
       condState_condState_right, Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false,
-      ite_true, reduceIte] with self_or_grind
-  discharger := self_or_grind
+      ite_true, reduceIte] with self
+  discharger := self
   maxDischargeDepth := 64
 
 def ret : Table Nat (N Unit) := [(0, throw 1), (1, set 1 >>= fun _ => throw 0)]

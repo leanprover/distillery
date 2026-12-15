@@ -7,22 +7,19 @@ import Lean.Meta.Tactic.Grind.NormSymProcs
 # `Sym.simp` variants for `sym_simp_def`
 
 `sym_simp_def` simplifies with a `Sym.simp` variant that `register_sym_simp` declares. This module
-adds the simprocs `beta`, `proj`, `matcher`, `reduce_control` and `ctor_eq` and the discharger
-`self_or_grind` to the language of these variants. For example, a variant that unfolds the
-definition `f` and closes the side conditions of its rules by `Sym.simp` or `grind` reads
+adds the simprocs `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of these variants.
+For example, a variant that unfolds the definition `f` and reduces the result reads
 
 ```
 register_sym_simp unfoldF where
-  pre  := beta >> proj >> matcher >> reduce_control
-  post := ground >> ctor_eq >> rewrite [f] with self_or_grind
+  pre  := beta >> proj >> reduce_control
+  post := ground >> ctor_eq >> rewrite [f] with self
 ```
 
-* `beta` reduces a beta-redex, `proj` a projection of a constructor, and `matcher` a match on
-  constructors.
-* `reduce_control` decides the conditions of `ite`, `dite`, `cond` and `match`, and visits the
-  branches of a condition that it cannot decide.
-* `ctor_eq` reduces an equation between two constructor applications.
-* `self_or_grind` closes a side condition by `Sym.simp`, and else by `grind`.
+* `beta` reduces a beta-redex, and `proj` a projection of a constructor application.
+* `reduce_control` decides the conditions of `ite`, `dite`, `cond` and `match` as `control` does,
+  and also visits the branches of a condition that it cannot decide.
+* `ctor_eq` reduces an equation between two distinct constructors to `False`.
 -/
 
 open Lean Meta Elab
@@ -33,15 +30,11 @@ namespace Lean.Elab.Tactic.VCGen.Distill
 syntax (name := symSimprocBeta) "beta" : sym_simproc
 /-- Reduces a projection of a constructor application. -/
 syntax (name := symSimprocProj) "proj" : sym_simproc
-/-- Reduces a `match` on constructors. -/
-syntax (name := symSimprocMatcher) "matcher" : sym_simproc
 /-- Decides the condition of `ite`, `dite`, `cond` and `match`, and visits the branches when the
 condition stays open. -/
 syntax (name := symSimprocReduceControl) "reduce_control" : sym_simproc
-/-- Reduces an equation between two constructor applications. -/
+/-- Reduces an equation between two distinct constructors to `False`. -/
 syntax (name := symSimprocCtorEq) "ctor_eq" : sym_simproc
-/-- Discharges a side condition by `Sym.simp`, and else by `grind`. -/
-syntax (name := symDischSelfOrGrind) "self_or_grind" : sym_discharger
 
 @[sym_simproc symSimprocBeta]
 def elabSimprocBeta : Grind.SymSimprocElab := fun _ => return Sym.Simp.beta
@@ -49,28 +42,11 @@ def elabSimprocBeta : Grind.SymSimprocElab := fun _ => return Sym.Simp.beta
 @[sym_simproc symSimprocProj]
 def elabSimprocProj : Grind.SymSimprocElab := fun _ => return Sym.Simp.reduceProj
 
-@[sym_simproc symSimprocMatcher]
-def elabSimprocMatcher : Grind.SymSimprocElab := fun _ => return Sym.Simp.reduceMatcher
-
 @[sym_simproc symSimprocReduceControl]
 def elabSimprocReduceControl : Grind.SymSimprocElab := fun _ => return Sym.Simp.reduceControl
 
 @[sym_simproc symSimprocCtorEq]
 def elabSimprocCtorEq : Grind.SymSimprocElab := fun _ => return Grind.NormSym.reduceCtorEq
-
-/-- Discharge a side condition by `Sym.simp`, and else by `grind`. -/
-def dischargeSimpSelfOrGrind (params : Grind.Params) : Sym.Simp.Discharger := fun e => do
-  match ← Sym.Simp.dischargeSimpSelf e with
-  | r@(.solved ..) => return r
-  | _ =>
-    let g ← mkFreshExprMVar e
-    let r ← Grind.main g.mvarId! params
-    if r.failure?.isNone then return .solved (← instantiateMVars g) true
-    return .failed true
-
-@[sym_discharger symDischSelfOrGrind]
-def elabDischSelfOrGrind : Grind.SymDischargerElab := fun _ => do
-  return dischargeSimpSelfOrGrind (← Grind.mkDefaultParams {})
 
 /-- Run `k` in a `GrindTacticM` context without goals. -/
 def runGrindTacticM (k : Grind.GrindTacticM α) : TermElabM α := do
@@ -85,8 +61,8 @@ def runGrindTacticM (k : Grind.GrindTacticM α) : TermElabM α := do
 /-- The methods and the configuration of the `Sym.simp` variant `variant`, with the theorems of
 the declarations `extras` after its `post` simprocs. The anonymous name stands for the default
 variant: `control` and `arrow_telescope` before, `ground` and the `@[sym_simp]` set after visiting
-the subterms of a term. The discharger of the variant closes the side conditions of `extras`, and
-`self_or_grind` does so for the default variant. -/
+the subterms of a term, with the discharger `self`. The discharger of the variant closes the side
+conditions of `extras`. The variant runs without a goal, so the discharger `grind` closes none. -/
 def symSimpVariant (variant : Name) (extras : Array Name) :
     TermElabM (Sym.Simp.Methods × Sym.Simp.Config) := runGrindTacticM do
   let mut thms : Sym.Simp.Theorems := {}
@@ -94,7 +70,7 @@ def symSimpVariant (variant : Name) (extras : Array Name) :
     for thm in ← Sym.Simp.mkTheoremsFromDecl n do
       thms := thms.insert thm
   if variant.isAnonymous then
-    let d := dischargeSimpSelfOrGrind (← Grind.mkDefaultParams {})
+    let d := Sym.Simp.dischargeSimpSelf
     let symSimp ← Sym.Simp.getSymSimpTheorems
     return ({ pre := Sym.Simp.simpControl >> Sym.Simp.simpArrowTelescope
               post := Sym.Simp.evalGround >> symSimp.rewrite d >> thms.rewrite d }, {})

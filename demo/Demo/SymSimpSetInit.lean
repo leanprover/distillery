@@ -1,6 +1,7 @@
 import Demo.SymSimpSet
 import Distillery.BlockLoop
 import Distillery.Tactic.VCGen.SymSimpVariant
+import Demo.SymSimpDischarger
 import Std.Internal.Order.Automation
 
 /-!
@@ -34,7 +35,7 @@ attribute [kraken_sym_simp_pre] BlockLoop.tryCatch_pure BlockLoop.tryCatch_throw
   tryCatch_forIn tryCatch_forIn_bind_header tryCatch_map_forIn_header tryCatch_forIn_header
 
 register_sym_simp kraken where
-  pre := beta >> proj >> matcher >> reduce_control >> rewrite kraken_sym_simp_pre with self_or_grind
+  pre := beta >> proj >> reduce_control >> rewrite kraken_sym_simp_pre with self_or_grind
   post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
   discharger := self_or_grind
   maxDischargeDepth := 64

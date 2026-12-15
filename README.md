@@ -109,9 +109,10 @@ translation and each patch, with a test for each.
   The command `sym_simp_def a xs : T from c using v [ts]` defines `a` as the `Sym.simp` normal
   form of any term `c`, with the theorem `a.eq`. It simplifies with the variant `v` of
   `register_sym_simp`, and with the extra theorems `ts` after the `post` simprocs of `v`, as
-  `sym => simp v [ts]` does. `Distillery/Tactic/VCGen/SymSimpVariant.lean` adds simprocs such as
-  `beta` and `reduce_control` and the discharger `self_or_grind` to the language of variants. The
-  demo's steps use the variant `kraken` (`demo/Demo/SymSimpSetInit.lean`).
+  `sym => simp v [ts]` does. `Distillery/Tactic/VCGen/SymSimpVariant.lean` adds the simprocs
+  `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of variants. The demo's steps use
+  the variant `kraken` (`demo/Demo/SymSimpSetInit.lean`), with the demo's discharger
+  `self_or_grind`.
 * `test/`: worked refinements, the `zip_with_add` case study, and negative tests.
 * `bench/`: the synthesis benchmark harness.
 * `demo/`: pipelines from x64 programs to pure functions for `zipWithAdd`, `memmove`, a binary

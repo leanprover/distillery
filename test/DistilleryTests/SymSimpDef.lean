@@ -6,8 +6,8 @@ import Distillery.Tactic.VCGen.Command
 `sym_simp_def` defines a constant as the `Sym.simp` normal form of a term, with the equation `.eq`.
 The test pins the forms of its `using` clause: the default variant with extra theorems, a variant
 of `register_sym_simp` with `pre` and `post` simprocs, a `Sym.simp` set in a variant, the simprocs
-and the discharger that Distillery adds to the language of variants, and a definition whose type
-has a universe parameter.
+that Distillery adds to the language of variants, and a definition whose type has a universe
+parameter.
 -/
 
 set_option linter.unusedVariables false
@@ -57,12 +57,9 @@ sym_simp_def prePost (x : Nat) : Nat from 2 * (x * 1) using twoMul [mul_one']
 fun x => x + x -/
 #guard_msgs in #print prePost
 
-theorem pos_of_lt (n m : Nat) (h : n < m) : (if 0 < m then n else 0) = n := by grind
-
 register_sym_simp reduce where
-  pre := beta >> proj >> matcher >> reduce_control
+  pre := beta >> proj >> reduce_control
   post := ground >> ctor_eq
-  discharger := self_or_grind
 
 -- Distillery's simprocs reduce the beta-redex, the projection, the match and the condition, and
 -- `ctor_eq` reduces the equation of two distinct constructors to `False`.
@@ -72,15 +69,8 @@ sym_simp_def reduced (x : Nat) : Prop from
   using reduce
 
 /-- info: def SymSimpDefTest.reduced : Nat → Prop :=
-fun x => True ∧ some x = some 1 ∧ False -/
+fun x => x = x ∧ some x = some 1 ∧ False -/
 #guard_msgs in #print reduced
-
--- `self_or_grind` closes the side condition `x < x + 1` of an extra theorem.
-sym_simp_def discharged (x : Nat) : Nat from if 0 < x + 1 then x else 0 using reduce [pos_of_lt]
-
-/-- info: def SymSimpDefTest.discharged : Nat → Nat :=
-fun x => x -/
-#guard_msgs in #print discharged
 
 universe u
 
