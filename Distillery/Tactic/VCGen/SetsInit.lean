@@ -13,7 +13,7 @@ and a theorem that a later module adds to `@[vcgen_simp]` stays out.
 
 open Lean Meta Elab.Tactic.VCGen
 
-namespace Distillery
+namespace Distillery.Tactic.VCGen
 
 run_meta do
   let thms := vcgenSimpExt.getState (← getEnv)
@@ -22,4 +22,4 @@ run_meta do
   for e in (rintroExt.getState (← getEnv)).values do
     distillRIntroExt.add e
 
-end Distillery
+end Distillery.Tactic.VCGen

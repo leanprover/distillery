@@ -18,7 +18,9 @@ import Std.WP.Frame
 open Lean Meta Elab Tactic Sym
 open Lean.Elab.Tactic.VCGen.SpecAttr
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 
 /-!
@@ -436,7 +438,7 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
 
 /-! ## Split rules -/
 
-open Lean.Elab.Tactic.Do in
+open Lean.Elab.Tactic.Do hiding VCGenM in
 /-- The abstract program of a two-sided split: the split of the concrete program `abstractInfo`
 over fresh abstract branches of type `aTy`, which `k` receives as free variables. A matcher splits
 on its discriminants into fresh abstract alternatives. A matcher that eliminates only into `Prop`
@@ -599,7 +601,7 @@ def mkMatchChain (matcherName : Name) : MetaM (Option MatchChain) := do
   let xs := ps ++ #[T, d] ++ alts
   return some { levelParams := lps, rhs := ← mkLambdaFVars xs rhs, proof := ← mkLambdaFVars xs prf }
 
-open Lean.Elab.Tactic.Do in
+open Lean.Elab.Tactic.Do hiding VCGenM in
 /-- Creates a reusable backward rule for splitting `ite`, `dite`, `cond`, or matchers.
 
 Uses `SplitInfo.withAbstract` to introduce abstract fvars for the split components,
@@ -677,4 +679,4 @@ def mkBackwardRuleForSplit
   let res ← abstractMVars prf
   mkBackwardRuleFromExpr res.expr res.paramNames.toList
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

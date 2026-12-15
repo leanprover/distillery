@@ -24,7 +24,9 @@ register_sym_simp unfoldF where
 
 open Lean Meta Elab
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic
 
 /-- Beta-reduces the head of a term. -/
 syntax (name := symSimprocBeta) "beta" : sym_simproc
@@ -97,4 +99,4 @@ def symSimpWithVariant (c : Expr) (variant : Name) (extras : Array Name) :
     | .rfl .. => return (c, ← mkEqRefl c)
     | .step e h .. => return (e, h)
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

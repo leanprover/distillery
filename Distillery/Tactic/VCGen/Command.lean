@@ -21,7 +21,9 @@ binders that their types mention. The theorems `a.refines` and `a.eq` take all o
 
 open Lean Meta Elab Command Term
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen
 
 syntax (name := distillDefCmd)
   "distill_def " ident bracketedBinder* " : " term " from " term
@@ -88,7 +90,7 @@ elab_rules : command
       hints := .regular 0, safety := .safe }
     enableRealizationsForConst declName
     addDeclarationRangesFromSyntax declName (← getRef) name
-    let c := mkConst declName (us.map mkLevelParam)
+    let c := Lean.mkConst declName (us.map mkLevelParam)
     addTermInfo' (isBinder := true) name c
     let proof ← instantiateMVars proof
     if proof.hasMVar then
@@ -129,7 +131,7 @@ elab_rules : command
       hints := .regular 0, safety := .safe }
     enableRealizationsForConst declName
     addDeclarationRangesFromSyntax declName (← getRef) name
-    let f := mkConst declName (us.map mkLevelParam)
+    let f := Lean.mkConst declName (us.map mkLevelParam)
     addTermInfo' (isBinder := true) name f
     let proof ← instantiateMVars proof
     let thmType ← instantiateMVars (← mkForallFVars xs (← mkEq c (mkAppN f ys)))
@@ -139,4 +141,4 @@ elab_rules : command
       type := thmType, value := thmValue }
     addDeclarationRangesFromSyntax (declName ++ `eq) (← getRef) name
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

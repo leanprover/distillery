@@ -24,7 +24,9 @@ open Lean.Elab.Tactic.VCGen.SpecAttr
 open Lean.Elab.Tactic.VCGen
 open Std.WP Lean.Order
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 /-!
 The main `solve` step. Runs once per worklist iteration and either fully
@@ -628,7 +630,7 @@ def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId)
   let px ← betaS p #[x]
   let target ← goal.getType
   let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (target.getAppArgs.set! 3 px))
-  goal.assign (mkApp5 (mkConst ``Distillery.le_exists_of_le [← Sym.getLevel β]) β pre p x g)
+  goal.assign (mkApp5 (mkConst ``le_exists_of_le [← Sym.getLevel β]) β pre p x g)
   return some g.mvarId!
 
 /-- The test whether a term mentions a free variable outside the context of the abstract hole of
@@ -842,7 +844,7 @@ def wpPostJump? (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := 
   let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
   let args := rhs.getAppArgs
   let pf ← shareCommon (← mkFreshExprSyntheticOpaqueMVar rhs)
-  goal.assign (mkApp3 (mkConst ``Distillery.le_of_holds) pre rhs pf)
+  goal.assign (mkApp3 (mkConst ``le_of_holds) pre rhs pf)
   modify fun s => { s with
     pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
       (jp, jumps.push { proof := pf.mvarId!, args }) }
@@ -1281,7 +1283,7 @@ def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
       | trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"; continue
     try
       let goals ← goals.flatMapM fun mv => do
-        if ← Distill.isPureRefinementGoal mv then Distill.solvePureRefinement mv else return [mv]
+        if ← isPureRefinementGoal mv then solvePureRefinement mv else return [mv]
       return .goals scope goals
     catch ex =>
       trace[Elab.Tactic.Do.vcgen] "Premise of spec {thm.proof} for {info.prog} failed: {ex.toMessageData}"
@@ -1401,4 +1403,4 @@ def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withConte
   return .stop (.noProgress pre rhs)
 
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

@@ -32,7 +32,9 @@ gets `P` by the consequence rule `PureRefinement.weaken_pre`, with the verificat
 
 open Lean Meta Sym Sym.Internal
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen
 
 /-- A `PureRefinement` rule: an `@[distill_pure]` theorem or the rule of an environment entry. -/
 structure PureRule where
@@ -334,4 +336,4 @@ def closeByEntry (goal : MVarId) : VCGenM Bool := goal.withContext do
     if (← r.rule.apply goal) matches .goals [] then return true
   return false
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

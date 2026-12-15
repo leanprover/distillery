@@ -15,7 +15,7 @@ the rules of `@[vcgen_rintro]` to `@[distill_rintro]`.
 
 open Lean Meta Elab.Tactic.VCGen
 
-namespace Distillery
+namespace Distillery.Tactic.VCGen
 
 initialize distillSimpExt : Sym.Simp.SymSimpExtension ←
   Sym.Simp.registerSymSimpAttr `distill_simp
@@ -49,4 +49,4 @@ def getDistillRIntros : MetaM (DiscrTree RIntroEntry) := do
       d := d.insertKeyValue e.keys e
   return d
 
-end Distillery
+end Distillery.Tactic.VCGen

@@ -80,7 +80,7 @@ def solveUsingTactic (goal : MVarId) (tac : TSyntax `tactic) : MetaM (List MVarI
 /-- The simplification of `sym_simp_def a from c using v [ts]`, applied to `c`: `Sym.simp` with
 the variant `v` and the extra theorems `ts`. The anonymous name stands for the default variant. -/
 def symSimpDef (c : Expr) (variant : Name) (extras : List Name) : TermElabM Expr := do
-  let (e, _) ← Lean.Elab.Tactic.VCGen.Distill.symSimpWithVariant c variant extras.toArray
+  let (e, _) ← Distillery.Tactic.VCGen.symSimpWithVariant c variant extras.toArray
   instantiateMVars e
 
 @[noinline] def shareCommonAt (e : Expr) (_ : Nat) : Expr := ShareCommon.shareCommon e

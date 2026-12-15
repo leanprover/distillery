@@ -62,15 +62,17 @@ called through `liftM`:
 
 ## Translation table
 
-`T1`. Namespaces and names. `Lean.Elab.Tactic.VCGen` becomes `Distillery.Tactic.VCGen`.
-`Lean.Elab.Tactic.Do.SpecAttr` becomes `Distillery.Tactic.SpecAttr`. The attribute `spec` becomes
-`distill`.
+`T1`. Namespaces and names. The namespace `Lean.Elab.Tactic.VCGen` becomes
+`Distillery.Tactic.VCGen`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
+qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, and
+the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
+`Lean.Elab.Tactic.VCGen.State`. The attribute `spec` becomes `distill`.
 
 `T2`. Module headers. `module`, `prelude` and `public section` are removed. `public import`
 becomes `import`. `builtin_initialize` becomes `initialize`.
 
 `T3`. Goal metadata. `WPApp` becomes `WRPApp`, and `isWPApp?` becomes `isWRPApp?`, which
-recognizes `wrp` with its 21 arguments followed by the excess state arguments. The accessors
+recognizes `wrp` with its 22 arguments followed by the excess state arguments. The accessors
 map as follows:
 
 | `WPApp` | `WRPApp` |
@@ -274,7 +276,7 @@ After the split of a hole `?h xs`, the holes of the branches take the context of
 **Intent.** An existential on the right side of an entailment is solved by synthesis.
 
 **Change.** `solve` turns `pre ⊑ ∃ x, p x` on the `Prop` lattice into `pre ⊑ p ?x`, with `?x` a
-fresh hole in the goal's context (`Distillery.le_exists_of_le`). For a tuple type the witness is
+fresh hole in the goal's context (`Distillery.Tactic.VCGen.le_exists_of_le`). For a tuple type the witness is
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Acceptance.** Test: `Regress/ExistsHole`.

@@ -20,7 +20,9 @@ import Lean.Elab.Tactic.VCGen.Reduce
 open Lean Meta Sym Sym.Internal
 open Lean.Order
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 /-!
 # Join points (`vcgen +jp`)
@@ -302,4 +304,4 @@ def finalizeJoinPoint (jp : JoinPoint) (jumps : Array Jump) : VCGenM Unit := do
       jump.proof.assign
         (mkApp4 (mkConst ``And.intro) a b (← mkEqsProof a) (← mkTrieProof b path locals.toList))
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

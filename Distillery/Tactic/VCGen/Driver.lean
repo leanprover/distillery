@@ -15,7 +15,9 @@ import Lean.Elab.Tactic.VCGen.Driver
 open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
 open Lean.Elab.Tactic.Do.SpecAttr
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 /-!
 Worklist driver for `vcgen`. Wraps `solve` with a queue of pending goals
@@ -206,10 +208,10 @@ Return the VCs and invariant goals.
 
 `stepLimit?`, when `some n`, seeds the fuel counter to `n`; when `none`, fuel is unlimited.
 -/
-partial def run (goal : Grind.Goal) (ctx : Context) (scope coreScope : Scope)
+partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scope coreScope : Scope)
     (stepLimit? : Option Nat := none) (frameDB : FrameDB := {}) :
     Grind.GrindM Result := do
-  let initState : State :=
+  let initState : Lean.Elab.Tactic.VCGen.State :=
     { fuel := match stepLimit? with | some n => .limited n | none => .unlimited, frameDB }
   -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
   -- exposes kernel projections in intermediate terms and restores the invariant in its
@@ -229,4 +231,4 @@ partial def run (goal : Grind.Goal) (ctx : Context) (scope coreScope : Scope)
     unmatchedFrames }
 
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

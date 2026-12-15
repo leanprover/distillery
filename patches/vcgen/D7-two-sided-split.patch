@@ -3,7 +3,7 @@
 @@ -437,11 +437,176 @@
  /-! ## Split rules -/
  
- open Lean.Elab.Tactic.Do in
+ open Lean.Elab.Tactic.Do hiding VCGenM in
 +/-- The abstract program of a two-sided split: the split of the concrete program `abstractInfo`
 +over fresh abstract branches of type `aTy`, which `k` receives as free variables. A matcher splits
 +on its discriminants into fresh abstract alternatives. A matcher that eliminates only into `Prop`
@@ -166,7 +166,7 @@
 +  let xs := ps ++ #[T, d] ++ alts
 +  return some { levelParams := lps, rhs := ← mkLambdaFVars xs rhs, proof := ← mkLambdaFVars xs prf }
 +
-+open Lean.Elab.Tactic.Do in
++open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting `ite`, `dite`, `cond`, or matchers.
  
  Uses `SplitInfo.withAbstract` to introduce abstract fvars for the split components,

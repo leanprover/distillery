@@ -95,7 +95,7 @@
 -  let rule ← mkBackwardRuleFromExpr res.expr res.paramNames.toList
 -  analyzeFrameRule rule fp.opHead info.excessArgs.size
 -
- end Lean.Elab.Tactic.VCGen.Distill
+ end Distillery.Tactic.VCGen
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
 @@ -440,101 +440,6 @@

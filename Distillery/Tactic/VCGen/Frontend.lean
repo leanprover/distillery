@@ -14,7 +14,9 @@ on every verification condition, as `vcgen … with g` does.
 
 open Lean Meta Elab Tactic Sym
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen
 
 open Lean.Elab.Tactic.VCGen.SpecAttr
 
@@ -192,7 +194,7 @@ def elabDistill : Tactic := fun stx => withMainContext do
   let goal ← getMainGoal
   let hole? ← unsealAbstractHole goal
   let holeDecl? ← hole?.mapM (·.getDecl)
-  let thms ← Distillery.distillSimpExt.getTheorems
+  let thms ← distillSimpExt.getTheorems
   let simpMethods : Sym.Simp.Methods :=
     { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher
       post := Sym.Simp.evalGround { maxExponent := distill.maxExponent.get (← getOptions) } >>
@@ -205,8 +207,8 @@ def elabDistill : Tactic := fun stx => withMainContext do
     if w.getKind == ``Lean.Parser.Tactic.vcgenDischargeGrind then step? := some ⟨w[0]⟩
     else throwErrorAt w "`distill … with` expects a `grind`-mode discharging step, not a general tactic"
   -- Hypotheses are internalized only for a `with` step that reads the E-graph, as for `vcgen`.
-  let ctx : Context :=
-    { backwardRules := ← mkBackwardRules, rintros := ← Distillery.getDistillRIntros, simpMethods, internalize := step?.isSome,
+  let ctx : Lean.Elab.Tactic.VCGen.Context :=
+    { backwardRules := ← mkBackwardRules, rintros := ← getDistillRIntros, simpMethods, internalize := step?.isSome,
       invariantAlts := invariantAlts?.getD {} }
   let mut specs ← addUnfoldSpecs (← getDistillSpecTheorems) declNames
   let mut refinementRules := #[]
@@ -247,4 +249,4 @@ def elabDistill : Tactic := fun stx => withMainContext do
     closeTables hole
   replaceMainGoal (state.goals.map (·.mvarId))
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

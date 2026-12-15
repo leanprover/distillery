@@ -22,7 +22,9 @@ open Lean.Elab.Tactic.VCGen
 `VCGen.RuleConstruction`.
 -/
 
-namespace Lean.Elab.Tactic.VCGen.Distill
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 
 /--
@@ -44,7 +46,7 @@ def mkBackwardRuleFromSpecCached (specThm : SpecTheorem) (info : WRPApp) :
   modify fun st => { st with specBackwardRuleCache := st.specBackwardRuleCache.insert key rule }
   return rule
 
-open Lean.Elab.Tactic.Do in
+open Lean.Elab.Tactic.Do hiding VCGenM in
 /--
 Cached version of `mkBackwardRuleForSplit`.
 
@@ -95,4 +97,4 @@ def mkBackwardRuleForRIntroCached (e : RIntroEntry) : VCGenM BackwardRule := do
   return rule
 
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen

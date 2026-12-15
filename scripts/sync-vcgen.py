@@ -25,8 +25,12 @@ MODULES = ["RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver"]
 
 RULES = [
     # T1. Names.
-    (r"^namespace Lean\.Elab\.Tactic\.VCGen$", "namespace Lean.Elab.Tactic.VCGen.Distill"),
-    (r"^end Lean\.Elab\.Tactic\.VCGen$", "end Lean.Elab.Tactic.VCGen.Distill"),
+    (r"^namespace Lean\.Elab\.Tactic\.VCGen$",
+     "namespace Distillery.Tactic.VCGen\n\nopen Lean.Elab.Tactic.VCGen"),
+    (r"^end Lean\.Elab\.Tactic\.VCGen$", "end Distillery.Tactic.VCGen"),
+    (r"^open Lean\.Elab\.Tactic\.Do in$", "open Lean.Elab.Tactic.Do hiding VCGenM in"),
+    (r"\(ctx : Context\)", "(ctx : Lean.Elab.Tactic.VCGen.Context)"),
+    (r"\binitState : State\b", "initState : Lean.Elab.Tactic.VCGen.State"),
     # T2. Module headers.
     (r"^module\n", ""),
     (r"^prelude\n", ""),

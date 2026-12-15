@@ -49,18 +49,20 @@ theorem wrp_le_wrp_of_eq {x y : CProg} (h : x = y) (post : CVal → AVal → CPr
 
 end
 
+end Distillery
+
+namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
+
+universe u
+
 theorem le_exists_of_le {α : Sort u} {pre : Prop} {p : α → Prop} (x : α) (h : pre ⊑ p x) :
     pre ⊑ Exists p :=
   fun hp => ⟨x, h hp⟩
 
 theorem le_of_holds {pre q : Prop} (h : q) : pre ⊑ q :=
   fun _ => h
-
-end Distillery
-
-namespace Lean.Elab.Tactic.VCGen.Distill
-
-open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
 
 /-- Unfold `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` into the underlying entailment `P ⊑ wrp γ c a Q E`. -/
 def unfoldRefinement (goal : MVarId) : VCGenM MVarId := do
@@ -160,4 +162,4 @@ initialize registerBuiltinAttribute {
 def getDistillSpecTheorems : CoreM SpecTheorems :=
   return distillSpecExt.getState (← getEnv)
 
-end Lean.Elab.Tactic.VCGen.Distill
+end Distillery.Tactic.VCGen
