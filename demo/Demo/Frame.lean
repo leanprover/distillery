@@ -77,7 +77,7 @@ theorem set_comm (s : FState) {r r' : Region} (h : r ≠ r') (m m' : DataMem) :
 
 end FState
 
-attribute [distill_simp] FState.dmem_set_dmem FState.frame_set_dmem FState.frame_set_frame
+attribute [distill_simp, kraken_sym_simp] FState.dmem_set_dmem FState.frame_set_dmem FState.frame_set_frame
   FState.dmem_set_frame
 
 /-- The frame of a function with the stack pointer `r₀` at entry: `k` reserved words, the return
@@ -405,5 +405,7 @@ theorem store_load_comm {β : Type} (r r' : Region) (n n' : Nat) (a v b : BitVec
       first
         | exact propext ⟨fun ⟨h₁, h₂, h₃⟩ => ⟨h₂, h₁, h₃⟩, fun ⟨h₁, h₂, h₃⟩ => ⟨h₂, h₁, h₃⟩⟩
         | rfl
+
+attribute [kraken_sym_simp] loadIn_frame storeIn_frame store_load_self store_load_comm
 
 end Distillery.Kraken

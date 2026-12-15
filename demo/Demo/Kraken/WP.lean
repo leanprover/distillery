@@ -664,11 +664,11 @@ end
 
 /-! ## The simp set of `vcgen` -/
 
-@[distill_simp] theorem BitVec.ofInt_toInt_int64_zero {w : Nat} :
+@[distill_simp, kraken_sym_simp] theorem BitVec.ofInt_toInt_int64_zero {w : Nat} :
     BitVec.ofInt w (Int64.toInt 0) = (0 : BitVec w) := by
   simp
 
-attribute [distill_simp] UInt64.toBitVec_ofBitVec BitVec.ofNat_eq_ofNat BitVec.setWidth_eq BitVec.add_zero
+attribute [distill_simp, kraken_sym_simp] UInt64.toBitVec_ofBitVec BitVec.ofNat_eq_ofNat BitVec.setWidth_eq BitVec.add_zero
   BitVec.toNat_ofNat Int.cast_ofNat_Int BitVec.xor_self Option.map_some Option.get!_some
   Option.isSome_some BitVec.ofInt_toInt List.cons_append List.nil_append Program.labels_nil
   Program.labels_cons_instr List.cons_ne_nil BitVec.zero_eq beq_iff_eq

@@ -97,7 +97,7 @@ def bsearch : Program := [
   .label "LBB0_9",
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] bsearch
+attribute [local distill_simp, local kraken_sym_simp] bsearch
 
 distill_def bsearchInstr [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from

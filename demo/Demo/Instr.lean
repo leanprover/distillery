@@ -127,10 +127,10 @@ namespace Distillery.Kraken
 
 def abs (s : MachineData) : MachineData := { s with status := .clear }
 
-@[simp, distill_simp, grind =] theorem abs_regs (s : MachineData) : (abs s).regs = s.regs := rfl
-@[simp, distill_simp, grind =] theorem abs_zmms (s : MachineData) : (abs s).zmms = s.zmms := rfl
-@[simp, distill_simp] theorem abs_status (s : MachineData) : (abs s).status = .clear := rfl
-@[simp, distill_simp, grind =] theorem abs_dmem (s : MachineData) : (abs s).dmem = s.dmem := rfl
+@[simp, distill_simp, kraken_sym_simp, grind =] theorem abs_regs (s : MachineData) : (abs s).regs = s.regs := rfl
+@[simp, distill_simp, kraken_sym_simp, grind =] theorem abs_zmms (s : MachineData) : (abs s).zmms = s.zmms := rfl
+@[simp, distill_simp, kraken_sym_simp] theorem abs_status (s : MachineData) : (abs s).status = .clear := rfl
+@[simp, distill_simp, kraken_sym_simp, grind =] theorem abs_dmem (s : MachineData) : (abs s).dmem = s.dmem := rfl
 
 /-! ## Memory relations -/
 
@@ -323,20 +323,20 @@ theorem word_eight (a : BitVec 64) (st : MachineData) :
 section
 variable (st : MachineData)
 
-@[distill_simp] theorem setReg64_regs (r : Reg64) (e : MachineData → BitVec 64) :
+@[distill_simp, kraken_sym_simp] theorem setReg64_regs (r : Reg64) (e : MachineData → BitVec 64) :
     (setReg64 r e st).regs = st.regs.set64 r (e st) := rfl
-@[distill_simp] theorem setReg64_dmem (r : Reg64) (e : MachineData → BitVec 64) :
+@[distill_simp, kraken_sym_simp] theorem setReg64_dmem (r : Reg64) (e : MachineData → BitVec 64) :
     (setReg64 r e st).dmem = st.dmem := rfl
-@[distill_simp] theorem setReg64_status (r : Reg64) (e : MachineData → BitVec 64) :
+@[distill_simp, kraken_sym_simp] theorem setReg64_status (r : Reg64) (e : MachineData → BitVec 64) :
     (setReg64 r e st).status = st.status := rfl
-@[distill_simp] theorem loadReg_regs (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
+@[distill_simp, kraken_sym_simp] theorem loadReg_regs (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
     (e : BitVec 64 → MachineData → BitVec 64) :
     (loadReg n r a e st).regs = st.regs.set64 r (e (word n (a st) st) st) := rfl
-@[distill_simp] theorem loadReg_dmem (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
+@[distill_simp, kraken_sym_simp] theorem loadReg_dmem (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
     (e : BitVec 64 → MachineData → BitVec 64) : (loadReg n r a e st).dmem = st.dmem := rfl
-@[distill_simp] theorem storeWord_regs (n : Nat) (a v : MachineData → BitVec 64) :
+@[distill_simp, kraken_sym_simp] theorem storeWord_regs (n : Nat) (a v : MachineData → BitVec 64) :
     (storeWord n a v st).regs = st.regs := rfl
-@[distill_simp] theorem storeWord_dmem (n : Nat) (a v : MachineData → BitVec 64) :
+@[distill_simp, kraken_sym_simp] theorem storeWord_dmem (n : Nat) (a v : MachineData → BitVec 64) :
     (storeWord n a v st).dmem = Mem.storeInt st.dmem (a st) n (v st).toInt := rfl
 
 end

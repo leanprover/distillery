@@ -25,8 +25,8 @@ distill_def pushPopRegs₀ [Host] [Embeds pushPop] (rdi rsi rbx r12 rsp : BitVec
 sym_simp_def pushPopRegs [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     pushPopRegs₀ rbx r12 rsp rsp ra
-  using pre [add_ofInt_neg] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind,
-    bind_pure, pushPopRegs₀, bind_pure_unit, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+  using only pre [add_ofInt_neg]
+  post [kraken_sym_simp, pushPopRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -53,8 +53,8 @@ distill_def localsRegs₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (r₀
 sym_simp_def localsRegs [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     localsRegs₀ rdi rsi rsp rsp ra
-  using pre [add_ofInt_neg] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind,
-    bind_pure, localsRegs₀, bind_pure_unit, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+  using only pre [add_ofInt_neg]
+  post [kraken_sym_simp, localsRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -81,8 +81,8 @@ distill_def bytesRegs₀ [Host] [Embeds bytes] (rax rcx rsp : BitVec 64) (r₀ :
 sym_simp_def bytesRegs [Host] [Embeds bytes] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     bytesRegs₀ rax rsp rsp ra
-  using pre [add_ofInt_neg] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind,
-    bind_pure, bytesRegs₀, bind_pure_unit, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+  using only pre [add_ofInt_neg]
+  post [kraken_sym_simp, bytesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -108,8 +108,8 @@ distill_def halvesRegs₀ [Host] [Embeds halves] (rax rcx rdx rsp : BitVec 64) (
 sym_simp_def halvesRegs [Host] [Embeds halves] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     halvesRegs₀ rax rsp rsp ra
-  using pre [add_ofInt_neg] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind,
-    bind_pure, halvesRegs₀, bind_pure_unit, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+  using only pre [add_ofInt_neg]
+  post [kraken_sym_simp, halvesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -136,8 +136,8 @@ distill_def redZoneRegs₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (r�
 sym_simp_def redZoneRegs [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     redZoneRegs₀ rdi rax rsp rsp ra
-  using pre [add_ofInt_neg] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind,
-    bind_pure, redZoneRegs₀, bind_pure_unit, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+  using only pre [add_ofInt_neg]
+  post [kraken_sym_simp, redZoneRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--

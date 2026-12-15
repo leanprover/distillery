@@ -44,8 +44,9 @@ distill_def memmoveArrays₀ (O S : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (
 
 sym_simp_def memmoveArrays (ra : Int64) (n : Nat) (a : Array (BitVec 8)) (back : Bool) :
     BlockM (Array (BitVec 8)) Unit from memmoveArrays₀ ra n a back
-  using pre [] post [distill_simp, memmoveArrays₀, BitVec.setWidth_setWidth_of_le, BitVec.setWidth_eq, pure_bind,
-    bind_pure_unit, condState_const, beq_eq_true_eq, bne_eq_true_eq, beq_eq_false_iff_ne, Bool.not_eq_true']
+  using only pre []
+  post [kraken_sym_simp, memmoveArrays₀, BitVec.setWidth_setWidth_of_le, condState_const,
+    beq_eq_true_eq, bne_eq_true_eq, beq_eq_false_iff_ne, Bool.not_eq_true']
 
 theorem memmoveArrays.refines (O S : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (n : Nat) (a : Array (BitVec 8)) (back : Bool) :
     ⦃fun s => CondCode.nc.cmp O S ≐ back ∧ S ≐ₐ a ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧

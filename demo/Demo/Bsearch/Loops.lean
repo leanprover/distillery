@@ -138,38 +138,46 @@ theorem bsearch.label_ne_5_4 [Host] [Embeds bsearch] : (label "LBB0_9" = label "
 
 sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from bsearchInstr r₀ ra
-  using pre [tryCatch_bind_assoc, BlockLoop.tryCatch_pure, BlockLoop.tryCatch_throw,
+  using only pre [tryCatch_bind_assoc, BlockLoop.tryCatch_pure, BlockLoop.tryCatch_throw,
     tryCatch_modifyIf_bind, tryCatch_branch_bind, tryCatch_branch, tryCatch_peek_bind,
     tryCatch_exitIf_handler, tryCatch_exitIf_cfgLoop, tryCatch_condState_bind, tryCatch_condState,
     tryCatch_map_bind, tryCatch_map_condState, tryCatch_map_throw, tryCatch_map_pure,
     tryCatch_map_modifyIf, BlockLoop.tryCatch_tryCatch, tryCatch_forIn_bind, tryCatch_map_forIn,
     tryCatch_forIn, tryCatch_forIn_bind_header, tryCatch_map_forIn_header, tryCatch_forIn_header,
     modifyIf_stay_bind_condState]
-  post [distill_simp, bsearchInstr, bsearch, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Table.get_cons,
+  post [kraken_sym_simp, bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
-    reduceCtorEq, bsearch.label_ne_0_1, bsearch.label_ne_0_2, bsearch.label_ne_0_3, bsearch.label_ne_0_4, bsearch.label_ne_0_5, bsearch.label_ne_1_0, bsearch.label_ne_1_2, bsearch.label_ne_1_3, bsearch.label_ne_1_4, bsearch.label_ne_1_5, bsearch.label_ne_2_0, bsearch.label_ne_2_1, bsearch.label_ne_2_3, bsearch.label_ne_2_4, bsearch.label_ne_2_5, bsearch.label_ne_3_0, bsearch.label_ne_3_1, bsearch.label_ne_3_2, bsearch.label_ne_3_4, bsearch.label_ne_3_5, bsearch.label_ne_4_0, bsearch.label_ne_4_1, bsearch.label_ne_4_2, bsearch.label_ne_4_3, bsearch.label_ne_4_5, bsearch.label_ne_5_0, bsearch.label_ne_5_1, bsearch.label_ne_5_2, bsearch.label_ne_5_3, bsearch.label_ne_5_4,
-    jumpTo_none, jumpTo_some, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
-    Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-    ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn,
-    ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf,
-    ThrowsOnly.branch, ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, true_and,
-    implies_true, forall_const, or_true, true_or, or_false, false_or, ite_true, ite_false, ite_self,
-    bind_pure_unit, pure_bind, BlockLoop.throw_bind, AInstr.exitIf_bind, pure_done_eq, bind_map,
-    condState_map, throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf,
-    map_bind_exitIf, condState_bind_exitIf_map, condState_map_bind_exitIf, forIn_map_done,
-    forIn_exitIf, forIn_bind_exitIf, forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, forIn_throw, bind_assoc, condState_true,
-    condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, eq_self_iff_true, BitVec.xor_self, BitVec.setWidth_zero]
+    reduceCtorEq, bsearch.label_ne_0_1, bsearch.label_ne_0_2, bsearch.label_ne_0_3,
+    bsearch.label_ne_0_4, bsearch.label_ne_0_5, bsearch.label_ne_1_0, bsearch.label_ne_1_2,
+    bsearch.label_ne_1_3, bsearch.label_ne_1_4, bsearch.label_ne_1_5, bsearch.label_ne_2_0,
+    bsearch.label_ne_2_1, bsearch.label_ne_2_3, bsearch.label_ne_2_4, bsearch.label_ne_2_5,
+    bsearch.label_ne_3_0, bsearch.label_ne_3_1, bsearch.label_ne_3_2, bsearch.label_ne_3_4,
+    bsearch.label_ne_3_5, bsearch.label_ne_4_0, bsearch.label_ne_4_1, bsearch.label_ne_4_2,
+    bsearch.label_ne_4_3, bsearch.label_ne_4_5, bsearch.label_ne_5_0, bsearch.label_ne_5_1,
+    bsearch.label_ne_5_2, bsearch.label_ne_5_3, bsearch.label_ne_5_4, jumpTo_none, jumpTo_some,
+    Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
+    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure,
+    ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch,
+    ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
+    ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
+    true_or, or_false, false_or, ite_true, ite_false, ite_self, BlockLoop.throw_bind,
+    AInstr.exitIf_bind, pure_done_eq, bind_map, condState_map, throw_label_step, map_exitIf,
+    condState_exitIf_map, condState_map_exitIf, map_bind_exitIf, condState_bind_exitIf_map,
+    condState_map_bind_exitIf, forIn_map_done, forIn_exitIf, forIn_bind_exitIf,
+    forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, forIn_throw, bind_assoc, condState_true,
+    condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
+    BitVec.setWidth_zero]
 
 sym_simp_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
     catchExit ra (bsearchLoops r₀ ra)
-  using pre [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState, tryCatch_condState_bind,
-    tryCatch_bind_assoc, BlockLoop.tryCatch_pure, tryCatch_exitIf_handle, tryCatch_forIn_return,
-    tryCatch_ite]
-  post [distill_simp, bsearchLoops, eq_self, ite_true, ite_false, bind_assoc, pure_bind, modifyIf_true_bind_condState,
-    modifyIf_id_bind_condState, AInstr.setReg64_regs, Reg64s.get64_set64_eq, Reg64s.get64_set64,
-    CondCode.z_interp_from_result, BitVec.and_self, BitVec.take_eq_setWidth, BitVec.setWidth_replaceLow_8,
-    condState_true, condState_false, id_eq]
+  using only pre [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState,
+    tryCatch_condState_bind, tryCatch_bind_assoc, BlockLoop.tryCatch_pure, tryCatch_exitIf_handle,
+    tryCatch_forIn_return, tryCatch_ite]
+  post [kraken_sym_simp, bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
+    modifyIf_true_bind_condState, modifyIf_id_bind_condState, AInstr.setReg64_regs,
+    Reg64s.get64_set64_eq, Reg64s.get64_set64, CondCode.z_interp_from_result, BitVec.and_self,
+    BitVec.take_eq_setWidth, BitVec.setWidth_replaceLow_8, condState_true, condState_false, id_eq]
 
 
 

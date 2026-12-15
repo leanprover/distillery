@@ -63,7 +63,7 @@ theorem tryCatch_callA_bind {β : Type} (k : BitVec 64 → Int64 → BlockM Mach
 theorem abs_push64 (s : MachineData) (v : Int64) : abs (s.push64 v) = (abs s).push64 v := by
   rw [MachineData.push64_def, MachineData.push64_def]; rfl
 
-attribute [distill_simp] MachineData.regs_push64
+attribute [distill_simp, kraken_sym_simp] MachineData.regs_push64
 
 section
 variable [Host] [FunDecls]

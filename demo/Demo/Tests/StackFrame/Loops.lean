@@ -43,7 +43,7 @@ def pushPop : Program := [
   .instr (.regular .W64 .W64 (.pop (.reg (.low .rbx .W64)))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] pushPop
+attribute [local distill_simp, local kraken_sym_simp] pushPop
 
 distill_def pushPopInstr [Host] [FunDecls] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
@@ -51,11 +51,12 @@ distill_def pushPopInstr [Host] [FunDecls] [Embeds pushPop] (r₀ : BitVec 64) (
   distill [refines_cfg (p := pushPop) (habs := abs_regs)] with finish
 
 sym_simp_def pushPopLoops [Host] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from pushPopInstr r₀ ra
-  using pre [] post [distill_simp, pushPopInstr, pushPop, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Program.table,
+  using only pre []
+  post [kraken_sym_simp, pushPopInstr, pushPop, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true,
-    eq_self_iff_true, implies_true, bind_assoc, AInstr.exitIf_bind, bind_pure_unit, pure_bind]
+    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
+    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
+    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.pushPopLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -103,7 +104,7 @@ def locals : Program := [
   .instr (.regular .W64 .W64 (.add (.reg (.low .rsp .W64)) (.imm (.int64 16)))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] locals
+attribute [local distill_simp, local kraken_sym_simp] locals
 
 distill_def localsInstr [Host] [FunDecls] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
@@ -111,11 +112,12 @@ distill_def localsInstr [Host] [FunDecls] [Embeds locals] (r₀ : BitVec 64) (ra
   distill [refines_cfg (p := locals) (habs := abs_regs)] with finish
 
 sym_simp_def localsLoops [Host] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from localsInstr r₀ ra
-  using pre [] post [distill_simp, localsInstr, locals, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Program.table,
+  using only pre []
+  post [kraken_sym_simp, localsInstr, locals, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true,
-    eq_self_iff_true, implies_true, bind_assoc, AInstr.exitIf_bind, bind_pure_unit, pure_bind]
+    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
+    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
+    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.localsLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -155,7 +157,7 @@ def bytes : Program := [
   .instr (.regular .W64 .W64 (.add (.reg (.low .rsp .W64)) (.imm (.int64 16)))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] bytes
+attribute [local distill_simp, local kraken_sym_simp] bytes
 
 distill_def bytesInstr [Host] [FunDecls] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
@@ -163,11 +165,12 @@ distill_def bytesInstr [Host] [FunDecls] [Embeds bytes] (r₀ : BitVec 64) (ra :
   distill [refines_cfg (p := bytes) (habs := abs_regs)] with finish
 
 sym_simp_def bytesLoops [Host] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from bytesInstr r₀ ra
-  using pre [] post [distill_simp, bytesInstr, bytes, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Program.table,
+  using only pre []
+  post [kraken_sym_simp, bytesInstr, bytes, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true,
-    eq_self_iff_true, implies_true, bind_assoc, AInstr.exitIf_bind, bind_pure_unit, pure_bind]
+    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
+    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
+    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.bytesLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -209,7 +212,7 @@ def halves : Program := [
   .instr (.regular .W64 .W64 (.add (.reg (.low .rsp .W64)) (.imm (.int64 8)))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] halves
+attribute [local distill_simp, local kraken_sym_simp] halves
 
 distill_def halvesInstr [Host] [FunDecls] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
@@ -217,11 +220,12 @@ distill_def halvesInstr [Host] [FunDecls] [Embeds halves] (r₀ : BitVec 64) (ra
   distill [refines_cfg (p := halves) (habs := abs_regs)] with finish
 
 sym_simp_def halvesLoops [Host] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from halvesInstr r₀ ra
-  using pre [] post [distill_simp, halvesInstr, halves, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Program.table,
+  using only pre []
+  post [kraken_sym_simp, halvesInstr, halves, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true,
-    eq_self_iff_true, implies_true, bind_assoc, AInstr.exitIf_bind, bind_pure_unit, pure_bind]
+    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
+    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
+    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.halvesLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -264,7 +268,7 @@ def redZone : Program := [
   .instr (.regular .W64 .W32 (.movzx (w' := .W8) (.reg (.low .rcx .W32)) (.mem ⟨some (.reg .rsp), none, .int64 (-11)⟩))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local distill_simp] redZone
+attribute [local distill_simp, local kraken_sym_simp] redZone
 
 distill_def redZoneInstr [Host] [FunDecls] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
@@ -272,11 +276,12 @@ distill_def redZoneInstr [Host] [FunDecls] [Embeds redZone] (r₀ : BitVec 64) (
   distill [refines_cfg (p := redZone) (habs := abs_regs)] with finish
 
 sym_simp_def redZoneLoops [Host] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from redZoneInstr r₀ ra
-  using pre [] post [distill_simp, redZoneInstr, redZone, Program.loop, Program.entryNext, Program.firstLabel_nil, Program.firstLabel_cons, Program.table,
+  using only pre []
+  post [kraken_sym_simp, redZoneInstr, redZone, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true,
-    eq_self_iff_true, implies_true, bind_assoc, AInstr.exitIf_bind, bind_pure_unit, pure_bind]
+    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
+    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
+    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.redZoneLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

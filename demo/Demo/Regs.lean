@@ -112,7 +112,7 @@ abbrev RegsRel : List (Reg64 × BitVec 64) → MachineData → Prop
   | [], _ => True
   | (r, v) :: rs, t => t.regs.get64 r ≐ v ∧ RegsRel rs t
 
-attribute [distill_simp] RegsRel
+attribute [distill_simp, kraken_sym_simp] RegsRel
 
 section
 variable {w : Nat} {a b x y : BitVec w} {P₁ P₂ : Prop}
@@ -630,6 +630,8 @@ theorem assert_true {σ : Type} :
   apply BlockLoop.ext_wp <;> intro Q E m <;>
     simp only [WPMonadExact.wp_pure_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
     exact id
+
+attribute [kraken_sym_simp] assert_true_bind assert_true
 
 @[distill] theorem wrp_modifyIf_retOk {Q : Unit → PUnit → MachineData → Prop}
     (r₀ : BitVec 64) (ra : Int64) (f : MachineData → MachineData) (pa : BitVec 64)

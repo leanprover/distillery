@@ -22,6 +22,6 @@ def straight : Nat → Program
     .instr (.regular .W64 .W64 (.mov (.reg (.low .rcx .W64)) (.regOrMem (.reg (.low .rax .W64))))) ::
     straight n
 
-attribute [distill_simp] straight
+attribute [distill_simp, kraken_sym_simp] straight
 
 end DistillBench.X64Straight

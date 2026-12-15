@@ -22,6 +22,6 @@ def calls : Nat → Program
     .instr (.regular .W64 .W64 (.call (.rel (.sub (.label "_swap") .after_current_instruction)))) ::
     calls n
 
-attribute [distill_simp] calls
+attribute [distill_simp, kraken_sym_simp] calls
 
 end DistillBench.X64Calls

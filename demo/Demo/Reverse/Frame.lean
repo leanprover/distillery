@@ -32,9 +32,10 @@ distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rs
 
 sym_simp_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64)
     (ra : Int64) : BlockM FState Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp ra
-  using pre [] post [distill_simp, reverseFrame₀, swapFrame₀, callFrame, loadIn_frame, storeIn_frame, bind_assoc,
+  using only pre []
+  post [kraken_sym_simp, reverseFrame₀, swapFrame₀, callFrame, bind_assoc,
     tryCatch_bind_of_throwsOnly, ThrowsOnly.loadIn, ThrowsOnly.storeIn, BlockLoop.throw_bind,
-    BlockLoop.tryCatch_throw, eq_self_iff_true, modifyIf_true_id, pure_bind, bind_pure_unit]
+    BlockLoop.tryCatch_throw, modifyIf_true_id]
 
 theorem reverseFrame.refines [Host] [FunDecls] [Embeds swap]
     (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64) :

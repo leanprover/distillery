@@ -1,6 +1,7 @@
 import Demo.Kraken
 import Distillery.Table
 import Distillery.BlockLoop
+import Demo.SymSimpSetInit
 import Demo.Kraken.WP
 import Demo.CfgGhost
 import Distillery.Demonic.StateT
@@ -29,7 +30,7 @@ text relate the concrete exit address to the abstract exception by equality (`Ad
 open Std.WP Lean.Order Distillery
 open scoped Program.WP
 
-attribute [distill_simp] Program.straight_nil Program.straight_cons_instr Program.straight_cons_label
+attribute [distill_simp, kraken_sym_simp] Program.straight_nil Program.straight_cons_instr Program.straight_cons_label
   Program.straight_cons_byteArray
 
 namespace Distillery.Kraken
@@ -129,7 +130,7 @@ end AInstr
 /-- The stack pointer `p` lies at or below `r₀`, in kraken's serial order. -/
 def stayAt (r₀ p : BitVec 64) : Bool := !(BitVec.slt 0#64 (p - r₀))
 
-@[simp, grind =] theorem stayAt_self (r : BitVec 64) : stayAt r r = true := by
+@[simp, grind =, kraken_sym_simp] theorem stayAt_self (r : BitVec 64) : stayAt r r = true := by
   simp [stayAt]
 
 def stayIn (r₀ : BitVec 64) (st : MachineData) : Bool := stayAt r₀ (st.regs.get64 .rsp)
@@ -140,7 +141,7 @@ theorem stayIn_iff (s₀ st : MachineData) :
     BitVec.serialLt_def, BitVec.slt, decide_eq_false_iff_not]
   simp
 
-@[simp, distill_simp] theorem stayIn_setReg_rsp (r₀ v : BitVec 64) (st : MachineData) :
+@[simp, distill_simp, kraken_sym_simp] theorem stayIn_setReg_rsp (r₀ v : BitVec 64) (st : MachineData) :
     stayIn r₀ { st with regs := st.regs.set64 .rsp v } = !(BitVec.slt 0#64 (v - r₀)) := by
   simp [stayIn, stayAt]
 
@@ -148,9 +149,9 @@ noncomputable def jumpTo [Host] {σ : Type} (s : σ → Bool) : Option Label →
   | none => pure ()
   | some l => AInstr.branch s (fun _ => true) (label l)
 
-@[distill_simp] theorem jumpTo_none [Host] {σ : Type} (s : σ → Bool) :
+@[distill_simp, kraken_sym_simp] theorem jumpTo_none [Host] {σ : Type} (s : σ → Bool) :
     (jumpTo s none : BlockM σ Unit) = pure () := rfl
-@[distill_simp] theorem jumpTo_some [Host] {σ : Type} (s : σ → Bool) (l : Label) :
+@[distill_simp, kraken_sym_simp] theorem jumpTo_some [Host] {σ : Type} (s : σ → Bool) (l : Label) :
     (jumpTo s (some l) : BlockM σ Unit) = AInstr.branch s (fun _ => true) (label l) := rfl
 
 /-- The table of a text: the address of each label maps to the cell of the label followed by the

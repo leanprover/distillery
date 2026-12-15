@@ -23,6 +23,6 @@ def frame : Nat → Nat → Program
   | 0, m => pops m
   | n+1, m => .instr (.regular .W64 .W64 (.push (.regOrMem (.reg (.low .rbx .W64))))) :: frame n m
 
-attribute [distill_simp] pops frame
+attribute [distill_simp, kraken_sym_simp] pops frame
 
 end DistillBench.X64Frame

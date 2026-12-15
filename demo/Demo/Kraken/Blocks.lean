@@ -1,5 +1,6 @@
 import Demo.Kraken.Syntax
 import Distillery.Tactic.VCGen.Sets
+import Demo.SymSimpSet
 
 /-!
 # The blocks of a text
@@ -17,15 +18,15 @@ opaque Program.fromLabel : Program → Label → Program
 
 opaque Program.straight (p : Program) : Program
 
-@[distill_simp] axiom Program.straight_nil : Program.straight [] = []
+@[distill_simp, kraken_sym_simp] axiom Program.straight_nil : Program.straight [] = []
 
-@[distill_simp] axiom Program.straight_cons_instr (i : Instr) (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.straight_cons_instr (i : Instr) (p : Program) :
     Program.straight (.instr i :: p) = .instr i :: Program.straight p
 
-@[distill_simp] axiom Program.straight_cons_label (l : Label) (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.straight_cons_label (l : Label) (p : Program) :
     Program.straight (.label l :: p) = Program.straight p
 
-@[distill_simp] axiom Program.straight_cons_byteArray (a : ByteArray) (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.straight_cons_byteArray (a : ByteArray) (p : Program) :
     Program.straight (.byteArray a :: p) = .byteArray a :: Program.straight p
 
 opaque Program.view : Program → Program × List (Label × Program)
@@ -44,9 +45,9 @@ def Program.firstLabel : List (Label × Program) → Option Label
   | [] => none
   | (l, _) :: _ => some l
 
-theorem Program.firstLabel_nil : Program.firstLabel [] = none := rfl
+@[kraken_sym_simp] theorem Program.firstLabel_nil : Program.firstLabel [] = none := rfl
 
-theorem Program.firstLabel_cons (l : Label) (b : Program) (bs : List (Label × Program)) :
+@[kraken_sym_simp] theorem Program.firstLabel_cons (l : Label) (b : Program) (bs : List (Label × Program)) :
     Program.firstLabel ((l, b) :: bs) = some l := rfl
 
 opaque Program.blockAtAux (j : Nat) : List (Label × Program) → Label → Option Program.Block
@@ -100,21 +101,21 @@ axiom Program.entryBlock_mem_blocks (p : Program) : Program.entryBlock p ∈ Pro
 axiom Program.mem_blocks_of_blockAt {p : Program} {l : Label} {blk : Program.Block}
     (hb : Program.blockAt p l = some blk) : blk ∈ Program.blocks p
 
-@[distill_simp] axiom Program.view_nil : Program.view [] = ([], [])
+@[distill_simp, kraken_sym_simp] axiom Program.view_nil : Program.view [] = ([], [])
 
-@[distill_simp] axiom Program.view_cons_label (l : Label) (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.view_cons_label (l : Label) (p : Program) :
     Program.view (.label l :: p) = ([], (l, (Program.view p).1) :: (Program.view p).2)
 
-@[distill_simp] axiom Program.view_cons_instr (i : Instr) (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.view_cons_instr (i : Instr) (p : Program) :
     Program.view (.instr i :: p) = (.instr i :: (Program.view p).1, (Program.view p).2)
 
-@[distill_simp] axiom Program.blocks_eq (p : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.blocks_eq (p : Program) :
     Program.blocks p = Program.blocksFrom none 0 (Program.view p).1 (Program.view p).2
 
-@[distill_simp] axiom Program.blocksFrom_nil (b : Option Label) (j : Nat) (body : Program) :
+@[distill_simp, kraken_sym_simp] axiom Program.blocksFrom_nil (b : Option Label) (j : Nat) (body : Program) :
     Program.blocksFrom b j body [] = [⟨b, j, Program.straight body, none⟩]
 
-@[distill_simp] axiom Program.blocksFrom_cons (b : Option Label) (j : Nat) (body : Program) (l : Label)
+@[distill_simp, kraken_sym_simp] axiom Program.blocksFrom_cons (b : Option Label) (j : Nat) (body : Program) (l : Label)
     (body' : Program) (bs : List (Label × Program)) :
     Program.blocksFrom b j body ((l, body') :: bs)
       = ⟨b, j, Program.straight body, some l⟩ :: Program.blocksFrom (some l) (j + 1) body' bs
