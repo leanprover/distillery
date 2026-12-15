@@ -31,10 +31,8 @@ distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 6
 sym_simp_def zipWithAddRegs (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra
-  using only pre []
-  post [kraken_sym_simp, zipWithAddRegs₀, condState_const, CondCode.cmp_nz_eq_true,
-    CondCode.cmp_le_eq_true, BitVec.and_self, BitVec.toInt_zero, BitVec.sub_self, BitVec.reduceSLT,
-    Bool.not_false]
+  using kraken [zipWithAddRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_le_eq_true,
+    BitVec.and_self, BitVec.toInt_zero, BitVec.sub_self, BitVec.reduceSLT, Bool.not_false]
 
 
 theorem zipWithAddRegs.refines (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :

@@ -297,4 +297,9 @@ theorem stayIn_setReg64_rsp (r₀ k : BitVec 64) (st : MachineData) :
   congr 2
   rw [BitVec.add_comm, BitVec.add_sub_cancel]
 
+attribute [kraken_sym_simp_pre] tryCatch_bind_assoc tryCatch_modifyIf_bind tryCatch_branch_bind
+  tryCatch_branch tryCatch_peek_bind tryCatch_exitIf_handler tryCatch_exitIf_cfgLoop
+  tryCatch_condState_bind tryCatch_map_bind tryCatch_map_condState tryCatch_map_throw
+  tryCatch_map_pure tryCatch_map_modifyIf modifyIf_stay_bind_condState
+
 end Distillery.Kraken

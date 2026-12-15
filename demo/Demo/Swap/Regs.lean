@@ -26,8 +26,7 @@ distill_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ 
 
 sym_simp_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
     swapRegs₀ rdi rsi rsp rsp ra
-  using only pre []
-  post [kraken_sym_simp, swapRegs₀]
+  using kraken [swapRegs₀]
 
 theorem swapRegs.eq_fun (rdi rsi rsp : BitVec 64) : swapRegs₀ rdi rsi rsp rsp = swapRegs rdi rsi rsp :=
   funext (swapRegs.eq rdi rsi rsp)

@@ -138,14 +138,7 @@ theorem bsearch.label_ne_5_4 [Host] [Embeds bsearch] : (label "LBB0_9" = label "
 
 sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from bsearchInstr r₀ ra
-  using only pre [tryCatch_bind_assoc, BlockLoop.tryCatch_pure, BlockLoop.tryCatch_throw,
-    tryCatch_modifyIf_bind, tryCatch_branch_bind, tryCatch_branch, tryCatch_peek_bind,
-    tryCatch_exitIf_handler, tryCatch_exitIf_cfgLoop, tryCatch_condState_bind, tryCatch_condState,
-    tryCatch_map_bind, tryCatch_map_condState, tryCatch_map_throw, tryCatch_map_pure,
-    tryCatch_map_modifyIf, BlockLoop.tryCatch_tryCatch, tryCatch_forIn_bind, tryCatch_map_forIn,
-    tryCatch_forIn, tryCatch_forIn_bind_header, tryCatch_map_forIn_header, tryCatch_forIn_header,
-    modifyIf_stay_bind_condState]
-  post [kraken_sym_simp, bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
+  using kraken [bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, bsearch.label_ne_0_1, bsearch.label_ne_0_2, bsearch.label_ne_0_3,
@@ -169,12 +162,20 @@ sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64
     condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
     BitVec.setWidth_zero]
 
+-- The step `bsearchResult` moves the handler of `catchExit` into the loop. Its variant rewrites
+-- with the laws of that handler before visiting the subterms of a term.
+register_sym_simp krakenCatch where
+  pre := beta >> proj >> matcher >> reduce_control >>
+    rewrite [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState,
+      tryCatch_condState_bind, tryCatch_bind_assoc, BlockLoop.tryCatch_pure, tryCatch_exitIf_handle,
+      tryCatch_forIn_return, tryCatch_ite] with self_or_grind
+  post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
+  discharger := self_or_grind
+  maxDischargeDepth := 64
+
 sym_simp_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
     catchExit ra (bsearchLoops r₀ ra)
-  using only pre [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState,
-    tryCatch_condState_bind, tryCatch_bind_assoc, BlockLoop.tryCatch_pure, tryCatch_exitIf_handle,
-    tryCatch_forIn_return, tryCatch_ite]
-  post [kraken_sym_simp, bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
+  using krakenCatch [bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
     modifyIf_true_bind_condState, modifyIf_id_bind_condState, AInstr.setReg64_regs,
     Reg64s.get64_set64_eq, Reg64s.get64_set64, CondCode.z_interp_from_result, BitVec.and_self,
     BitVec.take_eq_setWidth, BitVec.setWidth_replaceLow_8, condState_true, condState_false, id_eq]

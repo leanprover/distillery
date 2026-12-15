@@ -26,20 +26,14 @@ theorem zipWithAdd.label_ne' [Host] [Embeds zipWithAdd] :
 
 sym_simp_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from zipWithAddInstr r₀ ra
-  using only pre [tryCatch_bind_assoc, BlockLoop.tryCatch_pure, BlockLoop.tryCatch_throw,
-    tryCatch_modifyIf_bind, tryCatch_branch_bind, tryCatch_branch, tryCatch_peek_bind,
-    tryCatch_exitIf_handler, tryCatch_exitIf_cfgLoop, tryCatch_condState_bind, tryCatch_condState,
-    tryCatch_map_bind, tryCatch_map_condState, tryCatch_map_throw, tryCatch_map_pure,
-    tryCatch_map_modifyIf, BlockLoop.tryCatch_tryCatch, tryCatch_forIn_bind, tryCatch_map_forIn,
-    tryCatch_forIn, modifyIf_stay_bind_condState]
-  post [kraken_sym_simp, zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext,
-    Table.get_cons, Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some,
-    Option.map_none, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,
-    Option.some.injEq, reduceCtorEq, zipWithAdd.label_ne, zipWithAdd.label_ne', jumpTo_none,
-    jumpTo_some, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
-    Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-    ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn,
-    ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
+  using kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
+    Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
+    List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
+    reduceCtorEq, zipWithAdd.label_ne, zipWithAdd.label_ne', jumpTo_none, jumpTo_some,
+    Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
+    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure,
+    ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch,
+    ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
     ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
     true_or, or_false, false_or, ite_true, ite_false, ite_self, BlockLoop.throw_bind,
     AInstr.exitIf_bind, pure_done_eq, bind_map, condState_map, throw_label_step, map_exitIf,

@@ -42,8 +42,7 @@ distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (ra : Int
 
 sym_simp_def zipWithAddArrays (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) :
     BlockM (Array (BitVec 64)) Unit from zipWithAddArrays₀ ra n a b
-  using only pre []
-  post [kraken_sym_simp, zipWithAddArrays₀, condState_const, beq_eq_true_eq, bne_eq_true_eq]
+  using kraken [zipWithAddArrays₀, condState_const, beq_eq_true_eq, bne_eq_true_eq]
 
 theorem zipWithAddArrays.refines (A B O : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) :
     ⦃fun s => A ≐ₐ a ∧ B ≐ₐ b ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧

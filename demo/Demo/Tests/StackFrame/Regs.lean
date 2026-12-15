@@ -25,9 +25,8 @@ distill_def pushPopRegs₀ [Host] [Embeds pushPop] (rdi rsi rbx r12 rsp : BitVec
 sym_simp_def pushPopRegs [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     pushPopRegs₀ rbx r12 rsp rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, pushPopRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
-    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
+  using krakenStack [pushPopRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.pushPopRegs : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=
@@ -53,9 +52,8 @@ distill_def localsRegs₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (r₀
 sym_simp_def localsRegs [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     localsRegs₀ rdi rsi rsp rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, localsRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
-    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
+  using krakenStack [localsRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.localsRegs : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=
@@ -81,9 +79,8 @@ distill_def bytesRegs₀ [Host] [Embeds bytes] (rax rcx rsp : BitVec 64) (r₀ :
 sym_simp_def bytesRegs [Host] [Embeds bytes] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     bytesRegs₀ rax rsp rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, bytesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
-    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
+  using krakenStack [bytesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.bytesRegs : BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=
@@ -108,9 +105,8 @@ distill_def halvesRegs₀ [Host] [Embeds halves] (rax rcx rdx rsp : BitVec 64) (
 sym_simp_def halvesRegs [Host] [Embeds halves] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     halvesRegs₀ rax rsp rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, halvesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
-    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
+  using krakenStack [halvesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.halvesRegs : BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=
@@ -136,9 +132,8 @@ distill_def redZoneRegs₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (r�
 sym_simp_def redZoneRegs [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
     redZoneRegs₀ rdi rax rsp rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, redZoneRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
-    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
+  using krakenStack [redZoneRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.redZoneRegs : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=

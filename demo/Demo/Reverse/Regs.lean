@@ -30,10 +30,8 @@ distill_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13
 
 sym_simp_def reverseRegs [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from reverseRegs₀ rdi rsi rax rsp rbx r12 r14 r15 rsp ra
-  using only pre [add_ofInt_neg]
-  post [kraken_sym_simp, reverseRegs₀, swapRegs.eq_fun, BitVec.sub_add_cancel,
-    BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat,
-    BitVec.add_neg_eq_sub]
+  using krakenStack [reverseRegs₀, swapRegs.eq_fun, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+    Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
 info: def Distillery.Kraken.reverseRegs : BitVec 64 →

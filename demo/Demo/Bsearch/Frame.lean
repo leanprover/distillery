@@ -28,8 +28,7 @@ distill_def bsearchFrame₀ (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) : 
 
 sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : BlockM FState (BitVec 64) from
     bsearchFrame₀ rdi rsi rdx rax rsp
-  using only pre []
-  post [kraken_sym_simp, bsearchFrame₀]
+  using kraken [bsearchFrame₀]
 
 theorem bsearchFrame.refines (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
     ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄

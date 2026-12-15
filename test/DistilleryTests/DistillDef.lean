@@ -30,7 +30,7 @@ example : progA = (do
     let b ← (do Demonic.assert (a + wordVal 7 < 2 ^ 64); pure (a + wordVal 7))
     (do Demonic.assert (b + wordVal 7 < 2 ^ 64); pure (b + wordVal 7))) := rfl
 
-sym_simp_def progS : Id UInt64 from prog using pre [] post [prog]
+sym_simp_def progS : Id UInt64 from prog using [prog]
 
 /-- info: [15, 15, 33, 33] -/
 #guard_msgs in

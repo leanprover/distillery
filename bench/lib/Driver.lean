@@ -38,7 +38,7 @@ def Sample.between (t0 t1 : Nat × UInt64) : Sample :=
 
 def now : IO (Nat × UInt64) := return (← IO.monoNanosNow, ← instructionsNow)
 
-def measure {α : Type} (k : MetaM α) : MetaM (α × Sample) := do
+def measure {m : Type → Type} [Monad m] [MonadLiftT IO m] {α : Type} (k : m α) : m (α × Sample) := do
   let t0 ← now
   let a ← k
   let t1 ← now
@@ -77,27 +77,11 @@ def solveUsingTactic (goal : MVarId) (tac : TSyntax `tactic) : MetaM (List MVarI
   let (mvarIds, _) ← Lean.Elab.runTactic goal tac.raw {} {}
   return mvarIds
 
-/-- The simplification of `sym_simp_def a from c using pre [ps] post [qs]`, applied to `c`:
-`Sym.simp` with the rewrite rules `ps` before and the rules `qs` and the `@[sym_simp]` set after
-visiting the subterms of a term. A name of `ps` or `qs` is a theorem, a definition, or a `Sym.simp`
-set. -/
-def symSimpDef (c : Expr) (pre post : List Name) : MetaM Expr := do
-  let preThms ← Lean.Elab.Tactic.VCGen.Distill.symSimpTheoremsOfNames pre.toArray
-  let postThms ← Lean.Elab.Tactic.VCGen.Distill.symSimpTheoremsOfNames post.toArray
-  let defaultThms ← Sym.Simp.getSymSimpTheorems
-  let params ← Grind.mkDefaultParams {}
-  let discharge := Lean.Elab.Tactic.VCGen.Distill.dischargeSimpSelfOrGrind params
-  Sym.SymM.run do
-    let c ← Sym.shareCommon c
-    let methods : Sym.Simp.Methods :=
-      { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher >>
-          Sym.Simp.reduceControl >> preThms.rewrite discharge
-        post := Sym.Simp.evalGround >> Grind.NormSym.reduceCtorEq >> defaultThms.rewrite >>
-          postThms.rewrite discharge }
-    let (r, _) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods { maxDischargeDepth := 64 }
-    match r with
-    | .rfl .. => return c
-    | .step e .. => instantiateMVars e
+/-- The simplification of `sym_simp_def a from c using v [ts]`, applied to `c`: `Sym.simp` with
+the variant `v` and the extra theorems `ts`. The anonymous name stands for the default variant. -/
+def symSimpDef (c : Expr) (variant : Name) (extras : List Name) : TermElabM Expr := do
+  let (e, _) ← Lean.Elab.Tactic.VCGen.Distill.symSimpWithVariant c variant extras.toArray
+  instantiateMVars e
 
 @[noinline] def shareCommonAt (e : Expr) (_ : Nat) : Expr := ShareCommon.shareCommon e
 
@@ -116,11 +100,12 @@ Run one synthesis benchmark and print a measurement line.
 * `unfold`: definitions to unfold in the goal by `Sym.simp`, the equations of the concrete program.
 * `solve`: the solver under measurement, which returns the verification conditions.
 * `discharge`: the tactic for the verification conditions, run only when there are any.
-* `symSimp?`: the rules `(pre, post)` of a `sym_simp_def` step on the synthesized program.
+* `symSimp?`: the variant and the extra theorems of a `sym_simp_def` step on the synthesized
+  program.
 -/
 def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
     (solve : MVarId → MetaM (List MVarId)) (discharge : MetaM (TSyntax `tactic))
-    (symSimp? : Option (List Name × List Name) := none) (showSynth : Bool := false) :
+    (symSimp? : Option (Name × List Name) := none) (showSynth : Bool := false) :
     TermElabM Unit := do
   let label := s!"{family}({size})"
   let t0 ← now
@@ -150,8 +135,8 @@ def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
   if showSynth then
     logInfo m!"{label} synthesized:{indentExpr a}"
   let golden? ← expectedE?.mapM fun expectedE => measure (isDefEq a expectedE)
-  let simp? ← symSimp?.mapM fun (pre, post) => do
-    let (b, simpS) ← measure (symSimpDef a pre post)
+  let simp? ← symSimp?.mapM fun (variant, extras) => do
+    let (b, simpS) ← measure (symSimpDef a variant extras)
     if showSynth then
       logInfo m!"{label} simplified:{indentExpr b}"
     return simpS
@@ -184,7 +169,7 @@ def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
 size for solvers that generate size-dependent proofs. -/
 def runFamily (label : String) (mk : Nat → MetaM Problem) (unfold : List Name)
     (solve : Nat → MVarId → MetaM (List MVarId)) (discharge : MetaM (TSyntax `tactic))
-    (sizes : List Nat) (symSimp? : Option (List Name × List Name) := none)
+    (sizes : List Nat) (symSimp? : Option (Name × List Name) := none)
     (showSynth : Bool := false) : MetaM Unit := do
   for n in sizes do
     -- A fresh `Meta` state per size: sharing the metavariable context and caches across
@@ -196,7 +181,7 @@ def runFamily (label : String) (mk : Nat → MetaM Problem) (unfold : List Name)
 /-- `runFamily` for a solver that runs the tactic `tac`. -/
 def runTactic (label : String) (mk : Nat → MetaM Problem) (unfold : List Name)
     (tac : MetaM (TSyntax `tactic)) (discharge : MetaM (TSyntax `tactic)) (sizes : List Nat)
-    (symSimp? : Option (List Name × List Name) := none) (showSynth : Bool := false) :
+    (symSimp? : Option (Name × List Name) := none) (showSynth : Bool := false) :
     MetaM Unit :=
   runFamily label mk unfold (fun _ goal => do solveUsingTactic goal (← tac)) discharge sizes
     (symSimp? := symSimp?) (showSynth := showSynth)

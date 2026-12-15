@@ -36,8 +36,7 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   with finish
 
 sym_simp_def reverseArrays (ra : Int64) (n : Nat) : BlockM (Array (BitVec 64)) Unit from reverseArrays₀ ra n
-  using only pre []
-  post [kraken_sym_simp, reverseArrays₀, bind_assoc, Nat.zero_add, condState_const]
+  using kraken [reverseArrays₀, bind_assoc, Nat.zero_add, condState_const]
 
 /--
 info: def Distillery.Kraken.reverseArrays : Int64 → Nat → BlockM (Array (BitVec 64)) Unit :=

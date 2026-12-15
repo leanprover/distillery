@@ -116,4 +116,6 @@ variable [Host] [FunDecls]
 
 end
 
+attribute [kraken_sym_simp_pre] tryCatch_callA_bind
+
 end Distillery.Kraken

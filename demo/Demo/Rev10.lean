@@ -88,8 +88,7 @@ distill_def rev10Instr [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra :
   distill [refines_cfg (p := rev10) (habs := abs_regs)] with finish
 
 sym_simp_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from rev10Instr r₀ ra
-  using only pre []
-  post [kraken_sym_simp, rev10Instr, rev10, Program.loop, Program.entryNext, Program.table,
+  using kraken [rev10Instr, rev10, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,

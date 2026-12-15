@@ -28,8 +28,7 @@ distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) : Bloc
 
 sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     memmoveFrame₀ rdi rsi rdx rsp ra
-  using only pre []
-  post [kraken_sym_simp, memmoveFrame₀]
+  using kraken [memmoveFrame₀]
 
 theorem memmoveFrame.refines (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
     ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄

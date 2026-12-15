@@ -41,14 +41,23 @@ example : cfgLoop (fun _ => true) twoBack 0 = condState (fun _ => true) (FixLoop
         else throw l'))) (throw 0) :=
   cfgLoop_header_of_some _ twoBack rfl
 
+-- The `Sym.simp` variant of the structuring steps on `M`.
+register_sym_simp blockLoopM where
+  pre := beta >> proj >> matcher >> reduce_control >>
+    rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
+      BlockLoop.tryCatch_pure, tryCatch_forIn_bind, tryCatch_map_forIn, tryCatch_forIn]
+      with self_or_grind
+  post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
+    Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
+    BlockLoop.throw_bind, forIn_throw, forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
+    ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.condState,
+    condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self_or_grind
+  discharger := self_or_grind
+  maxDischargeDepth := 64
+
 def chain : Table Nat (M Unit) := [(0, throw 1), (1, throw 2), (2, throw 7)]
 
-sym_simp_def chainS : M Unit from cfgLoop (fun _ => true) chain 0
-  using pre [BlockLoop.tryCatch_throw, BlockLoop.tryCatch_tryCatch, tryCatch_forIn_bind, tryCatch_forIn]
-  post [chain, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, BlockLoop.throw_bind,
-    forIn_throw, ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn,
-    ThrowsOnly.tryCatch, ThrowsOnly.condState, condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or]
+sym_simp_def chainS : M Unit from cfgLoop (fun _ => true) chain 0 using blockLoopM [chain]
 
 /-- info: def Distillery.BlockLoopTest.chainS : M Unit :=
 throw 7 -/
@@ -57,13 +66,7 @@ throw 7 -/
 
 def cycle : Table Nat (M Unit) := [(0, throw 1), (1, throw 0)]
 
-sym_simp_def cycleS : M Unit from cfgLoop (fun _ => true) cycle 0
-  using pre [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-    tryCatch_forIn_bind, tryCatch_forIn]
-  post [cycle, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, BlockLoop.throw_bind,
-    forIn_throw, ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn,
-    ThrowsOnly.tryCatch, ThrowsOnly.condState, condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or]
+sym_simp_def cycleS : M Unit from cfgLoop (fun _ => true) cycle 0 using blockLoopM [cycle]
 
 /-- info: def Distillery.BlockLoopTest.cycleS : M Unit :=
 { }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
@@ -75,13 +78,7 @@ inner loop never throws `0`. -/
 
 def nested : Table Nat (M Unit) := [(0, throw 1), (1, throw 1)]
 
-sym_simp_def nestedS : M Unit from cfgLoop (fun _ => true) nested 0
-  using pre [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-    BlockLoop.tryCatch_pure, tryCatch_forIn_bind, tryCatch_map_forIn, tryCatch_forIn]
-  post [nested, forIn_bind_done, bind_pure_unit, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, BlockLoop.throw_bind,
-    forIn_throw, ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn,
-    ThrowsOnly.tryCatch, ThrowsOnly.condState, condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or]
+sym_simp_def nestedS : M Unit from cfgLoop (fun _ => true) nested 0 using blockLoopM [nested]
 
 /-- info: def Distillery.BlockLoopTest.nestedS : M Unit :=
 { }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
@@ -96,15 +93,23 @@ theorem tryCatch_set_bind {β : Type} (t : Nat) (k : PUnit → N β) (h : Nat �
 theorem set_bind_condState {β : Type} (t : Nat) (c : Nat → Bool) (x y : N β) :
     (set t >>= fun _ => condState c x y) = (set t >>= fun _ => if c t then x else y) := rfl
 
+-- The `Sym.simp` variant of the structuring steps on `N`.
+register_sym_simp blockLoopN where
+  pre := beta >> proj >> matcher >> reduce_control >>
+    rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
+      tryCatch_set_bind, tryCatch_condState, condState_bind, set_bind_condState] with self_or_grind
+  post := ground >> ctor_eq >> rewrite sym_simp >>
+    rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
+      Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
+      BlockLoop.throw_bind, bind_assoc, forIn_bind_throw, forIn_throw, condState_condState_left,
+      condState_condState_right, Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false,
+      ite_true, reduceIte] with self_or_grind
+  discharger := self_or_grind
+  maxDischargeDepth := 64
+
 def ret : Table Nat (N Unit) := [(0, throw 1), (1, set 1 >>= fun _ => throw 0)]
 
-sym_simp_def retS : N Unit from cfgLoop (· == 0) ret 0
-  using pre [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-    tryCatch_set_bind, tryCatch_condState, condState_bind, set_bind_condState]
-  post [ret, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, BlockLoop.throw_bind,
-    bind_assoc, forIn_bind_throw, forIn_throw, condState_condState_left, condState_condState_right,
-    Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false, ite_true, reduceIte]
+sym_simp_def retS : N Unit from cfgLoop (· == 0) ret 0 using blockLoopN [ret]
 
 /-- info: def Distillery.BlockLoopTest.retS : N Unit :=
 condState (fun x => x == 0)

@@ -1,4 +1,5 @@
 import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.VCGen.SymSimpVariant
 
 /-!
 # The `distill_def` and `sym_simp_def` commands
@@ -9,11 +10,10 @@ abstract program that `distill` synthesizes for `c`, and proves the refinement a
 replaces `a` by a synthesis hole, runs `distill` with the head definition of `c` unfolded and the
 specs of the `distill` clause, and closes every VC with the `grind` step `tac`.
 
-`sym_simp_def a xs : T from c using pre [ps] post [qs]` defines `a : ∀ xs, T` as `c` simplified
-by `Sym.simp`, and proves `a.eq : ∀ xs, c = a xs`. It rewrites with `ps` before and with `qs` and the
-`@[sym_simp]` set after visiting the subterms of a term; `using only` leaves out `@[sym_simp]`. An
-identifier of `ps` or `qs` is a theorem, a definition to unfold, or the name of a `Sym.simp` set
-such as `distill_simp`, which stands for all its theorems.
+`sym_simp_def a xs : T from c using v [ts]` defines `a : ∀ xs, T` as `c` simplified by the
+`Sym.simp` variant `v` of `register_sym_simp`, and proves `a.eq : ∀ xs, c = a xs`. The theorems of
+the declarations `ts` rewrite after the `post` simprocs of `v`. Without `v`, the default variant of
+`Sym.simp` applies, as in `sym => simp [ts]`.
 
 Both commands give `a` only the binders among `xs` that `T` or the body of `a` mentions, and the
 binders that their types mention. The theorems `a.refines` and `a.eq` take all of `xs`.
@@ -102,70 +102,22 @@ elab_rules : command
 
 syntax (name := symSimpDefCmd)
   "sym_simp_def " ident bracketedBinder* " : " term " from " term
-    " using " (&"only ")? &"pre " "[" ident,* "]" &" post " "[" ident,* "]" : command
+    (" using " (ident)? ("[" ident,* "]")?)? : command
 
-/-- Add the theorems of the `Sym.simp` set `ext` to `thms`. -/
-def addSymSimpSet (thms : Sym.Simp.Theorems) (ext : Sym.Simp.SymSimpExtension) :
-    CoreM Sym.Simp.Theorems := do
-  let set ← ext.getTheorems
-  return (set.thms.values ++ set.fallback.values).foldl (·.insert ·) thms
-
-/-- The `Sym.simp` theorems of the names `ns`: the theorems of a `Sym.simp` set for the name of
-the set, else the theorems of the declaration. -/
-def symSimpTheoremsOfNames (ns : Array Name) : MetaM Sym.Simp.Theorems := do
-  let mut thms : Sym.Simp.Theorems := {}
-  for n in ns do
-    if let some ext ← Sym.Simp.getSymSimpExtension? n then
-      thms ← addSymSimpSet thms ext
-    else
-      for thm in ← Sym.Simp.mkTheoremsFromDecl n do
-        thms := thms.insert thm
-  return thms
-
-/-- The `Sym.simp` theorems of the identifiers `ids`, as `symSimpTheoremsOfNames`. -/
-def symSimpTheorems (ids : Array Ident) : MetaM Sym.Simp.Theorems := do
-  let ns ← ids.mapM fun id => do
-    if (← Sym.Simp.getSymSimpExtension? id.getId).isSome then return id.getId
-    realizeGlobalConstNoOverload id
-  symSimpTheoremsOfNames ns
-
-/-- Discharge a side condition by `Sym.simp`, and else by `grind`. -/
-def dischargeSimpSelfOrGrind (params : Grind.Params) : Sym.Simp.Discharger := fun e => do
-  match ← Sym.Simp.dischargeSimpSelf e with
-  | r@(.solved ..) => return r
-  | _ =>
-    let g ← mkFreshExprMVar e
-    let r ← Grind.main g.mvarId! params
-    if r.failure?.isNone then return .solved (← instantiateMVars g) true
-    return .failed true
-
-/-- `sym_simp_def f xs : T from c using pre [ps] post [qs]` defines `f : ∀ xs, T` as `c` simplified by
-`Sym.simp`, rewriting with `ps` before and with `qs` and the `@[sym_simp]` set after visiting the
-subterms of a term, and proves `f.eq : ∀ xs, c = f xs`. `using only` leaves out `@[sym_simp]`. A
-side condition of a rule of `ps` or `qs` is discharged by `Sym.simp` or by `grind`. -/
+/-- `sym_simp_def f xs : T from c using v [ts]` defines `f : ∀ xs, T` as `c` simplified by the
+`Sym.simp` variant `v` with the extra theorems `ts`, and proves `f.eq : ∀ xs, c = f xs`. -/
 elab_rules : command
-  | `(sym_simp_def $name $binders* : $type from $c using $[only%$only?]? pre [$pres,*] post [$posts,*]) =>
+  | `(sym_simp_def $name $binders* : $type from $c $[using $[$variant?]? $[[$extras?,*]]?]?) =>
     liftTermElabM <| Term.elabBinders binders fun xs => do
     let (declName, _) ← mkDeclName (← getCurrNamespace) {} name.getId
     let T ← elabType type
     let c ← Term.elabTermEnsuringType c T
     synthesizeSyntheticMVarsNoPostponing
     let c ← instantiateMVars c
-    let preThms ← symSimpTheorems pres.getElems
-    let postThms ← symSimpTheorems posts.getElems
-    let vcThms ← if only?.isSome then pure {} else Sym.Simp.getSymSimpTheorems
-    let params ← Grind.mkDefaultParams {}
-    let (value, proof) ← Sym.SymM.run do
-      let c ← Sym.shareCommon c
-      let methods : Sym.Simp.Methods :=
-        { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher >>
-            Sym.Simp.reduceControl >> preThms.rewrite (dischargeSimpSelfOrGrind params)
-          post := Sym.Simp.evalGround >> Grind.NormSym.reduceCtorEq >> vcThms.rewrite >>
-            postThms.rewrite (dischargeSimpSelfOrGrind params) }
-      let (r, _) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods { maxDischargeDepth := 64 }
-      match r with
-      | .rfl .. => return (c, ← mkEqRefl c)
-      | .step e h .. => return (e, h)
+    let variant := (variant?.bind id).map (·.getId) |>.getD .anonymous
+    let extras ← ((extras?.bind id).map (·.getElems) |>.getD #[]).mapM
+      fun id => realizeGlobalConstNoOverloadWithInfo id.raw
+    let (value, proof) ← symSimpWithVariant c variant extras
     let value ← instantiateMVars value
     if value.hasMVar then throwError "sym_simp_def: the simplified program has holes:{indentExpr value}"
     let ys ← usedBinders xs #[T, value]

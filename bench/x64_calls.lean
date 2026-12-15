@@ -26,7 +26,7 @@ def mk (n : Nat) : MetaM Problem := return {
   stmt := ← `(⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ (calls $(quote n))
     ⪯[ofStateRepr abs] (?_ : BlockM MachineData Unit) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄) }
 
-def loopsPost : List Name := [`kraken_sym_simp, ``calls, ``Program.loop, ``Program.entryNext,
+def loopsPost : List Name := [``calls, ``Program.loop, ``Program.entryNext,
   ``Program.firstLabel_nil, ``Program.firstLabel_cons, ``Program.table, ``Program.blocks_eq,
   ``List.filterMap_cons, ``List.filterMap_nil, ``List.reverse_nil, ``Table.get_cons,
   ``Option.some.injEq, ``reduceCtorEq, ``jumpTo_none, ``cfgLoop_eq_throw, ``Table.get?_nil,
@@ -41,4 +41,4 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000
 
 #eval runFamily "X64Calls" mk [] solve `(tactic| grind) [150, 300, 450]
-  (symSimp? := some ([], loopsPost))
+  (symSimp? := some (`kraken, loopsPost))

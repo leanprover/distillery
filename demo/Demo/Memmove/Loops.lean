@@ -65,14 +65,7 @@ theorem memmove.label_ne_3_2 [Host] [Embeds memmove] : (label "LBB0_7" = label "
 
 sym_simp_def memmoveLoops [Host] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from memmoveInstr r₀ ra
-  using only pre [tryCatch_bind_assoc, BlockLoop.tryCatch_pure, BlockLoop.tryCatch_throw,
-    tryCatch_modifyIf_bind, tryCatch_branch_bind, tryCatch_branch, tryCatch_peek_bind,
-    tryCatch_exitIf_handler, tryCatch_exitIf_cfgLoop, tryCatch_condState_bind, tryCatch_condState,
-    tryCatch_map_bind, tryCatch_map_condState, tryCatch_map_throw, tryCatch_map_pure,
-    tryCatch_map_modifyIf, BlockLoop.tryCatch_tryCatch, tryCatch_forIn_bind, tryCatch_map_forIn,
-    tryCatch_forIn, tryCatch_forIn_bind_header, tryCatch_map_forIn_header, tryCatch_forIn_header,
-    modifyIf_stay_bind_condState]
-  post [kraken_sym_simp, memmoveInstr, memmove, Program.loop, Program.entryNext, Table.get_cons,
+  using kraken [memmoveInstr, memmove, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, memmove.label_ne_0_1, memmove.label_ne_0_2, memmove.label_ne_0_3,

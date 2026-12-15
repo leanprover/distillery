@@ -32,9 +32,8 @@ distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) 
 
 sym_simp_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
     bsearchRegs₀ rdi rsi rdx rax rsp rsp ra
-  using only pre []
-  post [kraken_sym_simp, bsearchRegs₀, condState_const, CondCode.cmp_be_eq_true,
-    CondCode.cmp_l_eq_true, CondCode.cmp_le_eq_true, Bool.not_eq_true']
+  using kraken [bsearchRegs₀, condState_const, CondCode.cmp_be_eq_true, CondCode.cmp_l_eq_true,
+    CondCode.cmp_le_eq_true, Bool.not_eq_true']
 
 
 theorem bsearchRegs.refines (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) :

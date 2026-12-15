@@ -29,10 +29,9 @@ distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra 
 
 sym_simp_def memmoveRegs (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
     memmoveRegs₀ rdi rsi rdx rsp rsp ra
-  using only pre []
-  post [kraken_sym_simp, memmoveRegs₀, condState_const, CondCode.cmp_nz_eq_true,
-    CondCode.cmp_z_eq_true, CondCode.cmp_nc_eq_true, BitVec.and_self, BitVec.mul_one,
-    Bool.not_eq_true', beq_eq_true_eq, beq_eq_false_iff_ne, add_ofInt_neg_one]
+  using kraken [memmoveRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_z_eq_true,
+    CondCode.cmp_nc_eq_true, BitVec.and_self, BitVec.mul_one, Bool.not_eq_true', beq_eq_true_eq,
+    beq_eq_false_iff_ne, add_ofInt_neg_one]
 
 
 

@@ -24,7 +24,7 @@ distill_def arr (a : Array Nat) (_unused : Nat) : BlockM (BitVec 64) Unit from
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
   distill []
 
-sym_simp_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 using pre [] post [Nat.add_zero]
+sym_simp_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 using [Nat.add_zero]
 
 /-- info: Distillery.Blocks.Commands.arr (a : Array Nat) : BlockM (BitVec 64) Unit -/
 #guard_msgs in

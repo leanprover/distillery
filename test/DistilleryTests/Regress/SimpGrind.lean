@@ -11,7 +11,7 @@ namespace SimpGrindTest
 
 theorem twice_sub (a : Nat) (_h : a ≤ 2 * a) : 2 * a - a = a := by omega
 
-sym_simp_def f (a : Nat) : Nat from 2 * a - a using pre [] post [twice_sub]
+sym_simp_def f (a : Nat) : Nat from 2 * a - a using [twice_sub]
 
 /--
 info: def SimpGrindTest.f : Nat → Nat :=
