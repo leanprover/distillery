@@ -72,8 +72,6 @@ theorem forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
   rw [fix_eq (step_monotone f)]
   rfl
 
-/-- Fixpoint induction: an admissible property of the loop function that every iteration preserves
-holds of the loop. -/
 theorem forIn_induct [Nonempty β] (f : Unit → β → m (ForInStep β)) (motive : (β → m β) → Prop)
     (hadm : admissible motive) (h : ∀ g, motive g → motive (step f g)) :
     motive fun b => FixLoop.mk.forIn b f := by

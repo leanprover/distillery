@@ -146,7 +146,7 @@ theorem assert_bind_of_neg {α : Type} {g : Prop} (h : ¬g) (f : Unit → Demoni
 @[instance_reducible] def wpInst {α : Type} : WP (Demonic α) α Prop EStack⟨⟩ where
   trans x := x.1
 
-instance instWPMonad : WPMonad Demonic Prop EStack⟨⟩ where
+instance : WPMonad Demonic Prop EStack⟨⟩ where
   toWP _ := wpInst
   pure_le_wp_pure _ _ _ := PartialOrder.rel_refl
   bind_le_wp_bind _ _ := by
@@ -238,12 +238,17 @@ theorem Distillery.Refinement.assert_pure {AV CV : Type} {g : Prop} {P : Prop}
     show P ⊓ (⊥ : Prop) ⊑ _
     exact PartialOrder.rel_trans (meet_le_right _ _) (bot_le _)
 
-/-! Monad lifts print as the lifted computation, the way the `do` elaborator inserts them. -/
+namespace Distillery
 
-@[app_unexpander liftM] def unexpandLiftM : Lean.PrettyPrinter.Unexpander
+/-! With `Distillery` open, monad lifts print as the lifted computation, the way the `do` elaborator
+inserts them. -/
+
+@[scoped app_unexpander liftM] def unexpandLiftM : Lean.PrettyPrinter.Unexpander
   | `($_ $x) => `($x)
   | _ => throw ()
 
-@[app_unexpander MonadLiftT.monadLift] def unexpandMonadLift : Lean.PrettyPrinter.Unexpander
+@[scoped app_unexpander MonadLiftT.monadLift] def unexpandMonadLift : Lean.PrettyPrinter.Unexpander
   | `($_ $x) => `($x)
   | _ => throw ()
+
+end Distillery

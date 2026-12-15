@@ -581,7 +581,6 @@ theorem ThrowsOnly.condState (c : σ → Bool) {x y : ExceptT κ (StateT σ Demo
 end
 
 omit [DecidableEq κ] in
-/-- A handler `H` that throws on every label a loop may throw crosses the loop. -/
 theorem tryCatch_forIn_bind_of {β γ : Type} {P : κ → σ → Prop} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} {k : β → ExceptT κ (StateT σ Demonic) γ}
     {H : κ → ExceptT κ (StateT σ Demonic) γ}
@@ -636,7 +635,6 @@ theorem header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {c : σ
     simp [hl]
   · simp only [hlh, ↓reduceIte, wp_throw]
 
-/-- A handler that catches only `h` crosses a loop that never throws `h`. -/
 theorem tryCatch_forIn_bind {β γ : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
     {k : β → ExceptT κ (StateT σ Demonic) γ} {y : ExceptT κ (StateT σ Demonic) γ}
     (hf : ThrowsOnly (fun l _ => l ≠ h) (FixLoop.mk.forIn i f)) :
@@ -656,7 +654,6 @@ theorem tryCatch_forIn {β : Type} {h : κ} {i : β} {f : Unit → β → Except
     tryCatch (FixLoop.mk.forIn i f) (fun l' => if l' = h then y else throw l') = FixLoop.mk.forIn i f := by
   simpa only [id_map] using tryCatch_map_forIn (g := id) (y := y) hf
 
-/-- A header handler crosses a loop that throws its header only in states without the stay test. -/
 theorem tryCatch_forIn_bind_header {β γ : Type} {h : κ} {c : σ → Bool} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
     {k : β → ExceptT κ (StateT σ Demonic) γ} {y : ExceptT κ (StateT σ Demonic) γ}
