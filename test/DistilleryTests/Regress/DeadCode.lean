@@ -25,9 +25,6 @@ abbrev EM := ExceptT String (StateT Nat Demonic)
 theorem wp_get_EM (Q : Nat → Nat → Prop) (E : (String → Nat → Prop) × EStack⟨⟩) (s : Nat) :
     wp (get : EM Nat) Q E s = Q s s := rfl
 
-theorem wp_throw_EM {α : Type} (e : String) (Q : α → Nat → Prop)
-    (E : (String → Nat → Prop) × EStack⟨⟩) (s : Nat) : wp (throw e : EM α) Q E s = E.1 e s := rfl
-
 theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
     (E : (String → Nat → Prop) × EStack⟨⟩) (s : Nat) : wp (pure a : EM α) Q E s = Q a s := rfl
 
@@ -42,13 +39,8 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
 
 @[local distill] theorem wrp_throw_EM {α : Type} (e : String) {Q : α → α → Nat → Prop}
     {E : (String → String → Nat → Prop) × EStack⟨⟩} :
-    (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e : EM α) (throw e : EM α) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throw_EM] at h ⊢
-  show (Concretization.id (Nat → Prop)).post E.1 Ea.1 e s
-  rw [Concretization.post_pi]
-  exact ⟨e, h.1, h.2⟩
+    (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e : EM α) (throw e : EM α) Q E :=
+  wrp_throw e e
 
 @[local distill] theorem wrp_pure_EM {α : Type} (c a : α) {Q : α → α → Nat → Prop}
     {E : (String → String → Nat → Prop) × EStack⟨⟩} :

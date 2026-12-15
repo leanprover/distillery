@@ -43,7 +43,7 @@ example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id (Nat → Prop
   unfold absInc concInc
   refine .bind_eq (refines_lift _ _) fun x => ?_
   refine .bind_eq (refines_lift _ _) fun _ => ?_
-  exact .pure_eq _ _ rfl
+  exact Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ rfl)
 
 /-- A program that throws refines no program in the state monad. -/
 example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
@@ -90,4 +90,4 @@ example : ⦃(⊤ : Nat → Prop)⦄ concIncOpt ⪯[Concretization.id (Nat → P
   unfold absInc concIncOpt
   refine .bind_eq (refines_liftOption _ _) fun x => ?_
   refine .bind_eq (refines_liftOption _ _) fun _ => ?_
-  exact .pure_eq _ _ rfl
+  exact Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ rfl)

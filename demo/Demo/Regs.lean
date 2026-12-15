@@ -450,16 +450,7 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
   rw [Concretization.post_pi]
   exact ⟨(), hq, hw⟩
 
-@[distill] theorem wrp_throw_throw {CV AV : Type} {Q : CV → AV → σc → Prop} (l : Int64) :
-    (fun t => E.1 l l t)
-      ⊑ wrp (ofStateRepr view) (throw l : BlockM σc CV) (throw l : BlockM σa AV) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_throw_block] at ht ⊢
-  obtain ⟨he, hw⟩ := ht
-  simp only [EPostsConcretization.ePosts_cons]
-  rw [Concretization.post_pi]
-  exact ⟨l, he, hw⟩
+attribute [distill] wrp_throw
 
 @[distill] theorem wrp_pure_unit_post {γ : Type} {Q : PUnit → γ → σc → Prop} (c : PUnit) (b : γ) :
     (fun t => Q c b t) ⊑ wrp (ofStateRepr view) (pure c : BlockM σc PUnit) (pure b : BlockM σa γ) Q E :=

@@ -17,7 +17,7 @@ noncomputable def γe : Concretization Prop Prop :=
   Concretization.id Prop
 
 -- A `pure` leaf under the identity concretization, related by equality.
-attribute [local distill] Distillery.Refinement.pure
+attribute [local distill] Distillery.wrp_pure
 
 /-- Catch a thrown value and return it: `tryCatch (throw 5) pure` evaluates to `.ok 5`. -/
 def ctc : Except Nat Nat :=

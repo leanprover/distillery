@@ -12,8 +12,8 @@ program `c` refines the abstract program `a`. The notation is `⦃P⦄ c ⪯[γ]
 the Hoare triple `Triple c (P ⊓ γ.pred Pa) (γ.post Q Qa) (ePosts γ E Ea)` about the concrete
 program.
 
-The triple forms of the `wrp` laws carry the rebound `wrp` in the precondition, so they apply to
-every return relation by instantiation.
+`Refinement.bind` composes a triple for the first program, with the return relation `R`, and
+triples for the continuations under `R`.
 -/
 
 open Std.WP Lean.Order
@@ -65,7 +65,7 @@ theorem Refinement.weaken {P' : CPred}
     (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (hP : P' ⊑ P) : ⦃P'⦄ c ⪯[γ] a ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans hP h.le_wrp⟩
 
-theorem Refinement.mono_post [Heyting CPred] {Q' : CVal → AVal → CPred}
+theorem Refinement.mono_post {Q' : CVal → AVal → CPred}
     (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (hQ : ∀ cv av, Q cv av ⊑ Q' cv av) : ⦃P⦄ c ⪯[γ] a ⦃Q'; E⦄ :=
   ⟨PartialOrder.rel_trans h.le_wrp (wrp_mono_post hQ)⟩
 
@@ -141,21 +141,14 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
-theorem Refinement.pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
-    ⦃Q cv av⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
-  ⟨wrp_pure cv av⟩
-
-theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
+theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
-    {Q : CV₂ → AV₂ → CPred} {E : ERels} :
-    ⦃wrp γ c₁ a₁ (wrpCont γ c₂ a₂ Q E) E⦄
-      (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
-  ⟨wrp_bind⟩
-
-theorem Refinement.pure_eq {CV AV : Type w} {f : CV → AV} {E : ERels}
-    (P : CPred) (cv : CV) {av : AV} (h : f cv = av) :
-    ⦃P⦄ (Pure.pure cv : CM CV) ⪯[γ] (Pure.pure av : AM AV) ⦃fun cv av => ⌜f cv = av⌝; E⦄ :=
-  (Refinement.pure cv av).weaken (CompleteLattice.le_ofProp _ _ h)
+    {R : CV → AV → CPred} {Q : CV₂ → AV₂ → CPred} {E : ERels}
+    (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃R; E⦄)
+    (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
+    ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
+  ⟨PartialOrder.rel_trans h₁.le_wrp
+    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) wrp_bind)⟩
 
 end
 
@@ -273,25 +266,5 @@ theorem wrp_purify_ret {CProg σ ε α : Type}
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro _ _ hf
     exact hf.elim
-
-/-! ## Exceptions, for `Except` -/
-
-section
-variable {εc εa CV AV : Type}
-  {γ : Concretization Prop Prop}
-
-theorem Refinement.throw {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
-    ⦃E ec ea⦄ (MonadExceptOf.throw ec : Except εc CV)
-      ⪯[γ] (MonadExceptOf.throw ea : Except εa AV) ⦃Q; E⦄ :=
-  ⟨wrp_throw ec ea⟩
-
-theorem Refinement.tryCatch {Q : CV → AV → Prop} {E : εc → εa → Prop}
-    {cx : Except εc CV} {ax : Except εa AV}
-    {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
-    ⦃wrp γ cx ax Q (wrpECont γ ch ah Q E)⦄
-      (MonadExceptOf.tryCatch cx ch) ⪯[γ] (MonadExceptOf.tryCatch ax ah) ⦃Q; E⦄ :=
-  ⟨wrp_tryCatch⟩
-
-end
 
 end Distillery

@@ -29,27 +29,15 @@ variable {CProg : Type u₁} {AProg : Type u₂} {CVal : Type u₃} {AVal : Type
   [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred} {a : AProg}
 
-theorem himp_mono_right_of_le {l : Type w} [CompleteLattice l] {p q q' : l} (h : q ⊑ q') :
-    p ⇨ q ⊑ p ⇨ q' :=
-  (PreservesSup.upperAdjoint_spec (meet p) q _).mpr fun y hy =>
-    (PreservesSup.upperAdjoint_spec (meet p) q' _).mp PartialOrder.rel_refl y
-      (PartialOrder.rel_trans hy h)
-
 theorem wrp_mono_post_le (x : CProg) (post post' : CVal → AVal → CPred) (eposts : ERels)
     (h : post ⊑ post') {pre : CPred} (h' : pre ⊑ wrp γ x a post eposts) :
-    pre ⊑ wrp γ x a post' eposts := by
-  refine PartialOrder.rel_trans h' (iInf_mono fun Qa => iInf_mono fun Ea => ?_)
-  refine himp_mono_right_of_le (WP.wp_monotone_post (x := x) fun cv => ?_)
-  refine iSup_le _ _ fun av => ?_
-  refine PartialOrder.rel_trans ?_ (le_iSup (fun av' => post' cv av' ⊓ γ.pred (Qa av')) av)
-  exact meet_mono_left (h cv av)
+    pre ⊑ wrp γ x a post' eposts :=
+  PartialOrder.rel_trans h' (wrp_mono_post h)
 
 theorem wrp_mono_erel_le (x : CProg) (post : CVal → AVal → CPred) (eposts eposts' : ERels)
     (h : eposts ⊑ eposts') {pre : CPred} (h' : pre ⊑ wrp γ x a post eposts) :
-    pre ⊑ wrp γ x a post eposts' := by
-  refine PartialOrder.rel_trans h' (iInf_mono fun Qa => iInf_mono fun Ea => ?_)
-  exact himp_mono_right_of_le
-    (WP.wp_monotone_epost (x := x) (EPostsConcretization.ePosts_mono γ Ea h))
+    pre ⊑ wrp γ x a post eposts' :=
+  PartialOrder.rel_trans h' (wrp_mono_erel h)
 
 theorem wrp_mono_bot_le (x : CProg) (post : CVal → AVal → CPred) (eposts : ERels) {pre : CPred}
     (h : pre ⊑ wrp γ x a post ⊥) : pre ⊑ wrp γ x a post eposts :=

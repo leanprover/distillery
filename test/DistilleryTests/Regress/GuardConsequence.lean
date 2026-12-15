@@ -39,7 +39,7 @@ abbrev γw : Concretization Prop Prop := Concretization.id Prop
 @[distill high] theorem refines_pure_exact {c : UInt64} {x : Int} {Q : UInt64 → Int → Prop}
     {E : EStack⟨⟩} (_h : PureRefinement c x True (FunRel wordVal)) :
     ⦃Q c x⦄ (pure c : Id UInt64) ⪯[γw] (pure x : Demonic Int) ⦃Q; E⦄ :=
-  (Refinement.pure c x).weaken id
+  ⟨wrp_pure c x⟩
 
 attribute [distill] wrp_bind
 

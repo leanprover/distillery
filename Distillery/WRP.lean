@@ -73,16 +73,23 @@ theorem wrp_transport [Heyting CPred] (h : P ⊑ wrp γ c a Q E)
   meet_le_of_le_himp
     (PartialOrder.rel_trans h (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea)))
 
-theorem wrp_mono_post [Heyting CPred] {Q' : CVal → AVal → CPred}
+theorem himp_mono_right_of_le {l : Type w} [CompleteLattice l] {p q q' : l} (h : q ⊑ q') :
+    p ⇨ q ⊑ p ⇨ q' :=
+  (PreservesSup.upperAdjoint_spec (meet p) q _).mpr fun y hy =>
+    (PreservesSup.upperAdjoint_spec (meet p) q' _).mp PartialOrder.rel_refl y
+      (PartialOrder.rel_trans hy h)
+
+theorem wrp_mono_post {Q' : CVal → AVal → CPred}
     (hQ : ∀ cv av, Q cv av ⊑ Q' cv av) : wrp γ c a Q E ⊑ wrp γ c a Q' E := by
   refine iInf_mono fun Qa => iInf_mono fun Ea => ?_
-  refine himp_mono PartialOrder.rel_refl ?_
-  refine WP.wp_monotone_post (x := c) ?_
-  intro cv
+  refine himp_mono_right_of_le (WP.wp_monotone_post (x := c) fun cv => ?_)
   refine iSup_le _ _ fun av => ?_
-  exact PartialOrder.rel_trans
-    (le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (hQ cv av)) (meet_le_right _ _))
-    (le_iSup (fun av' => Q' cv av' ⊓ γ.pred (Qa av')) av)
+  refine PartialOrder.rel_trans ?_ (le_iSup (fun av' => Q' cv av' ⊓ γ.pred (Qa av')) av)
+  exact meet_mono_left (hQ cv av)
+
+theorem wrp_mono_erel {E' : ERels} (hE : E ⊑ E') : wrp γ c a Q E ⊑ wrp γ c a Q E' :=
+  iInf_mono fun _ => iInf_mono fun Ea => himp_mono_right_of_le
+    (WP.wp_monotone_epost (x := c) (EPostsConcretization.ePosts_mono γ Ea hE))
 
 theorem wrp_anti [Heyting CPred] {W : WP AProg AVal APred AEPosts}
     (h : ∀ (a : AProg) Qa Ea, W.wp a Qa Ea ⊑ instA.wp a Qa Ea) :
@@ -131,13 +138,6 @@ theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
   exact meet_le_of_le_himp
     (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
 
-/-- The `wrp` of the continuations `c₂` and `a₂`, as a return relation on their inputs. -/
-noncomputable def wrpCont {CV AV CV₂ AV₂ : Type w}
-    (γ : Concretization CPred APred)
-    (c₂ : CV → CM CV₂) (a₂ : AV → AM AV₂) (Q : CV₂ → AV₂ → CPred) (E : ERels) :
-    CV → AV → CPred :=
-  fun cv av => wrp γ (c₂ cv) (a₂ av) Q E
-
 theorem wrp_bind_assoc {CV CV₂ CV₃ AV : Type w} {c₁ : CM CV} {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
     {a : AM AV} {Q : CV₃ → AV → CPred} {E : ERels} :
     wrp γ (c₁ >>= (c₂ >=> c₃)) a Q E ⊑ wrp γ ((c₁ >>= c₂) >>= c₃) a Q E := by
@@ -153,13 +153,61 @@ theorem wrp_kleisli [Heyting CPred] {CV AV CV₂ AV₂ CV₃ : Type w}
 
 end
 
+/-! ## Exceptions -/
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
+  {ERels : Type u}
+  [Monad CM] [Monad AM]
+  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
+  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred} {εc εa CV AV : Type w}
+  {Q : CV → AV → CPred} {E : (εc → εa → CPred) × ERels}
+
+theorem wrp_throw (ec : εc) (ea : εa) :
+    E.1 ec ea ⊑ wrp γ (throw ec : ExceptT εc CM CV) (throw ea : ExceptT εa AM AV) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  have ha : wp (throw ea : ExceptT εa AM AV) Qa Ea ⊑ Ea.1 ea :=
+    WPMonadExact.wp_pure_le (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
+  exact PartialOrder.rel_trans (le_iSup (fun ea' => E.1 ec ea' ⊓ γ.pred (Ea.1 ea')) ea)
+    (WPMonad.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
+      (eposts := EPostsConcretization.ePosts γ E Ea) ec)
+
+theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
+    {ch : εc → ExceptT εc CM CV} {ah : εa → ExceptT εa AM AV} :
+    wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E, E.2) ⊑
+      wrp γ (tryCatch cx ch) (tryCatch ax ah) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  have ha : wp (tryCatch ax ah) Qa Ea ⊑ wp ax Qa (fun ea => wp (ah ea) Qa Ea, Ea.2) := by
+    change wp (ax.run >>= fun r => match r with
+        | .ok a => pure (.ok a)
+        | .error e => (ah e).run) (pushExcept Qa Ea.1) Ea.2 ⊑ _
+    refine PartialOrder.rel_trans (WPMonadExact.wp_bind_le (m := AM) _ _ _ _)
+      (WP.wp_monotone_post (x := ax.run) fun r => ?_)
+    cases r with
+    | ok a => exact WPMonadExact.wp_pure_le (m := AM) _ _ _
+    | error _ => exact PartialOrder.rel_refl
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
+  refine PartialOrder.rel_trans
+    (meet_le_of_le_himp
+      (PartialOrder.rel_trans (iInf_le _ Qa)
+        (iInf_le _ (fun ea => wp (ah ea) Qa Ea, Ea.2)))) ?_
+  refine PartialOrder.rel_trans ?_ (WPMonad.le_wp_tryCatch_ExceptT_apply (m := CM) cx ch)
+  refine WP.wp_monotone_epost (x := cx) (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
+  refine iSup_le _ _ fun ea => ?_
+  exact meet_le_of_le_himp (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
+
+end
+
 /-! ## Exceptions, for `Except` -/
 
 section
 variable {εc εa CV AV : Type}
   {γ : Concretization Prop Prop}
 
-theorem wrp_throw {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
+theorem wrp_throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
     E ec ea ⊑
       wrp γ (MonadExceptOf.throw ec : Except εc CV)
         (MonadExceptOf.throw ea : Except εa AV) Q E := by
@@ -167,7 +215,7 @@ theorem wrp_throw {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc)
   simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
 
-theorem wrp_tryCatch {Q : CV → AV → Prop} {E : εc → εa → Prop}
+theorem wrp_tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}
     {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E) ⊑
@@ -184,13 +232,6 @@ theorem wrp_tryCatch {Q : CV → AV → Prop} {E : εc → εa → Prop}
   refine iSup_le _ _ fun ea => ?_
   exact meet_le_of_le_himp
     (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
-
-/-- The `wrp` of the handlers `ch` and `ah`, as an exception relation on thrown values. -/
-noncomputable def wrpECont
-    (γ : Concretization Prop Prop)
-    (ch : εc → Except εc CV) (ah : εa → Except εa AV) (Q : CV → AV → Prop)
-    (E : εc → εa → Prop) : εc → εa → Prop :=
-  fun ec ea => wrp γ (ch ec) (ah ea) Q E
 
 end
 

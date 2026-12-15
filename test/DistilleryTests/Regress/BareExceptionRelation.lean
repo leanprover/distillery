@@ -19,7 +19,7 @@ namespace BareExceptionRelationTest
 @[distill] theorem throw3 (ea : Nat) {Q : Nat → Nat → Prop} :
     ⦃(3 = ea : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop]
       (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; fun ec ea => ec = ea⦄ :=
-  (Refinement.throw 3 ea).weaken fun h => h
+  ⟨wrp_throw_Except 3 ea⟩
 
 distill_def thrower : Except Nat Nat from
   ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop] thrower

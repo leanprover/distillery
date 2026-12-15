@@ -48,12 +48,12 @@ fun x => do
 
 abbrev γe : Concretization Prop Prop := Concretization.id Prop
 
-@[local distill] theorem wrp_throw_Except (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
+@[local distill] theorem wrp_throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     (PureRefinement ec ea True Eq ∧ E ec ea) ⊑
       wrp γe (MonadExceptOf.throw ec : Except Nat Nat) (MonadExceptOf.throw ea : Except Nat Nat) Q E :=
-  fun h => wrp_throw ec ea h.2
+  fun h => wrp_throw_Except ec ea h.2
 
-attribute [local distill] wrp_tryCatch
+attribute [local distill] wrp_tryCatch_Except
 
 def catchN : Nat → Nat → Except Nat Nat
   | 0, x => MonadExceptOf.throw x

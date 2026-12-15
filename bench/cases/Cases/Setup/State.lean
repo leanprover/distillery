@@ -39,8 +39,6 @@ theorem wp_get_EM (Q : σ → σ → Prop) (E : (String → σ → Prop) × ESta
     wp (get : EM σ σ) Q E s = Q s s := rfl
 theorem wp_set_EM (v : σ) (Q : PUnit → σ → Prop) (E : (String → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (set v : EM σ PUnit) Q E s = Q ⟨⟩ v := rfl
-theorem wp_throw_EM {α : Type} (e : String) (Q : α → σ → Prop) (E : (String → σ → Prop) × EStack⟨⟩)
-    (s : σ) : wp (throw e : EM σ α) Q E s = E.1 e s := rfl
 theorem wp_throwIf_EM (b : Bool) (e : String) (Q : Unit → σ → Prop)
     (E : (String → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (throwIf b e : EM σ Unit) Q E s = if b then E.1 e s else Q () s := by
@@ -96,13 +94,8 @@ theorem wrp_set_EM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : ER σ} 
   exact ⟨⟨⟩, hq, ha⟩
 
 theorem wrp_throw_EM {α : Type} (e : String) {Q : α → α → σ → Prop} {E : ER σ} :
-    (fun s => E.1 e e s) ⊑ wrp (γ σ) (throw e : EM σ α) (throw e : EM σ α) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throw_EM] at h ⊢
-  show (Concretization.id (σ → Prop)).post E.1 Ea.1 e s
-  rw [Concretization.post_pi]
-  exact ⟨e, h.1, h.2⟩
+    (fun s => E.1 e e s) ⊑ wrp (γ σ) (throw e : EM σ α) (throw e : EM σ α) Q E :=
+  wrp_throw e e
 
 theorem wrp_throw_bind_EM {α β : Type} (e : String) (k : α → EM σ β) {Q : β → β → σ → Prop}
     {E : ER σ} :

@@ -59,33 +59,15 @@ no-overflow guard, the sum stays related. -/
 /-- A pure word value is abstracted by its integer image. -/
 theorem pureW_spec (cv : UInt64) {Q : UInt64 → Int → Prop} {E : EStack⟨⟩} :
     ⦃Q cv (wordVal cv)⦄ (pure cv : Id UInt64) ⪯[γw] (pure (wordVal cv) : Demonic Int) ⦃Q; E⦄ :=
-  Refinement.pure _ _
+  ⟨wrp_pure _ _⟩
 
 /-- The fixed-relation form of `pureW_spec`: the seed of every chain. -/
 @[distill] theorem refines_pureW (cv : UInt64) {E : EStack⟨⟩} :
     ⦃(⊤ : Prop)⦄ (pure cv : Id UInt64) ⪯[γw] (pure (wordVal cv) : Demonic Int)
       ⦃(⌜wordVal · = ·⌝); E⦄ :=
-  Refinement.pure_eq (f := wordVal) ⊤ cv rfl
+  Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ rfl)
 
 attribute [distill] wrp_bind
-
-/-- The intermediate-relation bind form for the baseline chain: the head establishes `R`, the
-continuations correspond under it. -/
-theorem bindChain {CM AM : Type w → Type v} {CPred APred : Type w}
-    {CEPosts AEPosts : Type w'} {ERels : Type u}
-    [Monad CM] [Monad AM]
-    [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-    [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-    [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
-    {γ : Concretization CPred APred}
-    [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
-    {a₁ : AM AV} {c₁ : CM CV} {a₂ : AV → AM AV₂} {c₂ : CV → CM CV₂}
-    {R : CV → AV → CPred} {Q : CV₂ → AV₂ → CPred} {E : ERels}
-    (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃R; E⦄)
-    (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
-    ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
-  Refinement.bind.weaken
-    (PartialOrder.rel_trans h₁.le_wrp (wrp_mono_post fun cv av => (h₂ cv av).le_wrp))
 
 /-- The concrete chain: `n` dependent additions of the constant `c`. -/
 def chainC (c : UInt64) : Nat → Id UInt64

@@ -1,10 +1,10 @@
 import Distillery.Refinement
 
 /-!
-# Scaffold forms of the bind rule
+# The bind rule at a functional return relation
 
-Forms of `Refinement.bind` with an intermediate return relation for hand-written proofs: the
-head establishes a return relation and the continuations correspond under it. Derived from the pre-form rule by weakening.
+`Refinement.bind_eq` is `Refinement.bind` at the return relation `fun cv av => ⌜f cv = av⌝` of the
+first program. The continuations correspond at each concrete value `cv` and its image `f cv`.
 -/
 
 open Std.WP Lean.Order
@@ -24,21 +24,10 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
   {Q : CV₂ → AV₂ → CPred} {E : ERels}
 
-/-- The bind rule at an intermediate return relation: the head establishes `R`, the
-continuations correspond under it. -/
-theorem Refinement.bind' {R : CV → AV → CPred}
-    (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃R; E⦄)
-    (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
-    ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
-  Refinement.bind.weaken
-    (PartialOrder.rel_trans h₁.le_wrp (wrp_mono_post fun cv av => (h₂ cv av).le_wrp))
-
-/-- The bind rule at a functional head return relation: the continuations correspond at each
-concrete value and its related abstract value. -/
 theorem Refinement.bind_eq {f : CV → AV}
     (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃fun cv av => ⌜f cv = av⌝; E⦄)
     (h₂ : ∀ cv, ⦃(⊤ : CPred)⦄ (c₂ cv) ⪯[γ] (a₂ (f cv)) ⦃Q; E⦄) :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
-  .bind' h₁ fun cv av => .of_prop fun h => by rw [← h]; exact h₂ cv
+  .bind h₁ fun cv av => .of_prop fun h => by rw [← h]; exact h₂ cv
 
 end Distillery
