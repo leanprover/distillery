@@ -7,7 +7,9 @@ import Distillery.Demonic
 which continues if the state satisfies `g` and fails otherwise.
 -/
 
-open Std.WP Lean.Order Distillery
+open Std.WP Lean.Order
+
+namespace Distillery
 
 theorem wp_bind_StateT {σ α β} (x : StateT σ Demonic α) (f : α → StateT σ Demonic β)
     (Q : β → σ → Prop) (E : EStack⟨⟩) (s : σ) :
@@ -35,3 +37,5 @@ theorem ExceptT.wp_monadLift_StateT_Demonic {ε σ α : Type} (x : StateT σ Dem
   simp only [ExceptT.wp_apply_eq, StateT.wp_apply_eq, monadLift, MonadLift.monadLift,
     ExceptT.run_lift, StateT.run_map, Demonic.wp_map_eq]
   rfl
+
+end Distillery

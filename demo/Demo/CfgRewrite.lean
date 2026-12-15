@@ -16,11 +16,11 @@ it sets the stack pointer above the frame, so a header handler and a block loop 
 (`tryCatch_exitIf_handler`, `tryCatch_exitIf_cfgLoop`). Two labels of a separated text have distinct
 addresses (`Program.label_eq_false`).
 
-A handler crosses an inner loop that never throws its label (`tryCatch_forIn_bind`, with the
-exception effect `ThrowsOnly` as premise). The marks `done <$>` then collect at the root of a body
-(`pure_done_eq`, `bind_map`, `condState_map`, `throw_label_step`), an exit absorbs a mark
-(`map_exitIf`, `map_bind_exitIf`), and a loop whose body never continues collapses to its body
-(`forIn_map_done`, `forIn_bind_exitIf`, `forIn_exitIf`).
+A handler crosses an inner loop that never throws its label (`BlockLoop.tryCatch_forIn_bind`,
+with the exception effect `ThrowsOnly` as premise). The marks `done <$>` then collect at the root of
+a body (`pure_done_eq`, `BlockLoop.bind_map`, `condState_map`, `throw_label_step`), an exit
+absorbs a mark (`map_exitIf`, `map_bind_exitIf`), and a loop whose body never continues collapses
+to its body (`FixLoop.forIn_map_done`, `forIn_bind_exitIf`, `forIn_exitIf`).
 -/
 
 open Std.WP Lean.Order Distillery
@@ -79,7 +79,7 @@ theorem tryCatch_ite (p : Prop) [Decidable p] (x y : BlockM σ β) (h : Int64 �
 theorem tryCatch_condState_bind {γ : Type} (c : σ → Bool) (x y : BlockM σ γ) (k : γ → BlockM σ β)
     (h : Int64 → BlockM σ β) :
     tryCatch (condState c x y >>= k) h = condState c (tryCatch (x >>= k) h) (tryCatch (y >>= k) h) := by
-  rw [condState_bind, tryCatch_condState]
+  rw [condState_bind, BlockLoop.tryCatch_condState]
 
 theorem modifyIf_true_bind_condState (f : σ → σ) (c : σ → Bool) (x y : BlockM σ β) :
     (AInstr.modifyIf (fun _ => True) f >>= fun _ => condState c x y)
@@ -132,7 +132,7 @@ theorem tryCatch_map_bind {α γ δ : Type} (f : γ → δ) (x : BlockM σ α) (
 theorem tryCatch_map_condState {γ δ : Type} (f : γ → δ) (c : σ → Bool) (x y : BlockM σ γ)
     (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> condState c x y) h = condState c (tryCatch (f <$> x) h) (tryCatch (f <$> y) h) := by
-  rw [← condState_map, tryCatch_condState]
+  rw [← condState_map, BlockLoop.tryCatch_condState]
 
 theorem tryCatch_map_throw {γ δ : Type} (f : γ → δ) (l : Int64) (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> (throw l : BlockM σ γ)) h = h l := by

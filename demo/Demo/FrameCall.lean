@@ -181,7 +181,7 @@ catches the return and checks the return address, which the body threw. -/
 theorem tryCatch_bind_of_throwsOnly {σ α β : Type} {x : BlockM σ α}
     (hx : ThrowsOnly (fun _ _ => False) x) (k : α → BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (x >>= k) h = x >>= fun a => tryCatch (k a) h :=
-  Distillery.tryCatch_bind_of_throwsOnly (fun _ _ _ _ hl => hl.elim) hx
+  Distillery.BlockLoop.tryCatch_bind_of_throwsOnly (fun _ _ _ _ hl => hl.elim) hx
 
 theorem modifyIf_true_id {σ : Type} :
     modifyIf (fun _ : σ => True) id = (pure () : BlockM σ Unit) := by

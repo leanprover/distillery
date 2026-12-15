@@ -8,7 +8,7 @@ import Distillery.Tactic.VCGen.Command
 two-block loop, and `twoBack` a header with two back edges. Structuring applies `cfgLoop_header`
 at every label and pushes the headers' handlers to the literal throws: `chain` is a table of jumps
 that evaluates to its last jump, `cycle` a two-block cycle that keeps one `repeat'` loop, and
-`nested` an outer header whose handler crosses an inner loop by `tryCatch_forIn_bind`. These tables
+`nested` an outer header whose handler crosses an inner loop by `BlockLoop.tryCatch_forIn_bind`. These tables
 run with the test `stay` that always holds.
 
 In `ret` the state is a stack pointer and the loop stays while it is `0`. Block `1` sets the stack
@@ -46,7 +46,7 @@ register_sym_simp blockLoopM where
   pre := beta >> proj >> reduce_control >> rewrite block_loop_sym_simp with self
   post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
     Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-    BlockLoop.throw_bind, forIn_throw, forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
+    BlockLoop.throw_bind, FixLoop.forIn_throw, FixLoop.forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
     ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.condState,
     condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self
   discharger := self
@@ -98,7 +98,7 @@ register_sym_simp blockLoopN where
   post := ground >> ctor_eq >> rewrite sym_simp >>
     rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
       Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-      BlockLoop.throw_bind, bind_assoc, forIn_bind_throw, forIn_throw, condState_condState_left,
+      BlockLoop.throw_bind, bind_assoc, FixLoop.forIn_bind_throw, FixLoop.forIn_throw, condState_condState_left,
       condState_condState_right, Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false,
       ite_true, reduceIte] with self
   discharger := self

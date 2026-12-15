@@ -40,7 +40,7 @@ theorem reverse.label_ne_6 [Host] [Embeds reverse] :
 
 sym_simp_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → BlockM MachineData Unit)
     (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from reverseInstr k r₀ ra
-  using kraken [tryCatch_forIn_bind_header, tryCatch_map_forIn_header, tryCatch_forIn_header,
+  using kraken [BlockLoop.tryCatch_forIn_bind_header, BlockLoop.tryCatch_map_forIn_header, BlockLoop.tryCatch_forIn_header,
     reverseInstr, reverse, ThrowsOnly.callInstr, reverse.label_ne_1, reverse.label_ne_2,
     reverse.label_ne_3, reverse.label_ne_4, reverse.label_ne_5, reverse.label_ne_6, Program.loop,
     Program.entryNext, Table.get_cons, Program.table, List.filterMap_cons, List.filterMap_nil,
@@ -51,11 +51,11 @@ sym_simp_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → B
     ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.modifyIf,
     ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch, ThrowsOnly.condState, ne_eq,
     not_false_eq_true, and_true, implies_true, forall_const, or_true, true_or, or_false, false_or,
-    ite_true, ite_false, ite_self, BlockLoop.throw_bind, AInstr.exitIf_bind, pure_done_eq, bind_map,
+    ite_true, ite_false, ite_self, BlockLoop.throw_bind, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map,
     condState_map, throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf,
-    map_bind_exitIf, condState_bind_exitIf_map, condState_map_bind_exitIf, forIn_map_done,
+    map_bind_exitIf, condState_bind_exitIf_map, condState_map_bind_exitIf, FixLoop.forIn_map_done,
     forIn_exitIf, forIn_bind_exitIf, forIn_bind_bind_exitIf, forIn_bind3_exitIf, forIn_bind4_exitIf,
-    forIn_bind5_exitIf, forIn_bind6_exitIf, forIn_bind_exitIf_eta, forIn_throw, bind_assoc,
+    forIn_bind5_exitIf, forIn_bind6_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc,
     condState_true, condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true]
 
 theorem reverseLoops.refines [Host] [FunDecls] [Embeds reverse] (g : Fragment)

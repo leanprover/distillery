@@ -155,10 +155,10 @@ sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64
     ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
     ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
     true_or, or_false, false_or, ite_true, ite_false, ite_self, BlockLoop.throw_bind,
-    AInstr.exitIf_bind, pure_done_eq, bind_map, condState_map, throw_label_step, map_exitIf,
+    AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map, throw_label_step, map_exitIf,
     condState_exitIf_map, condState_map_exitIf, map_bind_exitIf, condState_bind_exitIf_map,
-    condState_map_bind_exitIf, forIn_map_done, forIn_exitIf, forIn_bind_exitIf,
-    forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, forIn_throw, bind_assoc, condState_true,
+    condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf, forIn_bind_exitIf,
+    forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc, condState_true,
     condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
     BitVec.setWidth_zero]
 
@@ -168,7 +168,7 @@ register_sym_simp krakenCatch where
   pre := beta >> proj >> reduce_control >>
     rewrite block_loop_sym_simp with self_or_grind >>
     rewrite [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState_bind,
-      tryCatch_bind_assoc, tryCatch_exitIf_handle, tryCatch_forIn_return, tryCatch_ite] with self_or_grind
+      tryCatch_bind_assoc, tryCatch_exitIf_handle, BlockLoop.tryCatch_forIn_return, tryCatch_ite] with self_or_grind
   post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
   discharger := self_or_grind
   maxDischargeDepth := 64

@@ -20,7 +20,7 @@ Each section below is one refinement, from the machine code to the pure program.
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
 open Distillery.Concretization (ofStateRepr)
-open StateT (assert)
+open Distillery.StateT (assert)
 open scoped Program.WP
 
 namespace Distillery.Kraken.Walkthrough

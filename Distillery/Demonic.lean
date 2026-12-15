@@ -167,11 +167,15 @@ theorem wp_bind_le {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
 
 end Demonic
 
+namespace Distillery
+
 @[simp] theorem wp_ite {Prog Value Pred EPosts} [Assertion Pred] [Assertion EPosts]
     [WP Prog Value Pred EPosts] (c : Prop) [Decidable c]
     (a b : Prog) (post : Value → Pred) (epost : EPosts) :
     wp (if c then a else b) post epost = if c then wp a post epost else wp b post epost := by
   split <;> rfl
+
+end Distillery
 
 instance : WPMonadExact Demonic Prop EStack⟨⟩ where
   wp_pure_le := Demonic.wp_pure_le

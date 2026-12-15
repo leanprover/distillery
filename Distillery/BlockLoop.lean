@@ -172,7 +172,7 @@ theorem condState_self (c : σ → Bool) (x : ExceptT κ (StateT σ Demonic) α)
   apply ext_wp <;> intro Q E s <;> rw [wp_condState] <;> split <;> exact id
 
 @[block_loop_sym_simp]
-theorem tryCatch_condState (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
+theorem BlockLoop.tryCatch_condState (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
     (h : κ → ExceptT κ (StateT σ Demonic) α) :
     tryCatch (condState c x y) h = condState c (tryCatch x h) (tryCatch y h) :=
   (tryCatch_lift_bind _ _ h).trans (congrArg _ (funext fun _ => apply_ite (tryCatch · h) _ _ _))
@@ -230,7 +230,7 @@ theorem wp_cfgLoop_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l
 end
 
 omit [DecidableEq κ] in
-theorem admissible_wp_imp_fn (P : κ → (Unit → σ → Prop) → ((κ → σ → Prop) × EStack⟨⟩) → σ → Prop) :
+theorem BlockLoop.admissible_wp_imp_fn (P : κ → (Unit → σ → Prop) → ((κ → σ → Prop) × EStack⟨⟩) → σ → Prop) :
     admissible fun f : κ → ExceptT κ (StateT σ Demonic) Unit =>
       ∀ l Q E s, wp (f l) Q E s → P l Q E s :=
   admissible_pi _ fun l => admissible_pi _ fun Q => admissible_pi _ fun E => admissible_pi _ fun s =>
@@ -238,7 +238,7 @@ theorem admissible_wp_imp_fn (P : κ → (Unit → σ → Prop) → ((κ → σ 
 
 /-! ## Label elimination -/
 
-theorem wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (R : ForInStep PUnit → σ → Prop)
+theorem BlockLoop.wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (R : ForInStep PUnit → σ → Prop)
     (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
         (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
@@ -259,7 +259,7 @@ theorem wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (R : F
   simp only [WPMonadExact.wp_pure_eq]
   rw [wp_tryCatch]
 
-theorem unit_post (Q : Unit → σ → Prop) : (fun _ : Unit => Q ()) = Q := funext fun u => by cases u; rfl
+theorem BlockLoop.unit_post (Q : Unit → σ → Prop) : (fun _ : Unit => Q ()) = Q := funext fun u => by cases u; rfl
 
 section
 variable {h : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hb : T.get? h = some b)
@@ -544,7 +544,7 @@ theorem ThrowsOnly.condState (c : σ → Bool) {x y : ExceptT κ (StateT σ Demo
 end
 
 omit [DecidableEq κ] in
-theorem tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → Prop} {x : ExceptT κ (StateT σ Demonic) β}
+theorem BlockLoop.tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → Prop} {x : ExceptT κ (StateT σ Demonic) β}
     {k : β → ExceptT κ (StateT σ Demonic) γ} {H : κ → ExceptT κ (StateT σ Demonic) γ}
     (hH : ∀ (Q : γ → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) l t, P l t → (wp (H l) Q E t ↔ E.1 l t))
     (hx : ThrowsOnly P x) :
@@ -568,13 +568,13 @@ theorem tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → Prop} {x :
       exact (hH Q E l t hl).mpr ht
 
 omit [DecidableEq κ] in
-theorem handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {y : ExceptT κ (StateT σ Demonic) γ}
+theorem BlockLoop.handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {y : ExceptT κ (StateT σ Demonic) γ}
     (Q : γ → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (t : σ) (hl : l ≠ h) :
     wp (if l = h then y else throw l) Q E t ↔ E.1 l t := by
   simp only [hl, ↓reduceIte, wp_throw]
 
 omit [DecidableEq κ] in
-theorem header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {c : σ → Bool}
+theorem BlockLoop.header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {c : σ → Bool}
     {y : ExceptT κ (StateT σ Demonic) γ} (Q : γ → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (t : σ)
     (hl : l ≠ h ∨ c t = false) :
     wp (if l = h then condState c y (throw l) else throw l) Q E t ↔ E.1 l t := by
@@ -585,7 +585,7 @@ theorem header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {c : σ
   · simp only [hlh, ↓reduceIte, wp_throw]
 
 @[block_loop_sym_simp]
-theorem tryCatch_forIn_bind {β γ : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
+theorem BlockLoop.tryCatch_forIn_bind {β γ : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
     {k : β → ExceptT κ (StateT σ Demonic) γ} {y : ExceptT κ (StateT σ Demonic) γ}
     (hf : ThrowsOnly (fun l _ => l ≠ h) (FixLoop.mk.forIn i f)) :
     tryCatch (FixLoop.mk.forIn i f >>= k) (fun l' => if l' = h then y else throw l')
@@ -593,7 +593,7 @@ theorem tryCatch_forIn_bind {β γ : Type} {h : κ} {i : β} {f : Unit → β �
   tryCatch_bind_of_throwsOnly (fun Q E _ t hl => handler_throws Q E t hl) hf
 
 @[block_loop_sym_simp]
-theorem tryCatch_map_forIn {β γ : Type} {h : κ} {i : β}
+theorem BlockLoop.tryCatch_map_forIn {β γ : Type} {h : κ} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} {g : β → γ} {y : ExceptT κ (StateT σ Demonic) γ}
     (hf : ThrowsOnly (fun l _ => l ≠ h) (FixLoop.mk.forIn i f)) :
     tryCatch (g <$> FixLoop.mk.forIn i f) (fun l' => if l' = h then y else throw l')
@@ -602,13 +602,13 @@ theorem tryCatch_map_forIn {β γ : Type} {h : κ} {i : β}
     tryCatch_bind_of_throwsOnly (k := fun r => pure (g r)) (fun Q E _ t hl => handler_throws Q E t hl) hf
 
 @[block_loop_sym_simp]
-theorem tryCatch_forIn {β : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
+theorem BlockLoop.tryCatch_forIn {β : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
     {y : ExceptT κ (StateT σ Demonic) β} (hf : ThrowsOnly (fun l _ => l ≠ h) (FixLoop.mk.forIn i f)) :
     tryCatch (FixLoop.mk.forIn i f) (fun l' => if l' = h then y else throw l') = FixLoop.mk.forIn i f := by
   simpa only [id_map] using tryCatch_map_forIn (g := id) (y := y) hf
 
 @[block_loop_sym_simp]
-theorem tryCatch_forIn_bind_header {β γ : Type} {h : κ} {c : σ → Bool} {i : β}
+theorem BlockLoop.tryCatch_forIn_bind_header {β γ : Type} {h : κ} {c : σ → Bool} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
     {k : β → ExceptT κ (StateT σ Demonic) γ} {y : ExceptT κ (StateT σ Demonic) γ}
     (hf : ThrowsOnly (fun l t => l ≠ h ∨ c t = false) (FixLoop.mk.forIn i f)) :
@@ -618,7 +618,7 @@ theorem tryCatch_forIn_bind_header {β γ : Type} {h : κ} {c : σ → Bool} {i 
   tryCatch_bind_of_throwsOnly (fun Q E _ t hl => header_handler_throws Q E t hl) hf
 
 @[block_loop_sym_simp]
-theorem tryCatch_map_forIn_header {β γ : Type} {h : κ} {c : σ → Bool} {i : β}
+theorem BlockLoop.tryCatch_map_forIn_header {β γ : Type} {h : κ} {c : σ → Bool} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} {g : β → γ} {y : ExceptT κ (StateT σ Demonic) γ}
     (hf : ThrowsOnly (fun l t => l ≠ h ∨ c t = false) (FixLoop.mk.forIn i f)) :
     tryCatch (g <$> FixLoop.mk.forIn i f) (fun l' => if l' = h then condState c y (throw l') else throw l')
@@ -627,14 +627,14 @@ theorem tryCatch_map_forIn_header {β γ : Type} {h : κ} {c : σ → Bool} {i :
     tryCatch_bind_of_throwsOnly (k := fun r => pure (g r)) (fun Q E _ t hl => header_handler_throws Q E t hl) hf
 
 @[block_loop_sym_simp]
-theorem tryCatch_forIn_header {β : Type} {h : κ} {c : σ → Bool} {i : β}
+theorem BlockLoop.tryCatch_forIn_header {β : Type} {h : κ} {c : σ → Bool} {i : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} {y : ExceptT κ (StateT σ Demonic) β}
     (hf : ThrowsOnly (fun l t => l ≠ h ∨ c t = false) (FixLoop.mk.forIn i f)) :
     tryCatch (FixLoop.mk.forIn i f) (fun l' => if l' = h then condState c y (throw l') else throw l')
       = FixLoop.mk.forIn i f := by
   simpa only [id_map] using tryCatch_map_forIn_header (g := id) (y := y) hf
 
-theorem tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
+theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
     {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} :
     tryCatch (FixLoop.mk.forIn i f) (fun l => if l = e then pure r else throw l)
       = FixLoop.mk.forIn i (fun u v =>
@@ -687,7 +687,7 @@ theorem tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
         exact hl
 
 omit [DecidableEq κ] in
-theorem forIn_bind_done {β : Type} (b : PUnit) (x : ExceptT κ (StateT σ Demonic) β) :
+theorem FixLoop.forIn_bind_done {β : Type} (b : PUnit) (x : ExceptT κ (StateT σ Demonic) β) :
     FixLoop.mk.forIn b (fun _ _ => x >>= fun _ => pure (ForInStep.done PUnit.unit)) = x >>= fun _ => pure PUnit.unit := by
   rw [FixLoop.forIn_eq, bind_assoc]
   simp only [pure_bind]
@@ -708,26 +708,26 @@ theorem condState_map {α β : Type} (c : σ → Bool) (f : α → β) (x y : Ex
   simp only [map_eq_pure_bind, condState_bind]
 
 omit [DecidableEq κ] in
-theorem bind_map {α β γ : Type} (x : ExceptT κ (StateT σ Demonic) α) (y : α → ExceptT κ (StateT σ Demonic) β)
+theorem BlockLoop.bind_map {α β γ : Type} (x : ExceptT κ (StateT σ Demonic) α) (y : α → ExceptT κ (StateT σ Demonic) β)
     (f : β → γ) : (x >>= fun a => f <$> y a) = f <$> (x >>= y) :=
   (map_bind _ _ _).symm
 
 omit [DecidableEq κ] in
-theorem forIn_map_done (x : ExceptT κ (StateT σ Demonic) PUnit) :
+theorem FixLoop.forIn_map_done (x : ExceptT κ (StateT σ Demonic) PUnit) :
     FixLoop.mk.forIn PUnit.unit (fun _ _ => ForInStep.done <$> x) = x := by
   rw [FixLoop.forIn_eq, map_eq_pure_bind, bind_assoc]
   simp only [pure_bind]
   exact bind_pure_unit
 
 omit [DecidableEq κ] in
-theorem forIn_bind_throw {α β : Type} (b : β) (x : ExceptT κ (StateT σ Demonic) α) (l : κ) :
+theorem FixLoop.forIn_bind_throw {α β : Type} (b : β) (x : ExceptT κ (StateT σ Demonic) α) (l : κ) :
     FixLoop.mk.forIn b (fun _ _ => x >>= fun _ => (throw l : ExceptT κ (StateT σ Demonic) (ForInStep β)))
       = x >>= fun _ => throw l := by
   rw [FixLoop.forIn_eq, bind_assoc]
   simp only [throw_bind]
 
 omit [DecidableEq κ] in
-theorem forIn_throw {β : Type} (b : β) (l : κ) :
+theorem FixLoop.forIn_throw {β : Type} (b : β) (l : κ) :
     FixLoop.mk.forIn b (fun _ _ => (throw l : ExceptT κ (StateT σ Demonic) (ForInStep β))) = throw l := by
   rw [FixLoop.forIn_eq, throw_bind]
 
