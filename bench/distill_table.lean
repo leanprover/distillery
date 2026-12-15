@@ -7,9 +7,10 @@ open Lean Meta Elab Std.WP Lean.Order Distillery DistillBench DistillBench.Block
 open Distillery.Concretization (ofStateRepr)
 
 def mk (n : Nat) : MetaM Problem := do
-  -- A list literal of 32 or more elements elaborates to a tree of `have` bindings.
-  let elems ← (List.range n).toArray.mapM fun i => `(($(quote (i + 1)), cell))
-  let tbl ← `([$elems,*])
+  -- A list literal of 32 or more elements elaborates to `let` bindings, so the table is a chain
+  -- of `List.cons`.
+  let tbl ← (List.range n).foldrM (init := ← `(List.nil)) fun i rest =>
+    `(List.cons ($(quote (i + 1)), cell) $rest)
   return {
     stmt := ← `(⦃fun _ => True⦄ (cells $tbl) ⪯[ofStateRepr view] (?_ : BlockM (BitVec 64) Unit)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄) }

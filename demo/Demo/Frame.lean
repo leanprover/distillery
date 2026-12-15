@@ -77,7 +77,7 @@ theorem set_comm (s : FState) {r r' : Region} (h : r ≠ r') (m m' : DataMem) :
 
 end FState
 
-attribute [vcgen_simp] FState.dmem_set_dmem FState.frame_set_dmem FState.frame_set_frame
+attribute [distill_simp] FState.dmem_set_dmem FState.frame_set_dmem FState.frame_set_frame
   FState.dmem_set_frame
 
 /-- The frame of a function with the stack pointer `r₀` at entry: `k` reserved words, the return

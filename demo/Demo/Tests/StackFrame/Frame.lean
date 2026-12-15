@@ -71,31 +71,31 @@ namespace Distillery.Kraken.Tests.StackFrame
 
 sym_simp_def pushPopFrame [Host] [Embeds pushPop] (rbx r12 sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     pushPopFrame₀ rbx r12 sp sp ra
-  using pre [] post [pushPopFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
+  using pre [] post [distill_simp, pushPopFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
 
 #print pushPopFrame
 
 sym_simp_def localsFrame [Host] [Embeds locals] (rdi rsi sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     localsFrame₀ rdi rsi sp sp ra
-  using pre [] post [localsFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
+  using pre [] post [distill_simp, localsFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
 
 #print localsFrame
 
 sym_simp_def bytesFrame [Host] [Embeds bytes] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     bytesFrame₀ rax sp sp ra
-  using pre [] post [bytesFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
+  using pre [] post [distill_simp, bytesFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
 
 #print bytesFrame
 
 sym_simp_def halvesFrame [Host] [Embeds halves] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     halvesFrame₀ rax sp sp ra
-  using pre [] post [halvesFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
+  using pre [] post [distill_simp, halvesFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
 
 #print halvesFrame
 
 sym_simp_def redZoneFrame [Host] [Embeds redZone] (rdi rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     redZoneFrame₀ rdi rax sp sp ra
-  using pre [] post [redZoneFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
+  using pre [] post [distill_simp, redZoneFrame₀, loadIn_frame, storeIn_frame, store_load_self, store_load_comm, BitVec.setWidth_eq]
 
 #print redZoneFrame
 

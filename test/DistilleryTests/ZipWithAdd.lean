@@ -54,9 +54,9 @@ def Value.toSize : Value → USize
   | .size n => n
   | _ => 0
 
-@[simp, vcgen_simp] theorem Value.toSize_size (n : USize) : (Value.size n).toSize = n := rfl
+@[simp, distill_simp] theorem Value.toSize_size (n : USize) : (Value.size n).toSize = n := rfl
 
-attribute [vcgen_simp] Option.get!_some Option.some.injEq Value.size.injEq exists_eq'
+attribute [distill_simp] Option.get!_some Option.some.injEq Value.size.injEq exists_eq'
 
 abbrev Locals := Ident → Option Value
 

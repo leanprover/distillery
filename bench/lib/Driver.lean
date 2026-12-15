@@ -78,18 +78,13 @@ def solveUsingTactic (goal : MVarId) (tac : TSyntax `tactic) : MetaM (List MVarI
   return mvarIds
 
 /-- The simplification of `sym_simp_def a from c using pre [ps] post [qs]`, applied to `c`:
-`Sym.simp` with the rewrite rules `ps` before and the rules `qs` and the `vcgen_simp` set after
-visiting the subterms of a term. -/
+`Sym.simp` with the rewrite rules `ps` before and the rules `qs` and the `@[sym_simp]` set after
+visiting the subterms of a term. A name of `ps` or `qs` is a theorem, a definition, or a `Sym.simp`
+set. -/
 def symSimpDef (c : Expr) (pre post : List Name) : MetaM Expr := do
-  let mkThms (ns : List Name) : MetaM Sym.Simp.Theorems := do
-    let mut thms : Sym.Simp.Theorems := {}
-    for n in ns do
-      for thm in ← Sym.Simp.mkTheoremsFromDecl n do
-        thms := thms.insert thm
-    return thms
-  let preThms ← mkThms pre
-  let postThms ← mkThms post
-  let vcThms ← Lean.Elab.Tactic.VCGen.vcgenSimpExt.getTheorems
+  let preThms ← Lean.Elab.Tactic.VCGen.Distill.symSimpTheoremsOfNames pre.toArray
+  let postThms ← Lean.Elab.Tactic.VCGen.Distill.symSimpTheoremsOfNames post.toArray
+  let defaultThms ← Sym.Simp.getSymSimpTheorems
   let params ← Grind.mkDefaultParams {}
   let discharge := Lean.Elab.Tactic.VCGen.Distill.dischargeSimpSelfOrGrind params
   Sym.SymM.run do
@@ -97,7 +92,7 @@ def symSimpDef (c : Expr) (pre post : List Name) : MetaM Expr := do
     let methods : Sym.Simp.Methods :=
       { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher >>
           Sym.Simp.reduceControl >> preThms.rewrite discharge
-        post := Sym.Simp.evalGround >> Grind.NormSym.reduceCtorEq >> vcThms.rewrite >>
+        post := Sym.Simp.evalGround >> Grind.NormSym.reduceCtorEq >> defaultThms.rewrite >>
           postThms.rewrite discharge }
     let (r, _) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods { maxDischargeDepth := 64 }
     match r with

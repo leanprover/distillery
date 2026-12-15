@@ -94,7 +94,7 @@ def reverse : Program := [
   .label "LBB1_4",
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local vcgen_simp] reverse
+attribute [local distill_simp] reverse
 
 distill_def reverseInstr [Host] [FunDecls] [Embeds reverse] (g : Fragment)
     (hg : FunDecls.at (label "_swap") = some g)

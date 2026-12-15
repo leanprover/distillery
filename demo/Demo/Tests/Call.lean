@@ -28,7 +28,7 @@ def caller : Program := [
   .instr (.regular .W64 .W64 (.call (.rel (.sub (.label "_swap") .after_current_instruction)))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local vcgen_simp] caller
+attribute [local distill_simp] caller
 
 distill_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDecls.at (label "_swap") = some g)
     (k : BitVec 64 → Int64 → BlockM MachineData Unit)

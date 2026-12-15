@@ -26,7 +26,7 @@ distill_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ 
 
 sym_simp_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
     swapRegs₀ rdi rsi rsp rsp ra
-  using pre [] post [stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind, bind_pure, swapRegs₀, bind_pure_unit, pure_bind]
+  using pre [] post [distill_simp, stayAt_self, eq_self_iff_true, true_and, assert_true_bind, assert_true, pure_bind, bind_pure, swapRegs₀, bind_pure_unit, pure_bind]
 
 theorem swapRegs.eq_fun (rdi rsi rsp : BitVec 64) : swapRegs₀ rdi rsi rsp rsp = swapRegs rdi rsi rsp :=
   funext (swapRegs.eq rdi rsi rsp)

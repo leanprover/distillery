@@ -1,5 +1,4 @@
 import Distillery.Refinement
-import Lean.Elab.Tactic.VCGen.RIntroAttr
 
 /-!
 # Tables
@@ -65,12 +64,10 @@ theorem Table.get?_erase (t : Table κ β) (h k : κ) :
 
 end
 
-@[vcgen_rintro]
 theorem forall_mem_cons_intro {α : Type u} {a : α} {l : List α} {p : α → Prop} (h₁ : p a)
     (h₂ : ∀ x ∈ l, p x) : ∀ x ∈ a :: l, p x :=
   List.forall_mem_cons.mpr ⟨h₁, h₂⟩
 
-@[vcgen_rintro]
 theorem forall_mem_nil_intro {α : Type u} {p : α → Prop} : ∀ x ∈ ([] : List α), p x :=
   List.forall_mem_nil p
 

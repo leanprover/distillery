@@ -664,20 +664,20 @@ end
 
 /-! ## The simp set of `vcgen` -/
 
-@[vcgen_simp] theorem BitVec.ofInt_toInt_int64_zero {w : Nat} :
+@[distill_simp] theorem BitVec.ofInt_toInt_int64_zero {w : Nat} :
     BitVec.ofInt w (Int64.toInt 0) = (0 : BitVec w) := by
   simp
 
-attribute [vcgen_simp] UInt64.toBitVec_ofBitVec BitVec.ofNat_eq_ofNat BitVec.setWidth_eq BitVec.add_zero
+attribute [distill_simp] UInt64.toBitVec_ofBitVec BitVec.ofNat_eq_ofNat BitVec.setWidth_eq BitVec.add_zero
   BitVec.toNat_ofNat Int.cast_ofNat_Int BitVec.xor_self Option.map_some Option.get!_some
   Option.isSome_some BitVec.ofInt_toInt List.cons_append List.nil_append Program.labels_nil
   Program.labels_cons_instr List.cons_ne_nil BitVec.zero_eq beq_iff_eq
 
-@[vcgen_rintro] theorem List.forall_mem_cons_intro {α : Type _} {G : α → Prop} {a : α} {l : List α}
+@[distill_rintro] theorem List.forall_mem_cons_intro {α : Type _} {G : α → Prop} {a : α} {l : List α}
     (ha : G a) (hl : ∀ x, x ∈ l → G x) : ∀ x, x ∈ a :: l → G x :=
   List.forall_mem_cons.mpr ⟨ha, hl⟩
 
-@[vcgen_rintro] theorem List.forall_mem_nil_intro {α : Type _} {G : α → Prop} :
+@[distill_rintro] theorem List.forall_mem_nil_intro {α : Type _} {G : α → Prop} :
     ∀ x, x ∈ ([] : List α) → G x :=
   fun _ h => nomatch h
 

@@ -26,7 +26,7 @@ distill_def zipWithAddFrame₀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64)
 
 sym_simp_def zipWithAddFrame (rdi rsi rdx rcx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
     zipWithAddFrame₀ rdi rsi rdx rcx rsp ra
-  using pre [] post [zipWithAddFrame₀, pure_bind, bind_pure_unit]
+  using pre [] post [distill_simp, zipWithAddFrame₀, pure_bind, bind_pure_unit]
 
 theorem zipWithAddFrame.refines (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64) :
     ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄

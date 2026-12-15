@@ -38,7 +38,7 @@ def swap : Program := [
   .instr (.regular .W64 .W64 (.mov (.mem ⟨some (.reg .rsi), none, .int64 0⟩) (.regOrMem (.reg (.low .rax .W64))))),
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local vcgen_simp] swap
+attribute [local distill_simp] swap
 
 distill_def swapInstr [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from

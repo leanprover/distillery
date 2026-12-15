@@ -26,6 +26,6 @@ def copyFrom (i : Nat) : Nat → Program
 
 def copy (n : Nat) : Program := copyFrom 0 n
 
-attribute [vcgen_simp] copyFrom copy
+attribute [distill_simp] copyFrom copy
 
 end DistillBench.X64Array

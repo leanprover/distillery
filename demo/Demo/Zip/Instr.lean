@@ -50,7 +50,7 @@ def zipWithAdd : Program := [
   .label "LBB0_3",
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local vcgen_simp] zipWithAdd
+attribute [local distill_simp] zipWithAdd
 
 
 

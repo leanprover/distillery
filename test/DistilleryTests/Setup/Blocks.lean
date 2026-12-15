@@ -76,7 +76,7 @@ structure CS where
 
 def view (s : CS) : BitVec 64 := s.r
 
-@[vcgen_simp] theorem view_mk (r : BitVec 64) (zf : Bool) : view ⟨r, zf⟩ = r := rfl
+@[distill_simp] theorem view_mk (r : BitVec 64) (zf : Bool) : view ⟨r, zf⟩ = r := rfl
 
 noncomputable def decC : BlockM CS Unit := modifyIf (fun _ => True) fun s => ⟨s.r - 1, s.r - 1 == 0⟩
 def jnzC (l : Nat) : BlockM CS Unit := branch (fun s => !s.zf) (.lbl l)
@@ -145,6 +145,9 @@ def cells {σ : Type} (tbl : Table Nat (BlockM σ Unit)) : BlockM σ Unit := tbl
 
 def cellsAt {σ : Type} (tbl : Table Nat (BlockM σ Unit)) (ks : List Nat) : BlockM σ Unit :=
   ks.forM (Table.get tbl)
+
+-- The run unrolls the membership premise of `wrp_cells` one cell at a time.
+attribute [distill_rintro] Distillery.forall_mem_cons_intro Distillery.forall_mem_nil_intro
 
 @[distill] theorem wrp_cells {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (ctbl : Table Nat (BlockM CS Unit)) {atbl : Table Nat (BlockM (BitVec 64) Unit)}

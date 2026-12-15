@@ -9,9 +9,11 @@ abstract program that `distill` synthesizes for `c`, and proves the refinement a
 replaces `a` by a synthesis hole, runs `distill` with the head definition of `c` unfolded and the
 specs of the `distill` clause, and closes every VC with the `grind` step `tac`.
 
-`sym_simp_def a xs : T from c using pre [ps] post [qs]` is the simplification between two runs:
-it defines `a : ∀ xs, T` as `c` simplified by `Sym.simp` with the rewrite rules `ps` and `qs`, and
-proves `a.eq : ∀ xs, c = a xs`.
+`sym_simp_def a xs : T from c using pre [ps] post [qs]` defines `a : ∀ xs, T` as `c` simplified
+by `Sym.simp`, and proves `a.eq : ∀ xs, c = a xs`. It rewrites with `ps` before and with `qs` and the
+`@[sym_simp]` set after visiting the subterms of a term; `using only` leaves out `@[sym_simp]`. An
+identifier of `ps` or `qs` is a theorem, a definition to unfold, or the name of a `Sym.simp` set
+such as `distill_simp`, which stands for all its theorems.
 
 Both commands give `a` only the binders among `xs` that `T` or the body of `a` mentions, and the
 binders that their types mention. The theorems `a.refines` and `a.eq` take all of `xs`.
@@ -36,6 +38,13 @@ def usedBinders (xs : Array Expr) (es : Array Expr) : MetaM (Array Expr) := do
     if used.fvarSet.contains x.fvarId! then
       used := collectFVars used (← instantiateMVars (← inferType x))
   return xs.filter (used.fvarSet.contains ·.fvarId!)
+
+/-- The universe parameters of `es`, in the order of their first occurrence. -/
+def levelParamsOf (es : Array Expr) : MetaM (List Name) := do
+  let mut st : CollectLevelParams.State := {}
+  for e in es do
+    st := collectLevelParams st (← instantiateMVars e)
+  return st.params.toList
 
 /-- `distill_def f xs : T from stmt distill [specs] with tac` synthesizes `f : ∀ xs, T` from the
 refinement statement `stmt`, in which `f` stands for `f xs`, and proves `f.refines : ∀ xs, stmt`.
@@ -71,33 +80,54 @@ elab_rules : command
     if value.hasMVar then
       throwError "distill_def: the synthesized program has holes:{indentExpr value}"
     let ys ← usedBinders xs #[T, value]
+    let defType ← instantiateMVars (← mkForallFVars ys T)
+    let defValue ← instantiateMVars (← mkLambdaFVars ys value)
+    let us ← levelParamsOf #[defType, defValue]
     addDecl <| .defnDecl {
-      name := declName, levelParams := [], type := ← instantiateMVars (← mkForallFVars ys T),
-      value := ← instantiateMVars (← mkLambdaFVars ys value), hints := .regular 0,
-      safety := .safe }
+      name := declName, levelParams := us, type := defType, value := defValue,
+      hints := .regular 0, safety := .safe }
     enableRealizationsForConst declName
     addDeclarationRangesFromSyntax declName (← getRef) name
-    addTermInfo' (isBinder := true) name (mkConst declName)
+    let c := mkConst declName (us.map mkLevelParam)
+    addTermInfo' (isBinder := true) name c
     let proof ← instantiateMVars proof
     if proof.hasMVar then
       throwError "distill_def: the refinement proof has holes"
+    let thmType ← instantiateMVars (← mkForallFVars xs (stmtFn.beta #[mkAppN c ys]))
+    let thmValue ← instantiateMVars (← mkLambdaFVars xs proof)
     addDecl <| .thmDecl {
-      name := declName ++ `refines, levelParams := [],
-      type := ← instantiateMVars
-        (← mkForallFVars xs (stmtFn.beta #[mkAppN (mkConst declName) ys])),
-      value := ← instantiateMVars (← mkLambdaFVars xs proof) }
+      name := declName ++ `refines, levelParams := ← levelParamsOf #[thmType, thmValue],
+      type := thmType, value := thmValue }
     addDeclarationRangesFromSyntax (declName ++ `refines) (← getRef) name
 
 syntax (name := symSimpDefCmd)
   "sym_simp_def " ident bracketedBinder* " : " term " from " term
-    " using " &"pre " "[" ident,* "]" &" post " "[" ident,* "]" : command
+    " using " (&"only ")? &"pre " "[" ident,* "]" &" post " "[" ident,* "]" : command
 
-def symSimpTheorems (ids : Array Ident) : MetaM Sym.Simp.Theorems := do
+/-- Add the theorems of the `Sym.simp` set `ext` to `thms`. -/
+def addSymSimpSet (thms : Sym.Simp.Theorems) (ext : Sym.Simp.SymSimpExtension) :
+    CoreM Sym.Simp.Theorems := do
+  let set ← ext.getTheorems
+  return (set.thms.values ++ set.fallback.values).foldl (·.insert ·) thms
+
+/-- The `Sym.simp` theorems of the names `ns`: the theorems of a `Sym.simp` set for the name of
+the set, else the theorems of the declaration. -/
+def symSimpTheoremsOfNames (ns : Array Name) : MetaM Sym.Simp.Theorems := do
   let mut thms : Sym.Simp.Theorems := {}
-  for id in ids do
-    for thm in ← Sym.Simp.mkTheoremsFromDecl (← realizeGlobalConstNoOverload id) do
-      thms := thms.insert thm
+  for n in ns do
+    if let some ext ← Sym.Simp.getSymSimpExtension? n then
+      thms ← addSymSimpSet thms ext
+    else
+      for thm in ← Sym.Simp.mkTheoremsFromDecl n do
+        thms := thms.insert thm
   return thms
+
+/-- The `Sym.simp` theorems of the identifiers `ids`, as `symSimpTheoremsOfNames`. -/
+def symSimpTheorems (ids : Array Ident) : MetaM Sym.Simp.Theorems := do
+  let ns ← ids.mapM fun id => do
+    if (← Sym.Simp.getSymSimpExtension? id.getId).isSome then return id.getId
+    realizeGlobalConstNoOverload id
+  symSimpTheoremsOfNames ns
 
 /-- Discharge a side condition by `Sym.simp`, and else by `grind`. -/
 def dischargeSimpSelfOrGrind (params : Grind.Params) : Sym.Simp.Discharger := fun e => do
@@ -110,11 +140,11 @@ def dischargeSimpSelfOrGrind (params : Grind.Params) : Sym.Simp.Discharger := fu
     return .failed true
 
 /-- `sym_simp_def f xs : T from c using pre [ps] post [qs]` defines `f : ∀ xs, T` as `c` simplified by
-`Sym.simp`, rewriting with `ps` before and with `qs` and the `vcgen_simp` set after visiting the
-subterms of a term, and proves `f.eq : ∀ xs, c = f xs`. A side condition of a rule of `ps` or `qs`
-is discharged by `Sym.simp` or by `grind`. -/
+`Sym.simp`, rewriting with `ps` before and with `qs` and the `@[sym_simp]` set after visiting the
+subterms of a term, and proves `f.eq : ∀ xs, c = f xs`. `using only` leaves out `@[sym_simp]`. A
+side condition of a rule of `ps` or `qs` is discharged by `Sym.simp` or by `grind`. -/
 elab_rules : command
-  | `(sym_simp_def $name $binders* : $type from $c using pre [$pres,*] post [$posts,*]) =>
+  | `(sym_simp_def $name $binders* : $type from $c using $[only%$only?]? pre [$pres,*] post [$posts,*]) =>
     liftTermElabM <| Term.elabBinders binders fun xs => do
     let (declName, _) ← mkDeclName (← getCurrNamespace) {} name.getId
     let T ← elabType type
@@ -123,7 +153,7 @@ elab_rules : command
     let c ← instantiateMVars c
     let preThms ← symSimpTheorems pres.getElems
     let postThms ← symSimpTheorems posts.getElems
-    let vcThms ← vcgenSimpExt.getTheorems
+    let vcThms ← if only?.isSome then pure {} else Sym.Simp.getSymSimpTheorems
     let params ← Grind.mkDefaultParams {}
     let (value, proof) ← Sym.SymM.run do
       let c ← Sym.shareCommon c
@@ -139,17 +169,22 @@ elab_rules : command
     let value ← instantiateMVars value
     if value.hasMVar then throwError "sym_simp_def: the simplified program has holes:{indentExpr value}"
     let ys ← usedBinders xs #[T, value]
+    let defType ← instantiateMVars (← mkForallFVars ys T)
+    let defValue ← instantiateMVars (← mkLambdaFVars ys value)
+    let us ← levelParamsOf #[defType, defValue]
     addDecl <| .defnDecl {
-      name := declName, levelParams := [], type := ← instantiateMVars (← mkForallFVars ys T),
-      value := ← instantiateMVars (← mkLambdaFVars ys value), hints := .regular 0, safety := .safe }
+      name := declName, levelParams := us, type := defType, value := defValue,
+      hints := .regular 0, safety := .safe }
     enableRealizationsForConst declName
     addDeclarationRangesFromSyntax declName (← getRef) name
-    addTermInfo' (isBinder := true) name (mkConst declName)
+    let f := mkConst declName (us.map mkLevelParam)
+    addTermInfo' (isBinder := true) name f
     let proof ← instantiateMVars proof
+    let thmType ← instantiateMVars (← mkForallFVars xs (← mkEq c (mkAppN f ys)))
+    let thmValue ← instantiateMVars (← mkLambdaFVars xs proof)
     addDecl <| .thmDecl {
-      name := declName ++ `eq, levelParams := [],
-      type := ← instantiateMVars (← mkForallFVars xs (← mkEq c (mkAppN (mkConst declName) ys))),
-      value := ← instantiateMVars (← mkLambdaFVars xs proof) }
+      name := declName ++ `eq, levelParams := ← levelParamsOf #[thmType, thmValue],
+      type := thmType, value := thmValue }
     addDeclarationRangesFromSyntax (declName ++ `eq) (← getRef) name
 
 end Lean.Elab.Tactic.VCGen.Distill

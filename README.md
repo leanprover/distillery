@@ -102,7 +102,14 @@ translation and each patch, with a test for each.
   `⦃P⦄ c ⪯[γ] (_ : AM AV) ⦃Q; E⦄` the tactic computes the abstract program into the hole and
   proves the triple, leaving the verification conditions as goals. The command stores the
   abstract program as a definition `a` with the theorem `a.refines`. Rules are `Refinement`
-  theorems registered with `@[distill]`, keyed by the concrete program.
+  theorems registered with `@[distill]`, keyed by the concrete program. The run rewrites values,
+  hypotheses and verification conditions with the `Sym.simp` set `@[distill_simp]`, and
+  destructures binders with the rules of `@[distill_rintro]`. Both sets start with the theorems of
+  core's `@[vcgen_simp]` and `@[vcgen_rintro]` (`Distillery/Tactic/VCGen/SetsInit.lean`).
+  The command `sym_simp_def a xs : T from c using pre [ps] post [qs]` defines `a` as the `Sym.simp`
+  normal form of any term `c`, with the theorem `a.eq`. It rewrites with `ps` before and with `qs`
+  and the `@[sym_simp]` set after visiting the subterms of a term; `using only` leaves out
+  `@[sym_simp]`, and a rule may also name a `Sym.simp` set, such as `distill_simp`.
 * `test/`: worked refinements, the `zip_with_add` case study, and negative tests.
 * `bench/`: the synthesis benchmark harness.
 * `demo/`: pipelines from x64 programs to pure functions for `zipWithAdd`, `memmove`, a binary

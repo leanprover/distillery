@@ -48,8 +48,8 @@ that the demo needs of an opaque constant is an axiom with kraken's statement.
   `scripts/sync-vcgen.py` derives them from the `vcgen` sources of the toolchain by the translation
   table of `docs/vcgen-fork.md`, then applies `patches/vcgen/series`. Every other change in these
   modules is a deviation.
-- **Hand-written modules** (`Command`, `Frontend`, `PureRefinement`, `Shim`, `WRPApp`): ordinary
-  code, outside the series.
+- **Hand-written modules** (`Command`, `Frontend`, `PureRefinement`, `Sets`, `SetsInit`, `Shim`,
+  `WRPApp`): ordinary code, outside the series.
 
 To change a translated module:
 

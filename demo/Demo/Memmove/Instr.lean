@@ -86,7 +86,7 @@ def memmove : Program := [
   .label "LBB0_7",
   .instr (.regular .W64 .W64 .ret)]
 
-attribute [local vcgen_simp] memmove
+attribute [local distill_simp] memmove
 
 distill_def memmoveInstr [Host] [FunDecls] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from

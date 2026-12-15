@@ -34,7 +34,7 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
 
 sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) : BlockM Unit (Option Nat) from
   bsearchArrays₀ key n a
-  using pre [] post [bsearchArrays₀, BitVec.setWidth_eq, pure_bind, bind_pure_unit, bind_pure, condState_const,
+  using pre [] post [distill_simp, bsearchArrays₀, BitVec.setWidth_eq, pure_bind, bind_pure_unit, bind_pure, condState_const,
     Nat.ble_eq, CondCode.cmp_l_eq_true, CondCode.cmp_le_eq_true]
 
 /--

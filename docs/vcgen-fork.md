@@ -292,8 +292,9 @@ it raises the error of the last failed premise.
 ### Covered by core
 
 Core vcgen covers these earlier deviations, which the series no longer contains: the product
-binder split and the list membership split, through `@[vcgen_rintro]` rules (`Prod.forall_intro`,
-and `forall_mem_cons_intro`/`forall_mem_nil_intro` in `Distillery/Table.lean`), and the head
+binder split and the list membership split, through rintro rules (the built-in `Prod.forall_intro`,
+and `forall_mem_cons_intro`/`forall_mem_nil_intro` in `Distillery/Table.lean`, which a user tags
+with `@[distill_rintro]`), and the head
 reduction of the entailment, through `instantiateGoal?`, which reduces assigned head
 metavariables and `match` on constructors.
 
