@@ -43,10 +43,7 @@ example : cfgLoop (fun _ => true) twoBack 0 = condState (fun _ => true) (FixLoop
 
 -- The `Sym.simp` variant of the structuring steps on `M`.
 register_sym_simp blockLoopM where
-  pre := beta >> proj >> reduce_control >>
-    rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-      BlockLoop.tryCatch_pure, tryCatch_forIn_bind, tryCatch_map_forIn, tryCatch_forIn]
-      with self
+  pre := beta >> proj >> reduce_control >> rewrite block_loop_sym_simp with self
   post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
     Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
     BlockLoop.throw_bind, forIn_throw, forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
@@ -96,8 +93,8 @@ theorem set_bind_condState {β : Type} (t : Nat) (c : Nat → Bool) (x y : N β)
 -- The `Sym.simp` variant of the structuring steps on `N`.
 register_sym_simp blockLoopN where
   pre := beta >> proj >> reduce_control >>
-    rewrite [BlockLoop.tryCatch_throw, BlockLoop.throw_bind, BlockLoop.tryCatch_tryCatch,
-      tryCatch_set_bind, tryCatch_condState, condState_bind, set_bind_condState] with self
+    rewrite block_loop_sym_simp with self >>
+    rewrite [tryCatch_set_bind, condState_bind, set_bind_condState] with self
   post := ground >> ctor_eq >> rewrite sym_simp >>
     rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
       Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,

@@ -98,7 +98,10 @@ translation and each patch, with a test for each.
 * `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
   least fixed points.
 * `Distillery/Table.lean`, `Distillery/BlockLoop.lean`: tables of cells, and block programs whose
-  jumps are exceptions, with the loop that runs them and their termination.
+  jumps are exceptions, with the loop that runs them and their termination. The `Sym.simp` set
+  `@[block_loop_sym_simp]` (`Distillery/BlockLoop/SymSimpSet.lean`) holds the laws that push a
+  handler of `tryCatch` into its body. A variant of a structuring step rewrites with it before it
+  visits the subterms of a term.
 * `Distillery/Tactic/`: the `distill` tactic and the `distill_def` command. On a goal
   `⦃P⦄ c ⪯[γ] (_ : AM AV) ⦃Q; E⦄` the tactic computes the abstract program into the hole and
   proves the triple, leaving the verification conditions as goals. The command stores the

@@ -166,9 +166,9 @@ sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64
 -- with the laws of that handler before visiting the subterms of a term.
 register_sym_simp krakenCatch where
   pre := beta >> proj >> reduce_control >>
-    rewrite [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState,
-      tryCatch_condState_bind, tryCatch_bind_assoc, BlockLoop.tryCatch_pure, tryCatch_exitIf_handle,
-      tryCatch_forIn_return, tryCatch_ite] with self_or_grind
+    rewrite block_loop_sym_simp with self_or_grind >>
+    rewrite [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState_bind,
+      tryCatch_bind_assoc, tryCatch_exitIf_handle, tryCatch_forIn_return, tryCatch_ite] with self_or_grind
   post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
   discharger := self_or_grind
   maxDischargeDepth := 64
