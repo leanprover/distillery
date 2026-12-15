@@ -3,8 +3,8 @@ import Distillery.Demonic
 /-!
 # `wp` lemmas for `StateT σ Demonic`
 
-`bind` pointwise in the state, the conjunction of two postconditions, and `StateT.assert g`, which
-continues if the state satisfies `g` and fails otherwise.
+`bind` pointwise in the state, `get`, the conjunction of two postconditions, and `StateT.assert g`,
+which continues if the state satisfies `g` and fails otherwise.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -13,6 +13,9 @@ theorem wp_bind_StateT {σ α β} (x : StateT σ Demonic α) (f : α → StateT 
     (Q : β → σ → Prop) (E : EStack⟨⟩) (s : σ) :
     wp (x >>= f) Q E s = wp x (fun a s' => wp (f a) Q E s') E s := by
   simp only [StateT.wp_apply_eq, StateT.run_bind, Demonic.wp_bind_eq]
+
+@[simp] theorem StateT.wp_get_eq {σ : Type} (Q : σ → σ → Prop) (E : EStack⟨⟩) (s : σ) :
+    wp (MonadStateOf.get : StateT σ Demonic σ) Q E s = Q s s := rfl
 
 theorem wp_and_StateT {σ α} (x : StateT σ Demonic α) (P R : α → σ → Prop) (E : EStack⟨⟩) (s : σ)
     (hP : wp x P E s) (hR : wp x R E s) : wp x (fun a s' => P a s' ∧ R a s') E s := by

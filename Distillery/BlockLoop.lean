@@ -466,8 +466,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   simp only [hs0, ↓reduceIte] at hw0
   refine this ?_ Q E s hs0 hw0
   intro g ih Q E s hs hw
-  rw [FixLoop.step, WPMonadExact.wp_bind_eq, wp_header_body] at hw
-  simp only [WPMonadExact.wp_pure_eq] at hw
+  rw [FixLoop.wp_step_eq, wp_header_body] at hw
   rw [wp_cfgLoop_some _ _ _ _ hb hs]
   rw [← unit_post Q]
   refine WP.wp_monotone (x := b) (fun _ _ ht => ht) ?_ s hw
@@ -559,12 +558,12 @@ theorem ThrowsOnly.forIn {b : α} {f : Unit → α → ExceptT κ (StateT σ Dem
       admissible_apply (fun _ u => wp u Q E s → _) v (admissible_wp_imp _ E s _))
   refine fun Q E s hw => this ?_ b Q E s hw
   intro g ih v Q E s hw
-  rw [FixLoop.step, WPMonadExact.wp_bind_eq] at hw
+  rw [FixLoop.wp_step_eq] at hw
   rw [FixLoop.wp_forIn_eq]
   refine WP.wp_monotone (x := f () v) ?_ PartialOrder.rel_refl s (hf () v _ _ s hw)
   intro r t ht
   cases r with
-  | done v' => simpa only [WPMonadExact.wp_pure_eq] using ht
+  | done v' => exact ht
   | yield v' => exact ih v' Q E t ht
 
 omit [DecidableEq κ] in
@@ -695,11 +694,11 @@ theorem tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
         admissible_apply (fun _ u => wp u Q _ t → _) v (admissible_wp_imp _ _ t _))
     refine this ?_ i s hw
     intro g ih v t hv
-    rw [FixLoop.step, WPMonadExact.wp_bind_eq] at hv
+    rw [FixLoop.wp_step_eq] at hv
     rw [FixLoop.wp_forIn_eq, wp_tryCatch]
     refine WP.wp_monotone (x := f () v) (fun x t' hx => ?_) ?_ t hv
     · cases x with
-      | done v' => simpa only [WPMonadExact.wp_pure_eq] using hx
+      | done v' => exact hx
       | yield v' => exact ih v' t' hx
     · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
       by_cases he : l = e
@@ -716,11 +715,11 @@ theorem tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
         admissible_apply (fun _ u => wp u Q _ t → _) v (admissible_wp_imp _ _ t _))
     refine this ?_ i s hw
     intro g ih v t hv
-    rw [FixLoop.step, WPMonadExact.wp_bind_eq, wp_tryCatch] at hv
+    rw [FixLoop.wp_step_eq, wp_tryCatch] at hv
     rw [FixLoop.wp_forIn_eq]
     refine WP.wp_monotone (x := f () v) (fun x t' hx => ?_) ?_ t hv
     · cases x with
-      | done v' => simpa only [WPMonadExact.wp_pure_eq] using hx
+      | done v' => exact hx
       | yield v' => exact ih v' t' hx
     · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
       by_cases he : l = e

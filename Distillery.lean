@@ -2,7 +2,7 @@ import Distillery.WPMonadExact
 import Distillery.WPCont
 import Distillery.Demonic
 import Distillery.PureRefinement
-import Distillery.Demonic.WhileLoop
+import Distillery.Demonic.Order
 import Distillery.FixLoop
 import Distillery.FixLoop.Delab
 import Distillery.Demonic.StateT

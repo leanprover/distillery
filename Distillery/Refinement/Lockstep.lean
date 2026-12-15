@@ -74,14 +74,12 @@ theorem wrp_forIn_lockstep {βc βa : Type} (R : LockstepInvariant βc σc βa) 
           (admissible_wp_imp _ Ea (view t) _)) ?_
   · exact key cinit ainit t ht.1 ht.2
   intro g ih c a t hR hw
-  rw [FixLoop.forIn_eq, WPMonadExact.wp_bind_eq]
-  simp only [FixLoop.step, WPMonadExact.wp_bind_eq] at hw
+  rw [FixLoop.wp_forIn_eq]
+  rw [FixLoop.wp_step_eq] at hw
   have hb := wrp_transport (hbody c a)
-    (fun r m => match r with | .done a' => Qa a' m | .yield a' => wp (g a') Qa Ea m) Ea t (by
+    (fun r => match r with | .done a' => Qa a' | .yield a' => wp (g a') Qa Ea) Ea t (by
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
-      refine ⟨hR, WP.wp_monotone_post (x := fa a) ?_ (view t) hw⟩
-      intro r m hr
-      cases r <;> simp only [WPMonadExact.wp_pure_eq] at hr ⊢ <;> exact hr)
+      exact ⟨hR, hw⟩)
   refine WP.wp_monotone_post (x := fc () c) ?_ t hb
   intro rc t' h'
   rw [Concretization.post_pi] at h'
@@ -90,7 +88,7 @@ theorem wrp_forIn_lockstep {βc βa : Type} (R : LockstepInvariant βc σc βa) 
   cases rc with
   | done c' =>
     obtain ⟨a', hrel, rfl⟩ := hrel
-    simp only [WPMonadExact.wp_pure_eq]
+    dsimp only
     rw [Concretization.post_pi]
     exact ⟨_, hrel, hq⟩
   | yield c' =>

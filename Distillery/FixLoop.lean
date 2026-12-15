@@ -1,4 +1,4 @@
-import Distillery.Demonic.WhileLoop
+import Distillery.Demonic.Order
 import Distillery.WPMonadExact
 import Init.Internal.Order.MonadTail
 import Std.WP.Triple.SpecLemmas
@@ -85,15 +85,24 @@ variable {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'} [Monad m] [M
   [Assertion Pred] [Assertion EPosts] [WPMonad m Pred EPosts] [WPMonadExact m Pred EPosts]
   {β : Type u}
 
+omit [MonadTail m] in
+theorem wp_step_eq (f : Unit → β → m (ForInStep β)) (recur : β → m β) (b : β) (Q : β → Pred)
+    (E : EPosts) :
+    wp (step f recur b) Q E = wp (f () b) (fun r => match r with
+      | .done val => Q val
+      | .yield val => wp (recur val) Q E) E := by
+  rw [step, WPMonadExact.wp_bind_eq]
+  congr 1
+  funext r
+  cases r <;> simp only [WPMonadExact.wp_pure_eq]
+
 theorem wp_forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) (Q : β → Pred)
     (E : EPosts) :
     wp (l.forIn b f) Q E = wp (f () b) (fun r => match r with
       | .done val => Q val
       | .yield val => wp (l.forIn val f) Q E) E := by
-  rw [forIn_eq, WPMonadExact.wp_bind_eq]
-  congr 1
-  funext r
-  cases r <;> simp only [WPMonadExact.wp_pure_eq]
+  rw [forIn_eq]
+  exact wp_step_eq f (l.forIn · f) b Q E
 
 end
 

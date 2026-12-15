@@ -76,10 +76,10 @@ translation and each patch, with a test for each.
 
 * `Distillery/WPMonadExact.lean`: monads whose `wp` computes `pure` and `bind` exactly, which the
   abstract side of a refinement needs.
-* `Distillery/Demonic.lean`, `Distillery/Demonic/WhileLoop.lean`, `Distillery/Demonic/StateT.lean`: the effect
+* `Distillery/Demonic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
   of abstract programs, the predicate transformers `PredTrans` that are `Conjunctive`, where undefined
   behaviour (`abort`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
-  (`select`, `unknown`) is a demonic choice; the while loop as a least fixpoint in the flat order,
+  (`select`, `unknown`) is a demonic choice; the flat order with `abort` at the bottom,
   and `wp` lemmas for `StateT σ Demonic`.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstractions `ofStateRepr` and `ofStateRel`, purification, identity and composition.
@@ -88,7 +88,8 @@ translation and each patch, with a test for each.
 * `Distillery/WRP.lean`: `wrp` and its laws for `pure`, `bind`, `throw` and `tryCatch`.
 * `Distillery/Refinement.lean`: `Refinement`, its notation, the triple forms of the laws,
   composition of refinements, and purification of a write-once program.
-* `Distillery/Refinement/WhileLoop.lean`: the while-loop rule.
+* `Distillery/Refinement/WhileLoop.lean`: fixpoint induction over `FixLoop` loops, and the lockstep
+  rule for `while'` loops in `StateT σ Demonic`.
 * `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/Catch.lean`,
   `Distillery/Refinement/StateRepr.lean`: loops that refine step by step, the transport of a triple
   about a caught program, and the rules of the state abstraction `ofStateRepr`.

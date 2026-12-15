@@ -105,13 +105,17 @@ def stepL1 : M Unit := do
   cguard (out + i.toNat); store (out + i.toNat) (x + y)     -- Int32 wrapping +, no overflow guard
   setSize "i" (i + 1)
 
+/-- The L1 loop `for (; i < n; i++)`. -/
+noncomputable def loopL1 : M Unit := do
+  while' guardL1 (← get) do stepL1
+
 /-- L1 denotation of `zip_with_add`. -/
-def zipL1 : M USize := do
+noncomputable def zipL1 : M USize := do
   let la ← getSize "len_a"
   let lb ← getSize "len_b"
   setSize "n" (min la lb)              -- size_t n = len_a < len_b ? len_a : len_b;
   setSize "i" 0
-  whileLoop guardL1 stepL1                            -- for (i = 0; i < n; i++)
+  loopL1                                              -- for (i = 0; i < n; i++)
   getSize "n"                                            -- return n;
 
 /-- Single-cell heap update. -/
@@ -128,6 +132,10 @@ def stepL2 (a b out : Addr) : StateT (USize × Heap) Demonic Unit := fun p =>
   if h.valid (a + i.toNat) && h.valid (b + i.toNat) && h.valid (out + i.toNat) then
     pure ((), (i + 1, h.upd (out + i.toNat) (h.data (a + i.toNat) + h.data (b + i.toNat))))
   else Demonic.fail
+
+/-- The L2 loop over `(counter, heap)`. -/
+noncomputable def loopL2 (a b out : Addr) (n : USize) : StateT (USize × Heap) Demonic Unit := do
+  while' guardL2 n (← get) do stepL2 a b out
 
 /-- The loop invariant: the abstract counter and heap match the concrete `i` local and heap, and the
 pointer/bound locals hold their fixed values. -/
@@ -160,6 +168,10 @@ def stepL3 (a b : Array I) : StateT (USize × Array I) Demonic Unit := fun p =>
   if p.1.toNat < a.size ∧ p.1.toNat < b.size ∧ p.1.toNat < p.2.size then
     pure ((), (p.1 + 1, p.2.setIfInBounds p.1.toNat (a.getD p.1.toNat 0 + b.getD p.1.toNat 0)))
   else Demonic.fail
+
+/-- The L3 loop over `(counter, out array)`. -/
+noncomputable def loopL3 (a b : Array I) (n : USize) : StateT (USize × Array I) Demonic Unit := do
+  while' guardL3 n (← get) do stepL3 a b
 
 /-- Closed form: `out` with its first `k` cells overwritten by `a[j] + b[j]`. -/
 def zippedL3 (a b : Array I) (k : Nat) (out : Array I) : Array I :=
@@ -301,9 +313,9 @@ theorem refines_stepL2 (a b out : Addr) (n : USize) :
   exact ⟨(), _, h1, h2⟩
 
 theorem refines_L1L2 (a b out : Addr) (n : USize) :
-    ⦃(⊤ : State → Prop)⦄ (whileLoop guardL1 stepL1)
-      ⪯[ofStateRel (invL2 a b out n)] (whileLoop (guardL2 n) (stepL2 a b out)) ⦃fun _ _ => ⊤⦄ := by
-  apply refines_whileLoop
+    ⦃(⊤ : State → Prop)⦄ loopL1
+      ⪯[ofStateRel (invL2 a b out n)] (loopL2 a b out n) ⦃fun _ _ => ⊤⦄ := by
+  apply Refinement.whileLoop_lockstep
   · -- guards agree under the state relation
     rintro s ⟨i, h⟩ ⟨hh, hi, hn, ha, hb, hout⟩
     simp [guardL2, guardL1, hi, hn]
@@ -325,8 +337,8 @@ theorem refines_getSizeN (a b out : Addr) (n : USize) :
 
 /-- The loop together with the trailing `return n`. -/
 theorem refines_L1L2_tail (a b out : Addr) (n : USize) :
-    ⦃(⊤ : State → Prop)⦄ (whileLoop guardL1 stepL1 >>= fun _ => getSize "n")
-      ⪯[ofStateRel (invL2 a b out n)] (whileLoop (guardL2 n) (stepL2 a b out) >>= fun _ => pure n)
+    ⦃(⊤ : State → Prop)⦄ (loopL1 >>= fun _ => getSize "n")
+      ⪯[ofStateRel (invL2 a b out n)] (loopL2 a b out n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
   .bind' (refines_L1L2 a b out n) fun _ _ => refines_getSizeN a b out n
 
@@ -390,7 +402,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
     (out₀ : Array I) (ha : n.toNat ≤ a.size) (hb : n.toNat ≤ b.size) (hout : n.toNat ≤ out₀.size)
     (hR : R (zippedL3 a b n.toNat out₀)) :
     ∀ m : Nat, ∀ i : USize, n.toNat - i.toNat ≤ m → i.toNat ≤ n.toNat →
-      wp (whileLoop (guardL3 n) (stepL3 a b)) (fun _ p => R p.2) E (i, zippedL3 a b i.toNat out₀) := by
+      wp (loopL3 a b n) (fun _ p => R p.2) E (i, zippedL3 a b i.toNat out₀) := by
   intro m
   induction m with
   | zero =>
@@ -398,7 +410,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
     have hi : i.toNat = n.toNat := by omega
     have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
       simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
-    rw [wp_whileLoop, ite_eq_right hcondF, hi]; exact hR
+    rw [loopL3, wp_while_get_eq, ite_eq_right hcondF, hi]; exact hR
   | succ m ih =>
     intro i hm hle
     by_cases hlt : i.toNat < n.toNat
@@ -410,13 +422,13 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; exact hlt
       have hcheck : i.toNat < a.size ∧ i.toNat < b.size ∧
           i.toNat < (zippedL3 a b i.toNat out₀).size := by simp only [zippedL3_size]; omega
-      rw [wp_whileLoop, ite_eq_left hcond, wp_stepL3, ite_eq_left hcheck,
+      rw [loopL3, wp_while_get_eq, ite_eq_left hcond, wp_stepL3, ite_eq_left hcheck,
         zippedL3_body a b i.toNat out₀, ← hsucc]
       exact ih (i + 1) (by omega) (by omega)
     · have hi : i.toNat = n.toNat := by omega
       have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
-      rw [wp_whileLoop, ite_eq_right hcondF, hi]; exact hR
+      rw [loopL3, wp_while_get_eq, ite_eq_right hcondF, hi]; exact hR
 
 @[simp] theorem slice_size (p : Addr) (n : Nat) (h : Heap) : (slice p n h).size = n := by simp [slice]
 
@@ -500,10 +512,10 @@ theorem refines_stepL3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
 
 theorem refines_L2L3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
     (hd : NoAlias a b out n.toNat) :
-    ⦃(⊤ : (USize × Heap) → Prop)⦄ (whileLoop (guardL2 n) (stepL2 a b out))
-      ⪯[ofStateRel (invL3 a b out n a_arr b_arr)] (whileLoop (guardL3 n) (stepL3 a_arr b_arr))
+    ⦃(⊤ : (USize × Heap) → Prop)⦄ (loopL2 a b out n)
+      ⪯[ofStateRel (invL3 a b out n a_arr b_arr)] (loopL3 a_arr b_arr n)
       ⦃fun _ _ => ⊤⦄ := by
-  apply refines_whileLoop
+  apply Refinement.whileLoop_lockstep
   · rintro ⟨ic, heap⟩ ⟨i, oa⟩ ⟨hc, _, _, _, _⟩
     simp only at hc; subst hc
     simp [guardL3, guardL2]
@@ -513,9 +525,9 @@ theorem refines_L2L3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
 theorem refines_L2L3_tail (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
     (hd : NoAlias a b out n.toNat) :
     ⦃(⊤ : (USize × Heap) → Prop)⦄
-      (whileLoop (guardL2 n) (stepL2 a b out) >>= fun _ => pure n)
+      (loopL2 a b out n >>= fun _ => pure n)
       ⪯[ofStateRel (invL3 a b out n a_arr b_arr)]
-      (whileLoop (guardL3 n) (stepL3 a_arr b_arr) >>= fun _ => pure n)
+      (loopL3 a_arr b_arr n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
   .bind' (refines_L2L3 a b out n a_arr b_arr hd) fun _ _ => .pure_eq ⊤ _ rfl
 
@@ -526,9 +538,9 @@ carried. -/
 theorem refines_L1L3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
     (hd : NoAlias a b out n.toNat) :
     ⦃(⊤ : State → Prop)⦄
-      (whileLoop guardL1 stepL1 >>= fun _ => getSize "n")
+      (loopL1 >>= fun _ => getSize "n")
       ⪯[(ofStateRel (invL2 a b out n)).comp (ofStateRel (invL3 a b out n a_arr b_arr))]
-      (whileLoop (guardL3 n) (stepL3 a_arr b_arr) >>= fun _ => pure n)
+      (loopL3 a_arr b_arr n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
   Refinement.comp (f₁ := id) (f₂ := id) (fun _ => rfl)
     (Concretization.meet_pred_le_pred_top_meet _ _) (refines_L2L3_tail a b out n a_arr b_arr hd) (refines_L1L2_tail a b out n)
@@ -543,7 +555,7 @@ theorem refines_L3L4 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
         s.locals "out" = some (.ptr out)) ∧
         slice a n.toNat s.heap = a_arr ∧ slice b n.toNat s.heap = b_arr ∧
         AllValid a b out n.toNat s.heap⦄
-      (whileLoop guardL1 stepL1 >>= fun _ => getSize "n")
+      (loopL1 >>= fun _ => getSize "n")
       ⪯[Concretization.ofStateRepr fun s : State => slice out n.toNat s.heap]
       (zipL4 a_arr b_arr n) ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Q E => ?_⟩
@@ -552,7 +564,7 @@ theorem refines_L3L4 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
     StateT.run] at hs
   obtain ⟨⟨hloc, hsa, hsb, hav⟩, hQspec⟩ := hs
   simp only [Concretization.post_eq, Concretization.ofStateRepr_pred]
-  have hwp : wp (whileLoop (guardL3 n) (stepL3 a_arr b_arr) >>= fun _ => pure n)
+  have hwp : wp (loopL3 a_arr b_arr n >>= fun _ => pure n)
       (fun v p => Q v p.2) E (0, slice out n.toNat s.heap) := by
     rw [wp_bind_StateT]
     have hsp := wp_realizeL3 a_arr b_arr n (fun arr => Q n arr) E (slice out n.toNat s.heap)
@@ -564,7 +576,7 @@ theorem refines_L3L4 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
   have hcl := wrp_transport (refines_L1L3 a b out n a_arr b_arr hd).le_wrp (fun v p => Q v p.2) E s (by
     simp only [_root_.top_meet, Concretization.comp, Function.comp, ofStateRel_pred]
     exact ⟨(0, s.heap), ⟨rfl, hloc⟩, (0, slice out n.toNat s.heap), ⟨rfl, rfl, hsa, hsb, hav⟩, hwp⟩)
-  refine WP.wp_monotone_post (x := whileLoop guardL1 stepL1 >>= fun _ => getSize "n") ?_ s hcl
+  refine WP.wp_monotone_post (x := loopL1 >>= fun _ => getSize "n") ?_ s hcl
   intro cv s' hpost'
   simp only [Concretization.post_eq, Concretization.comp, Function.comp, ofStateRel_pred] at hpost'
   obtain ⟨⟨ic, heap⟩, hlc, ⟨counter, oa⟩, hac, hQ⟩ := hpost'
