@@ -131,6 +131,14 @@ theorem tryCatch_lift_bind (x : m α) (k : α → ExceptT κ m β) (h : κ → E
 
 end
 
+@[partial_fixpoint_monotone]
+theorem monotone_tryCatch {κ α : Type} {m : Type → Type} [Monad m] [∀ α, PartialOrder (m α)] [MonoBind m]
+    {γ : Sort _} [PartialOrder γ] (x : ExceptT κ m α) (h : γ → κ → ExceptT κ m α) (hmono : monotone h) :
+    monotone fun g => tryCatch x (h g) :=
+  fun _ _ hg => MonoBind.bind_mono_right (m := m) fun
+    | .ok _ => PartialOrder.rel_refl
+    | .error l => hmono _ _ hg l
+
 end BlockLoop
 
 open BlockLoop
@@ -175,120 +183,51 @@ theorem condState_bind {β : Type} (c : σ → Bool) (x y : ExceptT κ (StateT �
   apply ext_wp <;> intro Q E s <;> simp only [WPMonadExact.wp_bind_eq, wp_condState] <;> split <;>
     exact id
 
+@[partial_fixpoint_monotone]
+theorem monotone_condState {γ : Sort _} [PartialOrder γ] (c : σ → Bool)
+    (x y : γ → ExceptT κ (StateT σ Demonic) α) (hx : monotone x) (hy : monotone y) :
+    monotone fun g => condState c (x g) (y g) :=
+  monotone_bind _ _ _ (monotone_const _) (monotone_of_monotone_apply _ fun s =>
+    monotone_ite (c s = true) _ _ hx hy)
 
 end
 
 section
 variable {κ σ : Type} [DecidableEq κ]
 
-def cfgFix (stay : σ → Bool) (T : Table κ (ExceptT κ (StateT σ Demonic) Unit)) (l : κ) (s : σ) :
-    Demonic (Except κ Unit × σ) :=
-  if stay s then
-    match T.get? l with
-    | none => pure (.error l, s)
-    | some b => b.run.run s >>= fun p =>
-      match p.1 with
-      | .ok _ => pure (.ok (), p.2)
-      | .error l' => cfgFix stay T l' p.2
-  else pure (.error l, s)
-partial_fixpoint
-
 def cfgLoop (stay : σ → Bool) (T : Table κ (ExceptT κ (StateT σ Demonic) Unit)) (l : κ) :
     ExceptT κ (StateT σ Demonic) Unit :=
-  cfgFix stay T l
+  condState stay (match T.get? l with
+    | none => throw l
+    | some b => tryCatch b (cfgLoop stay T)) (throw l)
+partial_fixpoint
 
 variable (stay : σ → Bool) (T : Table κ (ExceptT κ (StateT σ Demonic) Unit))
 
-def cfgStep (f : κ → ExceptT κ (StateT σ Demonic) Unit) (l : κ) : ExceptT κ (StateT σ Demonic) Unit :=
-  show σ → Demonic (Except κ Unit × σ) from fun s =>
-    if stay s then
-      match T.get? l with
-      | none => pure (.error l, s)
-      | some b => b.run.run s >>= fun p =>
-        match p.1 with
-        | .ok _ => pure (.ok (), p.2)
-        | .error l' => (f l').run.run p.2
-    else pure (.error l, s)
+theorem cfgLoop_none {l : κ} (hl : T.get? l = none) : cfgLoop stay T l = throw l := by
+  rw [cfgLoop.eq_1, hl]
+  exact condState_self _ _
 
-theorem cfgLoop_eq_cfgStep : cfgLoop stay T = cfgStep stay T (cfgLoop stay T) := by
-  funext l
-  show (cfgFix stay T l : σ → Demonic (Except κ Unit × σ)) = cfgStep stay T _ l
-  funext s
-  rw [cfgFix]
-  rfl
-
-theorem cfgLoop_induct (motive : (κ → ExceptT κ (StateT σ Demonic) Unit) → Prop) (hadm : admissible motive)
-    (h : ∀ f, motive f → motive (cfgStep stay T f)) : motive (cfgLoop stay T) :=
-  cfgFix.fixpoint_induct stay T motive hadm h
-
-theorem cfgLoop_run (l : κ) (s : σ) : (cfgLoop stay T l).run.run s = cfgFix stay T l s := rfl
-
-section
-variable (f : κ → ExceptT κ (StateT σ Demonic) Unit) {l : κ} (Q : Unit → σ → Prop)
-  (E : (κ → σ → Prop) × EStack⟨⟩) {s : σ}
-
-theorem cfgStep_run_none (hl : T.get? l = none) :
-    (cfgStep stay T f l).run.run s = pure (.error l, s) := by
-  simp only [cfgStep, ExceptT.run, StateT.run, hl]
-  split <;> rfl
-
-theorem cfgStep_run_leave (hs : stay s = false) :
-    (cfgStep stay T f l).run.run s = pure (.error l, s) := by
-  simp only [cfgStep, ExceptT.run, StateT.run, hs, Bool.false_eq_true, ↓reduceIte]
-
-theorem cfgStep_run_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b)
-    (hs : stay s = true) :
-    (cfgStep stay T f l).run.run s = (b.run.run s >>= fun p =>
-      match p.1 with
-      | .ok _ => pure (.ok (), p.2)
-      | .error l' => (f l').run.run p.2) := by
-  simp only [cfgStep, ExceptT.run, StateT.run, hl, hs, ↓reduceIte]
-
-theorem wp_cfgStep_none (hl : T.get? l = none) : wp (cfgStep stay T f l) Q E s = E.1 l s := by
-  rw [wp_run_eq, cfgStep_run_none _ _ _ hl]
-  rfl
-
-theorem wp_cfgStep_leave (hs : stay s = false) : wp (cfgStep stay T f l) Q E s = E.1 l s := by
-  rw [wp_run_eq, cfgStep_run_leave _ _ _ hs]
-  rfl
-
-theorem wp_cfgStep_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b)
-    (hs : stay s = true) :
-    wp (cfgStep stay T f l) Q E s = wp b Q (fun l' => wp (f l') Q E, E.2) s := by
-  rw [wp_run_eq, wp_run_eq b, cfgStep_run_some _ _ _ hl hs, Demonic.wp_bind_eq]
-  congr 1
-  funext p
-  rcases p with ⟨l' | ⟨⟩, s'⟩
-  · exact (wp_run_eq (f l') Q E s').symm
-  · rfl
-
-end
+theorem cfgLoop_some {l : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b) :
+    cfgLoop stay T l = condState stay (tryCatch b (cfgLoop stay T)) (throw l) := by
+  rw [cfgLoop.eq_1, hl]
 
 section
 variable {l : κ} (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) {s : σ}
 
 theorem wp_cfgLoop_none (hl : T.get? l = none) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
-  rw [congrFun (cfgLoop_eq_cfgStep stay T) l, wp_cfgStep_none _ _ _ _ _ hl]
+  rw [cfgLoop_none _ _ hl, wp_throw]
 
 theorem wp_cfgLoop_leave (hs : stay s = false) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
-  rw [congrFun (cfgLoop_eq_cfgStep stay T) l, wp_cfgStep_leave _ _ _ _ _ hs]
+  rw [cfgLoop.eq_1, wp_condState, hs]
+  exact wp_throw _ _ _ _
 
 theorem wp_cfgLoop_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b)
     (hs : stay s = true) :
     wp (cfgLoop stay T l) Q E s = wp b Q (fun l' => wp (cfgLoop stay T l') Q E, E.2) s := by
-  rw [congrFun (cfgLoop_eq_cfgStep stay T) l, wp_cfgStep_some _ _ _ _ _ hl hs]
+  simp only [cfgLoop_some _ _ hl, wp_condState, hs, ↓reduceIte, wp_tryCatch]
 
 end
-
-theorem cfgLoop_none {l : κ} (hl : T.get? l = none) : cfgLoop stay T l = throw l := by
-  apply ext_wp <;> intro Q E s <;> rw [wp_cfgLoop_none _ _ _ _ hl, wp_throw] <;> exact id
-
-theorem cfgLoop_some {l : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b) :
-    cfgLoop stay T l = condState stay (tryCatch b (cfgLoop stay T)) (throw l) := by
-  apply ext_wp <;> intro Q E s <;> rw [wp_condState] <;> cases hs : stay s
-  all_goals first
-    | simp only [wp_cfgLoop_leave _ _ _ _ hs, wp_throw, Bool.false_eq_true, ↓reduceIte]; exact id
-    | simp only [wp_cfgLoop_some _ _ _ _ hl hs, wp_tryCatch, ↓reduceIte]; exact id
 
 omit [DecidableEq κ] in
 theorem admissible_wp_imp_fn (P : κ → (Unit → σ → Prop) → ((κ → σ → Prop) × EStack⟨⟩) → σ → Prop) :
@@ -361,7 +300,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     split
     · next he => subst he; rw [hG]
     · rfl
-  have key := cfgLoop_induct stay T
+  have key := cfgLoop.fixpoint_induct stay T
     (fun f => ∀ l Q E s, wp (f l) Q E s → wp (tryCatch (cfgLoop stay (T.erase h) l) H) Q E s)
     (admissible_wp_imp_fn _)
   refine fun hw => ?_
@@ -372,7 +311,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   rw [wp_tryCatch, hH]
   cases hs : stay s with
   | false =>
-    rw [wp_cfgStep_leave _ _ _ _ _ hs] at hwf
+    simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw] at hwf
     rw [wp_cfgLoop_leave _ _ _ _ hs]
     by_cases hlh : l = h
     · subst hlh
@@ -383,12 +322,12 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   cases hl : T.get? l with
   | none =>
     have hne : l ≠ h := fun he => by rw [he, hb] at hl; exact nomatch hl
-    rw [wp_cfgStep_none _ _ _ _ _ hl] at hwf
+    simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hwf
     have hl' : (T.erase h).get? l = none := by simp only [Table.get?_erase, hne, hl, ↓reduceIte]
     rw [wp_cfgLoop_none _ _ _ _ hl']
     simpa only [hne, ↓reduceIte] using hwf
   | some b' =>
-    rw [wp_cfgStep_some _ _ _ _ _ hl hs] at hwf
+    simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hwf
     by_cases hlh : l = h
     · subst hlh
       rw [hb] at hl
@@ -437,7 +376,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
         exact ht
       · simp only [E', hs, ↓reduceIte] at ht
         exact hg Q E t hs ht
-    have := cfgLoop_induct stay (T.erase h)
+    have := cfgLoop.fixpoint_induct stay (T.erase h)
       (fun f => ∀ l s, wp (f l) Q E' s → wp (cfgLoop stay T l) Q E s)
       (admissible_pi _ fun l => admissible_pi _ fun s =>
         admissible_apply (fun _ u => wp u Q E' s → _) l (admissible_wp_imp _ E' s _))
@@ -445,7 +384,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     intro f ih l s hw
     cases hs : stay s with
     | false =>
-      rw [wp_cfgStep_leave _ _ _ _ _ hs] at hw
+      simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw] at hw
       by_cases hlh : l = h
       · subst hlh
         exact hE'h s hw
@@ -455,7 +394,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     | true =>
     cases hl : (T.erase h).get? l with
     | none =>
-      rw [wp_cfgStep_none _ _ _ _ _ hl] at hw
+      simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hw
       by_cases hlh : l = h
       · subst hlh
         exact hE'h s hw
@@ -466,7 +405,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     | some b' =>
       have hlh : l ≠ h := fun he => by simp only [he, Table.get?_erase, ↓reduceIte] at hl; exact nomatch hl
       have hT : T.get? l = some b' := by simpa only [Table.get?_erase, hlh, ↓reduceIte] using hl
-      rw [wp_cfgStep_some _ _ _ _ _ hl hs] at hw
+      simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hw
       rw [wp_cfgLoop_some _ _ _ _ hT hs]
       refine WP.wp_monotone (x := b') (fun _ _ ht => ht) ?_ s hw
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -823,12 +762,13 @@ theorem CfgSafe.wellFounded_child : WellFounded (CfgSafe.Child stay T) := by
 theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ → Prop) × EStack⟨⟩} {s : σ}
     (h : wp (cfgLoop stay T l) Q E s) : Nonempty (CfgSafe stay T (l, s)) := by
   have key : ∀ l Q E s, wp (cfgLoop stay T l) Q E s → Nonempty (CfgSafe stay T (l, s)) := by
-    refine cfgLoop_induct stay T _
+    refine cfgLoop.fixpoint_induct stay T _
       (admissible_wp_imp_fn fun l _ _ s => Nonempty (CfgSafe stay T (l, s))) ?_
     intro f ih l Q E s hw
     refine ⟨.intro (fun y => wp (f y.1) Q E y.2) (fun b hs hb => ?_)
       fun y hy => Classical.choice (ih y.1 Q E y.2 hy)⟩
-    rw [wp_cfgStep_some stay T (hl := hb) (hs := hs), wp_run_eq] at hw
+    simp only [wp_condState, hs, hb, ↓reduceIte, wp_tryCatch] at hw
+    rw [wp_run_eq] at hw
     rw [wp_run_eq]
     refine WP.wp_monotone_post (x := b.run.run s) (fun r hr => ?_) hw
     rcases r with ⟨_ | _, _⟩
