@@ -1,6 +1,16 @@
+--- a/Distillery/Tactic/VCGen/Solve.lean
++++ b/Distillery/Tactic/VCGen/Solve.lean
+@@ -8,6 +8,7 @@
+ import Lean.Elab.Tactic.VCGen.Context
+ import Lean.Elab.Tactic.VCGen.RuleCache
+ import Distillery.Tactic.VCGen.RuleCache
++import Distillery.Tactic.VCGen.PureRefinement
+ import Lean.Elab.Tactic.VCGen.Entails
+ import Lean.Elab.Tactic.VCGen.JoinPoint
+ import Distillery.Tactic.VCGen.JoinPoint
 --- a/Distillery/Tactic/VCGen/Driver.lean
 +++ b/Distillery/Tactic/VCGen/Driver.lean
-@@ -94,6 +94,7 @@
+@@ -96,6 +96,7 @@
  -/
  def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
@@ -8,7 +18,7 @@
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -157,6 +158,12 @@
+@@ -151,6 +152,12 @@
      | .stop reason =>
        emitVC goal reason (record := !s.dead)
      | .goals scope subgoals =>
@@ -21,13 +31,3 @@
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
---- a/Distillery/Tactic/VCGen/Solve.lean
-+++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -8,6 +8,7 @@
- import Lean.Elab.Tactic.VCGen.Context
- import Lean.Elab.Tactic.VCGen.RuleCache
- import Distillery.Tactic.VCGen.RuleCache
-+import Distillery.Tactic.VCGen.PureRefinement
- import Lean.Elab.Tactic.VCGen.Entails
- import Lean.Elab.Tactic.VCGen.JoinPoint
- import Distillery.Tactic.VCGen.JoinPoint

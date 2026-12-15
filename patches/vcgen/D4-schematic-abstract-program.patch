@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/RuleConstruction.lean
 +++ b/Distillery/Tactic/VCGen/RuleConstruction.lean
-@@ -310,7 +310,8 @@
+@@ -312,7 +312,8 @@
    /- proof of the original theorem with abstracted `post` and `eposts` specialized to the excess state arguments -/
    specApplied := mkAppN specApplied ss
    /- `wp prog postAbstract epostsAbstract s₁ ... sₙ` -/
@@ -10,7 +10,7 @@
    let specAppliedTy ← mkAppM ``PartialOrder.rel #[preApplied, wpTy]
    /- later when the whole proof is type checked, we want to help the kernel by providing the expected type -/
    specApplied ← mkExpectedTypeHint specApplied specAppliedTy
-@@ -349,10 +350,12 @@
+@@ -351,7 +352,7 @@
    -- are read-only there.
    guard <| ← withReducible <| approxDefEq <| isDefEqGuarded eqα info.Prog
    -- `post`/`eposts` are schematic metavariables (their VCs collapse downstream).
@@ -19,8 +19,3 @@
    let eposts ← mkFreshExprMVar (userName := `E) info.EPosts
    -- The goal's leading `wp` arguments `#[Prog, Value, Pred, EPosts, instAL, instEAL, instWP]` are
    -- exactly the leading arguments of `wp_le_wp_of_eq`.
-+  -- The abstract program is schematic, so that the rule does not capture the goal's hole.
-+  let abs ← mkFreshExprMVar (userName := `a) info.args[1]!
-   let specProof ← mkAppOptM ``Distillery.wrp_le_wrp_of_eq <|
-     (info.lemmaPrefix).map some ++ #[none, none, some eqPrf, some post, some eposts]
-   return (specProof, ← instantiateMVars (← Meta.inferType specProof))

@@ -560,22 +560,14 @@ partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
           return ← g.withContext (fillAbstractHole g info')
   return (goal, filled)
 
-/-- `true` iff the abstract program of the filled hole `filled` uses only the hole's context and the
-hole's arguments. -/
-def filledInScope (filled : Option (MetavarDecl × Array Expr × Expr)) : VCGenM Bool := do
-  let some (decl, xs, b) := filled | return true
-  let v ← instantiateMVarsS b
-  return !v.hasAnyFVar fun fv => !decl.lctx.contains fv && !xs.contains (.fvar fv)
-
 /-- Give the holes that a rule left in the abstract program of the filled hole `filled` the hole's
 context. A rule creates its holes in the goal's context, which also holds the variables that the run
-introduced, such as the concrete state. The abstract program uses none of them (`filledInScope`),
-and a table shares the program with the goals of the other cells. A hole of a delayed assignment
-`?h xs := ?b` keeps its context, since `?b` occurs only behind `?h`. With `withArgs`, the holes of a
-delayed assignment `?h xs := ?b` take the context of `?h` extended by `xs`, so that a later split in
-a branch recognizes the concrete state as outside of the branch's hole (`outsideHole?`). The maximal
-free variable of a term with a hole depends on the hole's context, so the cache of
-`Sym.getMaxFVar?` starts afresh after a change. -/
+introduced, such as the concrete state. A table shares the program with the goals of the other
+cells. A hole of a delayed assignment `?h xs := ?b` keeps its context, since `?b` occurs only behind
+`?h`. With `withArgs`, the holes of a delayed assignment `?h xs := ?b` take the context of `?h`
+extended by `xs`, so that a later split in a branch recognizes the concrete state as outside of the
+branch's hole (`outsideHole?`). The maximal free variable of a term with a hole depends on the hole's
+context, so the cache of `Sym.getMaxFVar?` starts afresh after a change. -/
 def restoreHoleScope (filled : Option (MetavarDecl × Array Expr × Expr)) (withArgs := false) :
     VCGenM Unit := do
   let some (decl, xs, b) := filled | return
@@ -662,7 +654,6 @@ def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
     let e' ← shareCommon (← mkFreshExprMVar α')
     let k ← shareCommon (← mkFreshExprMVar (← mkForallS name .default α' (← Sym.inferType b)))
     b.mvarId!.assign (← mkLetS name α' e' (← mkAppS k (← mkBVarS 0)) nondep)
-    restoreHoleScope filled (withArgs := true)
     let R ← shareCommon (← mkFreshExprMVar
       (← mkForallS `c .default type (← mkForallS `a .default α' (← mkSortS .zero))))
     let wp ← mkAppNS info.head ((info.args.set! WRPApp.progIdx body).set! (WRPApp.progIdx + 1) b)
@@ -995,8 +986,6 @@ def wpAbsJump? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
       absArgs := absArgs.push a'
       bs := bs.push a' |>.push h
     b.mvarId!.assign (← mkAppNS ajp.abs absArgs)
-    unless ← filledInScope filled do return none
-    restoreHoleScope filled
     let pf ← shareCommon (← mkFreshExprSyntheticOpaqueMVar
       (← mkAppNS (← mkMVarS jp.hyp) (args ++ info.excessArgs)))
     goal.assign (mkAppN jp.spec (args ++ info.excessArgs ++ bs |>.push pf))
@@ -1252,9 +1241,6 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
   let (goal, filled) ← fillAbstractHole goal info
   let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
     | (saved.restore : MetaM Unit); return none
-  -- The rule's abstract program may use only the hole's context and the hole's arguments.
-  unless ← filledInScope filled do
-    (saved.restore : MetaM Unit); return none
   restoreHoleScope filled
   -- A hole of the postcondition that no new goal mentions belongs to dead code.
   let dropped ← postHoles.filterM fun h => do

@@ -8,7 +8,7 @@
  
  open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
  open Lean.Elab.Tactic.Do.SpecAttr
-@@ -86,10 +87,12 @@
+@@ -88,10 +89,12 @@
  Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
  `simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
  `until`, a missing spec or the step limit leaves behind keeps its program as written.
@@ -22,7 +22,7 @@
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -105,16 +108,29 @@
+@@ -107,16 +110,27 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -33,8 +33,7 @@
  structure WorkItem where
    goal : Grind.Goal
    scope : Scope
-+  /-- A goal for dead code (`DeadCandidate`): it skips the inconsistency check, and it emits no
-+  verification conditions. -/
++  /-- A goal for dead code (`DeadCandidate`): it emits no verification conditions. -/
 +  dead : Bool := false
 +  /-- The `@[spec]` scope for the `wp` goals of the worklist. -/
 +  coreScope : Scope
@@ -49,23 +48,14 @@
    let mvarId ← preprocessMVar goal.mvarId
 -  let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
 +  let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope, coreScope }]
-+  let mut holes : Array Grind.Goal := #[]
 +  repeat
    while let some s := worklist.back? do
      worklist := worklist.pop
      if ← s.goal.mvarId.isAssigned then continue
-@@ -122,17 +138,44 @@
-       modify fun st => { st with pendingJoinPoints := st.pendingJoinPoints.erase s.goal.mvarId }
+@@ -125,16 +139,33 @@
        finalizeJoinPoint jp jumps
      let goal ← processHypotheses s.goal
--    if goal.inconsistent then continue
-+    if goal.inconsistent && !s.dead then
-+      -- A dead branch with an open hole, such as the goal of a postcondition that no jump
-+      -- reaches, still synthesizes its hole.
-+      let open_ ← openHoles (← goal.mvarId.getType)
-+      unless open_.isEmpty do
-+        deadCandidatesExt.modifyState (·.push { goal := goal.mvarId, holes := open_ })
-+      continue
+     if goal.inconsistent then continue
 +    if ← isWPGoal goal.mvarId then
 +      match ← Lean.Elab.Tactic.VCGen.solve s.coreScope goal.mvarId with
 +      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
@@ -95,14 +85,10 @@
 +      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, coreScope, dead := true }
 +      found := true
 +  unless found do break
-+  -- A hole is data, not a proposition, so `emitVC` does not simplify it.
-+  for hole in holes do
-+    unless ← hole.mvarId.isAssigned do
-+      emitVC hole .outOfFuel
  
  structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
-@@ -156,7 +199,7 @@
+@@ -158,7 +189,7 @@
  
  `stepLimit?`, when `some n`, seeds the fuel counter to `n`; when `none`, fuel is unlimited.
  -/
@@ -111,7 +97,7 @@
      (stepLimit? : Option Nat := none) (frameDB : FrameDB := {}) :
      Grind.GrindM Result := do
    let initState : Lean.Elab.Tactic.VCGen.State :=
-@@ -164,7 +207,7 @@
+@@ -166,7 +197,7 @@
    -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
    -- exposes kernel projections in intermediate terms and restores the invariant in its
    -- final result, so the `shareCommon` kernel-projection check is disabled.

@@ -7,7 +7,9 @@ The program `progThrow` in `EM := ExceptT String (StateT Nat Demonic)` throws in
 action of a bind, so the run never reaches the
 continuation `pure 2`, and no rule assigns the hole of its abstract continuation. After the
 worklist, the run distills the dead continuation in a goal whose proof it discards, so the abstract
-program has the continuation as dead code.
+program has the continuation as dead code. The verification conditions of the dead continuation are
+dropped: for `progThrowPostA`, the dead continuation `pure 2` meets the postcondition `r = 3`, and
+its condition `2 = 3` is no verification condition of the run.
 
 The program `progClosed` runs under the precondition `s = 0`, so the state is the literal `0`. The
 first block reads `0` into the abstract variable `x`, whose scope ends with the block. The later
@@ -68,6 +70,13 @@ do
 -/
 #guard_msgs in
 #print progThrowA
+
+distill_def progThrowPostA : EM Nat from
+  ⦃fun _ => True⦄ progThrow ⪯[γ Nat] progThrowPostA
+    ⦃fun r _ _ => r = 3; (fun e e' _ => e = e', estack⟨⟩)⦄
+  distill [progThrow]
+
+example : progThrowPostA = progThrowA := rfl
 
 def progClosed : SM Nat Unit := do
   (do let s ← get; set s : SM Nat Unit)

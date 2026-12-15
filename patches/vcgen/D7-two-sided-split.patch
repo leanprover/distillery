@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/RuleConstruction.lean
 +++ b/Distillery/Tactic/VCGen/RuleConstruction.lean
-@@ -437,11 +437,176 @@
+@@ -428,11 +428,176 @@
  /-! ## Split rules -/
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
@@ -178,7 +178,7 @@
  def mkBackwardRuleForSplit
      (splitInfo : SplitInfo) (info : WRPApp) : MetaM BackwardRule := do
    -- The split value type is the goal's, so reuse the goal's program type and `WP` instance directly.
-@@ -452,24 +617,25 @@
+@@ -443,24 +608,25 @@
      -- Eta-reduce matcher alts for the backward rule pattern to avoid expensive
      -- higher-order unification. The alts are eta-expanded by `withAbstract` so that
      -- `splitWith`/`matcherApp.transform` can `instantiateLambda` them directly.
@@ -211,7 +211,7 @@
      -- Use synthetic opaque mvars so that `rwIfOrMatcher`'s `assumption` cannot
      -- accidentally assign our subgoal metavariables.
      let subgoals ← splitInfo.altInfos.mapM fun _ =>
-@@ -479,25 +645,34 @@
+@@ -470,25 +636,34 @@
      let prf ←
        abstractInfo.splitWith
          (useSplitter := true)
@@ -256,7 +256,7 @@
    mkBackwardRuleFromExpr res.expr res.paramNames.toList
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -1150,6 +1150,7 @@
+@@ -1141,6 +1141,7 @@
    let (goal, filled) ← fillAbstractHole goal info
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
@@ -264,7 +264,7 @@
    let mut simpGoals := #[]
    for g in goals do
      match ← simpGoalTelescope g with
-@@ -1168,6 +1169,37 @@
+@@ -1159,6 +1160,37 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
@@ -302,7 +302,7 @@
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -1305,6 +1337,7 @@
+@@ -1293,6 +1325,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective or a forall, then discharge a
    -- residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? goal rhs then return .goals scope [g]
@@ -310,7 +310,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
    if let some gs ← liftedHyp? scope goal α pre rhs then return .goals scope gs
-@@ -1321,14 +1354,29 @@
+@@ -1309,14 +1342,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

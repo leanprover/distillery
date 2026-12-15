@@ -105,9 +105,10 @@ construction of `RuleConstruction` (`mkSpecBackwardProof`, `tryMkBackwardRuleFro
 
 The series applies `D1` to `D9`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
-the code of a later deviation or of the frontend does not compile without it. The acceptance of a
-deviation names that dependency or a test that fails without the deviation. The module doc of the
-test names the deviation.
+the code of a later deviation or of the frontend does not compile without it, or because the bench
+takes significantly more instructions without it. The acceptance of a deviation names that
+dependency, the bench case, or a test that fails without the deviation. The module doc of the test
+names the deviation.
 
 ### D1. One worklist for `wrp` and `wp` goals
 
@@ -120,13 +121,13 @@ work item carries next to the `distill` scope. `run` takes both scopes.
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
 for `throw` proves its goal without the postcondition, so no rule assigns the hole of the abstract
 continuation of `pure 2`. `applySpec` records a candidate, the goal `∀ cv av ss, Q cv av ss` of the
-dropped postcondition `Q` (`recordDeadPost`), and `work` records an inconsistent goal with an open
-hole as a candidate too. After the worklist is empty, `work` runs each candidate with a hole that is
-still open, since another branch can reach the hole first, and repeats. A candidate is a dead work
-item: its proof is discarded, it skips the inconsistency check, and `emitVC` cleans up its
+dropped postcondition `Q` (`recordDeadPost`). After the worklist is empty, `work` runs each
+candidate with a hole that is still open, since another branch can reach the hole first, and
+repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` cleans up its
 verification conditions, which assigns the holes of their equations, without recording them.
 
-**Acceptance.** The frontend passes both scopes to `run`. Tests: `ForkTracer`, `Regress/DeadCode`.
+**Acceptance.** The frontend passes both scopes to `run`, and the call of core's `emitVC` needs the
+import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`.
 
 ### D2. No frame rules
 
@@ -152,17 +153,24 @@ each component of the relation. It counts the exception arguments of a component
 of state arguments: a relation `εc → εa → σ → Prop` binds two, and a concrete-only layer
 `εc → σ → Prop` binds one.
 
-**Acceptance.** Test: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
-exception relation is matched structurally.
+The rule unifies each argument of the spec's `wrp` application with the goal's schematic prefix,
+and the instances at default transparency. After the concrete `WP` instance unifies, the rule
+synthesizes each instance binder of the spec whose type is closed.
+
+**Acceptance.** Tests: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
+exception relation is matched structurally, `Regress/HoleScope` for the return relation, and
+`Regress/Split` and `WordAbsEngine` for the schematic prefix. Bench: without the synthesis of the
+instance binders, `solve` of `Loop` takes 46 % more instructions.
 
 ### D4. Schematic abstract program in a refinement spec
 
 **Intent.** A spec stated as a `Refinement` applies to a goal whose abstract program is a hole.
 
-**Change.** The rule built from such a spec keeps its abstract program schematic, so the rule
-does not capture the goal's hole.
+**Change.** The conclusion of the rule built from such a spec has the schematic abstract program
+of `D3`, so the rule does not capture the goal's hole. An equation spec gets a schematic return
+relation over the concrete and the abstract value.
 
-**Acceptance.** Test: `Regress/RefinementPremise`.
+**Acceptance.** Tests: `Regress/RefinementPremise`, `Regress/InnerException`.
 
 ### D5. Synthesis holes in their context
 
@@ -179,7 +187,8 @@ the bound argument, and a closed argument of a subsingleton type inverts to noth
 The result is a hole applied to the free variables, which takes the delayed assignment. The holes
 that the rule leaves in the filled program take the context of the filled hole, and the cache of
 `Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). `applySpec` restores the state when the rule
-fills a hole outside its scope. The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
+does not apply, so that the next candidate meets the hole unfilled. The hunk also defines
+`rhsExistsIntro?` and `mkWitnessHole`.
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -222,8 +231,9 @@ such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRe
 G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
 the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/Have`, `Regress/HoleArg`,
-`Regress/JoinPoint`, `Regress/Split`.
+**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/MixedHole`,
+`Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
+`Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`.
 
 ### D6. Pure refinements
 
@@ -238,7 +248,8 @@ literal, gives no entry: the rules abstract the term, and the variable of the en
 the scope of a later hole.
 
 
-**Acceptance.** `D9` uses the solver. Tests: `Regress/GuardConsequence`, `Regress/DeadCode`.
+**Acceptance.** `D5` and `D9` use the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
+`Regress/RefinementPremise`, `Regress/RefinementPremiseForall`, `Regress/SpecBacktrack`.
 
 ### D7. Two-sided split
 
@@ -279,7 +290,7 @@ After the split of a hole `?h xs`, the holes of the branches take the context of
 fresh hole in the goal's context (`Distillery.Tactic.VCGen.le_exists_of_le`). For a tuple type the witness is
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
-**Acceptance.** Test: `Regress/ExistsHole`.
+**Acceptance.** Tests: `Regress/ExistsHole`, `Regress/Lockstep`, `Regress/MixedHole`.
 
 ### D9. Spec backtracking on pure premises
 

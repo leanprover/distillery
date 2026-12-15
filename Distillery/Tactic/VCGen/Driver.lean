@@ -118,8 +118,7 @@ def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true
 structure WorkItem where
   goal : Grind.Goal
   scope : Scope
-  /-- A goal for dead code (`DeadCandidate`): it skips the inconsistency check, and it emits no
-  verification conditions. -/
+  /-- A goal for dead code (`DeadCandidate`): it emits no verification conditions. -/
   dead : Bool := false
   /-- The `@[spec]` scope for the `wp` goals of the worklist. -/
   coreScope : Scope
@@ -132,7 +131,6 @@ def isWPGoal (goal : MVarId) : MetaM Bool := do
 def work (scope coreScope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   let mvarId ← preprocessMVar goal.mvarId
   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope, coreScope }]
-  let mut holes : Array Grind.Goal := #[]
   repeat
   while let some s := worklist.back? do
     worklist := worklist.pop
@@ -141,13 +139,7 @@ def work (scope coreScope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       modify fun st => { st with pendingJoinPoints := st.pendingJoinPoints.erase s.goal.mvarId }
       finalizeJoinPoint jp jumps
     let goal ← processHypotheses s.goal
-    if goal.inconsistent && !s.dead then
-      -- A dead branch with an open hole, such as the goal of a postcondition that no jump
-      -- reaches, still synthesizes its hole.
-      let open_ ← openHoles (← goal.mvarId.getType)
-      unless open_.isEmpty do
-        deadCandidatesExt.modifyState (·.push { goal := goal.mvarId, holes := open_ })
-      continue
+    if goal.inconsistent then continue
     if ← isWPGoal goal.mvarId then
       match ← Lean.Elab.Tactic.VCGen.solve s.coreScope goal.mvarId with
       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
@@ -181,10 +173,6 @@ def work (scope coreScope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, coreScope, dead := true }
       found := true
   unless found do break
-  -- A hole is data, not a proposition, so `emitVC` does not simplify it.
-  for hole in holes do
-    unless ← hole.mvarId.isAssigned do
-      emitVC hole .outOfFuel
 
 structure Result where
   /-- All invariant goals emitted during VC generation, in emit order. The MVarId at

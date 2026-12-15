@@ -356,8 +356,6 @@ def eqSpecToWp? (info : WRPApp) (eqPrf eqType : Expr) :
   let eposts ← mkFreshExprMVar (userName := `E) info.EPosts
   -- The goal's leading `wp` arguments `#[Prog, Value, Pred, EPosts, instAL, instEAL, instWP]` are
   -- exactly the leading arguments of `wp_le_wp_of_eq`.
-  -- The abstract program is schematic, so that the rule does not capture the goal's hole.
-  let abs ← mkFreshExprMVar (userName := `a) info.args[1]!
   let specProof ← mkAppOptM ``Distillery.wrp_le_wrp_of_eq <|
     (info.lemmaPrefix).map some ++ #[none, none, some eqPrf, some post, some eposts]
   return (specProof, ← instantiateMVars (← Meta.inferType specProof))
@@ -380,7 +378,6 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   -- The rule takes the concrete side of the goal verbatim, as core does. On the abstract side the
   -- value type, the `WP` instance and the program are replaced by metavariables that become rule
   -- parameters.
-  let goalInfo := info
   let info ← info.schematic
   -- Instantiate the spec theorem, creating metavars for all universally quantified params
   let (_xs, _bs, specProof, specType) ← specThm.instantiate
@@ -401,20 +398,12 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   -- concrete `WP` instance with the goal's, as core's guard, then the spec's instance binders whose
   -- types are closed by then are synthesized, then the remaining instances, at default
   -- transparency, since the goal can carry a registered instance (e.g. `Id.wpInst`) while the spec
-  -- spells `WPMonad.toWP ?inst`. An argument the goal fixes must unify, or the spec does not apply
-  -- to the goal. An argument the goal leaves open, such as an abstract monad that a leaf spec
-  -- fixes, keeps the spec's spelling when it does not unify, and the matcher assigns the goal's
-  -- metavariable when the rule applies. Sym's matcher never binds a pattern variable to a partial
-  -- application, so a fixed monad must be baked in before the pattern is built. The conclusion
-  -- carries the goal's arguments wherever they unified, as the goals of the run spell them.
-  let mut args := info.args
-  let unify (i : Nat) : OptionT MetaM Bool := do
-    let ok ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
+  -- spells `WPMonad.toWP ?inst`. Each argument must unify, or the spec does not apply to the goal.
+  let unify (i : Nat) : OptionT MetaM Unit := do
+    guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
       else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
-    if !ok && !goalInfo.args[i]!.hasExprMVar then failure
-    return ok
   for i in [1, 3, 5, 7, 8, 17] do
-    unless ← unify i do args := args.set! i specInfo.args[i]!
+    unify i
   guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
   for x in _xs, b in _bs do
     if b.isInstImplicit && !(← x.mvarId!.isAssigned) then
@@ -423,8 +412,8 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
         if let some inst ← (monadLift (Meta.synthInstance? ty) : OptionT MetaM (Option Expr)) then
           discard <| isDefEqGuarded x inst
   for i in [10, 12, 14, 15, 16] do
-    unless ← unify i do args := args.set! i specInfo.args[i]!
-  let info := { info with head := specInfo.head, args := args.take 18 ++ specInfo.args.extract 18 22 }
+    unify i
+  let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
   -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
   -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
   let mut ss := #[]

@@ -44,5 +44,8 @@ import DistilleryTests.Regress.SpecBacktrack
 import DistilleryTests.Regress.BareExceptionRelation
 import DistilleryTests.Regress.RefinementPremise
 import DistilleryTests.Regress.RefinementPremiseForall
+import DistilleryTests.Regress.ClosedHoleArg
+import DistilleryTests.Regress.FailedRuleRestore
+import DistilleryTests.Regress.JumpSplit
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
