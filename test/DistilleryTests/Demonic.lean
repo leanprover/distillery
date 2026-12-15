@@ -32,7 +32,7 @@ example : Demonic.assume False = Demonic.magic := Demonic.assume_of_neg id
 
 -- One aborting branch makes the whole program abort.
 example : (Demonic.unknown >>= fun b : Bool => if b then Demonic.abort else pure 1) = Demonic.abort :=
-  Demonic.ext (funext fun _ => propext ⟨fun h => by simpa using h true trivial, False.elim⟩)
+  Demonic.ext (funext fun _ => propext ⟨fun h => by rw [Demonic.wpD_bind] at h; simpa using h true trivial, False.elim⟩)
 
 -- A singleton `select` is `pure`.
 example (a : Nat) : Demonic.select (· = a) = pure a :=

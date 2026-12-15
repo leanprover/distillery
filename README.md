@@ -77,7 +77,7 @@ translation and each patch, with a test for each.
 * `Distillery/WPMonadExact.lean`: monads whose `wp` computes `pure` and `bind` exactly, which the
   abstract side of a refinement needs.
 * `Distillery/Demonic.lean`, `Distillery/Demonic/WhileLoop.lean`, `Distillery/Demonic/StateT.lean`: the effect
-  of abstract programs, monotone and finitely conjunctive predicate transformers, where undefined
+  of abstract programs, the predicate transformers `PredTrans` that are `Conjunctive`, where undefined
   behaviour (`abort`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the while loop as a least fixpoint in the flat order,
   and `wp` lemmas for `StateT σ Demonic`.

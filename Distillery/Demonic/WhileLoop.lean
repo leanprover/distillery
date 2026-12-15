@@ -30,14 +30,16 @@ theorem Demonic.eq_of_le {α : Type} {x y : Demonic α} (h : x ⊑ y) (hx : x �
 
 theorem Demonic.bind_congr {α β : Type} {x : Demonic α} {f₁ f₂ : α → Demonic β}
     (h : x.wpD fun a => f₁ a = f₂ a) : (x >>= f₁) = (x >>= f₂) :=
-  Demonic.ext (funext fun _ => propext
-    ⟨fun h₁ => x.mono (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₁),
+  Demonic.ext (funext fun _ => by
+    simp only [Demonic.wpD_bind]
+    exact propext ⟨fun h₁ => x.mono (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₁),
      fun h₂ => x.mono (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₂)⟩)
 
 theorem Demonic.bind_of_abort {α β : Type} {x : Demonic α} {f : α → Demonic β}
     (h : ¬x.wpD fun a => f a ≠ Demonic.abort) : (x >>= f) = Demonic.abort :=
-  Demonic.ext (funext fun Q => propext ⟨fun hw =>
-    h (x.mono (fun a ha hf => by rw [hf] at ha; exact ha) hw), False.elim⟩)
+  Demonic.ext (funext fun Q => by
+    simp only [Demonic.wpD_bind]
+    exact propext ⟨fun hw => h (x.mono (fun a ha hf => by rw [hf] at ha; exact ha) hw), False.elim⟩)
 
 instance : MonoBind Demonic where
   bind_mono_left h := by

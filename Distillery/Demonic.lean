@@ -3,14 +3,15 @@ import Distillery.Refinement
 /-!
 # The `Demonic` effect
 
-A program in `Demonic α` is a finitely conjunctive predicate transformer: `x.wpD Q` holds if
-every run of `x` ends in a value that satisfies `Q`, `x.wpD` is monotone, and it preserves binary
-conjunctions of postconditions. Every such transformer is `abort` (undefined behaviour,
-`wp = ⊥`) or the filter `{Q | x.wpD Q}` on `α` (`selectFilter`). The principal filter of `p` is
-`select p` (any value satisfying `p`, `wp Q = ∀ a, p a → Q a`): a singleton `p` is determined
-behaviour, a larger `p` unspecified behaviour, and `p = ∅` is `magic`, a program without outcome.
-A `bind` aborts if its first program aborts or if the continuation aborts on a set of values
-whose complement is outside the filter of the first program.
+A program in `Demonic α` is a predicate transformer `PredTrans Prop EStack⟨⟩ α` that is
+`PredTrans.Conjunctive`: `x.wpD Q` holds if every run of `x` ends in a value that satisfies `Q`,
+`x.wpD` is monotone, and it preserves binary conjunctions of postconditions. Every such
+transformer is `abort` (undefined behaviour, `wp = ⊥`) or the filter `{Q | x.wpD Q}` on `α`
+(`selectFilter`). The principal filter of `p` is `select p` (any value satisfying `p`,
+`wp Q = ∀ a, p a → Q a`): a singleton `p` is determined behaviour, a larger `p` unspecified
+behaviour, and `p = ∅` is `magic`, a program without outcome. A `bind` aborts if its first
+program aborts or if the continuation aborts on a set of values whose complement is outside the
+filter of the first program.
 
 `assert g` continues if `g` holds and aborts otherwise. `assume g` continues if `g` holds and is
 `magic` otherwise. `unknown` returns any value. An abstract program carries the side conditions of
@@ -24,26 +25,48 @@ the filter of large enough numbers, so proofs about runs use `wpD` and `meet`, n
 
 open Std.WP Lean.Order Distillery
 
-@[ext] structure Demonic (α : Type) where private mk ::
-  wpD : (α → Prop) → Prop
-  mono : ∀ {Q Q' : α → Prop}, (∀ a, Q a → Q' a) → wpD Q → wpD Q'
-  meet : ∀ {Q Q' : α → Prop}, wpD Q → wpD Q' → wpD fun a => Q a ∧ Q' a
+def Demonic (α : Type) : Type := { t : PredTrans Prop EStack⟨⟩ α // t.Conjunctive }
 
 namespace Demonic
 
-/-- Undefined behaviour. -/
-def abort {α : Type} : Demonic α := ⟨fun _ => False, fun _ h => h, fun h _ => h⟩
+def wpD {α : Type} (x : Demonic α) (Q : α → Prop) : Prop := x.1.apply Q ()
 
-/-- Any value that satisfies `p`. -/
-def select {α : Type} (p : α → Prop) : Demonic α :=
-  ⟨fun Q => ∀ a, p a → Q a, fun h hx a hp => h a (hx a hp),
-    fun h₁ h₂ a hp => ⟨h₁ a hp, h₂ a hp⟩⟩
+theorem mono {α : Type} (x : Demonic α) {Q Q' : α → Prop} (h : ∀ a, Q a → Q' a) :
+    x.wpD Q → x.wpD Q' :=
+  x.1.apply_mono (fun a => h a) PartialOrder.rel_refl
+
+private theorem meet_fun_eq {α : Type} (Q Q' : α → Prop) : (Q ⊓ Q') = fun a => Q a ∧ Q' a :=
+  funext fun a => by rw [meet_apply, meet_prop_eq_and]
+
+theorem meet {α : Type} (x : Demonic α) {Q Q' : α → Prop} (h₁ : x.wpD Q) (h₂ : x.wpD Q') :
+    x.wpD fun a => Q a ∧ Q' a := by
+  have h := x.2 Q Q' () () (by rw [meet_prop_eq_and]; exact ⟨h₁, h₂⟩)
+  rwa [meet_fun_eq] at h
+
+private theorem conjunctive_of_meet {α : Type} {t : PredTrans Prop EStack⟨⟩ α}
+    (h : ∀ {Q Q' : α → Prop}, t.apply Q () → t.apply Q' () → t.apply (fun a => Q a ∧ Q' a) ()) :
+    t.Conjunctive := by
+  intro Q Q' _ _ hm
+  rw [meet_prop_eq_and] at hm
+  rw [meet_fun_eq]
+  exact h hm.1 hm.2
+
+@[ext] theorem ext {α : Type} {x y : Demonic α} (h : x.wpD = y.wpD) : x = y :=
+  Subtype.ext (PredTrans.ext fun Q _ => congrFun h Q)
 
 /-- Any value in a set of the filter `F`. -/
 def selectFilter {α : Type} (F : (α → Prop) → Prop)
     (mono : ∀ {Q Q' : α → Prop}, (∀ a, Q a → Q' a) → F Q → F Q')
     (meet : ∀ {Q Q' : α → Prop}, F Q → F Q' → F fun a => Q a ∧ Q' a) : Demonic α :=
-  ⟨F, mono, meet⟩
+  ⟨PredTrans.mk (fun Q _ => F Q) fun hQ _ => mono hQ, conjunctive_of_meet meet⟩
+
+/-- Undefined behaviour. -/
+def abort {α : Type} : Demonic α := selectFilter (fun _ => False) (fun _ h => h) (fun h _ => h)
+
+/-- Any value that satisfies `p`. -/
+def select {α : Type} (p : α → Prop) : Demonic α :=
+  selectFilter (fun Q => ∀ a, p a → Q a) (fun h hx a hp => h a (hx a hp))
+    (fun h₁ h₂ a hp => ⟨h₁ a hp, h₂ a hp⟩)
 
 /-- No outcome. -/
 def magic {α : Type} : Demonic α := select fun _ => False
@@ -67,9 +90,9 @@ def outs {α : Type} (x : Demonic α) (a : α) : Prop := ∀ Q, x.wpD Q → Q a
 end Internal
 
 instance : Monad Demonic where
-  pure a := ⟨fun Q => Q a, fun h hq => h _ hq, fun h₁ h₂ => ⟨h₁, h₂⟩⟩
-  bind x f := ⟨fun Q => x.wpD fun a => (f a).wpD Q, fun h => x.mono fun a => (f a).mono h,
-    fun h₁ h₂ => x.mono (fun a h => (f a).meet h.1 h.2) (x.meet h₁ h₂)⟩
+  pure a := ⟨Pure.pure a, conjunctive_of_meet fun h₁ h₂ => ⟨h₁, h₂⟩⟩
+  bind x f := ⟨x.1 >>= fun a => (f a).1, conjunctive_of_meet fun h₁ h₂ =>
+    x.mono (fun a h => (f a).meet h.1 h.2) (x.meet h₁ h₂)⟩
 
 @[simp] theorem wpD_pure {α : Type} (a : α) (Q : α → Prop) : (pure a : Demonic α).wpD Q = Q a := rfl
 
@@ -89,7 +112,8 @@ def unknown {α : Type} : Demonic α := select fun _ => True
 
 /-- Continues if `g` holds. Aborts otherwise. -/
 def assert (g : Prop) : Demonic Unit :=
-  ⟨fun Q => g ∧ Q (), fun h hq => ⟨hq.1, h _ hq.2⟩, fun h₁ h₂ => ⟨h₁.1, h₁.2, h₂.2⟩⟩
+  selectFilter (fun Q => g ∧ Q ()) (fun h hq => ⟨hq.1, h _ hq.2⟩)
+    (fun h₁ h₂ => ⟨h₁.1, h₁.2, h₂.2⟩)
 
 theorem assert_of_pos {g : Prop} (h : g) : assert g = pure () :=
   Demonic.ext (funext fun _ => propext ⟨And.right, fun hq => ⟨h, hq⟩⟩)
@@ -120,7 +144,7 @@ theorem assert_bind_of_neg {α : Type} {g : Prop} (h : ¬g) (f : Unit → Demoni
   rfl
 
 @[instance_reducible] def wpInst {α : Type} : WP (Demonic α) α Prop EStack⟨⟩ where
-  trans x := PredTrans.mk (fun post _ => x.wpD post) fun hpost _ => x.mono hpost
+  trans x := x.1
 
 instance instWPMonad : WPMonad Demonic Prop EStack⟨⟩ where
   toWP _ := wpInst
@@ -199,9 +223,7 @@ instance : WPMonadExact Demonic Prop EStack⟨⟩ where
   wp_bind_le := Demonic.wp_bind_le
 
 instance {α : Type} (x : Demonic α) : WPConjunctive x where
-  wp_meet_wp_le Q₁ Q₂ E₁ E₂ := by
-    rw [show (Q₁ ⊓ Q₂) = fun v => Q₁ v ⊓ Q₂ v from funext fun v => meet_apply Q₁ Q₂ v]
-    exact Demonic.wp_meet x Q₁ Q₂ E₁
+  wp_meet_wp_le := x.2
 
 theorem Distillery.Refinement.assert_pure {AV CV : Type} {g : Prop} {P : Prop}
     {Q : CV → AV → Prop} (c : CV) (a : AV) (h : g → P ⊑ Q c a) :
