@@ -278,14 +278,6 @@ end
 
 /-! ## Deciding labels and tables -/
 
-theorem Table.get_cons {κ β : Type} [DecidableEq κ] [Inhabited β] (k k' : κ) (b : β)
-    (t : Table κ β) : Table.get ((k', b) :: t) k = if k = k' then b else Table.get t k := by
-  simp only [Table.get, List.lookup]
-  by_cases h : k = k'
-  · simp [h]
-  · have hb : (k == k') = false := by simpa using h
-    simp [h, hb]
-
 theorem Program.label_eq_false [Host] {p : Program} [Embeds p] (hs : Program.Separated p = true)
     {l l' : Label} (hl : l ∈ Program.labels p) (hl' : l' ∈ Program.labels p) (hne : l ≠ l') :
     (label l = label l') = False :=

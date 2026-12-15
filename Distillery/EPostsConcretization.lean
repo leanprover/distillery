@@ -123,6 +123,9 @@ instance (priority := low) {εc : Type u} {P : Type w₁} {C : Type v₁} {A : T
 @[simp, grind norm] theorem layer_self (γ : Concretization CPred APred) :
     LayerConcretization.layer (P := CPred) (P' := APred) γ = γ := rfl
 
+@[simp, grind norm] theorem layer_id {P : Type w₁} [Assertion P] (γ : Concretization CPred APred) :
+    LayerConcretization.layer (P := P) (P' := P) γ = Concretization.id P := rfl
+
 @[simp, grind norm] theorem ePosts_cons_fill {εc : Type u} {P : Type w₁} {C : Type v₁} {A : Type v₂}
     {ERels : Type v₃} [Assertion P] [Assertion C] [Assertion ERels]
     [EPostsConcretization CPred APred C A ERels] (γ : Concretization CPred APred)

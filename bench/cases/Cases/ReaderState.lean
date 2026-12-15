@@ -40,29 +40,29 @@ theorem wp_set_RM (v : Nat) (Q : PUnit → Nat → Nat → Prop) (r s : Nat) :
     (fun r s => ∀ x, PureRefinement r x True Eq → Q r x r s) ⊑ wrp γ (read : RM Nat) (read : RM Nat) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_read_RM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_read_RM] at h ⊢
   rw [Concretization.post, iSup_apply, iSup_apply]
-  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id, id_eq]
+  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id_pred]
   exact ⟨r, h.1 r (PureRefinement.of_rel rfl), h.2⟩
 
 @[distill] theorem wrp_get_RM {Q : Nat → Nat → Nat → Nat → Prop} :
     (fun r s => ∀ x, PureRefinement s x True Eq → Q s x r s) ⊑ wrp γ (get : RM Nat) (get : RM Nat) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_RM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_RM] at h ⊢
   rw [Concretization.post, iSup_apply, iSup_apply]
-  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id, id_eq]
+  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id_pred]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
 @[distill] theorem wrp_set_RM (v w : Nat) {Q : PUnit → PUnit → Nat → Nat → Prop} :
     (fun r _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ r v) ⊑ wrp γ (set v : RM PUnit) (set w : RM PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_set_RM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_RM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
   cases (hv trivial : v = w)
   rw [Concretization.post, iSup_apply, iSup_apply]
-  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id, id_eq]
+  simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id_pred]
   exact ⟨⟨⟩, hq, ha⟩
 
 @[distill] theorem wrp_pure_unit_RM {Q : Unit → Unit → Nat → Nat → Prop} :

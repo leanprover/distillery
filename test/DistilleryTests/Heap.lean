@@ -61,7 +61,7 @@ example (p q : Nat) :
   by_cases hpq : p ≠ q
   · rw [ite_eq_left hpq] at hpre
     rw [swapImpl_eq_spec hpq]
-    simp only [Concretization.post_pi, Concretization.id, id_eq,
+    simp only [Concretization.post_pi, Concretization.id_pred,
       CompleteLattice.ofProp_apply, CompleteLattice.ofProp_prop_eq]
     exact ⟨⟨⟩, trivial, hpre⟩
   · rw [ite_eq_right hpq, bot_prop_eq] at hpre

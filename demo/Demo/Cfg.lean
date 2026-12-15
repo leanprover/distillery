@@ -623,8 +623,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         · exact h1
       refine Program.Intercept.intro (Or.inr ⟨?_, fun _ _ _ => ?_⟩)
       · show (Concretization.ofStateRel J).post E Ea.1 c v
-        simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-          meet_prop_eq_and, Concretization.ofStateRel_pred]
+        simp only [Concretization.post_pi, Concretization.ofStateRel_pred]
         exact ⟨a', hEc, b, hJv, hE⟩
       · have h1 : ¬ v.StackAtOrBelow t := fun h2 => by
           have := (hstay v b hJv).mpr h2
@@ -647,8 +646,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         · exact h
       refine Program.Intercept.intro (Or.inr ⟨?_, fun l hl ha => ?_⟩)
       · show (Concretization.ofStateRel J).post E Ea.1 c v
-        simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-          meet_prop_eq_and, Concretization.ofStateRel_pred]
+        simp only [Concretization.post_pi, Concretization.ofStateRel_pred]
         exact ⟨c, hEc, b, hJv, hE⟩
       · exact absurd ha (Program.table_get?_none hT hl)
     | some bb =>
@@ -658,15 +656,14 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         Program.label_mem_labels hblk' hl, hnext l v b hJv hsv hE hy⟩)
   refine Program.wp_mono (fun u' hu => ?_) (fun u' hu => ?_) hwp
   · change (Concretization.ofStateRel J).post (fun _ _ _ => True) Qa' () u'.data at hu
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-      meet_prop_eq_and, Concretization.ofStateRel_pred] at hu
+    simp only [Concretization.post_pi, Concretization.ofStateRel_pred] at hu
     obtain ⟨-, -, b, hJb, hQ, hc⟩ := hu
     show Program.GhostNext Inv Q R blk.label g blk.next u'.data
     cases hn : blk.next with
     | none =>
       rw [hn, jumpTo_none, WPMonadExact.wp_pure_eq] at hQ
-      simp only [Program.GhostNext, Q, Concretization.post, iSup_apply, iSup_prop_eq_exists,
-        meet_apply, meet_prop_eq_and, top_apply, top_prop_eq, Concretization.ofStateRel_pred]
+      simp only [Program.GhostNext, Q, Concretization.post_pi, top_apply, top_prop_eq,
+        Concretization.ofStateRel_pred]
       exact ⟨(), trivial, b, hJb, hQ⟩
     | some l' =>
       rw [hn, jumpTo_some, AInstr.wp_branch] at hQ hc
@@ -674,8 +671,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       obtain ⟨hsu, hQ⟩ := hQ
       exact hnext l' u'.data b hJb hsu hQ hc.2
   · change (Concretization.ofStateRel J).post (BlockExit p r₀ E) Ea'.1 u'.pc u'.data at hu
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-      meet_prop_eq_and, Concretization.ofStateRel_pred] at hu
+    simp only [Concretization.post_pi, Concretization.ofStateRel_pred] at hu
     obtain ⟨a', hrel, b, hJb, hE, hc⟩ := hu
     exact hjump u'.data b u'.pc a' hJb hrel hE hc
 

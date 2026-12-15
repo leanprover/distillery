@@ -84,7 +84,7 @@ theorem wp_addi (d a : R) (i : BitVec 64) (Q : Unit → Regs → Prop) (E : ESta
     (fun s => Q () () (s.set d (s.get a + i))) ⊑ wrp (γ Regs) (addi d a i) (addi d a i) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_addi] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_addi] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨(), h.1, h.2⟩
 

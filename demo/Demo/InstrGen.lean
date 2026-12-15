@@ -438,8 +438,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   obtain ⟨hmem, a, hJ, hw⟩ := hs
   refine (Program.WP.Spec.jmp_label asz osz l).le_wp s ?_
   show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) s
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    ofStateRel_pred]
+  simp only [Concretization.post_pi, ofStateRel_pred]
   exact ⟨label l, blockExit_jump hJ hw.1 hmem, a, hJ, hw.2⟩
 
 @[distill] theorem wrp_jcc_blk {M : DataMem → DataMem → Prop} {p : Program} {r₀ : BitVec 64} {E : Int64 → Int64 → MachineData → Prop} (asz osz : Width) (cc : CondCode) (l : Label) (b : Bool) :
@@ -456,14 +455,12 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   · rw [hc] at h
     simp only [h, ↓reduceIte] at hw
     show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) s
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-      ofStateRel_pred]
+    simp only [Concretization.post_pi, ofStateRel_pred]
     exact ⟨label l, blockExit_jump hJ hw.1 (hjmp h), a, hJ, hw.2⟩
   · rw [hc] at h
     simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
     show (ofStateRel (JRel M)).post Q Qa () s
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-      ofStateRel_pred]
+    simp only [Concretization.post_pi, ofStateRel_pred]
     exact ⟨(), hfall h, a, hJ, hw⟩
 
 @[distill default + 1] theorem wrp_cmpJcc_blk {M : DataMem → DataMem → Prop} {p : Program} {r₀ : BitVec 64} {E : Int64 → Int64 → MachineData → Prop} (asz₁ asz₂ osz : Width) (ra rb : Reg64) (cc : CondCode)
@@ -492,8 +489,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
     · rw [CondCode.interp_ofSub] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, blockExit_jump hJ hw.1 (hjmp h), a, hJ, hw.2⟩
     · rw [CondCode.interp_ofSub] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -537,8 +533,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
     · rw [CondCode.interp_ofLogic] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, blockExit_jump hJ hw.1 (hjmp h), a, hJ, hw.2⟩
     · rw [CondCode.interp_ofLogic] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -584,8 +579,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
     · rw [CondCode.interp_ofSub] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, blockExit_jump hJ' hw.1 (hjmp h), _, hJ', hw.2⟩
     · rw [CondCode.interp_ofSub] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -629,8 +623,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   have hpost : ∀ (l : Label) (cl : Int64), (BlockExit p r₀ E) (label l) cl s' → Ea.1 cl a →
       (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) s' := by
     intro l cl he hea
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-      meet_prop_eq_and, ofStateRel_pred]
+    simp only [Concretization.post_pi, ofStateRel_pred]
     exact ⟨cl, he, a, hJ, hea⟩
   have h₃ : wp (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)))
       (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
@@ -699,8 +692,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
     · rw [CondCode.interp_from_result_af] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (BlockExit p r₀ E) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, blockExit_jump hJ hw.1 (hjmp h), a, hJ, hw.2⟩
     · rw [CondCode.interp_from_result_af] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw

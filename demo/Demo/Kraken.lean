@@ -42,7 +42,7 @@ variable [Host] [FunDecls]
   obtain ⟨hQ, hQa⟩ := hs
   refine Triple.le_wp Program.WP.Spec.nil s ?_
   show γ.post Q Qa () s
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and]
+  simp only [Concretization.post_pi]
   exact ⟨(), hQ, hQa⟩
 
 end Distillery.Kraken

@@ -21,7 +21,7 @@ theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
     ⦃P⦄ (MonadLift.monadLift x : TS σ α) ⪯[Concretization.id (σ → Prop)] x ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   have hQ : (Concretization.id (σ → Prop)).post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
-    funext cv; simp only [Concretization.post_eq, Concretization.id, id_eq]
+    funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   exact WPMonad.le_wp_monadLift_ExceptT_apply (ε := Unit) x Qa _
@@ -54,11 +54,11 @@ example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
       ((Concretization.id (Nat → Prop)).post (fun cv av => ⌜cv = av⌝) (fun _ _ => True))
       (EPostsConcretization.ePosts (CEPosts := EStack⟨Unit → Nat → Prop⟩)
         (Concretization.id (Nat → Prop)) ⊥ estack⟨⟩) = (⊥ : Nat → Prop) := by
-    simp [Concretization.id, EPostsConcretization.ePosts_cons_fill, ExceptT.wp_apply_eq,
+    simp [EPostsConcretization.ePosts_cons_fill, ExceptT.wp_apply_eq,
       WPMonadExact.wp_pure_eq]
   have hpure : (Concretization.id (Nat → Prop)).pred
       (wp (pure 0 : StateT Nat Id Nat) (fun _ _ => True) estack⟨⟩) = (fun _ => True) := by
-    simp [Concretization.id, WPMonadExact.wp_pure_eq]
+    simp [WPMonadExact.wp_pure_eq]
   rw [hthrow, hpure] at H
   have hfalse := H 0
   simp at hfalse
@@ -75,7 +75,7 @@ theorem refines_liftOption {σ α : Type} (P : σ → Prop) (x : StateT σ Id α
     ⦃P⦄ (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id (σ → Prop)] x ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   have hQ : (Concretization.id (σ → Prop)).post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
-    funext cv; simp only [Concretization.post_eq, Concretization.id, id_eq]
+    funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   exact WPMonad.le_wp_monadLift_OptionT_apply x

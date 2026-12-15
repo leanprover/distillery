@@ -45,7 +45,7 @@ variable {Q : Unit → Unit → S → Prop} {E : EStack⟨⟩}
       ⊑ wrp (γ S) (movRax i) (movRax i) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_movRax] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_movRax] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨(), h.1 _ rfl rfl rfl, h.2⟩
 
@@ -54,7 +54,7 @@ variable {Q : Unit → Unit → S → Prop} {E : EStack⟨⟩}
       ⊑ wrp (γ S) (movRbx i) (movRbx i) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_movRbx] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_movRbx] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨(), h.1 _ rfl rfl rfl, h.2⟩
 
@@ -68,7 +68,7 @@ variable {Q : Unit → Unit → S → Prop} {E : EStack⟨⟩}
       ⊑ wrp (γ S) adc adc Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_adc] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_adc] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨(), h.1 _ rfl rfl rfl, h.2⟩
 

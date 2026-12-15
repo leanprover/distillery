@@ -229,8 +229,7 @@ theorem wrp_modifyIf {d : Directive} {pre : MachineData → Prop} {upd : Machine
   obtain ⟨hpre, habs⟩ := hsim s hg
   refine hspec _ _ s hpre ?_
   show (ofStateRepr abs).post Q Qa () (upd s)
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    ofStateRepr_pred]
+  simp only [Concretization.post_pi, ofStateRepr_pred]
   exact ⟨(), hQ hg, habs ▸ hQa⟩
 
 theorem wrp_modifyIf_forall {ι : Type} {d : Directive} {pre : MachineData → Prop}
@@ -248,8 +247,7 @@ theorem wrp_modifyIf_forall {ι : Type} {d : Directive} {pre : MachineData → P
   obtain ⟨hQ, hg, hQa⟩ := hs
   refine hspec _ _ s (hpre s hg) fun x => ?_
   show (ofStateRepr abs).post Q Qa () (upd x s)
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    ofStateRepr_pred]
+  simp only [Concretization.post_pi, ofStateRepr_pred]
   exact ⟨(), hQ hg x, habs s x hg ▸ hQa⟩
 
 theorem wrp_exitIf {d : Directive} {pre : MachineData → Prop} {ex : MachineData → Int64}
@@ -267,8 +265,7 @@ theorem wrp_exitIf {d : Directive} {pre : MachineData → Prop} {ex : MachineDat
   obtain ⟨hpre, habs⟩ := hsim s hg
   refine hspec _ _ s hpre ?_
   show (ofStateRepr abs).post E Ea.1 (ex s) (upd s)
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    ofStateRepr_pred]
+  simp only [Concretization.post_pi, ofStateRepr_pred]
   exact ⟨l, hE hg, habs ▸ hEa⟩
 
 end
@@ -522,8 +519,7 @@ writes are cleared by `abs`. -/
     · rw [CondCode.interp_ofSub] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (AddrRel r₀ ra₀) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, hjmp h, a, hJ, hw.2⟩
     · rw [CondCode.interp_ofSub] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -583,8 +579,7 @@ writes are cleared by `abs`. -/
     · rw [CondCode.interp_ofLogic] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (AddrRel r₀ ra₀) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, hjmp h, a, hJ, hw.2⟩
     · rw [CondCode.interp_ofLogic] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -634,8 +629,7 @@ def retOk (r₀ : BitVec 64) (ra : Int64) (st : MachineData) : Prop :=
     simpa [MachineData.retAddr_eq] using ha
   refine (Program.WP.Spec.ret asz osz).le_wp s ⟨by rw [ha]; rfl, ?_⟩
   · show (ofStateRepr abs).post (AddrRel r₀ ra₀) Ea.1 _ _
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-      ofStateRepr_pred, AddrRel]
+    simp only [Concretization.post_pi, ofStateRepr_pred, AddrRel]
     refine ⟨ra₀, ?_, ?_⟩
     · rw [ha]; rfl
     · have hs' : abs { s with regs := s.regs.set64 .rsp (s.regs.get64 .rsp + 8#64) }
@@ -716,8 +710,7 @@ so the branch reads the flag that `dec` wrote. -/
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch, ↓reduceIte] at hs
   refine (Program.WP.Spec.jmp_label asz osz l).le_wp s ?_
   show (ofStateRepr abs).post (AddrRel r₀ ra₀) Ea.1 (label l) s
-  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    ofStateRepr_pred]
+  simp only [Concretization.post_pi, ofStateRepr_pred]
   exact ⟨label l, hs.1, hs.2.2⟩
 
 /-- A `jmp` ends the block, and the directives after it are unreachable. -/
@@ -745,14 +738,12 @@ so the branch reads the flag that `dec` wrote. -/
   · rw [hc] at h
     simp only [h, ↓reduceIte] at hw
     show (ofStateRepr abs).post (AddrRel r₀ ra₀) Ea.1 (label l) s
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-      ofStateRepr_pred]
+    simp only [Concretization.post_pi, ofStateRepr_pred]
     exact ⟨label l, hjmp h, hw.2⟩
   · rw [hc] at h
     simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
     show (ofStateRepr abs).post Q Qa () s
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-      ofStateRepr_pred]
+    simp only [Concretization.post_pi, ofStateRepr_pred]
     exact ⟨(), hfall h, hw⟩
 
 @[distill] theorem wrp_decReg (asz : Width) (r : Reg64) {Qb : Unit → Bool → MachineData → Prop} :
@@ -954,8 +945,7 @@ values before the write, which the abstract program reads with `peek`. -/
     · rw [CondCode.interp_ofSub] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (AddrRel r₀ ra₀) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, hjmp h, _, hJ', hw.2⟩
     · rw [CondCode.interp_ofSub] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw
@@ -1018,8 +1008,7 @@ first jump when it is not taken. -/
   have hpost : ∀ (l : Label) (cl : Int64), (AddrRel r₀ ra₀) (label l) cl s' → Ea.1 cl a →
       (ofStateRel (JRel M)).post (AddrRel r₀ ra₀) Ea.1 (label l) s' := by
     intro l cl he hea
-    simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-      meet_prop_eq_and, ofStateRel_pred]
+    simp only [Concretization.post_pi, ofStateRel_pred]
     exact ⟨cl, he, a, hJ, hea⟩
   have h₃ : wp (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)))
       (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (AddrRel r₀ ra₀) Ea))
@@ -1111,8 +1100,7 @@ first jump when it is not taken. -/
     · rw [CondCode.interp_from_result_af] at h
       simp only [h, ↓reduceIte] at hw
       show (ofStateRel (JRel M)).post (AddrRel r₀ ra₀) Ea.1 (label l) _
-      simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
-        meet_prop_eq_and, ofStateRel_pred]
+      simp only [Concretization.post_pi, ofStateRel_pred]
       exact ⟨label l, hjmp h, a, hJ, hw.2⟩
     · rw [CondCode.interp_from_result_af] at h
       simp only [h, Bool.false_eq_true, ↓reduceIte] at hw

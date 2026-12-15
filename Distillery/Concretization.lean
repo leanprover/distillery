@@ -56,13 +56,13 @@ theorem post_mono (r : Concretization CPred APred) {CVal AVal : Type _} {Q Q' : 
       (le_iSup (fun av => (⌜f cv = av⌝ : CPred) ⊓ r.pred (Qa av)) (f cv))
     exact le_meet _ _ _ (CompleteLattice.le_ofProp _ _ rfl) PartialOrder.rel_refl
 
-theorem post_prop {APred : Type} [Assertion APred]
+@[simp] theorem post_prop {APred : Type} [Assertion APred]
     (r : Concretization Prop APred) {CVal AVal : Type _}
     (Q : CVal → AVal → Prop) (Qa : AVal → APred) (cv : CVal) :
     r.post Q Qa cv = ∃ av, Q cv av ∧ r.pred (Qa av) := by
   simp only [Concretization.post, iSup_prop_eq_exists, meet_prop_eq_and]
 
-@[grind norm] theorem post_pi {σ : Type} {APred : Type} [Assertion APred]
+@[simp, grind norm] theorem post_pi {σ : Type w} {APred : Type w} [Assertion APred]
     (r : Concretization (σ → Prop) APred) {CVal AVal : Type _}
     (Q : CVal → AVal → σ → Prop) (Qa : AVal → APred) (cv : CVal) (s : σ) :
     r.post Q Qa cv s = ∃ av, Q cv av s ∧ r.pred (Qa av) s := by
@@ -99,8 +99,7 @@ theorem ofStateRel_pred_iSup {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) {ι :
     (ofStateRel J).post (fun (_ : CVal) (_ : AVal) => ⊤) Qa
       = fun (_ : CVal) cs => ∃ av as, J cs as ∧ Qa av as := by
   funext cv cs
-  simp only [Concretization.post, ofStateRel_pred, iSup_apply, meet_apply, top_apply,
-    iSup_prop_eq_exists, meet_prop_eq_and, top_prop_eq, true_and]
+  simp only [post_pi, ofStateRel_pred, top_apply, top_prop_eq, true_and]
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
 def comp {BPred : Type w} [Assertion BPred] (r₁ : Concretization CPred BPred)
@@ -132,6 +131,9 @@ def id (Pred : Type w) [Assertion Pred] : Concretization Pred Pred where
   pred := _root_.id
   pred_mono h := h
 
+@[simp, grind norm] theorem id_pred (Pred : Type w) [Assertion Pred] (X : Pred) :
+    (Concretization.id Pred).pred X = X := rfl
+
 end Concretization
 
 /-! ## Purification
@@ -156,8 +158,7 @@ def purifyRel {σ α : Type} : α → (α × σ) → (σ → Prop) :=
 @[simp] theorem purify_post {σ α : Type} (Q : (α × σ) → Prop) :
     (purify σ).post purifyRel Q = fun cv s => Q (cv, s) := by
   funext cv s
-  simp only [Concretization.post, purify, purifyRel, iSup_apply, meet_apply, iSup_prop_eq_exists,
-    meet_prop_eq_and]
+  simp only [Concretization.post_pi, purify_pred, purifyRel]
   apply propext
   constructor
   · rintro ⟨i, rfl, h⟩; exact h

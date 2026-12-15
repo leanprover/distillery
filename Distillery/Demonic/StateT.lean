@@ -24,7 +24,7 @@ theorem wp_and_StateT {σ α} (x : StateT σ Demonic α) (P R : α → σ → Pr
 noncomputable def StateT.assert {σ : Type} (g : σ → Prop) : StateT σ Demonic PUnit := do
   Demonic.assert (g (← get))
 
-theorem StateT.wp_assert_eq {σ : Type} (g : σ → Prop) (Q : PUnit → σ → Prop) (E : EStack⟨⟩) (s : σ) :
+@[simp] theorem StateT.wp_assert_eq {σ : Type} (g : σ → Prop) (Q : PUnit → σ → Prop) (E : EStack⟨⟩) (s : σ) :
     wp (StateT.assert g) Q E s = (g s ∧ Q () s) := by
   simp only [StateT.assert, StateT.wp_apply_eq, StateT.run_bind, StateT.run_get, liftM, monadLift,
     MonadLift.monadLift, StateT.run_lift, Demonic.wp_bind_eq, Demonic.wp_pure_eq, Demonic.wp_assert_eq]

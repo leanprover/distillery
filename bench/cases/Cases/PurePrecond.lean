@@ -23,7 +23,7 @@ theorem flipp_spec (b : Bool) :
     ⦃fun s => s = b⦄ (flipp b) ⪯[γ Bool] (flipp b) ⦃fun _ _ s => s = !b⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_flipp] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_flipp] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨(), by rw [h.1], h.2⟩
 

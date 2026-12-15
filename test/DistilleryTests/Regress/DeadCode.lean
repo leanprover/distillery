@@ -36,7 +36,7 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
     (fun s => ∀ x, PureRefinement s x True Eq → Q s x s) ⊑ wrp (γ Nat) (get : EM Nat) (get : EM Nat) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_EM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
@@ -45,7 +45,7 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
     (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e : EM α) (throw e : EM α) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_throw_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throw_EM] at h ⊢
   show (Concretization.id (Nat → Prop)).post E.1 Ea.1 e s
   rw [Concretization.post_pi]
   exact ⟨e, h.1, h.2⟩

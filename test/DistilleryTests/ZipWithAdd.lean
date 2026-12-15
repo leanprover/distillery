@@ -713,8 +713,8 @@ theorem zip5_post (out : Addr) (m : USize) (Q : USize × Array I → Prop) :
       (fun cv av s' => av = (cv, slice out m.toNat s'.heap)) Q
     = fun cv s' => Q (cv, slice out m.toNat s'.heap) := by
   funext cv s'
-  simp only [Concretization.post, Concretization.comp, Function.comp, Concretization.ofStateRepr_pred, purify,
-    iSup_apply, meet_apply, iSup_prop_eq_exists, meet_prop_eq_and]
+  simp only [Concretization.post_pi, Concretization.comp_pred, Concretization.ofStateRepr_pred,
+    purify_pred]
   apply propext
   constructor
   · rintro ⟨i, rfl, h⟩; exact h

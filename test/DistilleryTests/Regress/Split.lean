@@ -66,7 +66,7 @@ theorem wp_set_SM (v : σ) (Q : PUnit → σ → Prop) (E : EStack⟨⟩) (s : �
       ⊑ wrp (γ σ) (get : SM σ σ) (get : SM σ σ) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_SM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_SM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
@@ -75,7 +75,7 @@ theorem wp_set_SM (v : σ) (Q : PUnit → σ → Prop) (E : EStack⟨⟩) (s : �
       ⊑ wrp (γ σ) (set v : SM σ PUnit) (set w : SM σ PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_set_SM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_SM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
   cases (hv trivial : v = w)
   rw [Concretization.post_pi]
@@ -224,7 +224,7 @@ def getNat : SM (BitVec 8) Nat := do let s ← get; pure s.toNat
       ⊑ wrp (γ (BitVec 8)) (get : SM (BitVec 8) (BitVec 8)) getNat Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_SM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_SM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s.toNat, h.1 s.toNat (PureRefinement.of_rel (BitVec.ofNat_toNat 8 s).symm)
     s.isLt, h.2⟩

@@ -175,10 +175,10 @@ theorem wp_bind_eq {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
   rw [map_eq_pure_bind, wp_bind_eq]
   simp only [wp_pure_eq]
 
-theorem wp_assert_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
+@[simp] theorem wp_assert_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
     wp (assert g) Q E = (g ∧ Q ()) := rfl
 
-theorem wp_assume_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
+@[simp] theorem wp_assume_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
     wp (assume g) Q E = (g → Q ()) :=
   propext ⟨fun h hg => h () hg, fun h _ hg => h hg⟩
 

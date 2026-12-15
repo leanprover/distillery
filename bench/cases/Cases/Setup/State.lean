@@ -51,7 +51,7 @@ theorem wrp_get_SM {Q : σ → σ → σ → Prop} {E : EStack⟨⟩} :
       ⊑ wrp (γ σ) (get : SM σ σ) (get : SM σ σ) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_SM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_SM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
@@ -60,7 +60,7 @@ theorem wrp_set_SM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : EStack�
       ⊑ wrp (γ σ) (set v : SM σ PUnit) (set w : SM σ PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_set_SM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_SM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
   cases (hv trivial : v = w)
   rw [Concretization.post_pi]
@@ -80,7 +80,7 @@ theorem wrp_get_EM {Q : σ → σ → σ → Prop} {E : ER σ} :
       ⊑ wrp (γ σ) (get : EM σ σ) (get : EM σ σ) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_get_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_EM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
@@ -89,7 +89,7 @@ theorem wrp_set_EM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : ER σ} 
       ⊑ wrp (γ σ) (set v : EM σ PUnit) (set w : EM σ PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_set_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_EM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
   cases (hv trivial : v = w)
   rw [Concretization.post_pi]
@@ -99,7 +99,7 @@ theorem wrp_throw_EM {α : Type} (e : String) {Q : α → α → σ → Prop} {E
     (fun s => E.1 e e s) ⊑ wrp (γ σ) (throw e : EM σ α) (throw e : EM σ α) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_throw_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throw_EM] at h ⊢
   show (Concretization.id (σ → Prop)).post E.1 Ea.1 e s
   rw [Concretization.post_pi]
   exact ⟨e, h.1, h.2⟩
@@ -115,7 +115,7 @@ theorem wrp_throwIf_EM (c b : Bool) (e : String) {Q : Unit → Unit → σ → P
       ⊑ wrp (γ σ) (throwIf c e : EM σ Unit) (throwIf b e : EM σ Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_throwIf_EM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throwIf_EM] at h ⊢
   obtain ⟨⟨hc, ht, hf⟩, ha⟩ := h
   cases (hc trivial : c = b)
   cases c

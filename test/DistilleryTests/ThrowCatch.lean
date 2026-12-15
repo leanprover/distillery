@@ -49,7 +49,7 @@ example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 1 : Except Nat Nat)
   intro hsim
   have H := wrp_transport hsim.le_wrp (fun _ => True) (fun n => n = 0)
   simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun,
-    Concretization.post_prop, Concretization.id, id_eq, CompleteLattice.ofProp_prop_eq, meet_prop_eq_and,
+    Concretization.post_prop, Concretization.id_pred, CompleteLattice.ofProp_prop_eq, meet_prop_eq_and,
     top_prop_eq, true_and] at H
   obtain ⟨ea, h1, h0⟩ := H trivial
   omega

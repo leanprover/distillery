@@ -55,9 +55,9 @@ theorem wp_set_DM (v : Nat) (Q : PUnit → DPred) (Ea : DEPosts) (r : String) (s
       ⊑ wrp γd (getThe Nat : DM Nat) (getThe Nat : DM Nat) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s u h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_getThe_DM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_getThe_DM] at h ⊢
   simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    Concretization.id, id_eq]
+    Concretization.id_pred]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
 @[distill] theorem wrp_set_DM (v w : Nat) {Q : PUnit → PUnit → DPred} :
@@ -65,11 +65,11 @@ theorem wp_set_DM (v : Nat) (Q : PUnit → DPred) (Ea : DEPosts) (r : String) (s
       ⊑ wrp γd (set v : DM PUnit) (set w : DM PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s u h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_set_DM] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_DM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
   cases (hv trivial : v = w)
   simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and,
-    Concretization.id, id_eq]
+    Concretization.id_pred]
   exact ⟨⟨⟩, hq, ha⟩
 
 @[distill] theorem wrp_pure_unit_DM {Q : Unit → Unit → DPred} :

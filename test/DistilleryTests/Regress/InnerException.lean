@@ -31,7 +31,7 @@ theorem wp_throwThe_M {α : Type} (e : Nat) (Q : α → String → Nat → Prop)
     (fun _ s => E.1 e e s) ⊑ wrp γ (throwThe Nat e : M α) (throwThe Nat e : M α) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro r s h
-  simp only [meet_apply, meet_prop_eq_and, Concretization.id, id_eq, wp_throwThe_M] at h ⊢
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throwThe_M] at h ⊢
   show (Concretization.id (Nat → Prop)).post E.1 Ea.1 e s
   rw [Concretization.post_pi]
   exact ⟨e, h.1, h.2⟩
