@@ -15,11 +15,11 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
+distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rsp, rsp)]⦄
   (memmoveLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] memmoveRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rax = rdi ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  by distill [memmoveLoops, wrp_forIn_lockstep_unit (R := _) (ab := (_, _))]
+  using [memmoveLoops, wrp_forIn_lockstep_unit (R := _) (ab := (_, _))]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64) => match v with
     | (rcx, rdx) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, rcx), (.rdx, rdx)] t
@@ -27,9 +27,9 @@ synth_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra : 
     | (rcx, rdx) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, rcx), (.rdx, rdx)] t
   with finish
 
-synth_def memmoveRegs (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
-    memmoveRegs₀ rdi rsi rdx rsp rsp ra = memmoveRegs
-  by sym_simp_synth kraken [memmoveRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_z_eq_true,
+sym_simp_def memmoveRegs (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
+    memmoveRegs₀ rdi rsi rdx rsp rsp ra
+  using kraken [memmoveRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_z_eq_true,
     CondCode.cmp_nc_eq_true, BitVec.and_self, BitVec.mul_one, Bool.not_eq_true', beq_eq_true_eq,
     beq_eq_false_iff_ne, add_ofInt_neg_one]
 

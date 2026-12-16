@@ -88,10 +88,10 @@ def memmove : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] memmove
 
-synth_def memmoveInstr [Host] [FunDecls] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
+distill_def memmoveInstr [Host] [FunDecls] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ memmove ⪯[ofStateRepr abs] memmoveInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := memmove) (habs := abs_regs)] with finish
+  using [refines_cfg (p := memmove) (habs := abs_regs)] with finish
 
 
 /--

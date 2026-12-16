@@ -17,14 +17,14 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64)
+distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64)
     (n : Nat) : BlockM (Array (BitVec 64)) Unit from
   ⦃fun s => rsi ≐ₙ n ∧ ArrayLayout 8 64 [] rdi n s.dmem ∧
     Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧ Mem.Mapped (Fr rsp 6 0) s.frame⦄
   (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem]
     reverseArrays₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [reverseFrame, wrp_forIn_lockstep_bind_unit _ _ (_, _)]
+  using [reverseFrame, wrp_forIn_lockstep_bind_unit _ _ (_, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) (s : FState) (x : Nat × Nat) =>
       match v, x with
@@ -35,8 +35,8 @@ synth_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp
         Mem.Mapped (Fr rsp 6 0) s.frame
   with finish
 
-synth_def reverseArrays (ra : Int64) (n : Nat) : BlockM (Array (BitVec 64)) Unit from reverseArrays₀ ra n = reverseArrays
-  by sym_simp_synth kraken [reverseArrays₀, bind_assoc, Nat.zero_add, condState_const]
+sym_simp_def reverseArrays (ra : Int64) (n : Nat) : BlockM (Array (BitVec 64)) Unit from reverseArrays₀ ra n
+  using kraken [reverseArrays₀, bind_assoc, Nat.zero_add, condState_const]
 
 /--
 info: def Distillery.Kraken.reverseArrays : Int64 → Nat → BlockM (Array (BitVec 64)) Unit :=

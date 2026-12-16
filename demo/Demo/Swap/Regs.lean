@@ -14,19 +14,19 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+distill_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rsp, rsp), (.rbx, rbx), (.rbp, rbp), (.r12, r12), (.r13, r13),
     (.r14, r14), (.r15, r15)]⦄
   (swapLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] swapRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8 ∧ RegsRel [(.rbx, rbx), (.rbp, rbp), (.r12, r12), (.r13, r13),
     (.r14, r14), (.r15, r15)] t, estack⟨⟩)⦄
-  by distill [swapLoops]
+  using [swapLoops]
   with finish
 
-synth_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
-    swapRegs₀ rdi rsi rsp rsp ra = swapRegs
-  by sym_simp_synth kraken [swapRegs₀]
+sym_simp_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
+    swapRegs₀ rdi rsi rsp rsp ra
+  using kraken [swapRegs₀]
 
 theorem swapRegs.eq_fun (rdi rsi rsp : BitVec 64) : swapRegs₀ rdi rsi rsp rsp = swapRegs rdi rsi rsp :=
   funext (swapRegs.synth_spec rdi rsi rsp)

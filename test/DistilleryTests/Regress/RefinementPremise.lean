@@ -24,15 +24,14 @@ theorem wrp_wrap {c : BlockM CS Unit} {a : BlockM (BitVec 64) Unit} {P : CS → 
     P ⊑ wrp (ofStateRepr view) (wrap c) (wrap a) Q E :=
   hk.le_wrp
 
-synth_def inner (v : BitVec 64) : BlockM (BitVec 64) Unit from
+distill_def inner (v : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (setC 7) ⪯[ofStateRepr view] inner
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill []
 
-synth_def outer (v : BitVec 64) : BlockM (BitVec 64) Unit from
+distill_def outer (v : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (wrap (setC 7)) ⪯[ofStateRepr view] outer
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_wrap, inner.synth_spec]
+  using [wrp_wrap, inner.synth_spec]
 
 example : outer = wrap inner := rfl
 

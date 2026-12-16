@@ -16,12 +16,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def swapFrame₀ (bs : List (BitVec 64 × Nat)) (rdi rsi rsp p q : BitVec 64) (ra : Int64) :
+distill_def swapFrame₀ (bs : List (BitVec 64 × Nat)) (rdi rsi rsp p q : BitVec 64) (ra : Int64) :
     BlockM FState Unit from
   ⦃fun m => rdi ≐ p ∧ rsi ≐ q ∧ retAddrAt m rsp = some ra ∧ Mem.Blocks.Inside rsp 8 bs⦄
   (swapRegs rdi rsi rsp ra) ⪯[ofStateRepr (FState.split bs)] swapFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [swapRegs] with finish
+  using [swapRegs] with finish
 
 /--
 info: def Distillery.Kraken.swapFrame₀ : List (BitVec 64 × Nat) → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=

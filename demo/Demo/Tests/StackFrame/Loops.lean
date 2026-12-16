@@ -4,7 +4,7 @@ import Distillery.Tactic.VCGen.Command
 /-!
 # Stack frames
 
-Regression tests for the instruction-layer synthesis (`synth_def`) and the structuring (`sym_simp_synth`) of leaf
+Regression tests for the instruction-layer synthesis (`distill_def`) and the structuring (`sym_simp_def`) of leaf
 functions that move `rsp` or access the stack. Every program text in this file is hand-written x64 in
 AT&T syntax, not compiler output. The `#print` of each structured definition records the current
 result.
@@ -45,13 +45,13 @@ def pushPop : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] pushPop
 
-synth_def pushPopInstr [Host] [FunDecls] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) :
+distill_def pushPopInstr [Host] [FunDecls] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ pushPop ⪯[ofStateRepr abs] pushPopInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := pushPop) (habs := abs_regs)] with finish
+  using [refines_cfg (p := pushPop) (habs := abs_regs)] with finish
 
-synth_def pushPopLoops [Host] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from pushPopInstr r₀ ra = pushPopLoops
-  by sym_simp_synth kraken [pushPopInstr, pushPop, Program.loop, Program.entryNext, Program.table,
+sym_simp_def pushPopLoops [Host] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from pushPopInstr r₀ ra
+  using kraken [pushPopInstr, pushPop, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
@@ -105,13 +105,13 @@ def locals : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] locals
 
-synth_def localsInstr [Host] [FunDecls] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) :
+distill_def localsInstr [Host] [FunDecls] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ locals ⪯[ofStateRepr abs] localsInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := locals) (habs := abs_regs)] with finish
+  using [refines_cfg (p := locals) (habs := abs_regs)] with finish
 
-synth_def localsLoops [Host] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from localsInstr r₀ ra = localsLoops
-  by sym_simp_synth kraken [localsInstr, locals, Program.loop, Program.entryNext, Program.table,
+sym_simp_def localsLoops [Host] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from localsInstr r₀ ra
+  using kraken [localsInstr, locals, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
@@ -157,13 +157,13 @@ def bytes : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] bytes
 
-synth_def bytesInstr [Host] [FunDecls] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) :
+distill_def bytesInstr [Host] [FunDecls] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ bytes ⪯[ofStateRepr abs] bytesInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := bytes) (habs := abs_regs)] with finish
+  using [refines_cfg (p := bytes) (habs := abs_regs)] with finish
 
-synth_def bytesLoops [Host] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from bytesInstr r₀ ra = bytesLoops
-  by sym_simp_synth kraken [bytesInstr, bytes, Program.loop, Program.entryNext, Program.table,
+sym_simp_def bytesLoops [Host] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from bytesInstr r₀ ra
+  using kraken [bytesInstr, bytes, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
@@ -211,13 +211,13 @@ def halves : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] halves
 
-synth_def halvesInstr [Host] [FunDecls] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) :
+distill_def halvesInstr [Host] [FunDecls] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ halves ⪯[ofStateRepr abs] halvesInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := halves) (habs := abs_regs)] with finish
+  using [refines_cfg (p := halves) (habs := abs_regs)] with finish
 
-synth_def halvesLoops [Host] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from halvesInstr r₀ ra = halvesLoops
-  by sym_simp_synth kraken [halvesInstr, halves, Program.loop, Program.entryNext, Program.table,
+sym_simp_def halvesLoops [Host] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from halvesInstr r₀ ra
+  using kraken [halvesInstr, halves, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
@@ -266,13 +266,13 @@ def redZone : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] redZone
 
-synth_def redZoneInstr [Host] [FunDecls] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) :
+distill_def redZoneInstr [Host] [FunDecls] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ redZone ⪯[ofStateRepr abs] redZoneInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := redZone) (habs := abs_regs)] with finish
+  using [refines_cfg (p := redZone) (habs := abs_regs)] with finish
 
-synth_def redZoneLoops [Host] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from redZoneInstr r₀ ra = redZoneLoops
-  by sym_simp_synth kraken [redZoneInstr, redZone, Program.loop, Program.entryNext, Program.table,
+sym_simp_def redZoneLoops [Host] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from redZoneInstr r₀ ra
+  using kraken [redZoneInstr, redZone, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,

@@ -28,10 +28,10 @@ noncomputable def prog : BlockM CS Unit := do
   let x ← (pure 5 : BlockM CS (BitVec 64))
   setC x
 
-synth_def progA : BlockM (BitVec 64) Unit from
+distill_def progA : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ prog ⪯[ofStateRepr view] progA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [prog]
+  using [prog]
 
 /--
 info: def Distillery.Blocks.ClosedHoleArg.progA : BlockM (BitVec 64) Unit :=

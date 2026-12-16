@@ -15,10 +15,10 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ProjReduce
 
-synth_def pr : BlockM (BitVec 64) Unit from
+distill_def pr : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(1, setC 7)]) ⪯[ofStateRepr view] pr
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_cells (I := fun _ => True)] with finish
+  using [wrp_cells (I := fun _ => True)] with finish
 
 /--
 info: def Distillery.Blocks.ProjReduce.pr : BlockM (BitVec 64) Unit :=

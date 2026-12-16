@@ -54,10 +54,10 @@ attribute [local distill_simp, local kraken_sym_simp] zipWithAdd
 
 
 
-synth_def zipWithAddInstr [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
+distill_def zipWithAddInstr [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ zipWithAdd ⪯[ofStateRepr abs] zipWithAddInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  by distill [refines_cfg (p := zipWithAdd) (habs := abs_regs)] with finish
+  using [refines_cfg (p := zipWithAdd) (habs := abs_regs)] with finish
 
 
 /--

@@ -38,9 +38,9 @@ theorem reverse.label_ne_6 [Host] [Embeds reverse] :
     (label "LBB1_4" = label "LBB1_2") = False :=
   Program.label_eq_false (p := reverse) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-synth_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → BlockM MachineData Unit)
-    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from reverseInstr k r₀ ra = reverseLoops
-  by sym_simp_synth kraken [BlockLoop.tryCatch_forIn_bind_header, BlockLoop.tryCatch_map_forIn_header, BlockLoop.tryCatch_forIn_header,
+sym_simp_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → BlockM MachineData Unit)
+    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from reverseInstr k r₀ ra
+  using kraken [BlockLoop.tryCatch_forIn_bind_header, BlockLoop.tryCatch_map_forIn_header, BlockLoop.tryCatch_forIn_header,
     reverseInstr, reverse, ThrowsOnly.callInstr, reverse.label_ne_1, reverse.label_ne_2,
     reverse.label_ne_3, reverse.label_ne_4, reverse.label_ne_5, reverse.label_ne_6, Program.loop,
     Program.entryNext, Table.get_cons, Program.table, List.filterMap_cons, List.filterMap_nil,

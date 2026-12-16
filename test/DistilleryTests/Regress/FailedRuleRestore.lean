@@ -52,10 +52,10 @@ noncomputable def prog : BlockM CS Unit := do
   modifyIf (fun _ => (1 : Nat) = 1) fun s => ⟨s.r, false⟩
   setC 5
 
-synth_def progA : BlockM (BitVec 64) Unit from
+distill_def progA : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ prog ⪯[ofStateRepr view] progA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [prog]
+  using [prog]
 
 /--
 info: def Distillery.Blocks.FailedRuleRestore.progA : BlockM (BitVec 64) Unit :=

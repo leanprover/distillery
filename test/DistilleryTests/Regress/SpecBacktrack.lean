@@ -28,11 +28,11 @@ theorem wrp_setC_idx {p v : BitVec 64} {j : Nat} {P : Prop} (_h : PureRefinement
 attribute [local distill] wrp_bind
 attribute [local distill high] wrp_setC_idx
 
-synth_def lp (p : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
+distill_def lp (p : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r p True Eq⦄
     (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_forIn_lockstep (R := _) () p]
+  using [wrp_forIn_lockstep (R := _) () p]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq
 

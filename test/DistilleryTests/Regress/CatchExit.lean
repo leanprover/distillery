@@ -7,7 +7,7 @@ import Distillery.Refinement.Catch
 `catchExit e b` returns where `b` throws `e`. `Refinement.transport_catchExit` turns a triple about
 the caught abstract program into a triple about the concrete program, whose exception postcondition
 at `e` is the return postcondition of the caught program. Here the abstract program comes from
-`synth_def`, and the triple about the caught program from `wp_catchExit`.
+`distill_def`, and the triple about the caught program from `wp_catchExit`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -15,9 +15,8 @@ open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 
 namespace Distillery.Blocks.CatchExit
 
-synth_def top : BlockM (BitVec 64) Unit from
+distill_def top : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (setC 3) ⪯[ofStateRepr view] top ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill []
 
 theorem top_caught : Triple (catchExit Lbl.exit top) (fun _ => True) (fun _ v => v = 3)
     (fun _ _ => False, estack⟨⟩) :=

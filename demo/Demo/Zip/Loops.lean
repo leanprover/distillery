@@ -24,9 +24,9 @@ theorem zipWithAdd.label_ne' [Host] [Embeds zipWithAdd] :
     (label "LBB0_3" = label "LBB0_2") = False :=
   Program.label_eq_false (p := zipWithAdd) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-synth_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from zipWithAddInstr r₀ ra = zipWithAddLoops
-  by sym_simp_synth kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
+sym_simp_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from zipWithAddInstr r₀ ra
+  using kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, zipWithAdd.label_ne, zipWithAdd.label_ne', jumpTo_none, jumpTo_some,

@@ -27,16 +27,16 @@ forward simulation proof applies, one program construct at a time.
 
 ## The engine
 
-`synth_def` states a refinement whose abstract program is a hole, and the tactic `distill`
+`distill_def` states a refinement whose abstract program is a hole, and the tactic `distill`
 computes the hole. The test `test/DistilleryTests/PureRefinement.lean` abstracts a chain of
 `UInt64` additions to a chain of `Nat` additions:
 
 ```lean
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
 
-synth_def progN : Demonic Nat from
+distill_def progN : Demonic Nat from
   ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id Prop] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
-  by distill [prog]
+  using [prog]
 ```
 
 The run unfolds `prog`, applies the rule `wrp_bind` at each `>>=` and the rule
@@ -59,9 +59,9 @@ so a property of `progN` holds of `prog` only on the runs without overflow.
 Three kinds of rules drive a run:
 
 * `@[distill]` rules are `Refinement` theorems keyed by the concrete program, such as `wrp_bind`.
-  The list of a run names definitions to unfold, such as `prog` above, and further rules. There the
-  theorem `a.synth_spec` of an earlier `synth_def` serves as a rule, for example the refinement of a
-  callee at its call.
+  The list of a run names definitions to unfold, such as `prog` above, and further rules.
+  `distill_def` registers its theorem `a.synth_spec` with `@[distill]`, so that a later run uses it
+  as a rule, for example the refinement of a callee at its call.
 * `@[distill_pure]` rules are `PureRefinement` theorems, which relate a concrete value to an
   abstract value under a guard. `abs_add` above is one.
 * `@[spec]` theorems of `vcgen` decompose a concrete step that has no abstract counterpart.
@@ -99,18 +99,21 @@ translation and each patch, with a test for each.
   `distill` fills one key at a time.
 * `Distillery/ExceptT.lean`: the `tryCatch` laws of `ExceptT κ m` for a lawful monad `m`, and the
   monotonicity of `tryCatch` in its handler for `partial_fixpoint`.
-* `Distillery/Tactic/`: the `distill` tactic, the `sym_simp_synth` tactic and the `synth_def`
-  command. On a goal `⦃P⦄ c ⪯[γ] (_ : AM AV) ⦃Q; E⦄` the tactic `distill` computes the abstract
+* `Distillery/Tactic/`: the `distill` tactic, the `sym_simp_synth` tactic, the `synth_def`
+  command and its macros `distill_def` and `sym_simp_def`. On a goal `⦃P⦄ c ⪯[γ] (_ : AM AV) ⦃Q; E⦄` the tactic `distill` computes the abstract
   program into the hole and proves the triple, leaving the verification conditions as goals. The
   command `synth_def a xs : T from stmt by tac` runs the tactic block `tac` on `stmt` with a hole
   for `a`, and stores the value of the hole as a definition `a` with the theorem
-  `a.synth_spec : ∀ xs, stmt`. Rules are `Refinement` theorems registered with `@[distill]`, keyed by the
+  `a.synth_spec : ∀ xs, stmt`. The macro `distill_def a xs : T from stmt using [specs] with g` is
+  `synth_def a xs : T from stmt by distill [specs] with g`, and it adds `@[distill]` to
+  `a.synth_spec`. Rules are `Refinement` theorems registered with `@[distill]`, keyed by the
   concrete program. The run rewrites values, hypotheses and verification conditions with the
   `Sym.simp` set `@[distill_simp]`, and destructures binders with the rules of `@[distill_rintro]`.
   Both sets start with the theorems of core's `@[vcgen_simp]` and `@[vcgen_rintro]`
   (`Distillery/Tactic/VCGen/SetsInit.lean`). The tactic `sym_simp_synth v [ts]` closes a goal
   `c = ?a` and assigns the `Sym.simp` normal form of `c` to `?a`. Thus
-  `synth_def a xs : T from c = a by sym_simp_synth v [ts]` defines `a` as the normal form of any
+  `sym_simp_def a xs : T from c using v [ts]`, the macro for
+  `synth_def a xs : T from c = a by sym_simp_synth v [ts]`, defines `a` as the normal form of any
   term `c`, with the theorem `a.synth_spec : ∀ xs, c = a xs`. The tactic simplifies with the variant `v`
   of `register_sym_simp`, and with the extra theorems `ts` after the `post` simprocs of `v`, as
   `sym => simp v [ts]` does. `Distillery/Tactic/VCGen/SymSimpVariant.lean` adds the simprocs

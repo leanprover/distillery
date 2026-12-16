@@ -23,14 +23,13 @@ theorem wrp_wrapAll {c : BitVec 64 → BlockM CS Unit} {a : BitVec 64 → BlockM
     P ⊑ wrp (ofStateRepr view) (wrapAll c) (wrapAll a) Q E :=
   (hk 0).le_wrp
 
-synth_def inner (v w : BitVec 64) : BlockM (BitVec 64) Unit from
+distill_def inner (v w : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (setC w) ⪯[ofStateRepr view] inner
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill []
 
-synth_def outer (v : BitVec 64) : BlockM (BitVec 64) Unit from
+distill_def outer (v : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (wrapAll fun w => setC w) ⪯[ofStateRepr view] outer
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_wrapAll, inner.synth_spec]
+  using [wrp_wrapAll, inner.synth_spec]
 
 end Distillery.Blocks.RefinementPremiseForall

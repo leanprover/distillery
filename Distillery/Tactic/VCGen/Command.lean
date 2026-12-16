@@ -22,11 +22,23 @@ Two tactics assign the hole:
 
 For example, `synth_def b (x : Nat) : Nat from (x + 0) * 1 = b by sym_simp_synth [Nat.mul_one]`
 defines `b := fun x => x` and proves `b.synth_spec : ∀ x, (x + 0) * 1 = b x`.
+
+Two macros expand to `synth_def`:
+
+* `distill_def a xs : T from stmt using [specs] invariants … with g` is
+  `synth_def a xs : T from stmt by distill [specs] invariants … with g`, followed by
+  `distill_synth_spec% a`, which adds the attribute `distill` to `a.synth_spec` if `synth_def`
+  declared it. The clauses `using`, `invariants` and `with` are optional.
+* `sym_simp_def a xs : T from c using v [ts]` is
+  `synth_def a xs : T from c = a by sym_simp_synth v [ts]`. The clause `using`, the variant `v` and
+  the list `[ts]` are optional.
 -/
 
 open Lean Meta Elab Command Term
 
 namespace Distillery.Tactic.VCGen
+
+open Lean.Elab.Tactic.VCGen
 
 syntax (name := synthDefCmd)
   "synth_def " ident bracketedBinder* " : " term " from " term " by " Lean.Parser.Tactic.tacticSeq :
@@ -112,5 +124,53 @@ elab_rules : command
       name := declName ++ `synth_spec, levelParams := ← levelParamsOf #[thmType, thmValue],
       type := thmType, value := thmValue }
     addDeclarationRangesFromSyntax (declName ++ `synth_spec) (← getRef) name
+
+syntax (name := distillDefCmd)
+  "distill_def " ident bracketedBinder* " : " term " from " term (" using " "[" term,* "]")?
+    (ppSpace Lean.Parser.Tactic.invariantAlts)? (" with " vcgenDischarge)? : command
+
+syntax (name := distillSynthSpecCmd) "distill_synth_spec% " ident : command
+
+elab_rules : command
+  | `(distill_synth_spec% $name) => do
+    let n := name.getId
+    let ns ← getCurrNamespace
+    let declName := if rootNamespace.isPrefixOf n then n.replacePrefix rootNamespace .anonymous
+      else ns ++ n
+    let specName := declName ++ `synth_spec
+    unless (← getEnv).contains specName do return
+    let spec := mkIdentFrom name (rootNamespace ++ specName) (canonical := false)
+    elabCommand (← `(attribute [distill] $spec))
+
+macro_rules
+  | `(distill_def $name $binders* : $type from $stmt $[using [$specs?,*]]?
+      $[$invs?:invariantAlts]? $[with $g?]?) => do
+    let specs := (specs?.map (·.getElems)).getD #[]
+    let tac ← match invs?, g? with
+      | some invs, some g => `(tactic| distill [$specs,*] $invs:invariantAlts with $g)
+      | some invs, none => `(tactic| distill [$specs,*] $invs:invariantAlts)
+      | none, some g => `(tactic| distill [$specs,*] with $g)
+      | none, none => `(tactic| distill [$specs,*])
+    let tacs ← `(Lean.Parser.Tactic.tacticSeq| $tac:tactic)
+    let synth ← `(synth_def $name $binders* : $type from $stmt by $tacs)
+    let attr ← `(distill_synth_spec% $name)
+    return mkNullNode #[synth, attr]
+
+syntax (name := symSimpDefCmd)
+  "sym_simp_def " ident bracketedBinder* " : " term " from " term
+    (" using " (ppSpace colGt ident)? (" [" ident,* "]")?)? : command
+
+macro_rules
+  | `(sym_simp_def $name $binders* : $type from $c $[using $[$v?]? $[[$ts?,*]]?]?) => do
+    let v? := v?.join
+    let ts? := ts?.join
+    let tac ← match v?, ts? with
+      | some v, some ts => `(tactic| sym_simp_synth $v [$ts,*])
+      | some v, none => `(tactic| sym_simp_synth $v)
+      | none, some ts => `(tactic| sym_simp_synth [$ts,*])
+      | none, none => `(tactic| sym_simp_synth)
+    let tacs ← `(Lean.Parser.Tactic.tacticSeq| $tac:tactic)
+    let a := mkIdentFrom name name.getId (canonical := false)
+    `(synth_def $name $binders* : $type from $c = $a by $tacs)
 
 end Distillery.Tactic.VCGen

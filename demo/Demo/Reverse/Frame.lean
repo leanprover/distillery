@@ -17,12 +17,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp sp : BitVec 64)
+distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp sp : BitVec 64)
     (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))] reverseFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.synth_spec,
+  using [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.synth_spec,
     wrp_forIn_lockstep_bind_unit _ _ (_, _, _, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) m
@@ -30,9 +30,9 @@ synth_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp 
       | (a, b, c, d), (a', b', c', d') => a ≐ a' ∧ b ≐ b' ∧ c ≐ c' ∧ d ≐ d' ∧ retAddrAt m rsp = some ra
   with finish
 
-synth_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64)
-    (ra : Int64) : BlockM FState Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp ra = reverseFrame
-  by sym_simp_synth kraken [reverseFrame₀, swapFrame₀, callFrame, bind_assoc, tryCatch_bind_of_throwsOnly,
+sym_simp_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64)
+    (ra : Int64) : BlockM FState Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp ra
+  using kraken [reverseFrame₀, swapFrame₀, callFrame, bind_assoc, tryCatch_bind_of_throwsOnly,
     ThrowsOnly.loadIn, ThrowsOnly.storeIn, ExceptT.throw_bind, ExceptT.tryCatch_throw,
     modifyIf_true_id]
 

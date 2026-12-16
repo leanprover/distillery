@@ -17,21 +17,21 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp)]⦄
   (zipWithAddLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] zipWithAddRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  by distill [zipWithAddLoops, wrp_forIn_lockstep_unit (R := _)]
+  using [zipWithAddLoops, wrp_forIn_lockstep_unit (R := _)]
   invariants
   · fun _ t rax => RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp),
       (.rax, rax)] t
 
 
-synth_def zipWithAddRegs (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
+sym_simp_def zipWithAddRegs (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra = zipWithAddRegs
-  by sym_simp_synth kraken [zipWithAddRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_le_eq_true,
+    zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra
+  using kraken [zipWithAddRegs₀, condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_le_eq_true,
     BitVec.and_self, BitVec.toInt_zero, BitVec.sub_self, BitVec.reduceSLT, Bool.not_false]
 
 

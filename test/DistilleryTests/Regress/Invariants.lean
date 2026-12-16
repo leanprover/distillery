@@ -15,11 +15,11 @@ namespace Distillery.Blocks.Invariants
 
 attribute [local distill] wrp_bind
 
-synth_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
+distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
     (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_forIn_lockstep (R := _) () v]
+  using [wrp_forIn_lockstep (R := _) () v]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq
 

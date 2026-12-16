@@ -1,8 +1,10 @@
 # Working on Distillery
 
 Distillery is a Lean library for refinement between programs, with the tactic `distill` and the
-command `synth_def` that synthesize an abstract program from a concrete one. `README.md` explains
-the judgment and the modules. This file explains how to develop the repository.
+command `synth_def` that synthesize an abstract program from a concrete one. The macros
+`distill_def` and `sym_simp_def` expand to `synth_def` with the tactics `distill` and
+`sym_simp_synth`. `README.md` explains the judgment and the modules. This file explains how to
+develop the repository.
 
 ## Build
 

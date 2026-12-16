@@ -15,22 +15,22 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64)
+distill_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64)
     (ra : Int64) : BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rax, rax), (.rsp, rsp), (.rbx, rbx), (.rbp, rbp), (.r12, r12), (.r13, r13),
     (.r14, r14), (.r15, r15)]⦄
   (reverseLoops (fun r ra => swapLoops r ra) r₀ ra) ⪯[ofStateRepr MachineData.dmem] reverseRegs₀
   ⦃fun _ _ _ => False; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8#64, estack⟨⟩)⦄
-  by distill [reverseLoops, wrp_callA_callL, swapRegs₀.synth_spec, wrp_forIn_lockstep_unit (R := _) (ab := (_, _, _, _))]
+  using [reverseLoops, wrp_callA_callL, swapRegs₀.synth_spec, wrp_forIn_lockstep_unit (R := _) (ab := (_, _, _, _))]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) => match v with
       | (a14, a15, b, c) => RegsRel [(.r14, a14), (.r15, a15), (.rbx, b), (.r12, c),
           (.rsp, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64), (.rbp, rbp), (.r13, r13)] t
   with finish
 
-synth_def reverseRegs [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64) :
-    BlockM DataMem Unit from reverseRegs₀ rdi rsi rax rsp rbx r12 r14 r15 rsp ra = reverseRegs
-  by sym_simp_synth krakenStack [reverseRegs₀, swapRegs.eq_fun, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
+sym_simp_def reverseRegs [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) (ra : Int64) :
+    BlockM DataMem Unit from reverseRegs₀ rdi rsi rax rsp rbx r12 r14 r15 rsp ra
+  using krakenStack [reverseRegs₀, swapRegs.eq_fun, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt,
     Int64.toBitVec_ofNat, Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--

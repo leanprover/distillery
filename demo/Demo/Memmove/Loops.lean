@@ -63,9 +63,9 @@ theorem memmove.label_ne_3_2 [Host] [Embeds memmove] : (label "LBB0_7" = label "
   Program.label_eq_false (p := memmove) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
 
-synth_def memmoveLoops [Host] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from memmoveInstr r₀ ra = memmoveLoops
-  by sym_simp_synth kraken [memmoveInstr, memmove, Program.loop, Program.entryNext, Table.get_cons,
+sym_simp_def memmoveLoops [Host] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from memmoveInstr r₀ ra
+  using kraken [memmoveInstr, memmove, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, memmove.label_ne_0_1, memmove.label_ne_0_2, memmove.label_ne_0_3,

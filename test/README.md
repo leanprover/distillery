@@ -17,6 +17,13 @@ behaviour and imports no kraken. Every fixed bug of the `distill` engine or of t
 framework gets such a test in `DistilleryTests/Regress`. Every deviation has at least one test,
 which `docs/vcgen-fork.md` names.
 
+## Commands
+
+The tests state their synthesis steps with the macros `distill_def` and `sym_simp_def`. A test that
+runs more than one tactic on the goal uses `synth_def … by tac`. `DistilleryTests/SynthDef.lean`
+pins the expansion of the macros: the declaration ranges, the attribute `distill` on `a.synth_spec`
+and the error of a failed run.
+
 ## Setup
 
 `DistilleryTests/Setup/Blocks.lean` is a toy block machine: the concrete state has a register `r` and
@@ -35,5 +42,5 @@ words and bytes at unaligned offsets, and use the red zone below `rsp`. Build it
 `lake build Demo.Tests.StackFrame` in `demo/`.
 
 `demo/Demo/Tests/BlockLoop.lean` pins the header equation of the block loop `cfgLoop` of
-`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_synth`. Build it with
+`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_def`. Build it with
 `lake build Demo.Tests.BlockLoop` in `demo/`.

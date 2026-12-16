@@ -6,7 +6,7 @@ import Demo.Zip.Arrays
 `zipWithAddArrays_spec` states the result of the synthesized array program `zipWithAddArrays`: it exits
 with the output array `Array.zipWith (· + ·) a b`. `vcgen` proves it with the loop invariant
 "the first `i` cells hold the sums" and the measure `n - i`, and `finish` closes the verification
-conditions. `synth_def` synthesizes the pure program `zipWithAddPure` from this result through
+conditions. `distill_def` synthesizes the pure program `zipWithAddPure` from this result through
 `wrp_purify_throw`.
 
 `Refinement.comp_le` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
@@ -74,11 +74,11 @@ theorem zipWithAddArrays_spec {ra : Int64} {n : Nat} {a b : Array (BitVec 64)} (
 
 /-! ## The pure program -/
 
-synth_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
+distill_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
     (hb : b.size = n) : Id (Array (BitVec 64)) from
   ⦃(·.size = n)⦄ (zipWithAddArrays ra n a b) ⪯[purify (Array (BitVec 64))] zipWithAddPure
     ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run zipWithAddPure, estack⟨⟩)⦄
-  by distill [wrp_purify_throw (zipWithAddArrays_spec ha hb)] with finish
+  using [wrp_purify_throw (zipWithAddArrays_spec ha hb)] with finish
 
 /-! ## The chain of refinements -/
 

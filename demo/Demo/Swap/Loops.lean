@@ -14,9 +14,9 @@ open scoped Program.WP
 
 namespace Distillery.Kraken
 
-synth_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from swapInstr r₀ ra = swapLoops
-  by sym_simp_synth kraken [swapInstr, swap, Program.loop, Program.entryNext, Table.get_cons, Program.table,
+sym_simp_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from swapInstr r₀ ra
+  using kraken [swapInstr, swap, Program.loop, Program.entryNext, Table.get_cons, Program.table,
     List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none, List.reverse_cons,
     List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq, reduceCtorEq,
     jumpTo_none, jumpTo_some, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,

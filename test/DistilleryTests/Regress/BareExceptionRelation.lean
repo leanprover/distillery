@@ -21,10 +21,10 @@ namespace BareExceptionRelationTest
       (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; fun ec ea => ec = ea⦄ :=
   ⟨wrp_throw_Except 3 ea⟩
 
-synth_def thrower : Except Nat Nat from
+distill_def thrower : Except Nat Nat from
   ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop] thrower
     ⦃(⌜· = ·⌝); fun ec ea => ec ≤ ea⦄
-  by distill [] with finish
+  with finish
 
 example : thrower = (MonadExceptOf.throw 3 : Except Nat Nat) := rfl
 

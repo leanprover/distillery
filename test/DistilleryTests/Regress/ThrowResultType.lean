@@ -26,9 +26,9 @@ def progThrow : EM Nat := do
   let _ ← (throw "e" : EM String)
   throw "f"
 
-synth_def progThrowA : EM Nat from
+distill_def progThrowA : EM Nat from
   ⦃fun _ => True⦄ progThrow ⪯[γ Nat] progThrowA ⦃fun _ _ _ => True; (fun e e' _ => e = e', estack⟨⟩)⦄
-  by distill [progThrow]
+  using [progThrow]
 
 /--
 info: def ThrowResultTypeTest.progThrowA : EM Nat :=
@@ -43,10 +43,10 @@ example : progThrowA = progThrow := rfl
 
 def progThrowBool : EM Nat := throw "e"
 
-synth_def progThrowBoolA : EM Bool from
+distill_def progThrowBoolA : EM Bool from
   ⦃fun _ => True⦄ progThrowBool ⪯[γ Nat] progThrowBoolA
     ⦃fun _ _ _ => True; (fun e e' _ => e = e', estack⟨⟩)⦄
-  by distill [progThrowBool]
+  using [progThrowBool]
 
 /--
 info: def ThrowResultTypeTest.progThrowBoolA : EM Bool :=

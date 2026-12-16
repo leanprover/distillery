@@ -28,10 +28,9 @@ open Distillery.Concretization (ofStateRepr)
 
 attribute [local distill] wrp_bind wrp_pure
 
-synth_def sp (b : Bool) : BlockM (BitVec 64) Unit from
+distill_def sp (b : Bool) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (if b = true then setC 1 else setC 2) ⪯[ofStateRepr view] sp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill []
 
 example (b : Bool) :
     sp b = if b = true then modifyIf (fun _ => True) fun _ => 1 else modifyIf (fun _ => True) fun _ => 2 :=
@@ -97,9 +96,9 @@ attribute [local distill] wrp_bind
 
 def progIte : SM Nat Unit := do let s ← get; if 1 < s then set 0 else set s
 
-synth_def progIteA : SM Nat Unit from
+distill_def progIteA : SM Nat Unit from
   ⦃fun _ => True⦄ progIte ⪯[γ Nat] progIteA ⦃fun _ _ _ => True⦄
-  by distill [progIte]
+  using [progIte]
 
 /--
 info: def SplitTest.progIteA : SM Nat Unit :=
@@ -112,9 +111,9 @@ do
 
 def progDite : SM Nat Unit := do let s ← get; if _ : 1 < s then set (s - 1) else set s
 
-synth_def progDiteA : SM Nat Unit from
+distill_def progDiteA : SM Nat Unit from
   ⦃fun _ => True⦄ progDite ⪯[γ Nat] progDiteA ⦃fun _ _ _ => True⦄
-  by distill [progDite]
+  using [progDite]
 
 /--
 info: def SplitTest.progDiteA : SM Nat Unit :=
@@ -131,9 +130,9 @@ def progMatch : SM Nat Unit := do
   | 0 => set 1
   | n + 1 => set n
 
-synth_def progMatchA : SM Nat Unit from
+distill_def progMatchA : SM Nat Unit from
   ⦃fun _ => True⦄ progMatch ⪯[γ Nat] progMatchA ⦃fun _ _ _ => True⦄
-  by distill [progMatch]
+  using [progMatch]
 
 /--
 info: def SplitTest.progMatchA : SM Nat Unit :=
@@ -168,9 +167,9 @@ def progLit : SM Nat Unit := do
   | 1 => set 7
   | m => set (m - 1)
 
-synth_def progLitA : SM Nat Unit from
+distill_def progLitA : SM Nat Unit from
   ⦃fun _ => True⦄ progLit ⪯[γ Nat] progLitA ⦃fun _ _ _ => True⦄
-  by distill [progLit]
+  using [progLit]
 
 /--
 info: def SplitTest.progLitA : SM Nat Unit :=
@@ -191,9 +190,9 @@ def progBool : SM Nat Unit := do
   | true => set 5
   | false => set s
 
-synth_def progBoolA : SM Nat Unit from
+distill_def progBoolA : SM Nat Unit from
   ⦃fun _ => True⦄ progBool ⪯[γ Nat] progBoolA ⦃fun _ _ _ => True⦄
-  by distill [progBool]
+  using [progBool]
 
 /--
 info: def SplitTest.progBoolA : SM Nat Unit :=
@@ -245,9 +244,9 @@ def progWord : SM (BitVec 8) Unit := do
   | 1 => set (7 : BitVec 8)
   | _ => set (9 : BitVec 8)
 
-synth_def progWordA : SM (BitVec 8) Unit from
+distill_def progWordA : SM (BitVec 8) Unit from
   ⦃fun _ => True⦄ progWord ⪯[γ (BitVec 8)] progWordA ⦃fun _ _ _ => True⦄
-  by distill [progWord] with finish
+  using [progWord] with finish
 
 /--
 info: def SplitTest.progWordA : SM (BitVec 8) Unit :=
@@ -274,9 +273,9 @@ def progD : SM Nat Unit := do
 
 def progDTwo : SM Nat Unit := do progD; progD
 
-synth_def progDTwoA : SM Nat Unit from
+distill_def progDTwoA : SM Nat Unit from
   ⦃fun _ => True⦄ progDTwo ⪯[γ Nat] progDTwoA ⦃fun _ _ _ => True⦄
-  by distill [progDTwo, progD]
+  using [progDTwo, progD]
 
 /--
 info: def SplitTest.progDTwoA : SM Nat Unit :=

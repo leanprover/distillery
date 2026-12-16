@@ -13,17 +13,16 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.TopLevelRule
 
-synth_def top : BlockM (BitVec 64) Unit from
+distill_def top : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (setC 3) ⪯[ofStateRepr view] top ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill []
 
 example : top = modifyIf (fun _ => True) fun _ => 3 := rfl
 
 noncomputable def setThree : BlockM CS Unit := setC 3
 
-synth_def three : BlockM (BitVec 64) Unit from
+distill_def three : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ setThree ⪯[ofStateRepr view] three ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [setThree]
+  using [setThree]
 
 example : three = top := rfl
 

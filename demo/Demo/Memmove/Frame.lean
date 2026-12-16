@@ -14,11 +14,11 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] memmoveFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [memmoveRegs₀, wrp_forIn_lockstep_bind_unit _ _ (_, _)]
+  using [memmoveRegs₀, wrp_forIn_lockstep_bind_unit _ _ (_, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64) m (v' : BitVec 64 × BitVec 64) => match v, v' with
     | (c, d), (c', d') => c ≐ c' ∧ d ≐ d' ∧ retAddrAt m rsp = some ra
@@ -26,9 +26,9 @@ synth_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) : BlockM
     | (c, d), (c', d') => c ≐ c' ∧ d ≐ d' ∧ retAddrAt m rsp = some ra
   with finish
 
-synth_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    memmoveFrame₀ rdi rsi rdx rsp ra = memmoveFrame
-  by sym_simp_synth kraken [memmoveFrame₀]
+sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    memmoveFrame₀ rdi rsi rdx rsp ra
+  using kraken [memmoveFrame₀]
 
 /--
 info: def Distillery.Kraken.memmoveFrame : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=

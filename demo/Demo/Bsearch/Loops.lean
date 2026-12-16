@@ -136,9 +136,9 @@ theorem bsearch.label_ne_5_4 [Host] [Embeds bsearch] : (label "LBB0_9" = label "
   Program.label_eq_false (p := bsearch) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
 
-synth_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from bsearchInstr r₀ ra = bsearchLoops
-  by sym_simp_synth kraken [bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
+sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from bsearchInstr r₀ ra
+  using kraken [bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, bsearch.label_ne_0_1, bsearch.label_ne_0_2, bsearch.label_ne_0_3,
@@ -173,9 +173,9 @@ register_sym_simp krakenCatch where
   discharger := self_or_grind
   maxDischargeDepth := 64
 
-synth_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
-    catchExit ra (bsearchLoops r₀ ra) = bsearchResult
-  by sym_simp_synth krakenCatch [bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
+sym_simp_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
+    catchExit ra (bsearchLoops r₀ ra)
+  using krakenCatch [bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
     modifyIf_true_bind_condState, modifyIf_id_bind_condState, AInstr.setReg64_regs,
     Reg64s.get64_set64_eq, Reg64s.get64_set64, CondCode.z_interp_from_result, BitVec.and_self,
     BitVec.take_eq_setWidth, BitVec.setWidth_replaceLow_8, condState_true, condState_false, id_eq]

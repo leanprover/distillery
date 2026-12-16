@@ -15,18 +15,18 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-synth_def zipWithAddFrame₀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+distill_def zipWithAddFrame₀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] zipWithAddFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [zipWithAddRegs₀, wrp_forIn_lockstep_bind_unit (R := _)]
+  using [zipWithAddRegs₀, wrp_forIn_lockstep_bind_unit (R := _)]
   invariants
   · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra
   with finish
 
-synth_def zipWithAddFrame (rdi rsi rdx rcx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    zipWithAddFrame₀ rdi rsi rdx rcx rsp ra = zipWithAddFrame
-  by sym_simp_synth kraken [zipWithAddFrame₀]
+sym_simp_def zipWithAddFrame (rdi rsi rdx rcx rsp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    zipWithAddFrame₀ rdi rsi rdx rcx rsp ra
+  using kraken [zipWithAddFrame₀]
 
 /--
 info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →

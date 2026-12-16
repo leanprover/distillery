@@ -33,9 +33,9 @@ theorem wp_flipp (b : Bool) (Q : Unit → Bool → Prop) (E : EStack⟨⟩) (s :
   rw [Concretization.post_pi]
   exact ⟨(), by rw [h.1]; rfl, h.2⟩
 
-synth_def flipA : SM Unit from
+distill_def flipA : SM Unit from
   ⦃fun s => s = true⦄ (flipp true) ⪯[Concretization.id (Bool → Prop)] flipA ⦃fun _ _ _ => True⦄
-  by distill [] with finish
+  with finish
 
 example : flipA = flipp true := rfl
 
