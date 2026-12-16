@@ -6,7 +6,7 @@ import DistilleryTests.Setup.Blocks
 `wrp_cells` gives the abstract table the keys `ctbl.map Prod.fst`. On the table `[(1, setC 7)]`, the
 run synthesizes the key `(1, setC 7).fst`. `synth_def` reduces the projections of constructor
 applications and the beta redexes in the synthesized program, so the key of the definition `pr` is
-`1`. The theorem `pr.spec` states the refinement for the constant `pr`, and the kernel checks
+`1`. The theorem `pr.synth_spec` states the refinement for the constant `pr`, and the kernel checks
 its proof against the unreduced program.
 -/
 

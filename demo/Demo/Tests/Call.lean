@@ -59,7 +59,7 @@ example [Host] [FunDecls] [Embeds swap] :
     ∀ (r : BitVec 64) (ra : Int64),
       ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ (⟨swap⟩ : Fragment).prog
         ⪯[ofStateRepr abs] (swapInstr r ra) ⦃fun _ _ => ⊤; AddrRel r ra⦄ :=
-  fun r ra => swapInstr.spec r ra
+  fun r ra => swapInstr.synth_spec r ra
 
 /-! ## Two calls in sequence
 

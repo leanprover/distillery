@@ -184,7 +184,7 @@ synth_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) 
 
 theorem bsearchLoops.refines [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ bsearch ⪯[ofStateRepr abs] (bsearchLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  bsearchLoops.spec r₀ ra ▸ bsearchInstr.spec r₀ ra
+  bsearchLoops.synth_spec r₀ ra ▸ bsearchInstr.synth_spec r₀ ra
 
 /--
 info: def Distillery.Kraken.bsearchLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

@@ -96,7 +96,7 @@ synth_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : Blo
 
 theorem rev10Loops.refines [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ rev10 ⪯[ofStateRepr abs] (rev10Loops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  rev10Loops.spec r₀ ra ▸ rev10Instr.spec r₀ ra
+  rev10Loops.synth_spec r₀ ra ▸ rev10Instr.synth_spec r₀ ra
 
 /--
 info: def Distillery.Kraken.rev10Loops : BitVec 64 → Int64 → BlockM MachineData Unit :=

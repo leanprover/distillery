@@ -65,6 +65,6 @@ theorem bsearchArrays.refines (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Na
       (bsearchFrame A (BitVec.ofNat 64 n) key rax r₀) ⪯[ofStateRepr (fun _ : FState => ())]
         (bsearchArrays key n a)
       ⦃fun v o _ => PureRefinement v o True IdxWord; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  bsearchArrays.spec key n a ▸ bsearchArrays₀.spec A key rax r₀ n a
+  bsearchArrays.synth_spec key n a ▸ bsearchArrays₀.synth_spec A key rax r₀ n a
 
 end Distillery.Kraken

@@ -49,7 +49,7 @@ theorem zipWithAddFrame.refines (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64
       (zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
       (zipWithAddFrame rdi rsi rdx rcx rsp ra)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  zipWithAddFrame.spec rdi rsi rdx rcx rsp ra ▸ zipWithAddFrame₀.spec rdi rsi rdx rcx rsp sp ra
+  zipWithAddFrame.synth_spec rdi rsi rdx rcx rsp ra ▸ zipWithAddFrame₀.synth_spec rdi rsi rdx rcx rsp sp ra
 
 #print zipWithAddFrame
 

@@ -54,7 +54,7 @@ theorem bsearchFrame.refines (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
       (bsearchRegs₀ rdi rsi rdx rax rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
       (bsearchFrame rdi rsi rdx rax rsp)
       ⦃fun v v' _ => v ≐ v'; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  bsearchFrame.spec rdi rsi rdx rax rsp ▸ bsearchFrame₀.spec rdi rsi rdx rax rsp sp ra
+  bsearchFrame.synth_spec rdi rsi rdx rax rsp ▸ bsearchFrame₀.synth_spec rdi rsi rdx rax rsp sp ra
 
 #print bsearchFrame
 

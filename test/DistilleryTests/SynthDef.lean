@@ -4,7 +4,7 @@ import Distillery.Tactic.VCGen.Command
 /-!
 # The `synth_def` command
 
-Each command defines a constant by a tactic block that assigns a hole, with the theorem `.spec`, by
+Each command defines a constant by a tactic block that assigns a hole, with the theorem `.synth_spec`, by
 `distill`, `sym_simp_synth` and two tactics. The errors: open goal, unassigned hole, non-equation.
 -/
 
@@ -15,7 +15,7 @@ namespace SynthDef
 synth_def chainA3 : Demonic Int from ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜FunRel wordVal · ·⌝)⦄
   by distill [chainC]
 
-example : ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜FunRel wordVal · ·⌝)⦄ := chainA3.spec
+example : ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜FunRel wordVal · ·⌝)⦄ := chainA3.synth_spec
 
 example : chainA3 = chainA 7 3 := rfl
 
@@ -35,7 +35,7 @@ synth_def progS : Id UInt64 from prog = progS by sym_simp_synth [prog]
 /-- info: [15, 15, 33, 33] -/
 #guard_msgs in
 #eval show Lean.Elab.Command.CommandElabM (List Nat) from do
-  let names := [``chainA3, ``chainA3.spec, ``progS, ``progS.spec]
+  let names := [``chainA3, ``chainA3.synth_spec, ``progS, ``progS.synth_spec]
   names.mapM fun n => return ((← Lean.findDeclarationRanges? n).map (·.range.pos.line)).getD 0
 
 -- The `distill` run leaves the verification condition `∀ ec ea, ec = ea → ec ≤ ea` of `throw3`,

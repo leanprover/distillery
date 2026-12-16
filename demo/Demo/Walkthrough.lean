@@ -74,12 +74,12 @@ cleared and `cmp; jcc` fused into one branch. Each step is a register write `set
 register `loadReg 8`, or a store `storeWord 8`. `synth_def` synthesized it and proved: -/
 
 /--
-info: @zipWithAddInstr.spec : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),
+info: @zipWithAddInstr.synth_spec : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),
   ⦃ fun s => s.regs.get64 Reg64.rsp = r₀ ∧ s.retAddr = some ra ⦄ zipWithAdd ⪯[ofStateRepr abs] (zipWithAddInstr r₀ ra) ⦃
     fun x x_1 => ⊤; AddrRel r₀ ra ⦄
 -/
 #guard_msgs in
-#check @zipWithAddInstr.spec
+#check @zipWithAddInstr.synth_spec
 
 /--
 info: def zipWithAddInstr : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -114,7 +114,7 @@ fun [Host] r₀ ra =>
 `sym_simp_synth` rewrites the block loop of `zipWithAddInstr` into an `if` and a `repeat'` loop over the
 machine state: the jump of the loop block to itself becomes `continue`, and the return ends the
 program in both branches. The command proves
-the equation `zipWithAddLoops.spec`, so the first refinement carries over to `zipWithAddLoops`: -/
+the equation `zipWithAddLoops.synth_spec`, so the first refinement carries over to `zipWithAddLoops`: -/
 
 /--
 info: @zipWithAddLoops.refines : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),

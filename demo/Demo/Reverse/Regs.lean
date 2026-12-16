@@ -21,7 +21,7 @@ synth_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13 r
     (.r14, r14), (.r15, r15)]⦄
   (reverseLoops (fun r ra => swapLoops r ra) r₀ ra) ⪯[ofStateRepr MachineData.dmem] reverseRegs₀
   ⦃fun _ _ _ => False; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8#64, estack⟨⟩)⦄
-  by distill [reverseLoops, wrp_callA_callL, swapRegs₀.spec, wrp_forIn_lockstep_unit (R := _) (ab := (_, _, _, _))]
+  by distill [reverseLoops, wrp_callA_callL, swapRegs₀.synth_spec, wrp_forIn_lockstep_unit (R := _) (ab := (_, _, _, _))]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) => match v with
       | (a14, a15, b, c) => RegsRel [(.r14, a14), (.r15, a15), (.rbx, b), (.r12, c),
@@ -76,7 +76,7 @@ theorem reverseRegs.refines [Host] [Embeds swap] (rdi rsi rax rbx rbp r12 r13 r1
       (reverseLoops (fun r ra => swapLoops r ra) rsp ra) ⪯[ofStateRepr MachineData.dmem]
       (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra)
       ⦃fun _ _ _ => False; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = rsp + 8#64, estack⟨⟩)⦄ :=
-  reverseRegs.spec rdi rsi rax rbx r12 r14 r15 rsp ra ▸
-    reverseRegs₀.spec rdi rsi rax rsp rbx rbp r12 r13 r14 r15 rsp ra
+  reverseRegs.synth_spec rdi rsi rax rbx r12 r14 r15 rsp ra ▸
+    reverseRegs₀.synth_spec rdi rsi rax rsp rbx rbp r12 r13 r14 r15 rsp ra
 
 end Distillery.Kraken

@@ -99,7 +99,7 @@ theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitV
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rax = O ∧
         t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (memmoveRegs₀_refines_Arrays r₀ ra)
-    ((memmoveRegs₀.spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
+    ((memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
 
 theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a : Array (BitVec 8)} {back : Bool}
     (ha : a.size = n) :
@@ -110,7 +110,7 @@ theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a : Array (BitVec
       (memmoveLoops r₀ ra) ⪯[memToArray 1 8 r₀ O 0 n] (memmovePure a)
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rax = O ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 1 8 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = Id.run (memmovePure a), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (memmovePure.spec ra n a back ha)
+  Refinement.comp_le (by grind) (by grind) (by grind) (memmovePure.synth_spec ra n a back ha)
     (memmoveLoops_refines_Arrays r₀ ra)
 
 end

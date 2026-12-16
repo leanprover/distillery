@@ -5,7 +5,7 @@ import DistilleryTests.Setup.Blocks
 
 The rule `wrp_wrapAll` refines `wrapAll c` to `wrapAll a` from the premise `∀ v, ⦃P⦄ c v ⪯ a v ⦃Q; E⦄`,
 whose abstract program `a v` is a hole applied to the bound `v`. The engine closes the premise with
-the spec `inner.spec` of the invocation, whose last binder matches `v`.
+the spec `inner.synth_spec` of the invocation, whose last binder matches `v`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -31,6 +31,6 @@ synth_def inner (v w : BitVec 64) : BlockM (BitVec 64) Unit from
 synth_def outer (v : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (wrapAll fun w => setC w) ⪯[ofStateRepr view] outer
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [wrp_wrapAll, inner.spec]
+  by distill [wrp_wrapAll, inner.synth_spec]
 
 end Distillery.Blocks.RefinementPremiseForall

@@ -52,7 +52,7 @@ def progN : Demonic Nat := do
   pure (x + 7)
 ```
 
-with the theorem `progN.spec : ⦃⊤⦄ prog ⪯[Concretization.id Prop] progN ⦃⌜FunRel UInt64.toNat · ·⌝⦄`.
+with the theorem `progN.synth_spec : ⦃⊤⦄ prog ⪯[Concretization.id Prop] progN ⦃⌜FunRel UInt64.toNat · ·⌝⦄`.
 The guards are part of the abstract program: a `Demonic.assert` that fails is undefined behaviour,
 so a property of `progN` holds of `prog` only on the runs without overflow.
 
@@ -60,7 +60,7 @@ Three kinds of rules drive a run:
 
 * `@[distill]` rules are `Refinement` theorems keyed by the concrete program, such as `wrp_bind`.
   The list of a run names definitions to unfold, such as `prog` above, and further rules. There the
-  theorem `a.spec` of an earlier `synth_def` serves as a rule, for example the refinement of a
+  theorem `a.synth_spec` of an earlier `synth_def` serves as a rule, for example the refinement of a
   callee at its call.
 * `@[distill_pure]` rules are `PureRefinement` theorems, which relate a concrete value to an
   abstract value under a guard. `abs_add` above is one.
@@ -104,14 +104,14 @@ translation and each patch, with a test for each.
   program into the hole and proves the triple, leaving the verification conditions as goals. The
   command `synth_def a xs : T from stmt by tac` runs the tactic block `tac` on `stmt` with a hole
   for `a`, and stores the value of the hole as a definition `a` with the theorem
-  `a.spec : ∀ xs, stmt`. Rules are `Refinement` theorems registered with `@[distill]`, keyed by the
+  `a.synth_spec : ∀ xs, stmt`. Rules are `Refinement` theorems registered with `@[distill]`, keyed by the
   concrete program. The run rewrites values, hypotheses and verification conditions with the
   `Sym.simp` set `@[distill_simp]`, and destructures binders with the rules of `@[distill_rintro]`.
   Both sets start with the theorems of core's `@[vcgen_simp]` and `@[vcgen_rintro]`
   (`Distillery/Tactic/VCGen/SetsInit.lean`). The tactic `sym_simp_synth v [ts]` closes a goal
   `c = ?a` and assigns the `Sym.simp` normal form of `c` to `?a`. Thus
   `synth_def a xs : T from c = a by sym_simp_synth v [ts]` defines `a` as the normal form of any
-  term `c`, with the theorem `a.spec : ∀ xs, c = a xs`. The tactic simplifies with the variant `v`
+  term `c`, with the theorem `a.synth_spec : ∀ xs, c = a xs`. The tactic simplifies with the variant `v`
   of `register_sym_simp`, and with the extra theorems `ts` after the `post` simprocs of `v`, as
   `sym => simp v [ts]` does. `Distillery/Tactic/VCGen/SymSimpVariant.lean` adds the simprocs
   `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of variants. The demo's steps use

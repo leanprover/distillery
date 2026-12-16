@@ -7,7 +7,7 @@ import Demo.Zip.Instr
 `zipWithAddLoops` is the block loop `zipWithAddInstr` rewritten by the equations of `Demo.CfgRewrite`: the
 entry test is a `condState`, the loop block a `repeat'` loop that continues on its jump to itself
 and leaves it by the return. `zipWithAddLoops.refines` is the refinement of `zipWithAddInstr`,
-rewritten along `zipWithAddLoops.spec`.
+rewritten along `zipWithAddLoops.synth_spec`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken.AInstr
@@ -44,7 +44,7 @@ synth_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : In
 
 theorem zipWithAddLoops.refines [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ zipWithAdd ⪯[ofStateRepr abs] (zipWithAddLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  zipWithAddLoops.spec r₀ ra ▸ zipWithAddInstr.spec r₀ ra
+  zipWithAddLoops.synth_spec r₀ ra ▸ zipWithAddInstr.synth_spec r₀ ra
 
 /--
 info: def Distillery.Kraken.zipWithAddLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

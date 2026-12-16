@@ -62,6 +62,6 @@ theorem reverseArrays.refines [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 
       Mem.Mapped (Fr rsp 6 0) s.frame⦄
       (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem]
       (reverseArrays ra n) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  reverseArrays.spec ra n ▸ reverseArrays₀.spec rdi rsi rax rbx r12 r14 r15 rsp ra n
+  reverseArrays.synth_spec ra n ▸ reverseArrays₀.synth_spec rdi rsi rax rbx r12 r14 r15 rsp ra n
 
 end Distillery.Kraken

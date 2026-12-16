@@ -35,7 +35,7 @@ synth_def progN : Demonic Nat from
   by distill [prog]
 
 example : ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id Prop] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄ :=
-  progN.spec
+  progN.synth_spec
 
 -- The precondition and the value of each step are simplified. A power of literals with an exponent
 -- above `distill.maxExponent` stays a power.

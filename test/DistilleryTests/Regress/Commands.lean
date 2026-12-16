@@ -36,7 +36,7 @@ synth_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 = arrS
 #check Distillery.Blocks.Commands.arrS
 
 /--
-info: Distillery.Blocks.Commands.arr.spec (a : Array Nat) (_unused : Nat) :
+info: Distillery.Blocks.Commands.arr.synth_spec (a : Array Nat) (_unused : Nat) :
   ⦃ fun x => True ⦄
     (do
       setC (BitVec.ofNat 64 a.size)
@@ -44,8 +44,8 @@ info: Distillery.Blocks.Commands.arr.spec (a : Array Nat) (_unused : Nat) :
     (arr a) ⦃ fun x x_1 x_2 => True; estack⟨fun l l' x => l = l'⟩ ⦄
 -/
 #guard_msgs in
-#check Distillery.Blocks.Commands.arr.spec
+#check Distillery.Blocks.Commands.arr.synth_spec
 
-example (a : Array Nat) (n : Nat) : a.size + 0 = arrS a := arrS.spec a n
+example (a : Array Nat) (n : Nat) : a.size + 0 = arrS a := arrS.synth_spec a n
 
 end Distillery.Blocks.Commands

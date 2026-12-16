@@ -117,7 +117,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
       (reversePure a)
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
         outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = Id.run (reversePure a), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.spec ra n a ha)
+  Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.synth_spec ra n a ha)
     ((reverseLoops_refines_Arrays rsp ra).weaken fun _ h => h.1)
 
 end

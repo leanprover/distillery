@@ -41,7 +41,7 @@ theorem bsearchRegs.refines (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra 
       (bsearchResult rsp ra) ⪯[ofStateRepr MachineData.dmem] (bsearchRegs rdi rsi rdx rax rsp ra)
       ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = rsp + 8;
         (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  bsearchRegs.spec rdi rsi rdx rax rsp ra ▸ bsearchRegs₀.spec rdi rsi rdx rax rsp rsp ra
+  bsearchRegs.synth_spec rdi rsi rdx rax rsp ra ▸ bsearchRegs₀.synth_spec rdi rsi rdx rax rsp rsp ra
 
 /--
 info: def Distillery.Kraken.bsearchRegs : BitVec 64 →

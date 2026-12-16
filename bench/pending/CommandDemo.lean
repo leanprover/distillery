@@ -16,7 +16,7 @@ synth_def chainA3 : Demonic Int from
   by distill [chainC] <;> (simp only [wordVal, UInt64.toNat_add] at * <;> omega)
 
 /-- The command produced a refinement theorem against the synthesized constant. -/
-example : Refinement (chainC 7 3) chainA3 γw ⊤ (fun c a => ⌜wordVal c = a⌝) ⊥ := chainA3.spec
+example : Refinement (chainC 7 3) chainA3 γw ⊤ (fun c a => ⌜wordVal c = a⌝) ⊥ := chainA3.synth_spec
 
 /-- The synthesized program is definitionally the hand-written image. -/
 example : chainA3 = chainA 7 3 := rfl

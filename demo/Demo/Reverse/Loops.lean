@@ -66,7 +66,7 @@ theorem reverseLoops.refines [Host] [FunDecls] [Embeds reverse] (g : Fragment)
     (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ reverse ⪯[ofStateRepr abs]
       (reverseLoops k r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  reverseLoops.spec k r₀ ra ▸ reverseInstr.spec g hg k hk r₀ ra
+  reverseLoops.synth_spec k r₀ ra ▸ reverseInstr.synth_spec g hg k hk r₀ ra
 
 /--
 info: def Distillery.Kraken.reverseLoops : (BitVec 64 → Int64 → BlockM MachineData Unit) →

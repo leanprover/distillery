@@ -4,7 +4,7 @@ import Distillery.Tactic.VCGen.Command
 # `sym_simp_synth` on terms that are no programs
 
 `synth_def a xs : T from c = a by sym_simp_synth v [ts]` defines `a` as the `Sym.simp` normal form
-of the term `c`, with the equation `a.spec`. The test pins the forms of the arguments of
+of the term `c`, with the equation `a.synth_spec`. The test pins the forms of the arguments of
 `sym_simp_synth`: the default variant with extra theorems, a variant of `register_sym_simp` with
 `pre` and `post` simprocs, a `Sym.simp` set in a variant, the simprocs that Distillery adds to the
 language of variants, and a definition whose type has a universe parameter.
@@ -78,7 +78,7 @@ universe u
 synth_def len {α : Type u} (l : List α) : Nat from (l ++ []).length = len
   by sym_simp_synth [List.append_nil]
 
-/-- info: SymSimpSynthTest.len.spec.{u} {α : Type u} (l : List α) : (l ++ []).length = len l -/
-#guard_msgs in #check len.spec
+/-- info: SymSimpSynthTest.len.synth_spec.{u} {α : Type u} (l : List α) : (l ++ []).length = len l -/
+#guard_msgs in #check len.synth_spec
 
 end SymSimpSynthTest

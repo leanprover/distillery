@@ -49,6 +49,6 @@ theorem zipWithAddArrays.refines (A B O : BitVec 64) (r₀ : BitVec 64) (ra : In
       ZipApart (Fr r₀ 0 0) A B O n⦄
       (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀ ra) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
       (zipWithAddArrays ra n a b) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  zipWithAddArrays.spec ra n a b ▸ zipWithAddArrays₀.spec A B O r₀ ra n a b
+  zipWithAddArrays.synth_spec ra n a b ▸ zipWithAddArrays₀.synth_spec A B O r₀ ra n a b
 
 end Distillery.Kraken

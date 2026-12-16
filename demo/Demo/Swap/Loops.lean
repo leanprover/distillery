@@ -36,7 +36,7 @@ synth_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
 
 theorem swapLoops.refines [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ swap ⪯[ofStateRepr abs] (swapLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  swapLoops.spec r₀ ra ▸ swapInstr.spec r₀ ra
+  swapLoops.synth_spec r₀ ra ▸ swapInstr.synth_spec r₀ ra
 
 /--
 info: def Distillery.Kraken.swapLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

@@ -29,7 +29,7 @@ synth_def atc : Except Nat Nat from
 
 /-- The command produced a refinement theorem against the synthesized constant. -/
 example : Refinement ctc atc γe ⊤ (fun c a => ⌜c = a⌝) (fun ec ea => ⌜ec = ea⌝) :=
-  atc.spec
+  atc.synth_spec
 
 /-- The synthesized program is the identity image of the concrete one. -/
 example : atc = MonadExceptOf.tryCatch (MonadExceptOf.throw 5) (fun e => pure e) := rfl

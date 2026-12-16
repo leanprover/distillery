@@ -58,7 +58,7 @@ theorem memmoveFrame.refines (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
       (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
       (memmoveFrame rdi rsi rdx rsp ra)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  memmoveFrame.spec rdi rsi rdx rsp ra ▸ memmoveFrame₀.spec rdi rsi rdx rsp sp ra
+  memmoveFrame.synth_spec rdi rsi rdx rsp ra ▸ memmoveFrame₀.synth_spec rdi rsi rdx rsp sp ra
 
 #print memmoveFrame
 

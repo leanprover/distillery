@@ -22,7 +22,7 @@ synth_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp 
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))] reverseFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  by distill [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.spec,
+  by distill [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.synth_spec,
     wrp_forIn_lockstep_bind_unit _ _ (_, _, _, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) m
@@ -42,8 +42,8 @@ theorem reverseFrame.refines [Host] [FunDecls] [Embeds swap]
       (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))]
       (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp ra)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  reverseFrame.spec rdi rsi rax rbx r12 r14 r15 rsp ra ▸
-    reverseFrame₀.spec rdi rsi rax rbx r12 r14 r15 rsp rsp ra
+  reverseFrame.synth_spec rdi rsi rax rbx r12 r14 r15 rsp ra ▸
+    reverseFrame₀.synth_spec rdi rsi rax rbx r12 r14 r15 rsp rsp ra
 
 /--
 info: def Distillery.Kraken.reverseFrame : BitVec 64 →

@@ -88,7 +88,7 @@ synth_def memmoveLoops [Host] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
 
 theorem memmoveLoops.refines [Host] [FunDecls] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ memmove ⪯[ofStateRepr abs] (memmoveLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  memmoveLoops.spec r₀ ra ▸ memmoveInstr.spec r₀ ra
+  memmoveLoops.synth_spec r₀ ra ▸ memmoveInstr.synth_spec r₀ ra
 
 /--
 info: def Distillery.Kraken.memmoveLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

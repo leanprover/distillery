@@ -52,7 +52,7 @@ theorem memmoveArrays.refines (O S : BitVec 64) (r₀ : BitVec 64) (ra : Int64) 
       MoveApart (Fr r₀ 0 0) S O n⦄
       (memmoveFrame O S (BitVec.ofNat 64 n) r₀ ra) ⪯[ofStateRepr fun s : FState => outView 1 8 O n s.dmem]
       (memmoveArrays ra n a back) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  memmoveArrays.spec ra n a back ▸ memmoveArrays₀.spec O S r₀ ra n a back
+  memmoveArrays.synth_spec ra n a back ▸ memmoveArrays₀.synth_spec O S r₀ ra n a back
 
 
 end Distillery.Kraken

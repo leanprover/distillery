@@ -39,7 +39,7 @@ theorem zipWithAddRegs.refines (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (
     ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp)]⦄
       (zipWithAddLoops rsp ra) ⪯[ofStateRepr MachineData.dmem] (zipWithAddRegs rdi rsi rdx rcx rsp ra)
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = rsp + 8, estack⟨⟩)⦄ :=
-  zipWithAddRegs.spec rdi rsi rdx rcx rsp ra ▸ zipWithAddRegs₀.spec rdi rsi rdx rcx rsp rsp ra
+  zipWithAddRegs.synth_spec rdi rsi rdx rcx rsp ra ▸ zipWithAddRegs₀.synth_spec rdi rsi rdx rcx rsp rsp ra
 
 /--
 info: def Distillery.Kraken.zipWithAddRegs : BitVec 64 →

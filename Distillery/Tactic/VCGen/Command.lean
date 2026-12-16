@@ -9,8 +9,8 @@ import Distillery.Tactic.VCGen.SymSimpVariant
 hole `?a : T`, and runs `tac` on the goal `stmt[a := ?a]`. The tactic block closes the goal and
 assigns `?a`. The command reduces the beta redexes and the projections of constructor applications
 in the value of `?a`, defines `a` as the result, and states the proof as the theorem
-`a.spec : ∀ xs, stmt[a := a xs]`. The definition `a` takes only the binders among `xs` that `T` or
-the value mentions, and the binders that their types mention. The theorem `a.spec` takes all of
+`a.synth_spec : ∀ xs, stmt[a := a xs]`. The definition `a` takes only the binders among `xs` that `T` or
+the value mentions, and the binders that their types mention. The theorem `a.synth_spec` takes all of
 `xs`.
 
 Two tactics assign the hole:
@@ -21,7 +21,7 @@ Two tactics assign the hole:
   of `c` (`Distillery.Tactic.VCGen.SymSimpVariant`).
 
 For example, `synth_def b (x : Nat) : Nat from (x + 0) * 1 = b by sym_simp_synth [Nat.mul_one]`
-defines `b := fun x => x` and proves `b.spec : ∀ x, (x + 0) * 1 = b x`.
+defines `b := fun x => x` and proves `b.synth_spec : ∀ x, (x + 0) * 1 = b x`.
 -/
 
 open Lean Meta Elab Command Term
@@ -109,8 +109,8 @@ elab_rules : command
     let thmType ← instantiateMVars (← mkForallFVars xs (stmtFn.beta #[mkAppN c ys]))
     let thmValue ← instantiateMVars (← mkLambdaFVars xs proof)
     addDecl <| .thmDecl {
-      name := declName ++ `spec, levelParams := ← levelParamsOf #[thmType, thmValue],
+      name := declName ++ `synth_spec, levelParams := ← levelParamsOf #[thmType, thmValue],
       type := thmType, value := thmValue }
-    addDeclarationRangesFromSyntax (declName ++ `spec) (← getRef) name
+    addDeclarationRangesFromSyntax (declName ++ `synth_spec) (← getRef) name
 
 end Distillery.Tactic.VCGen

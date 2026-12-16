@@ -39,7 +39,7 @@ theorem memmoveRegs.refines (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : In
     ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rsp, rsp)]⦄
       (memmoveLoops rsp ra) ⪯[ofStateRepr MachineData.dmem] (memmoveRegs rdi rsi rdx rsp ra)
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rax = rdi ∧ t.regs.get64 .rsp = rsp + 8, estack⟨⟩)⦄ :=
-  memmoveRegs.spec rdi rsi rdx rsp ra ▸ memmoveRegs₀.spec rdi rsi rdx rsp rsp ra
+  memmoveRegs.synth_spec rdi rsi rdx rsp ra ▸ memmoveRegs₀.synth_spec rdi rsi rdx rsp rsp ra
 
 /--
 info: def Distillery.Kraken.memmoveRegs : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=
