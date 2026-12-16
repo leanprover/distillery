@@ -111,49 +111,18 @@ info: def Distillery.Kraken.bsearchInstr : [Host] → BitVec 64 → Int64 → Bl
 fun [Host] r₀ ra =>
   Program.loop bsearch r₀
     (Table.get
-      [({ label := none, idx := 0,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.xor (RegOrMem.reg (Reg.low Reg64.rcx Width.W32))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W32))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.jmp
-                        (RelRegOrMem.rel ((ConstExpr.label "LBB0_3").sub ConstExpr.after_current_instruction))))],
-              next := some "LBB0_1" }.label,
-          do
+      [(none, do
           modifyIf (fun x => True)
               (setReg64 Reg64.rcx fun st =>
                 BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
           branch (stayIn r₀) (fun x => true) (label "LBB0_3")),
-        ({ label := some "LBB0_1", idx := 1,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64 (Operation.inc (RegOrMem.reg (Reg.low Reg64.r8 Width.W64)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W8
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.r9 Width.W8)) (Operand.imm (ConstExpr.int64 1)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r8 Width.W64)))))],
-              next := some "LBB0_2" }.label,
-          do
+        (some "LBB0_1", do
           modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 + 1)
           modifyIf (fun x => True)
               (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
           modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.r8)
           pure PUnit.unit),
-        ({ label := some "LBB0_2", idx := 2,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W8
-                      (Operation.test (RegOrMem.reg (Reg.low Reg64.r9 Width.W8))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r9 Width.W8))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.z "LBB0_9"))],
-              next := some "LBB0_3" }.label,
-          do
+        (some "LBB0_2", do
           branch (stayIn r₀)
               (fun st =>
                 CondCode.z.interp
@@ -161,51 +130,7 @@ fun [Host] r₀ ra =>
                     { cf := false, af := false, of := false }))
               (label "LBB0_9")
           pure PUnit.unit),
-        ({ label := some "LBB0_3", idx := 3,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rsi Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.sub (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.be "LBB0_8")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.shr (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (ShiftCountExpr.imm8 (ConstExpr.int64 1)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.add (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.r9 Width.W64))
-                        (Operand.regOrMem
-                          (RegOrMem.mem
-                            { base := some (RegOrRip.reg Reg64.rdi),
-                              idx := some { reg := Reg64.r8, scale := Width.W64 } })))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.cmp (RegOrMem.reg (Reg.low Reg64.r9 Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.l "LBB0_1")),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.le "LBB0_7")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W8
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.r9 Width.W8)) (Operand.imm (ConstExpr.int64 1)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rsi Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.jmp
-                        (RelRegOrMem.rel ((ConstExpr.label "LBB0_2").sub ConstExpr.after_current_instruction))))],
-              next := some "LBB0_7" }.label,
-          do
+        (some "LBB0_3", do
           modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.rsi)
           let c ← peek fun st => CondCode.be.cmp (st.regs.get64 Reg64.r8) (st.regs.get64 Reg64.rcx)
           modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 - st.regs.get64 Reg64.rcx)
@@ -222,40 +147,16 @@ fun [Host] r₀ ra =>
               (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
           modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.get64 Reg64.r8)
           branch (stayIn r₀) (fun x => true) (label "LBB0_2")),
-        ({ label := some "LBB0_7", idx := 4,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.xor (RegOrMem.reg (Reg.low Reg64.r9 Width.W32))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r9 Width.W32))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rax Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.jmp
-                        (RelRegOrMem.rel ((ConstExpr.label "LBB0_2").sub ConstExpr.after_current_instruction))))],
-              next := some "LBB0_8" }.label,
-          do
+        (some "LBB0_7", do
           modifyIf (fun x => True)
               (setReg64 Reg64.r9 fun st =>
                 BitVec.setWidth 64 ((st.regs.get64 Reg64.r9).take 32 ^^^ (st.regs.get64 Reg64.r9).take 32))
           modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.r8)
           branch (stayIn r₀) (fun x => true) (label "LBB0_2")),
-        ({ label := some "LBB0_8", idx := 5,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rax Width.W64))
-                        (Operand.imm (ConstExpr.int64 (-1)))))],
-              next := some "LBB0_9" }.label,
-          do
+        (some "LBB0_8", do
           modifyIf (fun x => True) (setReg64 Reg64.rax fun x => BitVec.setWidth 64 (-1).toBitVec)
           pure PUnit.unit),
-        ({ label := some "LBB0_9", idx := 6,
-              body := [Directive.instr (Instr.regular Width.W64 Width.W64 Operation.ret)], next := none }.label,
-          exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+        (some "LBB0_9", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
 -/
 #guard_msgs in
 #print bsearchInstr

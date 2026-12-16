@@ -99,28 +99,7 @@ info: def Distillery.Kraken.memmoveInstr : [Host] → BitVec 64 → Int64 → Bl
 fun [Host] r₀ ra =>
   Program.loop memmove r₀
     (Table.get
-      [({ label := none, idx := 0,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rax Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdi Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.cmp (RegOrMem.reg (Reg.low Reg64.rdi Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rsi Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.nc "LBB0_1")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.test (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.z "LBB0_7")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.xor (RegOrMem.reg (Reg.low Reg64.rcx Width.W32))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W32)))))],
-              next := some "LBB0_6" }.label,
-          do
+      [(none, do
           modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.rdi)
           branch (stayIn r₀) (fun st => CondCode.nc.cmp (st.regs.get64 Reg64.rdi) (st.regs.get64 Reg64.rsi))
               (label "LBB0_1")
@@ -130,34 +109,7 @@ fun [Host] r₀ ra =>
               (setReg64 Reg64.rcx fun st =>
                 BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
           pure PUnit.unit),
-        ({ label := some "LBB0_6", idx := 1,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.movzx (RegOrMem.reg (Reg.low Reg64.rdi Width.W32))
-                        (RegOrMem.mem
-                          { base := some (RegOrRip.reg Reg64.rsi),
-                            idx := some { reg := Reg64.rcx, scale := Width.W8 } }))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W8
-                      (Operation.mov
-                        (RegOrMem.mem
-                          { base := some (RegOrRip.reg Reg64.rax),
-                            idx := some { reg := Reg64.rcx, scale := Width.W8 } })
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdi Width.W8))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64 (Operation.inc (RegOrMem.reg (Reg.low Reg64.rcx Width.W64)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.cmp (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.nz "LBB0_6")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.jmp
-                        (RelRegOrMem.rel ((ConstExpr.label "LBB0_7").sub ConstExpr.after_current_instruction))))],
-              next := some "LBB0_1" }.label,
-          do
+        (some "LBB0_6", do
           modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rcx 0))
               (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rcx 0) fun w x => w)
           modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rcx 0))
@@ -166,47 +118,12 @@ fun [Host] r₀ ra =>
           branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rdx) (st.regs.get64 Reg64.rcx))
               (label "LBB0_6")
           branch (stayIn r₀) (fun x => true) (label "LBB0_7")),
-        ({ label := some "LBB0_1", idx := 2,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.test (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.z "LBB0_7")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdx Width.W64)))))],
-              next := some "LBB0_3" }.label,
-          do
+        (some "LBB0_1", do
           branch (stayIn r₀) (fun st => CondCode.z.cmp (st.regs.get64 Reg64.rdx &&& st.regs.get64 Reg64.rdx) 0)
               (label "LBB0_7")
           modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rdx)
           pure PUnit.unit),
-        ({ label := some "LBB0_3", idx := 3,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64 (Operation.dec (RegOrMem.reg (Reg.low Reg64.rcx Width.W64)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.movzx (RegOrMem.reg (Reg.low Reg64.rdi Width.W32))
-                        (RegOrMem.mem
-                          { base := some (RegOrRip.reg Reg64.rsi), idx := some { reg := Reg64.rdx, scale := Width.W8 },
-                            disp := ConstExpr.int64 (-1) }))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W8
-                      (Operation.mov
-                        (RegOrMem.mem
-                          { base := some (RegOrRip.reg Reg64.rax), idx := some { reg := Reg64.rdx, scale := Width.W8 },
-                            disp := ConstExpr.int64 (-1) })
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rdi Width.W8))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.rdx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.nz "LBB0_3"))],
-              next := some "LBB0_7" }.label,
-          do
+        (some "LBB0_3", do
           let x ←
             do
               let z ← peek fun st => st.regs.get64 Reg64.rcx - 1 == BitVec.zero 64
@@ -219,9 +136,7 @@ fun [Host] r₀ ra =>
           modifyIf (fun x => True) (setReg64 Reg64.rdx fun st => st.regs.get64 Reg64.rcx)
           branch (stayIn r₀) (fun x_1 => !x) (label "LBB0_3")
           pure PUnit.unit),
-        ({ label := some "LBB0_7", idx := 4,
-              body := [Directive.instr (Instr.regular Width.W64 Width.W64 Operation.ret)], next := none }.label,
-          exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+        (some "LBB0_7", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
 -/
 #guard_msgs in
 #print memmoveInstr

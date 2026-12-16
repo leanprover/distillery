@@ -29,7 +29,7 @@ distill_def hs : BlockM (BitVec 64) Unit from
 /--
 info: def Distillery.Blocks.HoleScope.hs : BlockM (BitVec 64) Unit :=
 cellsAt
-  [((1, c1).fst, do
+  [(1, do
       let x ←
         do
           let z ← peek fun a => a - 1 == 0
@@ -37,7 +37,7 @@ cellsAt
           pure z
       branch (fun x_1 => !x) (Lbl.lbl 1)
       modifyIf (fun x => True) fun x => 5),
-    ((2, c2).fst, modifyIf (fun x => True) fun x => 7)]
+    (2, modifyIf (fun x => True) fun x => 7)]
   (List.map Prod.fst [(1, c1), (2, c2)])
 -/
 #guard_msgs in

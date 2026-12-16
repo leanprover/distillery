@@ -65,57 +65,14 @@ info: def zipWithAddInstr : [Host] → BitVec 64 → Int64 → BlockM MachineDat
 fun [Host] r₀ ra =>
   Program.loop zipWithAdd r₀
     (Table.get
-      [({ label := none, idx := 0,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.test (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.le "LBB0_3")),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W32
-                      (Operation.xor (RegOrMem.reg (Reg.low Reg64.rax Width.W32))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rax Width.W32)))))],
-              next := some "LBB0_2" }.label,
-          do
+      [(none, do
           branch (stayIn r₀) (fun st => CondCode.le.cmp (st.regs.get64 Reg64.rcx &&& st.regs.get64 Reg64.rcx) 0)
               (label "LBB0_3")
           modifyIf (fun x => True)
               (setReg64 Reg64.rax fun st =>
                 BitVec.setWidth 64 ((st.regs.get64 Reg64.rax).take 32 ^^^ (st.regs.get64 Reg64.rax).take 32))
           pure PUnit.unit),
-        ({ label := some "LBB0_2", idx := 1,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (Operand.regOrMem
-                          (RegOrMem.mem
-                            { base := some (RegOrRip.reg Reg64.rsi),
-                              idx := some { reg := Reg64.rax, scale := Width.W64 } })))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.add (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))
-                        (Operand.regOrMem
-                          (RegOrMem.mem
-                            { base := some (RegOrRip.reg Reg64.rdi),
-                              idx := some { reg := Reg64.rax, scale := Width.W64 } })))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.mov
-                        (RegOrMem.mem
-                          { base := some (RegOrRip.reg Reg64.rdx),
-                            idx := some { reg := Reg64.rax, scale := Width.W64 } })
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.r8 Width.W64))))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64 (Operation.inc (RegOrMem.reg (Reg.low Reg64.rax Width.W64)))),
-                  Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.cmp (RegOrMem.reg (Reg.low Reg64.rcx Width.W64))
-                        (Operand.regOrMem (RegOrMem.reg (Reg.low Reg64.rax Width.W64))))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 (Operation.jcc CondCode.nz "LBB0_2"))],
-              next := some "LBB0_3" }.label,
-          do
+        (some "LBB0_2", do
           modifyIf (loadOk 8 (sib 8 Reg64.rsi Reg64.rax 0))
               (loadReg 8 Reg64.r8 (sib 8 Reg64.rsi Reg64.rax 0) fun w x => w)
           modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.rax 0))
@@ -126,9 +83,7 @@ fun [Host] r₀ ra =>
           branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rcx) (st.regs.get64 Reg64.rax))
               (label "LBB0_2")
           pure PUnit.unit),
-        ({ label := some "LBB0_3", idx := 2,
-              body := [Directive.instr (Instr.regular Width.W64 Width.W64 Operation.ret)], next := none }.label,
-          exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+        (some "LBB0_3", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
 -/
 #guard_msgs in
 #print zipWithAddInstr

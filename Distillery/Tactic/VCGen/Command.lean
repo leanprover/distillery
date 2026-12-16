@@ -8,7 +8,8 @@ import Distillery.Tactic.VCGen.SymSimpVariant
 abstract program that `distill` synthesizes for `c`, and proves the refinement as the theorem
 `a.refines`. In the statement, `a` is a variable of type `T` that stands for `a xs`. The command
 replaces `a` by a synthesis hole, runs `distill` with the head definition of `c` unfolded and the
-specs of the `distill` clause, and closes every VC with the `grind` step `tac`.
+specs of the `distill` clause, and closes every VC with the `grind` step `tac`. In the synthesized
+program, the command reduces the beta redexes and the projections of constructor applications.
 
 `sym_simp_def a xs : T from c using v [ts]` defines `a : ∀ xs, T` as `c` simplified by the
 `Sym.simp` variant `v` of `register_sym_simp`, and proves `a.eq : ∀ xs, c = a xs`. The theorems of
@@ -48,6 +49,26 @@ def levelParamsOf (es : Array Expr) : MetaM (List Name) := do
     st := collectLevelParams st (← instantiateMVars e)
   return st.params.toList
 
+/-- The projection of the constructor application `s` to its field `i`. -/
+def projectCtorApp? (s : Expr) (i : Nat) : MetaM (Option Expr) :=
+  if s.isLit then return none else projectCore? s i
+
+/-- `e` with every beta redex and every projection of a constructor application reduced. The
+projections are the primitive projections `Expr.proj` and the applications of structure projection
+functions. The result is definitionally equal to `e` by beta and projection reduction alone. -/
+def reduceProjBeta (e : Expr) : MetaM Expr :=
+  Meta.transform e (post := fun e => do
+    if e.isHeadBetaTarget then return .visit e.headBeta
+    if let .proj _ i s := e then
+      if let some v ← projectCtorApp? s i then return .visit v
+    if let .const f _ := e.getAppFn then
+      if let some info ← getProjectionFnInfo? f then
+        let args := e.getAppArgs
+        if h : info.numParams < args.size then
+          if let some v ← projectCtorApp? args[info.numParams] info.i then
+            return .visit (mkAppRange v (info.numParams + 1) args.size args)
+    return .done e)
+
 /-- `distill_def f xs : T from stmt distill [specs] with tac` synthesizes `f : ∀ xs, T` from the
 refinement statement `stmt`, in which `f` stands for `f xs`, and proves `f.refines : ∀ xs, stmt`.
 The run unfolds the head of the concrete program and takes the specs of the `distill` clause; the
@@ -78,7 +99,7 @@ elab_rules : command
     unless vcs.isEmpty do
       let msg := vcs.foldl (fun acc vc => acc ++ m!"\n{vc}") m!""
       throwError "distill_def: unsolved verification conditions:{msg}\nprovide a `with` clause"
-    let value ← instantiateMVars hole
+    let value ← reduceProjBeta (← instantiateMVars hole)
     if value.hasMVar then
       throwError "distill_def: the synthesized program has holes:{indentExpr value}"
     let ys ← usedBinders xs #[T, value]

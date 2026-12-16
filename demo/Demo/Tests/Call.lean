@@ -46,16 +46,8 @@ info: def Distillery.Kraken.Tests.Call.callerA : [Host] →
 fun [Host] k r₀ ra =>
   Program.loop caller r₀
     (Table.get
-      [({ label := none, idx := 0, body := [], next := some "_caller" }.label, pure PUnit.unit),
-        ({ label := some "_caller", idx := 1,
-              body :=
-                [Directive.instr
-                    (Instr.regular Width.W64 Width.W64
-                      (Operation.call
-                        (RelRegOrMem.rel ((ConstExpr.label "_swap").sub ConstExpr.after_current_instruction)))),
-                  Directive.instr (Instr.regular Width.W64 Width.W64 Operation.ret)],
-              next := none }.label,
-          do
+      [(none, pure PUnit.unit),
+        (some "_caller", do
           callInstr k
           exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
 -/
