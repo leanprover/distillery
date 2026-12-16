@@ -62,6 +62,10 @@ def selectFilter {α : Type} (F : (α → Prop) → Prop)
 /-- Undefined behaviour. -/
 def fail {α : Type} : Demonic α := selectFilter (fun _ => False) (fun _ h => h) (fun h _ => h)
 
+/-- Undefined behaviour. The deprecated name of `fail`. -/
+@[deprecated Distillery.Demonic.fail (since := "2026-12-16")]
+abbrev abort {α : Type} : Demonic α := fail
+
 /-- Any value that satisfies `p`. -/
 def select {α : Type} (p : α → Prop) : Demonic α :=
   selectFilter (fun Q => ∀ a, p a → Q a) (fun h hx a hp => h a (hx a hp))
