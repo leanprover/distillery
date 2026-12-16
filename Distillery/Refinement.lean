@@ -13,7 +13,8 @@ the Hoare triple `Triple c (P ⊓ γ.pred Pa) (γ.post Q Qa) (ePosts γ E Ea)` a
 program.
 
 `Refinement.bind` composes a triple for the first program, with the return relation `R`, and
-triples for the continuations under `R`.
+triples for the continuations under `R`. `Refinement.pure_pure` relates `pure cv` to `pure av` under
+every precondition that entails `Q cv av`.
 -/
 
 open Std.WP Lean.Order
@@ -149,6 +150,10 @@ theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h₁.le_wrp
     (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) wrp_bind)⟩
+
+theorem Refinement.pure_pure {CV AV : Type w} {P : CPred} {Q : CV → AV → CPred} {E : ERels}
+    {cv : CV} {av : AV} (h : P ⊑ Q cv av) : ⦃P⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
+  ⟨PartialOrder.rel_trans h (wrp_pure cv av)⟩
 
 end
 

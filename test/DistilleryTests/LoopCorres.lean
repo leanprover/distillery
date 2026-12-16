@@ -3,22 +3,33 @@ import Distillery.Refinement.WhileLoop
 /-!
 # While-loop refinement: a worked example
 
-A sanity check for `Refinement.whileLoop_lockstep` (`Distillery.Refinement.WhileLoop`): a countdown loop
-refines itself. `Refinement.transport` then moves the abstract specification of the countdown to
-the concrete countdown.
+A sanity check for `Refinement.forIn_lockstep` and `Refinement.whileLoop_lockstep`
+(`Distillery.Refinement.WhileLoop`). A countdown loop with the `Prop` condition `0 < (← get)`
+refines itself, and so does the countdown with a `Bool` condition. A loop over a counter value
+refines itself under the relation `Eq` on loop values. `Refinement.transport` then moves the
+abstract specification of the countdown to the concrete countdown. The `apply` steps run under the
+default heartbeat bound.
 -/
 
 open Std.WP Lean.Order Distillery
 
 /-- Counts the state down to `0`. -/
 noncomputable def countdown : StateT Nat Demonic Unit := do
-  while' (0 < (← get) : Bool) do modify (· - 1)
+  while' 0 < (← get) do modify (· - 1)
 
-/-- A countdown loop refines itself: the guards agree, and the body refines itself. -/
 theorem countdown_refines : ⦃(⊤ : Nat → Prop)⦄ countdown
     ⪯[Concretization.ofStateRel (Eq : Nat → Nat → Prop)] countdown ⦃fun _ _ => ⊤⦄ := by
   apply Refinement.whileLoop_lockstep
-  · intro as cs h; subst h; rfl
+  · intro cs as h; subst h; rfl
+  · exact (refines_relEq_self _ _).mono_post fun _ _ => le_top _
+
+example : ⦃(⊤ : Nat → Prop)⦄
+    (do while' (0 < (← get) : Bool) do modify (· - 1) : StateT Nat Demonic Unit)
+    ⪯[Concretization.ofStateRel (Eq : Nat → Nat → Prop)]
+    (do while' (0 < (← get) : Bool) do modify (· - 1) : StateT Nat Demonic Unit)
+    ⦃fun _ _ => ⊤⦄ := by
+  apply Refinement.whileLoop_lockstep
+  · intro cs as h; subst h; rfl
   · exact (refines_relEq_self _ _).mono_post fun _ _ => le_top _
 
 /-- A loop that never terminates refines itself. -/
@@ -28,15 +39,32 @@ example : ⦃(⊤ : Nat → Prop)⦄
     (do while' Function.const Nat true (← get) do modify id : StateT Nat Demonic Unit)
     ⦃fun _ _ => ⊤⦄ := by
   apply Refinement.whileLoop_lockstep
-  · intro as cs h; subst h; rfl
+  · intro cs as h; subst h; rfl
   · exact (refines_relEq_self _ _).mono_post fun _ _ => le_top _
+
+/-- A loop over a counter value `i` refines itself, with `Eq` on the loop values. -/
+example (n : Nat) : ⦃(⌜0 = 0⌝ : Nat → Prop)⦄
+    (forIn FixLoop.mk 0 fun _ i =>
+      if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
+    ⪯[Concretization.ofStateRel (Eq : Nat → Nat → Prop)]
+    (forIn FixLoop.mk 0 fun _ i =>
+      if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
+    ⦃fun bc ba => ⌜bc = ba⌝⦄ := by
+  apply Refinement.forIn_lockstep (fun bc ba => ⌜bc = ba⌝)
+  intro bc ba
+  refine Refinement.of_prop fun h => ?_
+  subst h
+  exact Refinement.ite (Refinement.pure_pure (CompleteLattice.le_ofProp _ _ rfl))
+    (Refinement.pure_pure (CompleteLattice.le_ofProp _ _ rfl))
 
 theorem countdown_spec : Triple countdown (⊤ : Nat → Prop) (fun _ n => n = 0) ⊥ := by
   refine ⟨fun n _ => ?_⟩
   induction n with
-  | zero => rw [countdown, wp_while_get_eq]; rfl
+  | zero => rw [countdown, FixLoop.wp_forIn_bind_eq]; rfl
   | succ n ih =>
-    rw [countdown, wp_while_get_eq, ite_eq_left (by simp)]
+    rw [countdown, FixLoop.wp_forIn_bind_eq]
+    simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      Nat.zero_lt_succ, ↓reduceIte]
     exact ih (by simp)
 
 /-- The abstract specification transports to the concrete countdown. -/

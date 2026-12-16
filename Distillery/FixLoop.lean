@@ -20,6 +20,8 @@ do
 
 elaborates to `forIn FixLoop.mk 0 fun _ i => if i < n then … pure (.yield (i + 1)) else pure (.done i)`.
 `FixLoop.forIn_eq` unfolds one iteration, as `Lean.Loop.forIn_eq_of_monadTail` does for `repeat`.
+`FixLoop.wp_forIn_eq` and `FixLoop.wp_forIn_bind_eq` unfold one iteration under `wp`, the second
+one for a loop followed by a continuation, as in `do while' … do …; pure ()`.
 `FixLoop.Spec.forIn_fixLoop` is the `vcgen` specification of the loop, with an invariant and a
 measure as for `repeat`.
 -/
@@ -103,6 +105,15 @@ theorem wp_forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)
       | .yield val => wp (l.forIn val f) Q E) E := by
   rw [forIn_eq]
   exact wp_step_eq f (l.forIn · f) b Q E
+
+theorem wp_forIn_bind_eq {γ : Type u} (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β))
+    (k : β → m γ) (Q : γ → Pred) (E : EPosts) :
+    wp (ForIn.forIn l b f >>= k) Q E = wp (f () b) (fun r => match r with
+      | .done val => wp (k val) Q E
+      | .yield val => wp (ForIn.forIn l val f >>= k) Q E) E := by
+  simp only [WPMonadExact.wp_bind_eq]
+  rw [forIn_eq_forIn, wp_forIn_eq]
+  rfl
 
 end
 

@@ -410,7 +410,10 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
     have hi : i.toNat = n.toNat := by omega
     have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
       simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
-    rw [loopL3, wp_while_get_eq, ite_eq_right hcondF, hi]; exact hR
+    rw [loopL3, FixLoop.wp_forIn_bind_eq]
+    simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      hcondF, WPMonadExact.wp_pure_eq]
+    rw [hi]; exact hR
   | succ m ih =>
     intro i hm hle
     by_cases hlt : i.toNat < n.toNat
@@ -422,13 +425,18 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; exact hlt
       have hcheck : i.toNat < a.size ∧ i.toNat < b.size ∧
           i.toNat < (zippedL3 a b i.toNat out₀).size := by simp only [zippedL3_size]; omega
-      rw [loopL3, wp_while_get_eq, ite_eq_left hcond, wp_stepL3, ite_eq_left hcheck,
-        zippedL3_body a b i.toNat out₀, ← hsucc]
+      rw [loopL3, FixLoop.wp_forIn_bind_eq]
+      simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+        hcond, ↓reduceIte]
+      rw [wp_stepL3, ite_eq_left hcheck, zippedL3_body a b i.toNat out₀, ← hsucc]
       exact ih (i + 1) (by omega) (by omega)
     · have hi : i.toNat = n.toNat := by omega
       have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
-      rw [loopL3, wp_while_get_eq, ite_eq_right hcondF, hi]; exact hR
+      rw [loopL3, FixLoop.wp_forIn_bind_eq]
+      simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+        hcondF, WPMonadExact.wp_pure_eq]
+      rw [hi]; exact hR
 
 @[simp] theorem slice_size (p : Addr) (n : Nat) (h : Heap) : (slice p n h).size = n := by simp [slice]
 

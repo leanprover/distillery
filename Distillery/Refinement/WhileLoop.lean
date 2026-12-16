@@ -11,10 +11,14 @@ value `b`, the program `c b` refines one iteration `FixLoop.step f g b` at each 
 motive must be admissible. `Refinement.admissible` proves this for every concretization that
 preserves suprema.
 
-The loop `while' cond (← get) do body` of `StateT σ Demonic` tests `cond` on the state.
-`wp_while_get_eq` unfolds one iteration of it. `Refinement.whileLoop_lockstep` refines one such
-loop by another under `Concretization.ofStateRel J`: the conditions agree on `J`-related states,
-and the bodies refine each other.
+`Refinement.forIn_lockstep` refines a `FixLoop` loop by another under `Concretization.ofStateRel J`.
+The relation `R bc ba` between the concrete loop value `bc` and the abstract loop value `ba` holds at
+the start. One iteration of the two bodies keeps `R`, and both bodies continue or both stop. At the
+stop, the bodies establish the return relation `Q`.
+
+`Refinement.whileLoop_lockstep` instantiates it for `while' cond (← get) do body` in
+`StateT σ Demonic`: the conditions agree on `J`-related states, and the bodies refine each other.
+`Refinement.get_ofStateRel` relates the two reads of the state.
 -/
 
 open Std.WP Lean.Order
@@ -41,49 +45,60 @@ theorem Refinement.forIn_fixLoop [Heyting CPred]
 
 end
 
-theorem wp_while_get_eq {σ : Type} (cond : σ → Bool) (body : StateT σ Demonic Unit)
-    (Q : Unit → σ → Prop) (E : EStack⟨⟩) (s : σ) :
-    wp (do while' cond (← get) do body : StateT σ Demonic Unit) Q E s =
-      if cond s then
-        wp body (fun _ s' => wp (do while' cond (← get) do body : StateT σ Demonic Unit) Q E s') E s
-      else Q () s := by
-  simp only [bind_pure_unit, FixLoop.forIn_eq_forIn]
-  conv => lhs; rw [FixLoop.wp_forIn_eq]
-  simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq]
-  cases cond s <;> simp only [Bool.false_eq_true, ↓reduceIte, WPMonadExact.wp_bind_eq,
-    WPMonadExact.wp_pure_eq]
-
-theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop)
-    (ccond : Cσ → Bool) (cbody : StateT Cσ Demonic Unit)
-    (acond : Aσ → Bool) (abody : StateT Aσ Demonic Unit)
-    (hcond : ∀ cs as, J cs as → ccond cs = acond as)
-    (hbody : ⦃(⊤ : Cσ → Prop)⦄ cbody ⪯[Concretization.ofStateRel J] abody ⦃fun _ _ => ⊤⦄) :
-    ⦃(⊤ : Cσ → Prop)⦄ (do while' ccond (← get) do cbody : StateT Cσ Demonic Unit)
-      ⪯[Concretization.ofStateRel J] (do while' acond (← get) do abody : StateT Aσ Demonic Unit)
-      ⦃fun _ _ => ⊤⦄ := by
-  simp only [bind_pure_unit]
-  refine Refinement.forIn_fixLoop (c := fun _ => _) (P := fun _ => ⊤)
-    (fun _ X => Concretization.ofStateRel_pred_iSup J X) _ fun g hg _ => ?_
+theorem Refinement.get_ofStateRel {Cσ Aσ : Type} (J : Cσ → Aσ → Prop) :
+    ⦃(⊤ : Cσ → Prop)⦄ (get : StateT Cσ Demonic Cσ) ⪯[Concretization.ofStateRel J]
+      (get : StateT Aσ Demonic Aσ) ⦃fun cs as s => s = cs ∧ J cs as⦄ := by
   refine ⟨wrp_intro fun Qa E => ?_⟩
   intro cs hcs
   simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred] at hcs
   obtain ⟨as, hJ, hwp⟩ := hcs
-  rw [FixLoop.wp_step_eq] at hwp
-  rw [FixLoop.forIn_eq_forIn, FixLoop.wp_forIn_eq]
-  simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq,
-    StateT.wp_get_eq, hcond cs as hJ] at hwp ⊢
-  cases hc : acond as
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte, WPMonadExact.wp_pure_eq,
-      Concretization.ofStateRel_post_top] at hwp ⊢
-    exact ⟨(), as, hJ, hwp⟩
-  · simp only [hc, ↓reduceIte, WPMonadExact.wp_bind_eq, WPMonadExact.wp_pure_eq] at hwp ⊢
-    have hcb := (wrp_transport hbody.le_wrp (fun _ as' => wp (g ()) Qa E as') E) cs
-      (by simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred]; exact ⟨as, hJ, hwp⟩)
-    simp only [Concretization.ofStateRel_post_top] at hcb
-    refine WP.wp_monotone_post (x := cbody) ?_ cs hcb
-    rintro _ cs' ⟨_, as', hJ', hwp'⟩
-    exact (wrp_transport (hg ()).le_wrp Qa E) cs'
-      (by simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred]; exact ⟨as', hJ', hwp'⟩)
+  simp only [WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq] at hwp ⊢
+  simp only [Concretization.post_pi, Concretization.ofStateRel_pred, true_and]
+  exact ⟨as, hJ, as, hJ, hwp⟩
+
+theorem Refinement.forIn_lockstep {Cσ Aσ βc βa : Type} {J : Cσ → Aσ → Prop}
+    (R : βc → βa → Cσ → Prop) {Q : βc → βa → Cσ → Prop} {cinit : βc} {ainit : βa}
+    {fc : Unit → βc → StateT Cσ Demonic (ForInStep βc)}
+    {fa : Unit → βa → StateT Aσ Demonic (ForInStep βa)}
+    (hbody : ∀ bc ba, ⦃R bc ba⦄ (fc () bc) ⪯[Concretization.ofStateRel J] (fa () ba)
+      ⦃fun rc ra => match rc, ra with
+        | .yield c, .yield a => R c a
+        | .done c, .done a => Q c a
+        | _, _ => ⊥⦄) :
+    ⦃R cinit ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[Concretization.ofStateRel J]
+      (forIn FixLoop.mk ainit fa) ⦃Q⦄ := by
+  haveI : Nonempty βa := ⟨ainit⟩
+  refine FixLoop.forIn_induct fa
+    (fun g => ∀ bc ba, ⦃R bc ba⦄ (forIn FixLoop.mk bc fc) ⪯[Concretization.ofStateRel J] (g ba) ⦃Q⦄)
+    (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
+      Refinement.admissible (fun _ X => Concretization.ofStateRel_pred_iSup J X) _ _ _ _)
+    (fun g ih bc ba => ?_) cinit ainit
+  rw [FixLoop.forIn_eq_forIn, FixLoop.forIn_eq, FixLoop.step]
+  refine Refinement.bind (hbody bc ba) fun rc ra => ?_
+  cases rc <;> cases ra
+  · exact Refinement.pure_pure PartialOrder.rel_refl
+  · exact ⟨bot_le _⟩
+  · exact ⟨bot_le _⟩
+  · exact ih _ _
+
+theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop)
+    (ccond : Cσ → Prop) [DecidablePred ccond] (cbody : StateT Cσ Demonic Unit)
+    (acond : Aσ → Prop) [DecidablePred acond] (abody : StateT Aσ Demonic Unit)
+    (hcond : ∀ cs as, J cs as → (ccond cs ↔ acond as))
+    (hbody : ⦃(⊤ : Cσ → Prop)⦄ cbody ⪯[Concretization.ofStateRel J] abody ⦃fun _ _ => ⊤⦄) :
+    ⦃(⊤ : Cσ → Prop)⦄ (do while' ccond (← get) do cbody : StateT Cσ Demonic Unit)
+      ⪯[Concretization.ofStateRel J] (do while' acond (← get) do abody : StateT Aσ Demonic Unit)
+      ⦃fun _ _ => ⊤⦄ := by
+  refine Refinement.bind (Refinement.forIn_lockstep (Q := fun _ _ => ⊤) (fun _ _ => ⊤)
+    fun _ _ => ?_) fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
+  refine Refinement.bind (Refinement.get_ofStateRel J) fun cs as => ?_
+  refine Refinement.weaken (Refinement.of_prop (p := J cs as) fun hJ => ?_) fun _ h => by
+    simpa only [CompleteLattice.ofProp_apply, CompleteLattice.ofProp_prop_eq] using h.2
+  by_cases hc : ccond cs
+  · rw [ite_eq_left hc, ite_eq_left ((hcond cs as hJ).1 hc)]
+    exact Refinement.bind hbody fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
+  · rw [ite_eq_right hc, ite_eq_right (mt (hcond cs as hJ).2 hc)]
+    exact Refinement.pure_pure PartialOrder.rel_refl
 
 theorem refines_relEq_self {σ α} (P : σ → Prop) (a : StateT σ Demonic α) :
     ⦃P⦄ a ⪯[Concretization.ofStateRel (Eq : σ → σ → Prop)] a ⦃fun cv av => ⌜cv = av⌝⦄ := by
