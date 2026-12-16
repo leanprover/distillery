@@ -81,15 +81,19 @@ def monadOf? (info : WRPApp) (side : Nat) : MetaM (Option (Expr × Expr)) := do
   return (← synthInstance? ty).map (m, ·)
 
 /-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type, the
-abstract `WP` instance in the spelling `instWPOfMonadicWP m APred AEPosts … ?α`, and the abstract
-program. The concrete side stays as the goal spells it. A rule built from it is specific to the
-goal's concrete program type and to the abstract monad, and `abstractMVars` turns the
-metavariables into rule parameters. An abstract program type that is not monadic is kept whole. -/
+abstract `WP` instance `instWPOfMonadicWP m APred AEPosts po epo inst ?α`, and the abstract program.
+The orders `po` and `epo` are the orders of the complete lattices of the goal, so that the instance
+of a rule matches the instance of a goal syntactically. The concrete side stays as the goal spells
+it. A rule built from it is specific to the goal's concrete program type and to the abstract monad,
+and `abstractMVars` turns the metavariables into rule parameters. An abstract program type that is
+not monadic is kept whole. -/
 def schematic (info : WRPApp) : MetaM WRPApp := do
   let mut args := info.args
   if let some (m, inst) ← info.monadOf? 1 then
     let v ← mkFreshExprMVar (← Meta.inferType args[3]!)
-    let instWP ← mkAppOptM ``Std.WP.instWPOfMonadicWP #[m, args[5]!, args[7]!, none, none, inst, v]
+    let po ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[5]!, args[10]!]
+    let epo ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[7]!, args[12]!]
+    let instWP ← mkAppOptM ``Std.WP.instWPOfMonadicWP #[m, args[5]!, args[7]!, po, epo, inst, v]
     args := args.set! 3 v |>.set! 1 (mkApp m v) |>.set! 14 instWP
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }
