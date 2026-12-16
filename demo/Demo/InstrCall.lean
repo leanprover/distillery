@@ -11,6 +11,11 @@ callee returns by throwing `v`, as every function of this development does with 
 (`wrp_ret`, `AddrRel`), and the caller continues if the thrown label is `v` and the stack pointer
 is back at `r`. The refinement of a call instantiates `v` with the actual return address, so the
 abstract state equals the concrete one, return slot included.
+
+The call rule `wrp_call` refines the call instruction to `callInstr k`. Its precondition is the
+`wrp` of the body of the callee and `k (r - 8) v` for every `v`, whose exception postcondition is
+`AddrRel (r - 8) v` together with the continuation `Q` of the caller. A spec of the callee proves
+this `wrp` by the rule of consequence, and its exit relation `AddrRel` is the first conjunct.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -63,25 +68,25 @@ theorem tryCatch_callA_bind {β : Type} (k : BitVec 64 → Int64 → BlockM Mach
 theorem abs_push64 (s : MachineData) (v : Int64) : abs (s.push64 v) = (abs s).push64 v := by
   rw [MachineData.push64_def, MachineData.push64_def]; rfl
 
-attribute [distill_simp, kraken_sym_simp] MachineData.regs_push64
+attribute [distill_simp, kraken_sym_simp] MachineData.regs_push64 MachineData.retAddr_push64
+attribute [distill_simp] Reg64s.get64_set64
 
 section
 variable [Host] [FunDecls]
 
 @[distill] theorem wrp_call {f : Label} {g : Fragment} (hg : FunDecls.at (label f) = some g)
     (asz osz : Width) {k : BitVec 64 → Int64 → BlockM MachineData Unit}
-    (hk : ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
-        ⦃fun _ _ => ⊤; AddrRel r ra⦄)
     {Q : Unit → Unit → MachineData → Prop} {E : Int64 → Int64 → MachineData → Prop} :
-    (fun _ => ∀ t, Q () () t)
+    (fun s => ∀ ra, wrp (ofStateRepr abs) g.prog (k (s.regs.get64 .rsp - 8#64) ra)
+      (fun _ _ _ => True)
+      (fun c l t' => AddrRel (s.regs.get64 .rsp - 8#64) ra c l t' ∧ Q () () t') (s.push64 ra))
       ⊑ wrp (ofStateRepr abs)
           (Directive.instr (.regular asz osz (.call (.rel (.sub (.label f) .after_current_instruction)))))
           (callInstr k) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
-  obtain ⟨hQ, hw⟩ := hs
+  obtain ⟨hk, hw⟩ := hs
   simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨hm, hw⟩ := hw
@@ -100,19 +105,20 @@ variable [Host] [FunDecls]
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ht
       exact ht
-  have hc := wrp_transport (hk (s.regs.get64 .rsp - 8#64) ra).le_wrp Qa' Ea' (s.push64 ra)
+  have hc := wrp_transport
+    (P := wrp (ofStateRepr abs) g.prog (k (s.regs.get64 .rsp - 8#64) ra) _ _)
+    PartialOrder.rel_refl Qa' Ea' (s.push64 ra)
     (by
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
-      exact ⟨⟨by simp only [MachineData.regs_push64, Reg64s.get64_set64, ↓reduceIte],
-        MachineData.retAddr_push64 s ra⟩, hwk⟩)
+      exact ⟨hk ra, hwk⟩)
   refine Program.wp_mono (fun u hu => ?_) (fun u hu => ?_) hc
   · simp only [Concretization.post_pi, ofStateRepr_pred, Qa', and_false, exists_false] at hu
   · simp only [ePosts_ret, Concretization.post_pi, ofStateRepr_pred, AddrRel_eq] at hu
-    obtain ⟨l, hl, ⟨hlr, hrsp⟩, hqa⟩ := hu
+    obtain ⟨l, ⟨hl, hQ⟩, ⟨hlr, -⟩, hqa⟩ := hu
     subst hl
     rw [ite_eq_left hlr]
     simp only [Concretization.post_pi, ofStateRepr_pred]
-    exact ⟨(), hQ _, hqa⟩
+    exact ⟨(), hQ, hqa⟩
 
 end
 

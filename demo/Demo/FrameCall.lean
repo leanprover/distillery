@@ -102,32 +102,28 @@ noncomputable def callFrame (bs : List (BitVec 64 × Nat)) (p : Region × BitVec
 section
 variable {Q : Unit → Unit → DataMem → Prop} {E : (Int64 → Int64 → DataMem → Prop) × EStack⟨⟩}
 
-theorem wrp_callRegs_callFrame_of_refines {bs : List (BitVec 64 × Nat)}
-    {kL : Int64 → BlockM DataMem Unit} {kF : Int64 → BlockM FState Unit}
-    {Pre : DataMem → Int64 → DataMem → Prop} {Qc : Unit → Unit → DataMem → Prop}
-    {Ec : DataMem → Int64 → Int64 → Int64 → DataMem → Prop}
-    (r : BitVec 64) (reg : Region) (x : BitVec 64) (P : Prop)
-    (hk : ∀ m (v : Int64), ⦃Pre m v⦄ (kL v) ⪯[ofStateRepr (FState.split bs)] (kF v)
-      ⦃Qc; (Ec m v, estack⟨⟩)⦄)
-    (hkeep : ∀ v, KeepsFrame (kF v))
-    (hex : ∀ m v c l m', Ec m v c l m' → c = l) :
+theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → BlockM DataMem Unit}
+    {kF : Int64 → BlockM FState Unit} (r : BitVec 64) (reg : Region) (x : BitVec 64) (P : Prop)
+    (hkeep : ∀ v, KeepsFrame (kF v)) :
     (fun m => PureRefinement (r - 8#64) (reg, x) P (Located bs 8) ∧ P ∧
       (DmemOk bs (r - 8#64) 8 reg →
-        (∀ v, Pre m v (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)) ∧
-        ∀ (v : Int64) m' c l, Ec m v c l m' →
-          m'.restrict bs = (m.storeInt (r - 8#64) 8 v.toBitVec.toInt).restrict bs → Q () () m'))
+        ∀ v : Int64, wrp (ofStateRepr (FState.split bs)) (kL v) (kF v) (fun _ _ _ => True)
+          (fun c l m' => c = l ∧
+            (m'.restrict bs = (m.storeInt (r - 8#64) 8 v.toBitVec.toInt).restrict bs → Q () () m'),
+            estack⟨⟩)
+          (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)))
       ⊑ wrp (ofStateRepr (FState.split bs)) (callRegs r kL) (callFrame bs (reg, x) kF) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hm
-  obtain ⟨⟨hl, hP, hq⟩, hw⟩ := hm
+  obtain ⟨⟨hl, hP, hk⟩, hw⟩ := hm
   obtain ⟨hrx, hf⟩ := hl hP
   subst hrx
   simp only [callFrame, MonadicWP.wp_bind_eq, wp_pushUnknownFrame_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨⟨hd, hm⟩, hw⟩ := hw
   have hr := InRegion.of_ok hf hd
-  obtain ⟨hpre, hQ⟩ := hq hd
+  have hk := hk hd
   rw [hr.loadInt] at hm
   simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun]
@@ -142,8 +138,9 @@ theorem wrp_callRegs_callFrame_of_refines {bs : List (BitVec 64 × Nat)}
   let Ea' : (Int64 → FState → Prop) × EStack⟨⟩ :=
     (fun l s' => (l = v ∧ Qa () s') ∧
       s'.frame = (FState.split bs (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)).frame, Ea.2)
-  have hc := wrp_transport (hk m v).le_wrp Qa' Ea' (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)
-    (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hpre v, hkp⟩)
+  have hc := wrp_transport (P := wrp (ofStateRepr (FState.split bs)) (kL v) (kF v) _ _)
+    PartialOrder.rel_refl Qa' Ea' (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)
+    (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hk v, hkp⟩)
   refine WP.wp_mono (x := kL v) ?_ ?_ _ hc
   · intro u m' hu
     simp only [Concretization.post_pi, ofStateRepr_pred, Qa', false_and, and_false,
@@ -151,30 +148,10 @@ theorem wrp_callRegs_callFrame_of_refines {bs : List (BitVec 64 × Nat)}
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro c m' hc'
     simp only [Concretization.post_pi, Ea'] at hc'
-    obtain ⟨l, hE, ⟨hlv, hqa⟩, hfr⟩ := hc'
-    refine ⟨?_, ?_⟩
-    · exact (hex _ _ _ _ _ hE).trans hlv
+    obtain ⟨l, ⟨hcl, hQ⟩, ⟨hlv, hqa⟩, hfr⟩ := hc'
+    refine ⟨hcl.trans hlv, ?_⟩
     rw [Concretization.post_pi]
-    exact ⟨(), hQ v m' c l hE hfr, hqa⟩
-
-theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → BlockM DataMem Unit}
-    {kF : Int64 → BlockM FState Unit} (r : BitVec 64) (reg : Region) (x : BitVec 64) (P : Prop)
-    (hkeep : ∀ v, KeepsFrame (kF v)) :
-    (fun m => PureRefinement (r - 8#64) (reg, x) P (Located bs 8) ∧ P ∧
-      (DmemOk bs (r - 8#64) 8 reg →
-        ∀ v : Int64, wrp (ofStateRepr (FState.split bs)) (kL v) (kF v) (fun _ _ _ => True)
-          (fun c l m' => c = l ∧
-            (m'.restrict bs = (m.storeInt (r - 8#64) 8 v.toBitVec.toInt).restrict bs → Q () () m'),
-            estack⟨⟩)
-          (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (callRegs r kL) (callFrame bs (reg, x) kF) Q E :=
-  let Ec : DataMem → Int64 → Int64 → Int64 → DataMem → Prop := fun m v c l m' => c = l ∧
-    (m'.restrict bs = (m.storeInt (r - 8#64) 8 v.toBitVec.toInt).restrict bs → Q () () m')
-  fun m ⟨hl, hP, hq⟩ => wrp_callRegs_callFrame_of_refines (Qc := fun _ _ _ => True) (Ec := Ec)
-    (Pre := fun m v => wrp (ofStateRepr (FState.split bs)) (kL v) (kF v) (fun _ _ _ => True)
-      (Ec m v, estack⟨⟩))
-    r reg x P (fun _ _ => Refinement.intro PartialOrder.rel_refl) hkeep (fun _ _ _ _ _ h => h.1) m
-    ⟨hl, hP, fun hd => ⟨hq hd, fun _ _ _ _ h hr => h.2 hr⟩⟩
+    exact ⟨(), hQ hfr, hqa⟩
 
 end
 

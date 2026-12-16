@@ -54,19 +54,17 @@ theorem tryCatch_callL_bind {β : Type} (r : BitVec 64) (k : Int64 → BlockM Da
 section
 variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
 
-theorem wrp_callA_callL_of_refines {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
-    {kL : Int64 → BlockM DataMem Unit} {Pre : Int64 → MachineData → Prop}
-    {Qc : Unit → Unit → MachineData → Prop} {Ec : Int64 → Int64 → MachineData → Prop} {r : BitVec 64}
-    (hk : ∀ v : Int64, ⦃Pre v⦄ (kT (r - 8#64) v) ⪯[ofStateRepr MachineData.dmem] (kL v)
-      ⦃Qc; (Ec, estack⟨⟩)⦄)
-    (hex : ∀ c l t, Ec c l t → c = l ∧ t.regs.get64 .rsp = r) :
-    (fun t => t.regs.get64 .rsp ≐ r ∧ (∀ v, Pre v (t.push64 v)) ∧
-      ∀ t', t'.regs.get64 .rsp ≐ r → ∀ c l, Ec c l t' → Q () () t')
+theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
+    {kL : Int64 → BlockM DataMem Unit} {r : BitVec 64} :
+    (fun t => t.regs.get64 .rsp ≐ r ∧
+      ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => True)
+        (fun c l t' => c = l ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () () t'),
+          estack⟨⟩) (t.push64 v))
       ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
-  obtain ⟨⟨hr, hpre, hQ⟩, hw⟩ := ht
+  obtain ⟨⟨hr, hk⟩, hw⟩ := ht
   have hr : t.regs.get64 .rsp = r := hr trivial
   simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
@@ -79,10 +77,11 @@ theorem wrp_callA_callL_of_refines {kT : BitVec 64 → Int64 → BlockM MachineD
   let Ea' : (Int64 → DataMem → Prop) × EStack⟨⟩ := (fun l m => l = v ∧ Qa () m, Ea.2)
   have hdm : (t.push64 v).dmem = t.dmem.storeInt (r - 8#64) 8 v.toBitVec.toInt := by
     simp only [MachineData.dmem_push64, hr]
-  have hc := wrp_transport (hk v).le_wrp Qa' Ea' (t.push64 v)
+  have hc := wrp_transport (P := wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) _ _)
+    PartialOrder.rel_refl Qa' Ea' (t.push64 v)
     (by
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
-      refine ⟨hpre v, ?_⟩
+      refine ⟨hk v, ?_⟩
       rw [hdm]
       refine WP.wp_mono (x := kL v) ?_ ?_ _ (hw v)
       · intro u m hm'; exact hm'.1
@@ -93,21 +92,10 @@ theorem wrp_callA_callL_of_refines {kT : BitVec 64 → Int64 → BlockM MachineD
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro c t' ht'
     simp only [Concretization.post_pi] at ht'
-    obtain ⟨l, hE, hlv, hqa⟩ := ht'
-    obtain ⟨hcl, hrs⟩ := hex _ _ _ hE
+    obtain ⟨l, ⟨hcl, hrs, hQ⟩, hlv, hqa⟩ := ht'
     refine ⟨⟨hcl.trans hlv, hrs⟩, ?_⟩
     rw [Concretization.post_pi]
-    exact ⟨(), hQ t' (PureRefinement.of_rel hrs) _ _ hE, hqa⟩
-
-theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
-    {kL : Int64 → BlockM DataMem Unit} {r : BitVec 64} :
-    (fun t => t.regs.get64 .rsp ≐ r ∧
-      ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => True)
-        (fun c l t' => c = l ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () () t'),
-          estack⟨⟩) (t.push64 v))
-      ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E :=
-  fun t ⟨hr, hk⟩ => wrp_callA_callL_of_refines (fun _ => Refinement.intro PartialOrder.rel_refl)
-    (fun _ _ _ h => ⟨h.1, h.2.1⟩) t ⟨hr, hk, fun _ hr' _ _ h => h.2.2 hr'⟩
+    exact ⟨(), hQ (PureRefinement.of_rel hrs), hqa⟩
 
 theorem Refinement.mono_exit_dmem {CV AV : Type} {c : BlockM MachineData CV} {a : BlockM DataMem AV}
     {P : MachineData → Prop} {Q : CV → AV → MachineData → Prop}

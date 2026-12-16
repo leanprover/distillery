@@ -4,10 +4,12 @@ import Demo.Swap.Instr
 /-!
 # A call at the instruction layer
 
-`caller` calls `_swap` and returns. The call becomes `callInstr` of the abstract callee `k`, given as a
-hypothesis together with the declaration of `_swap`, and the refinement of `swap` has the shape of
-that hypothesis. Two calls in sequence are defined: a call pushes an unknown word into the return
-slot, so the slot stays mapped for the next call.
+`caller` calls `_swap` and returns. The call becomes `callInstr` of the abstract callee `k`. The
+hypothesis `hk` is the spec of the body of `_swap` for `k`, and the refinement of `swap` has the
+form of `hk`. The precondition of the call rule `wrp_call` is the `wrp` of that body and
+`k (rsp - 8) v` for every return address `v`, and the run proves it with `hk`. Two calls in sequence
+are defined: a call pushes an unknown word into the return slot, so the slot stays mapped for the
+next call.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -38,7 +40,7 @@ distill_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDe
     (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ caller ⪯[ofStateRepr abs] callerA
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := caller) (habs := abs_regs), wrp_call hg _ _ hk] with finish
+  using [refines_cfg (p := caller) (habs := abs_regs), wrp_call hg, hk] with finish
 
 /--
 info: def Distillery.Kraken.Tests.Call.callerA : [Host] →
@@ -54,7 +56,7 @@ fun [Host] k r₀ ra =>
 #guard_msgs in
 #print callerA
 
--- The refinement of `swap` is the premise of the call rule for the callee `swapInstr`.
+-- The refinement of `swap` has the form of `hk` for the callee `swapInstr`.
 example [Host] [FunDecls] [Embeds swap] :
     ∀ (r : BitVec 64) (ra : Int64),
       ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ (⟨swap⟩ : Fragment).prog

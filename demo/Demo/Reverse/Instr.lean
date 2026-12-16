@@ -105,7 +105,7 @@ distill_def reverseInstr [Host] [FunDecls] [Embeds reverse] (g : Fragment)
     (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ reverse ⪯[ofStateRepr abs] reverseInstr
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := reverse) (habs := abs_regs), wrp_call hg _ _ hk]
+  using [refines_cfg (p := reverse) (habs := abs_regs), wrp_call hg, hk]
     with finish
 
 end Distillery.Kraken

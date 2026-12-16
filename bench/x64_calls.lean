@@ -35,7 +35,7 @@ def loopsPost : List Name := [``calls, ``Program.loop, ``Program.entryNext,
   ``AInstr.exitIf_bind, ``bind_pure_unit, ``pure_bind]
 
 def solve (n : Nat) (goal : MVarId) : MetaM (List MVarId) := do
-  solveUsingTactic goal (← `(tactic| distill [refines_cfg (p := calls $(quote n)) (habs := abs_regs), wrp_call hg _ _ hk]))
+  solveUsingTactic goal (← `(tactic| distill [refines_cfg (p := calls $(quote n)) (habs := abs_regs), wrp_call hg, hk]))
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000

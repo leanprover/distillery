@@ -7,8 +7,9 @@ import Distillery.Tactic.VCGen.Command
 
 The concrete program `calls n` is one block of `n` instructions `callq _swap` followed by `retq`.
 The callee is abstract: the run takes the declaration `hg` of `_swap` and the refinement `hk` of its
-body to an abstract program `k`, and the rule `wrp_call` turns each call into `callInstr k`. The
-family stresses the call rule, which the run applies `n` times with the same hypotheses. No
+body to an abstract program `k`. The rule `wrp_call` turns each call into `callInstr k`, and `hk`
+proves the `wrp` of the callee in the precondition of the rule. The family stresses the call rule,
+which the run applies `n` times with the same hypotheses. No
 `vcgen` case corresponds to this family.
 -/
 
