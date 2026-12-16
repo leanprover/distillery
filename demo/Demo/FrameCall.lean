@@ -40,15 +40,15 @@ theorem KeepsFrame.throw (l : Int64) : KeepsFrame (throw l : BlockM FState α) =
 theorem KeepsFrame.bind {x : BlockM FState α} {k : α → BlockM FState β} (hx : KeepsFrame x)
     (hk : ∀ a, KeepsFrame (k a)) : KeepsFrame (x >>= k) = True := eq_true fun Q E s hw => by
   rw [WPMonadExact.wp_bind_eq] at hw ⊢
-  refine WP.wp_monotone (x := x) (fun a t ⟨ht, hf⟩ => ?_)
+  refine WP.wp_mono (x := x) (fun a t ⟨ht, hf⟩ => ?_)
     (Prod.mk_le _ _ _ (fun _ _ h => h) PartialOrder.rel_refl) s (hx _ _ s hw)
-  refine WP.wp_monotone (x := k a) (fun b u ⟨hu, hf'⟩ => ⟨hu, hf'.trans hf⟩) ?_ t (hk a _ _ t ht)
+  refine WP.wp_mono (x := k a) (fun b u ⟨hu, hf'⟩ => ⟨hu, hf'.trans hf⟩) ?_ t (hk a _ _ t ht)
   exact Prod.mk_le _ _ _ (fun l u ⟨hu, hf'⟩ => ⟨hu, hf'.trans hf⟩) PartialOrder.rel_refl
 
 theorem KeepsFrame.zoom_dmem (x : BlockM DataMem α) : KeepsFrame (zoom .dmem x) = True :=
     eq_true fun Q E s hw => by
   rw [wp_zoom] at hw ⊢
-  refine WP.wp_monotone (x := x) (fun a m h => ⟨h, rfl⟩) ?_ _ hw
+  refine WP.wp_mono (x := x) (fun a m h => ⟨h, rfl⟩) ?_ _ hw
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro l m h
   exact ⟨h, rfl⟩
@@ -141,13 +141,13 @@ theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → Bl
       s'.frame = (FState.split bs (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)).frame, Ea.2)
   have hc := wrp_transport (hk v).le_wrp Qa' Ea' (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hpre v, hkp⟩)
-  refine WP.wp_monotone (x := kL v) ?_ ?_ _ hc
+  refine WP.wp_mono (x := kL v) ?_ ?_ _ hc
   · intro u m' hu
     simp only [Concretization.post_pi, ofStateRepr_pred, Qa', false_and, and_false,
       exists_false] at hu
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro c m' hc'
-    simp only [Concretization.post_pi, ofStateRepr_pred, Ea'] at hc'
+    simp only [Concretization.post_pi, Ea'] at hc'
     obtain ⟨l, hE, ⟨hlv, hqa⟩, hfr⟩ := hc'
     refine ⟨?_, ?_⟩
     · exact (hex _ _ _ hE).trans hlv

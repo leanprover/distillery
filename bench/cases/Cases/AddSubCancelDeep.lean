@@ -17,7 +17,8 @@ open Std.WP Lean.Order Distillery DistillBench.State
 namespace DistillBench.AddSubCancelDeep
 
 instance {ρ : Type u} {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'}
-    [Monad m] [Assertion Pred] [Assertion EPosts] [WPMonad m Pred EPosts] [WPMonadExact m Pred EPosts] :
+    [Monad m] [CompleteLattice Pred] [CompleteLattice EPosts] [MonadicWP m Pred EPosts]
+    [MonadicWP.IsLaxDistrib m] [WPMonadExact m Pred EPosts] :
     WPMonadExact (ReaderT ρ m) (ρ → Pred) EPosts where
   wp_pure_le a := fun post epost r => by
     rw [ReaderT.wp_apply_eq]
@@ -26,7 +27,7 @@ instance {ρ : Type u} {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'
     simp only [ReaderT.wp_apply_eq]
     exact WPMonadExact.wp_bind_le (m := m) (x.run r) (fun a => (f a).run r) (fun a => post a r) epost
 
--- The exception relations of `DM` have an `Assertion` instance of more than 128 nodes.
+-- The exception relations of `DM` have an `CompleteLattice` instance of more than 128 nodes.
 set_option synthInstance.maxSize 1024
 
 abbrev DM := ExceptT String <| ReaderT String <| ExceptT Nat <| StateT Nat <| ExceptT Unit <|

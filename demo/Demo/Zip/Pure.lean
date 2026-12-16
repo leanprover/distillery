@@ -179,7 +179,7 @@ theorem zipWithAdd_correct {A B O : BitVec 64} {n : Nat}
             (words 8 64 (s.push64 ra).dmem B n)) := by
   have h := (zipWithAdd_refines_Pure s ra hrdi hrsi hrdx hrcx hmem).transport
     (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
-  refine ⟨fun t ht => WP.wp_monotone (x := zipWithAdd) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := zipWithAdd) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hO := hmem.apart.2.2
   have hn := hmem.len

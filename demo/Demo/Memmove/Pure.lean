@@ -152,7 +152,7 @@ theorem memmove_correct {O S : BitVec 64} {n : Nat}
         ∧ words 1 8 t.dmem O n = words 1 8 (s.push64 ra).dmem S n) := by
   have h := (memmove_refines_Pure s ra hrdi hrsi hrdx hmem).transport
     (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
-  refine ⟨fun t ht => WP.wp_monotone (x := memmove) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := memmove) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hO := hmem.apart.2
   have hn := hmem.len

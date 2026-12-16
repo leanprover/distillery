@@ -236,6 +236,9 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       continue
     let mut inner := none
     for p in premises do
+      -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and
+      -- an argument that a solved premise assigns is skipped.
+      if (← p.isAssigned) || !(← Meta.isProp (← p.getType)) then continue
       inner ← solveCore rules env p
       if inner.isSome then break
     let some t := inner | return none
@@ -333,7 +336,8 @@ def closeByEntry (goal : MVarId) : VCGenM Bool := goal.withContext do
   let env ← updatePureEnv
   let type ← instantiateMVarsS (← goal.getType)
   for r in Sym.getMatch (← getMCtx) env.rels type do
-    if (← r.rule.apply goal) matches .goals [] then return true
+    if let .goals gs ← r.rule.apply goal then
+      if ← gs.allM (·.isAssigned) then return true
   return false
 
 end Distillery.Tactic.VCGen

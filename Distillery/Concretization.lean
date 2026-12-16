@@ -25,7 +25,8 @@ namespace Distillery
 universe u v w
 
 /-- A monotone map from abstract assertions to concrete assertions. -/
-structure Concretization (CPred : Type w) (APred : Type w) [Assertion CPred] [Assertion APred] where
+structure Concretization (CPred : Type w) (APred : Type w) [CompleteLattice CPred]
+    [CompleteLattice APred] where
   /-- The concrete assertion for an abstract assertion. -/
   pred : APred → CPred
   /-- `pred` is monotone. -/
@@ -33,7 +34,7 @@ structure Concretization (CPred : Type w) (APred : Type w) [Assertion CPred] [As
 
 namespace Concretization
 
-variable {CPred APred : Type w} [Assertion CPred] [Assertion APred]
+variable {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred]
 
 /-- The concrete postcondition for the return relation `Q` and the abstract postcondition `Qa`:
 `post Q Qa cv = ⨆ av, Q cv av ⊓ pred (Qa av)`. -/
@@ -56,13 +57,13 @@ theorem post_mono (r : Concretization CPred APred) {CVal AVal : Type _} {Q Q' : 
       (le_iSup (fun av => (⌜f cv = av⌝ : CPred) ⊓ r.pred (Qa av)) (f cv))
     exact le_meet _ _ _ (CompleteLattice.le_ofProp _ _ rfl) PartialOrder.rel_refl
 
-@[simp] theorem post_prop {APred : Type} [Assertion APred]
+@[simp] theorem post_prop {APred : Type} [CompleteLattice APred]
     (r : Concretization Prop APred) {CVal AVal : Type _}
     (Q : CVal → AVal → Prop) (Qa : AVal → APred) (cv : CVal) :
     r.post Q Qa cv = ∃ av, Q cv av ∧ r.pred (Qa av) := by
   simp only [Concretization.post, iSup_prop_eq_exists, meet_prop_eq_and]
 
-@[simp, grind norm] theorem post_pi {σ : Type w} {APred : Type w} [Assertion APred]
+@[simp, grind norm] theorem post_pi {σ : Type w} {APred : Type w} [CompleteLattice APred]
     (r : Concretization (σ → Prop) APred) {CVal AVal : Type _}
     (Q : CVal → AVal → σ → Prop) (Qa : AVal → APred) (cv : CVal) (s : σ) :
     r.post Q Qa cv s = ∃ av, Q cv av s ∧ r.pred (Qa av) s := by
@@ -102,7 +103,7 @@ theorem ofStateRel_pred_iSup {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) {ι :
   simp only [post_pi, ofStateRel_pred, top_apply, top_prop_eq, true_and]
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
-def comp {BPred : Type w} [Assertion BPred] (r₁ : Concretization CPred BPred)
+def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
     (r₂ : Concretization BPred APred) : Concretization CPred APred where
   pred := r₁.pred ∘ r₂.pred
   pred_mono h := r₁.pred_mono (r₂.pred_mono h)
@@ -122,16 +123,17 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
   · rintro ⟨av, ⟨bv, h₁, h₂⟩, h⟩
     exact ⟨bv, h₁, av, h₂, h⟩
 
-@[simp, grind norm] theorem comp_pred {BPred : Type w} [Assertion BPred] (r₁ : Concretization CPred BPred)
+@[simp, grind norm] theorem comp_pred {BPred : Type w} [CompleteLattice BPred]
+    (r₁ : Concretization CPred BPred)
     (r₂ : Concretization BPred APred) (X : APred) : (r₁.comp r₂).pred X = r₁.pred (r₂.pred X) :=
   rfl
 
 /-- The identity concretization. -/
-def id (Pred : Type w) [Assertion Pred] : Concretization Pred Pred where
+def id (Pred : Type w) [CompleteLattice Pred] : Concretization Pred Pred where
   pred := _root_.id
   pred_mono h := h
 
-@[simp, grind norm] theorem id_pred (Pred : Type w) [Assertion Pred] (X : Pred) :
+@[simp, grind norm] theorem id_pred (Pred : Type w) [CompleteLattice Pred] (X : Pred) :
     (Concretization.id Pred).pred X = X := rfl
 
 end Concretization

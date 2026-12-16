@@ -4,7 +4,7 @@ import Distillery.Refinement
 # The `Demonic` effect
 
 A program in `Demonic α` is a predicate transformer `PredTrans Prop EStack⟨⟩ α` that is
-`PredTrans.Conjunctive`: `wp x Q E` holds if every run of `x` ends in a value that satisfies `Q`,
+`PredTrans.IsConjunctive`: `wp x Q E` holds if every run of `x` ends in a value that satisfies `Q`,
 `wp x` is monotone, and it preserves binary conjunctions of postconditions. Every such
 transformer is `fail` (undefined behaviour, `wp = ⊥`) or the filter `{Q | wp x Q E}` on `α`
 (`selectFilter`). The principal filter of `p` is `select p` (any value satisfying `p`,
@@ -27,7 +27,7 @@ open Std.WP Lean.Order Distillery
 
 namespace Distillery
 
-def Demonic (α : Type) : Type := { t : PredTrans Prop EStack⟨⟩ α // t.Conjunctive }
+def Demonic (α : Type) : Type := { t : PredTrans Prop EStack⟨⟩ α // t.IsConjunctive }
 
 namespace Demonic
 
@@ -39,13 +39,13 @@ private theorem meet_fun_eq {α : Type} (Q Q' : α → Prop) : (Q ⊓ Q') = fun 
 
 theorem meet {α : Type} (x : Demonic α) {Q Q' : α → Prop} {E : EStack⟨⟩} (h₁ : wp x Q E)
     (h₂ : wp x Q' E) : wp x (fun a => Q a ∧ Q' a) E := by
-  have h := x.2 Q Q' E E (by rw [meet_prop_eq_and]; exact ⟨h₁, h₂⟩)
+  have h := x.2.meet_apply_le Q Q' E E (by rw [meet_prop_eq_and]; exact ⟨h₁, h₂⟩)
   rwa [meet_fun_eq] at h
 
 private theorem conjunctive_of_meet {α : Type} {t : PredTrans Prop EStack⟨⟩ α}
     (h : ∀ {Q Q' : α → Prop}, t.apply Q () → t.apply Q' () → t.apply (fun a => Q a ∧ Q' a) ()) :
-    t.Conjunctive := by
-  intro Q Q' _ _ hm
+    t.IsConjunctive := by
+  refine ⟨fun Q Q' _ _ hm => ?_⟩
   rw [meet_prop_eq_and] at hm
   rw [meet_fun_eq]
   exact h hm.1 hm.2
@@ -88,17 +88,17 @@ def assume (g : Prop) : Demonic Unit := select fun _ => g
 instance : Monad Demonic where
   pure a := ⟨Pure.pure a, conjunctive_of_meet fun h₁ h₂ => ⟨h₁, h₂⟩⟩
   bind x f := ⟨x.1 >>= fun a => (f a).1, conjunctive_of_meet fun h₁ h₂ =>
-    WP.wp_monotone_post (x := x) (fun a h => (f a).meet h.1 h.2) (x.meet h₁ h₂)⟩
+    WP.wp_mono_post (x := x) (fun a h => (f a).meet h.1 h.2) (x.meet h₁ h₂)⟩
 
 instance : LawfulMonad Demonic := LawfulMonad.mk'
   (id_map := fun _ => rfl) (pure_bind := fun _ _ => rfl) (bind_assoc := fun _ _ _ => rfl)
 
-instance : WPMonad Demonic Prop EStack⟨⟩ where
+instance : MonadicWP Demonic Prop EStack⟨⟩ where
   toWP _ := inferInstance
-  pure_le_wp_pure _ _ _ := PartialOrder.rel_refl
-  bind_le_wp_bind _ _ := by
-    intro _ _
-    exact PartialOrder.rel_refl
+
+instance : MonadicWP.IsLaxDistrib Demonic where
+  pure_le _ := PartialOrder.rel_refl
+  bind_le _ _ := PartialOrder.rel_refl
 
 @[simp] theorem wp_selectFilter {α : Type} (F : (α → Prop) → Prop) (h₁ h₂) (Q : α → Prop)
     (E : EStack⟨⟩) : wp (selectFilter F h₁ h₂) Q E = F Q := rfl
@@ -173,7 +173,7 @@ theorem wp_bind_le {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
 
 end Demonic
 
-@[simp] theorem wp_ite {Prog Value Pred EPosts} [Assertion Pred] [Assertion EPosts]
+@[simp] theorem wp_ite {Prog Value Pred EPosts} [CompleteLattice Pred] [CompleteLattice EPosts]
     [WP Prog Value Pred EPosts] (c : Prop) [Decidable c]
     (a b : Prog) (post : Value → Pred) (epost : EPosts) :
     wp (if c then a else b) post epost = if c then wp a post epost else wp b post epost := by
@@ -185,8 +185,7 @@ instance : WPMonadExact Demonic Prop EStack⟨⟩ where
   wp_pure_le := Demonic.wp_pure_le
   wp_bind_le := Demonic.wp_bind_le
 
-instance {α : Type} (x : Demonic α) : WPConjunctive x where
-  wp_meet_wp_le := x.2
+instance {α : Type} (x : Demonic α) : WP.IsConjunctive x := x.2
 
 theorem Distillery.Refinement.assert_pure {AV CV : Type} {g : Prop} {P : Prop}
     {Q : CV → AV → Prop} (c : CV) (a : AV) (h : g → P ⊑ Q c a) :

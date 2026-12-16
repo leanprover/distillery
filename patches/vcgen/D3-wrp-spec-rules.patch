@@ -113,7 +113,18 @@
          withDefault <| mkAppOptM ``ToEStack.le_of_toEStack_le <|
            (args.map some) ++ #[some epostsSpec, some epostsAbstract, some h]
        else
-@@ -281,7 +298,7 @@
+@@ -277,17 +294,12 @@
+     if isBot then
+       /- get the proof of `pre ⊑ wp prog postAbstract epostsAbstract`, where `eposts (= ⊥)` is abstracted.
+         This proof DOES NOT have a `?epostsImpl` premise -/
+-      /- `wp_mono_bot_le` takes a lattice of `EPosts` in place of its order. -/
+-      let latticeEPosts ← synthInstance
+-        (mkApp (mkConst ``CompleteLattice [← getLevel info.EPosts]) info.EPosts)
+-      let botLemma := mkAppN (mkConst ``Distillery.wrp_mono_bot_le info.head.constLevels!)
+-        (info.args.take 5 ++ #[latticeEPosts, info.instWP])
+-      specApplied := mkAppN botLemma
++      specApplied := mkAppN (wpLemma ``Distillery.wrp_mono_bot_le)
+         #[prog, postAbstract, epostsAbstract, pre, specApplied]
      else
        /- Decompose `epostsSpec ⊑ epostsAbstract` into per-component proofs
          using `Prod.mk_le` and `Unit.unit_le` -/
@@ -122,7 +133,7 @@
        specApplied := mkAppN (wpLemma ``Distillery.wrp_mono_erel_le)
          #[prog, postAbstract, epostsSpec, epostsAbstract, heposts, pre, specApplied]
  
-@@ -357,6 +374,10 @@
+@@ -363,6 +375,10 @@
  -/
  def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
      (stateArgNames : Array Name := #[]) : OptionT MetaM BackwardRule := do
@@ -133,14 +144,14 @@
    -- Instantiate the spec theorem, creating metavars for all universally quantified params
    let (_xs, _bs, specProof, specType) ← specThm.instantiate
    -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
-@@ -367,11 +388,31 @@
+@@ -373,11 +389,32 @@
    let_expr PartialOrder.rel Pred' _cl' pre rhs := specType
      | throwError "target not a partial order ⊑ application {specType}"
    guard <| ← isDefEqGuarded info.Pred Pred'
--  let_expr Std.WP.wp _Prog' _Value' _Pred' _EPred' _instAL' _instEAL' instWP' prog postSpec epostsSpec := rhs
+-  let_expr Std.WP.wp _Prog' _Value' _Pred' _EPred' _instPO' _instEPO' instWP' prog postSpec epostsSpec := rhs
 -    | throwError "target not a wp application {rhs}"
 -  -- `withDefault`: the goal can carry a registered `WP` instance (e.g. `Id.wpInst`) while the
--  -- spec spells `WPMonad.toWP ?inst`; default transparency unfolds both after `?inst` synthesis.
+-  -- spec spells it as the interpretation of a `MonadicWP` binder at the result type.
 -  guard <| ← withDefault <| isDefEqGuarded info.instWP instWP'
 +  let some specInfo := isWRPApp? rhs
 +    | throwError "target not a wrp application {rhs}"
@@ -151,7 +162,8 @@
 +  -- concrete `WP` instance with the goal's, as core's guard, then the spec's instance binders whose
 +  -- types are closed by then are synthesized, then the remaining instances, at default
 +  -- transparency, since the goal can carry a registered instance (e.g. `Id.wpInst`) while the spec
-+  -- spells `WPMonad.toWP ?inst`. Each argument must unify, or the spec does not apply to the goal.
++  -- spells it as the interpretation of a `MonadicWP` binder at the result type. Each argument must
++  -- unify, or the spec does not apply to the goal.
 +  let unify (i : Nat) : OptionT MetaM Unit := do
 +    guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
 +      else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
@@ -167,6 +179,6 @@
 +  for i in [10, 12, 14, 15, 16] do
 +    unify i
 +  let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
-   -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
-   -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
-   let mut ss := #[]
+   -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
+   -- left open, `BackwardRule.apply` synthesizes them at every application.
+   let specGoal := (← mkFreshExprMVar specType).mvarId!

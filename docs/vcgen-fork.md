@@ -89,9 +89,9 @@ map as follows:
 | `vcgen` | `distill` |
 |---|---|
 | `Std.WP.Triple.intro` | `Distillery.Refinement.intro` |
-| `WP.wp_monotone_post_le` | `Distillery.wrp_mono_post_le` |
-| `WP.wp_monotone_epost_le` | `Distillery.wrp_mono_erel_le` |
-| `WP.wp_monotone_bot_le` | `Distillery.wrp_mono_bot_le` |
+| `WP.wp_mono_post_le` | `Distillery.wrp_mono_post_le` |
+| `WP.wp_mono_epost_le` | `Distillery.wrp_mono_erel_le` |
+| `WP.wp_mono_bot_le` | `Distillery.wrp_mono_bot_le` |
 | `Std.WP.wp_le_wp_of_eq` | `Distillery.wrp_le_wrp_of_eq` |
 | `tripleToWpProof?` | `refinementToWrpProof?` |
 
@@ -116,7 +116,10 @@ names the deviation.
 and `@[spec]` database.
 
 **Change.** `work` sends a goal `pre ⊑ wp …` to `vcgen`'s `solve` with the core scope, which every
-work item carries next to the `distill` scope. `run` takes both scopes.
+work item carries next to the `distill` scope. `run` takes both scopes. A backward rule that
+assigns a metavariable of the goal, such as the hole of the abstract program, also returns the
+arguments that its unification leaves open, such as the abstract continuation `?a₂` of `wrp_bind`.
+`work` skips a goal whose type is no proposition: the goals of the other premises assign it.
 
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
 for `throw` proves its goal without the postcondition, so no rule assigns the hole of the abstract
@@ -127,7 +130,8 @@ repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` c
 verification conditions, which assigns the holes of their equations, without recording them.
 
 **Acceptance.** The frontend passes both scopes to `run`, and the call of core's `emitVC` needs the
-import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`.
+import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`, and
+`Regress/FailedRuleRestore` for the goals without a proposition.
 
 ### D2. No frame rules
 
@@ -155,7 +159,9 @@ of state arguments: a relation `εc → εa → σ → Prop` binds two, and a co
 
 The rule unifies each argument of the spec's `wrp` application with the goal's schematic prefix,
 and the instances at default transparency. After the concrete `WP` instance unifies, the rule
-synthesizes each instance binder of the spec whose type is closed.
+synthesizes each instance binder of the spec whose type is closed. For a spec with the exception
+postcondition `⊥`, the rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other
+monotonicity lemmas.
 
 **Acceptance.** Tests: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
 exception relation is matched structurally, `Regress/HoleScope` for the return relation, and
@@ -257,7 +263,10 @@ the scope of a later hole.
 discriminants.
 
 **Change.** `mkBackwardRuleForSplit` splits an `ite`, `dite`, `cond` or matcher on both sides, after
-`fillAbstractHole` fills the abstract hole. The abstract program is the same split over one fresh
+`fillAbstractHole` fills the abstract hole. It rewrites the concrete and the abstract split term of
+each alternative, so it builds its proof by `SplitInfo.splitWith` directly. The splits of an
+assertion use `mkBackwardRuleForSplitAt` of core. `applySplitRule` runs `restoreHoleScope` after the
+rule applies. The abstract program is the same split over one fresh
 abstract branch per alternative: for a matcher, the same matcher into the abstract program type,
 over the pattern variables of each concrete alternative. A matcher that eliminates only into `Prop`
 splits the concrete side only. Before the split, `wpAbstractCond?` abstracts a condition or a

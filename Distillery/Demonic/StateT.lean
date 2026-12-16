@@ -63,7 +63,7 @@ theorem wp_and {x : ExceptT κ (StateT σ Demonic) α} {Q₁ Q₂ : α → σ �
     {E₁ E₂ : (κ → σ → Prop) × EStack⟨⟩} {s : σ} (h₁ : wp x Q₁ E₁ s) (h₂ : wp x Q₂ E₂ s) :
     wp x (fun a s' => Q₁ a s' ∧ Q₂ a s') (fun l s' => E₁.1 l s' ∧ E₂.1 l s', E₁.2) s := by
   rw [wp_run_eq] at h₁ h₂ ⊢
-  refine WP.wp_monotone_post (x := x.run.run s) (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
+  refine WP.wp_mono_post (x := x.run.run s) (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
   rcases r with ⟨_ | _, _⟩ <;> exact hr
 
 theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :

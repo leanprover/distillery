@@ -191,7 +191,8 @@ theorem bsearch_correct {A key : BitVec 64} {n : Nat}
     ((bsearchResult.eq ((s.push64 ra).regs.get64 .rsp) ra).symm ▸ (bsearchResult_refines_Arrays ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
       (rax := (s.push64 ra).regs.get64 .rax) (a := (words 8 64 (s.push64 ra).dmem A n).toArray)).transport
       (bsearchArrays_mem_spec key n _ hs (size_words_toArray _ _ _)))
-  refine ⟨fun t ht => WP.wp_monotone (x := bsearch) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind [words_split, Mapped.split]))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := bsearch)
+  (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind [words_split, Mapped.split]))⟩
   intro a t hE
   grind
 

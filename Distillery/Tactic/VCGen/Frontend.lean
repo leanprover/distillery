@@ -166,19 +166,6 @@ def parseInvariantMap (stx : Syntax) :
     return some map
   | _ => return none
 
-def elabRemainingInvariants (alts : Std.HashMap Nat Syntax)
-    (invariants : Array MVarId) (inlineHandled : Std.HashSet Nat) : SymM Unit := do
-  let mut handled := inlineHandled
-  for h : i in 0...invariants.size do
-    let n := i + 1
-    if handled.contains n then continue
-    let some alt := alts[n]? | continue
-    handled := handled.insert n
-    discard <| elabInvariant alts n invariants[i]
-  for (n, alt) in alts.toArray do
-    unless handled.contains n do
-      logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
-
 @[tactic distillTac]
 def elabDistill : Tactic := fun stx => withMainContext do
   -- An identifier of a definition is unfolded; any other term is a spec of this invocation.
@@ -209,7 +196,10 @@ def elabDistill : Tactic := fun stx => withMainContext do
   -- Hypotheses are internalized only for a `with` step that reads the E-graph, as for `vcgen`.
   let ctx : Lean.Elab.Tactic.VCGen.Context :=
     { backwardRules := ← mkBackwardRules, rintros := ← getDistillRIntros, simpMethods, internalize := step?.isSome,
-      invariantAlts := invariantAlts?.getD {} }
+      invariantAlts := invariantAlts?.getD {},
+      -- The `invariants` alternatives take no part in incremental elaboration.
+      termCtx := { ← readThe Term.Context with tacSnap? := none },
+      levelNames := ← Term.getLevelNames }
   let mut specs ← addUnfoldSpecs (← getDistillSpecTheorems) declNames
   let mut refinementRules := #[]
   for term in termSpecs do
@@ -226,10 +216,10 @@ def elabDistill : Tactic := fun stx => withMainContext do
         pureEnvExt.modifyState fun envs =>
           { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
       refinementSpecsExt.modifyState fun _ => refinementRules
-      let result ← run g ctx scope coreScope
-      if let some alts := invariantAlts? then
-        elabRemainingInvariants alts result.invariants result.inlineHandledInvariants
-      return result
+      run g ctx scope coreScope
+    for (n, alt) in ctx.invariantAlts do
+      if n > result.invariants.size then
+        logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
     let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
     let invGoals ← Lean.Elab.Tactic.Grind.liftGrindM <| invariants.toList.mapM Grind.mkGoalCore
     Lean.Elab.Tactic.Grind.replaceMainGoal (invGoals ++ result.vcs.toList)

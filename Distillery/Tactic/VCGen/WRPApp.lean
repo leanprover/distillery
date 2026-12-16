@@ -44,8 +44,6 @@ def AValue (info : WRPApp) : Expr := info.args[3]!
 def Pred (info : WRPApp) : Expr := info.args[4]!
 /-- The exception relation type `ERels`. -/
 def EPosts (info : WRPApp) : Expr := info.args[8]!
-/-- The `Assertion CPred` instance. -/
-def instAL (info : WRPApp) : Expr := info.args[9]!
 /-- The concrete `WP` instance. -/
 def instWP (info : WRPApp) : Expr := info.args[13]!
 /-- The concretization `γ`. -/
@@ -67,23 +65,23 @@ def lemmaPrefix (info : WRPApp) : Array Expr := (info.args.take 18).push info.ar
 def wp (info : WRPApp) : Expr := info.expr.stripArgsN info.excessArgs.size
 
 /-- The monad `m` of the program type `m α` on the concrete (`side = 0`) or abstract (`side = 1`)
-side, with its `WPMonad m Pred EPosts` instance: read off a `WP` instance of the form
-`instWPOfWPMonad m Pred EPosts α …`, else synthesized for the head of the program type. `none` for
+side, with its `MonadicWP m Pred EPosts` instance: read off a `WP` instance of the form
+`instWPOfMonadicWP m Pred EPosts … α`, else synthesized for the head of the program type. `none` for
 a program type that is not monadic, such as kraken's `Program`. -/
 def monadOf? (info : WRPApp) (side : Nat) : MetaM (Option (Expr × Expr)) := do
   let inst := info.args[13 + side]!
-  if inst.isAppOfArity ``Std.WP.instWPOfWPMonad 8 then
-    return some (inst.getAppArgs[0]!, inst.getAppArgs[7]!)
+  if inst.isAppOfArity ``Std.WP.instWPOfMonadicWP 7 then
+    return some (inst.getAppArgs[0]!, inst.getAppArgs[5]!)
   let prog := info.args[side]!
   unless prog.isApp do return none
   let m := prog.appFn!
-  let some ty ← observing? (mkAppOptM ``Std.WP.WPMonad
-      #[m, info.args[4 + side]!, info.args[6 + side]!, none, info.args[9 + side]!, info.args[11 + side]!])
+  let some ty ← observing? (mkAppOptM ``Std.WP.MonadicWP
+      #[m, info.args[4 + side]!, info.args[6 + side]!, none, none])
     | return none
   return (← synthInstance? ty).map (m, ·)
 
 /-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type, the
-abstract `WP` instance in the spelling `instWPOfWPMonad m APred AEPosts ?α …`, and the abstract
+abstract `WP` instance in the spelling `instWPOfMonadicWP m APred AEPosts … ?α`, and the abstract
 program. The concrete side stays as the goal spells it. A rule built from it is specific to the
 goal's concrete program type and to the abstract monad, and `abstractMVars` turns the
 metavariables into rule parameters. An abstract program type that is not monadic is kept whole. -/
@@ -91,8 +89,7 @@ def schematic (info : WRPApp) : MetaM WRPApp := do
   let mut args := info.args
   if let some (m, inst) ← info.monadOf? 1 then
     let v ← mkFreshExprMVar (← Meta.inferType args[3]!)
-    let instWP ← mkAppOptM ``Std.WP.instWPOfWPMonad
-      #[m, args[5]!, args[7]!, v, none, args[10]!, args[12]!, inst]
+    let instWP ← mkAppOptM ``Std.WP.instWPOfMonadicWP #[m, args[5]!, args[7]!, none, none, inst, v]
     args := args.set! 3 v |>.set! 1 (mkApp m v) |>.set! 14 instWP
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }

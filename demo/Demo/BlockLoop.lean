@@ -209,7 +209,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   have hR := (key ?_) h Q E s hw
   · rw [wp_tryCatch, wp_cfgLoop_none _ _ _ _ hnone, hH] at hR
     simpa only [↓reduceIte] using hR
-  intro f ih l Q E s hwf
+  intro f _ ih l Q E s hwf
   rw [wp_tryCatch, hH]
   cases hs : stay s with
   | false =>
@@ -237,7 +237,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       rw [wp_cfgLoop_none _ _ _ _ hnone]
       simp only [↓reduceIte, hG, hs]
       rw [hloop, BlockLoop.unit_post]
-      refine WP.wp_monotone (x := b) (fun _ _ ht => ht) ?_ s hwf
+      refine WP.wp_mono (x := b) (fun _ _ ht => ht) ?_ s hwf
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
       have := ih l' Q E t ht
@@ -245,7 +245,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       exact this
     · have hl' : (T.erase h).get? l = some b' := by simp only [Table.get?_erase, hlh, hl, ↓reduceIte]
       rw [wp_cfgLoop_some _ _ _ _ hl' hs]
-      refine WP.wp_monotone (x := b') (fun _ _ ht => ht) ?_ s hwf
+      refine WP.wp_mono (x := b') (fun _ _ ht => ht) ?_ s hwf
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
       have := ih l' Q E t ht
@@ -283,7 +283,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       (admissible_pi _ fun l => admissible_pi _ fun s =>
         admissible_apply (fun _ u => wp u Q E' s → _) l (admissible_wp_imp _ E' s _))
     refine this ?_
-    intro f ih l s hw
+    intro f _ ih l s hw
     cases hs : stay s with
     | false =>
       simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw] at hw
@@ -309,7 +309,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       have hT : T.get? l = some b' := by simpa only [Table.get?_erase, hlh, ↓reduceIte] using hl
       simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hw
       rw [wp_cfgLoop_some _ _ _ _ hT hs]
-      refine WP.wp_monotone (x := b') (fun _ _ ht => ht) ?_ s hw
+      refine WP.wp_mono (x := b') (fun _ _ ht => ht) ?_ s hw
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
       exact ih l' t ht
@@ -335,7 +335,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   rw [FixLoop.wp_step_eq, BlockLoop.wp_header_body] at hw
   rw [wp_cfgLoop_some _ _ _ _ hb hs]
   rw [← BlockLoop.unit_post Q]
-  refine WP.wp_monotone (x := b) (fun _ _ ht => ht) ?_ s hw
+  refine WP.wp_mono (x := b) (fun _ _ ht => ht) ?_ s hw
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro l' t ht
   rw [BlockLoop.unit_post]
@@ -390,7 +390,7 @@ theorem ThrowsOnly.bind {x : ExceptT κ (StateT σ Demonic) α} {k : α → Exce
     (hx : ThrowsOnly P x) (hk : ∀ a, ThrowsOnly P (k a)) : ThrowsOnly P (x >>= k) = True := eq_true <| by
   intro Q E s hw
   rw [WPMonadExact.wp_bind_eq] at hw ⊢
-  exact WP.wp_monotone (x := x) (fun a t ht => hk a Q E t ht) PartialOrder.rel_refl s
+  exact WP.wp_mono (x := x) (fun a t ht => hk a Q E t ht) PartialOrder.rel_refl s
     (hx _ _ s hw)
 
 omit [DecidableEq κ] in
@@ -404,7 +404,7 @@ theorem ThrowsOnly.tryCatch {x : ExceptT κ (StateT σ Demonic) α} {h : κ} {y 
     ThrowsOnly P (tryCatch x (fun l' => if l' = h then y else MonadExcept.throw l')) = True := eq_true <| by
   intro Q E s hw
   rw [wp_tryCatch] at hw ⊢
-  refine WP.wp_monotone (x := x) (fun _ _ ht => ht) ?_ s (hx _ _ s hw)
+  refine WP.wp_mono (x := x) (fun _ _ ht => ht) ?_ s (hx _ _ s hw)
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro l t ⟨hl, ht⟩
   by_cases hlh : l = h
@@ -426,7 +426,7 @@ theorem ThrowsOnly.forIn {b : α} {f : Unit → α → ExceptT κ (StateT σ Dem
   intro g ih v Q E s hw
   rw [FixLoop.wp_step_eq] at hw
   rw [FixLoop.wp_forIn_eq]
-  refine WP.wp_monotone (x := f () v) ?_ PartialOrder.rel_refl s (hf () v _ _ s hw)
+  refine WP.wp_mono (x := f () v) ?_ PartialOrder.rel_refl s (hf () v _ _ s hw)
   intro r t ht
   cases r with
   | done v' => exact ht
@@ -455,7 +455,7 @@ theorem BlockLoop.tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → 
   · intro Q E s hw
     rw [wp_tryCatch, WPMonadExact.wp_bind_eq] at hw
     rw [WPMonadExact.wp_bind_eq]
-    refine WP.wp_monotone (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
+    refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
     · rw [wp_tryCatch]; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ⟨hl, ht⟩
@@ -463,7 +463,7 @@ theorem BlockLoop.tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → 
   · intro Q E s hw
     rw [WPMonadExact.wp_bind_eq] at hw
     rw [wp_tryCatch, WPMonadExact.wp_bind_eq]
-    refine WP.wp_monotone (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
+    refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
     · rw [wp_tryCatch] at ht; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ⟨hl, ht⟩
@@ -556,7 +556,7 @@ theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
     intro g ih v t hv
     rw [FixLoop.wp_step_eq] at hv
     rw [FixLoop.wp_forIn_eq, wp_tryCatch]
-    refine WP.wp_monotone (x := f () v) (fun x t' hx => ?_) ?_ t hv
+    refine WP.wp_mono (x := f () v) (fun x t' hx => ?_) ?_ t hv
     · cases x with
       | done v' => exact hx
       | yield v' => exact ih v' t' hx
@@ -577,7 +577,7 @@ theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
     intro g ih v t hv
     rw [FixLoop.wp_step_eq, wp_tryCatch] at hv
     rw [FixLoop.wp_forIn_eq]
-    refine WP.wp_monotone (x := f () v) (fun x t' hx => ?_) ?_ t hv
+    refine WP.wp_mono (x := f () v) (fun x t' hx => ?_) ?_ t hv
     · cases x with
       | done v' => exact hx
       | yield v' => exact ih v' t' hx
@@ -666,13 +666,13 @@ theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ →
   have key : ∀ l Q E s, wp (cfgLoop stay T l) Q E s → Nonempty (CfgSafe stay T (l, s)) := by
     refine cfgLoop.fixpoint_induct stay T _
       (BlockLoop.admissible_wp_imp_fn fun l _ _ s => Nonempty (CfgSafe stay T (l, s))) ?_
-    intro f ih l Q E s hw
+    intro f _ ih l Q E s hw
     refine ⟨.intro (fun y => wp (f y.1) Q E y.2) (fun b hs hb => ?_)
       fun y hy => Classical.choice (ih y.1 Q E y.2 hy)⟩
     simp only [wp_condState, hs, hb, ↓reduceIte, wp_tryCatch] at hw
     rw [wp_run_eq] at hw
     rw [wp_run_eq]
-    refine WP.wp_monotone_post (x := b.run.run s) (fun r hr => ?_) hw
+    refine WP.wp_mono_post (x := b.run.run s) (fun r hr => ?_) hw
     rcases r with ⟨_ | _, _⟩
     · exact hr
     · trivial

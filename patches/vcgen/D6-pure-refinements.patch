@@ -10,7 +10,7 @@
  import Distillery.Tactic.VCGen.JoinPoint
 --- a/Distillery/Tactic/VCGen/Driver.lean
 +++ b/Distillery/Tactic/VCGen/Driver.lean
-@@ -96,6 +96,7 @@
+@@ -84,6 +84,7 @@
  -/
  def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
@@ -18,7 +18,7 @@
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -151,6 +152,12 @@
+@@ -136,6 +137,12 @@
      | .stop reason =>
        emitVC goal reason (record := !s.dead)
      | .goals scope subgoals =>

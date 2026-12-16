@@ -26,11 +26,12 @@ universe u v w w'
 /-- The refinement triple `P ⊑ wrp γ c a Q E`, written `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. -/
 structure Refinement {CProg AProg : Type _} {CVal AVal : Type _}
     {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-    [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+    [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+    [CompleteLattice AEPosts]
     (c : CProg) (a : AProg)
     [WP CProg CVal CPred CEPosts] [WP AProg AVal APred AEPosts]
     (γ : Concretization CPred APred)
-    [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+    [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
     (P : CPred) (Q : CVal → AVal → CPred) (E : ERels) : Prop where
   intro ::
   /-- The precondition entails the weakest refinement precondition. -/
@@ -55,9 +56,10 @@ scoped macro_rules
 section
 variable {CProg AProg : Type _} {CVal AVal : Type _}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [WP AProg AVal APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
 
 variable {γ : Concretization CPred APred} {P : CPred}
   {c : CProg} {a : AProg} {Q : CVal → AVal → CPred} {E : ERels}
@@ -84,7 +86,7 @@ theorem Refinement.transport [Heyting CPred] {Pa : APred} {Qa : AVal → APred} 
     Triple c (P ⊓ γ.pred Pa) (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea) :=
   ⟨PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha.le_wp)) (wrp_transport h.le_wrp Qa Ea)⟩
 
-theorem Refinement.conj_wp [Heyting CPred] [WPConjunctive c]
+theorem Refinement.conj_wp [Heyting CPred] [WP.IsConjunctive c]
     {R : CVal → CPred} (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (hw : P ⊑ wp c R ⊥) :
     ⦃P⦄ c ⪯[γ] a ⦃fun cv av => Q cv av ⊓ R cv; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
@@ -92,12 +94,12 @@ theorem Refinement.conj_wp [Heyting CPred] [WPConjunctive c]
       wp c (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea) ⊓
         wp c R (EPostsConcretization.ePosts γ E Ea) :=
     le_meet _ _ _ (wrp_transport h.le_wrp Qa Ea)
-      (PartialOrder.rel_trans (meet_le_left _ _) (WP.wp_monotone_bot_le c R _ hw))
+      (PartialOrder.rel_trans (meet_le_left _ _) (WP.wp_mono_bot_le c R _ hw))
   refine PartialOrder.rel_trans h1 ?_
   refine PartialOrder.rel_trans
-    (WPConjunctive.wp_meet_wp_le (γ.post Q Qa) R (EPostsConcretization.ePosts γ E Ea)
-      (EPostsConcretization.ePosts γ E Ea)) ?_
-  refine WP.wp_monotone (x := c) ?_ (meet_le_left _ _)
+    (PredTrans.IsConjunctive.meet_apply_le (pt := WP.trans c) (γ.post Q Qa) R
+      (EPostsConcretization.ePosts γ E Ea) (EPostsConcretization.ePosts γ E Ea)) ?_
+  refine WP.wp_mono (x := c) ?_ (meet_le_left _ _)
   intro cv
   rw [meet_apply]
   refine PartialOrder.rel_trans meet_le_comm ?_
@@ -115,9 +117,10 @@ end
 section
 variable {CProg : Type _} {AProg : Type v} {CVal AVal : Type _}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [CCPO AProg] [WP AProg AVal APred AEPosts] [WPCont AProg]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
 theorem Refinement.admissible [Heyting CPred]
@@ -137,9 +140,11 @@ section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u}
   [Monad CM] [Monad AM]
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-  [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred AEPosts]
+  [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
 theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
@@ -165,12 +170,12 @@ universe u₁ u₂
 variable {CProg BProg AProg : Type _} {CVal BVal AVal : Type _}
   {CPred BPred APred : Type w} {CEPosts BEPosts AEPosts : Type w'}
   {ERels₁ : Type u₁} {ERels₂ : Type u₂} {ERels : Type u}
-  [Assertion CPred] [Assertion BPred] [Assertion APred]
-  [Assertion CEPosts] [Assertion BEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice BPred] [CompleteLattice APred]
+  [CompleteLattice CEPosts] [CompleteLattice BEPosts] [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [WP BProg BVal BPred BEPosts] [WP AProg AVal APred AEPosts]
-  [Assertion ERels₁] [EPostsConcretization CPred BPred CEPosts BEPosts ERels₁]
-  [Assertion ERels₂] [EPostsConcretization BPred APred BEPosts AEPosts ERels₂]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels₁] [EPostsConcretization CPred BPred CEPosts BEPosts ERels₁]
+  [CompleteLattice ERels₂] [EPostsConcretization BPred APred BEPosts AEPosts ERels₂]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   [Heyting BPred] [Heyting CPred]
 
 theorem Refinement.comp
@@ -194,7 +199,7 @@ theorem Refinement.comp
     (le_meet _ _ _ (meet_le_left _ _)
       (PartialOrder.rel_trans (hP (γ₂.pred (wp a Qa Ea))) (γ₁.pred_mono hb))) ?_
   refine PartialOrder.rel_trans hc ?_
-  refine WP.wp_monotone_post (x := c) fun cv => ?_
+  refine WP.wp_mono_post (x := c) fun cv => ?_
   simp only [Concretization.post_eq, Concretization.comp, Function.comp]
   exact PartialOrder.rel_refl
 
@@ -217,10 +222,11 @@ theorem Refinement.comp_le
   refine PartialOrder.rel_trans
     (le_meet _ _ _ (meet_le_left _ _)
       (PartialOrder.rel_trans (hP (γ₂.pred (wp a Qa Ea))) (γ₁.pred_mono hb))) ?_
-  exact PartialOrder.rel_trans hc (WP.wp_monotone (hQ Qa) (hE Ea))
+  exact PartialOrder.rel_trans hc (WP.wp_mono (hQ Qa) (hE Ea))
 
 theorem Concretization.meet_pred_le_pred_top_meet {CPred BPred : Type w}
-    [Assertion CPred] [Assertion BPred] (γ : Concretization CPred BPred) (P : CPred) (X : BPred) :
+    [CompleteLattice CPred] [CompleteLattice BPred] (γ : Concretization CPred BPred) (P : CPred)
+    (X : BPred) :
     P ⊓ γ.pred X ⊑ γ.pred (⊤ ⊓ X) :=
   PartialOrder.rel_trans (meet_le_right _ _)
     (γ.pred_mono (le_meet _ _ _ (le_top _) PartialOrder.rel_refl))
@@ -248,7 +254,7 @@ theorem wrp_purify_throw {CProg σ ε CV : Type}
   intro o ho
   simp only [meet_apply, meet_prop_eq_and] at ho
   obtain ⟨⟨hP, hE⟩, -⟩ := ho
-  refine WP.wp_monotone (x := c) ?_ ?_ o (h.le_wp o hP)
+  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
   · intro _ _ hq
     exact hq.elim
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -264,7 +270,7 @@ theorem wrp_purify_ret {CProg σ ε α : Type}
   intro o ho
   simp only [meet_apply, meet_prop_eq_and] at ho
   obtain ⟨⟨hP, hQ⟩, hw⟩ := ho
-  refine WP.wp_monotone (x := c) ?_ ?_ o (h.le_wp o hP)
+  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
   · intro v o' hv
     rw [Concretization.post_pi]
     exact ⟨r, hv ▸ hQ o', hw⟩

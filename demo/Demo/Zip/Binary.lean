@@ -64,7 +64,7 @@ theorem zipWithAddBinary_correct (hasm : Binary.Assembles zipWithAdd zipWithAddB
   let _ : Embeds zipWithAdd := hasm.embeds
   have h := (zipWithAddBinary_refines_Pure s ra hasm hrdi hrsi hrdx hrcx hmem).transport
     (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
-  refine ⟨fun t ht => WP.wp_monotone (x := zipWithAddBinary) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := zipWithAddBinary) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hO := hmem.apart.2.2
   have hn := hmem.len

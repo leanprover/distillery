@@ -94,7 +94,7 @@ variable [Host] [FunDecls]
     (fun l b => (l = ra ∧ b.regs.get64 .rsp = s.regs.get64 .rsp) ∧ Qa () b, estack⟨⟩)
   have hwk : wp (k (s.regs.get64 .rsp - 8#64) ra) Qa' Ea' (abs (s.push64 ra)) := by
     rw [abs_push64]
-    refine WP.wp_monotone (x := k (s.regs.get64 .rsp - 8#64) ra) ?_ ?_ _ (hw ra)
+    refine WP.wp_mono (x := k (s.regs.get64 .rsp - 8#64) ra) ?_ ?_ _ (hw ra)
     · intro u t ht
       exact ht.1
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -110,7 +110,7 @@ variable [Host] [FunDecls]
   · simp only [ePosts_ret, Concretization.post_pi, ofStateRepr_pred, AddrRel_eq] at hu
     obtain ⟨l, hl, ⟨hlr, hrsp⟩, hqa⟩ := hu
     subst hl
-    rw [if_pos hlr]
+    rw [ite_eq_left hlr]
     simp only [Concretization.post_pi, ofStateRepr_pred]
     exact ⟨(), hQ _, hqa⟩
 

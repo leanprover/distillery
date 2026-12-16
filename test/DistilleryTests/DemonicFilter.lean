@@ -39,7 +39,7 @@ theorem eventually_ne_select (p : Nat → Prop) : eventually ≠ Demonic.select 
   not_eventually_false (h ▸ fun a hp => (h ▸ eventually_ne a : wp (Demonic.select p) (· ≠ a) estack⟨⟩) a hp rfl)
 
 theorem not_wp_outs : ¬wp eventually (outs eventually) estack⟨⟩ :=
-  fun h => not_eventually_false (WP.wp_monotone_post (x := eventually) (fun a ha => outs_eventually a ha) h)
+  fun h => not_eventually_false (WP.wp_mono_post (x := eventually) (fun a ha => outs_eventually a ha) h)
 
 theorem not_infConjunctive :
     ¬(iInf (fun k : ULift Nat => wp eventually (fun a => a ≠ k.down) estack⟨⟩)

@@ -84,7 +84,8 @@ end
 
 section
 variable {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'} [Monad m] [MonadTail m]
-  [Assertion Pred] [Assertion EPosts] [WPMonad m Pred EPosts] [WPMonadExact m Pred EPosts]
+  [CompleteLattice Pred] [CompleteLattice EPosts] [MonadicWP m Pred EPosts]
+  [MonadicWP.IsLaxDistrib m] [WPMonadExact m Pred EPosts]
   {β : Type u}
 
 omit [MonadTail m] in
@@ -119,7 +120,8 @@ end
 
 section
 variable {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'} [Monad m] [MonadTail m]
-  [Assertion Pred] [Assertion EPosts] [WPMonad m Pred EPosts] {β : Type u}
+  [CompleteLattice Pred] [CompleteLattice EPosts] [MonadicWP m Pred EPosts]
+  [MonadicWP.IsLaxDistrib m] {β : Type u}
 
 @[spec]
 theorem Spec.forIn_fixLoop [∀ P : Pred, PreservesSup (meet P)] {l : FixLoop} {init : β}

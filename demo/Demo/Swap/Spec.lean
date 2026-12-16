@@ -63,7 +63,7 @@ theorem swap_correct {p q : BitVec 64}
     exact h
   have h := (swap_refines_L s ra hrdi hrsi).transport
     (swapL_spec p q ((s.push64 ra).regs.get64 .rsp) ra (s.push64 ra).dmem hp hq hr hpr hqr)
-  refine ⟨fun t ht => WP.wp_monotone (x := swap) (fun _ _ h => by grind) ?_ t (h.le_wp t (by grind))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := swap) (fun _ _ h => by grind) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   grind
 
@@ -88,7 +88,7 @@ theorem Spec.call_of_correct {f : Label} {g : Fragment} (hg : FunDecls.at (label
   refine Triple.intro fun s ⟨hm, hpre, hq⟩ =>
     (Program.WP.Spec.call_label (f := f) (Q := Q) (E := E) asz osz).le_wp s ⟨hm, fun ra => ?_⟩
   rw [FunDecls.body_eq hg]
-  refine WP.wp_monotone (x := g.prog) (fun _ _ h => h.elim) ?_ _ ((hc s ra hpre).le_wp _ rfl)
+  refine WP.wp_mono (x := g.prog) (fun _ _ h => h.elim) ?_ _ ((hc s ra hpre).le_wp _ rfl)
   intro a t ⟨hra, hpost⟩
   exact ⟨fun _ => hq t hpost, fun hne => absurd hra hne⟩
 
@@ -118,7 +118,7 @@ theorem swap_call (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) (asz osz 
     obtain ⟨hr, hp, hq, hpr, hqr⟩ := hpre
     have h := swap_correct s ra (p := s.regs.get64 .rdi) (q := s.regs.get64 .rsi) (by grind) (by grind)
       (by grind) (by grind) (by grind) (by grind)
-    exact ⟨fun t ht => WP.wp_monotone (x := swap) (fun _ _ h => h) (fun a t' h => ⟨h.1, h.2.1, h.2.2.1, ra, h.2.2.2⟩) t
+    exact ⟨fun t ht => WP.wp_mono (x := swap) (fun _ _ h => h) (fun a t' h => ⟨h.1, h.2.1, h.2.2.1, ra, h.2.2.2⟩) t
       (h.le_wp t ht)⟩
 
 end

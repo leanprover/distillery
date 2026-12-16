@@ -43,7 +43,7 @@ theorem refines_catch_throw {AV CV : Type} {P : Prop} {Q : CV → AV → Prop} {
     (h : ⦃P⦄ (ch e) ⪯[exc] a ⦃Q; E⦄) :
     ⦃P⦄ (MonadExceptOf.tryCatch (MonadExceptOf.throw e) ch) ⪯[exc] a ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [WPMonad.wp_tryCatch_Except_apply_eq, WPMonad.wp_throw_Except_apply_eq]
+  simp only [MonadicWP.wp_tryCatch_Except_apply_eq, MonadicWP.wp_throw_Except_apply_eq]
   exact wrp_transport h.le_wrp Qa Ea
 
 /-- Distinct throws admit no refinement under the exception relation `⌜· = ·⌝`. -/
@@ -51,7 +51,7 @@ example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 1 : Except Nat Nat)
     ⪯[exc] (MonadExceptOf.throw 0 : Except Nat Nat) ⦃fun _ _ => ⊤; (⌜· = ·⌝)⦄ := by
   intro hsim
   have H := wrp_transport hsim.le_wrp (fun _ => True) (fun n => n = 0)
-  simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun,
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun,
     Concretization.post_prop, Concretization.id_pred, CompleteLattice.ofProp_prop_eq, meet_prop_eq_and,
     top_prop_eq, true_and] at H
   obtain ⟨ea, h1, h0⟩ := H trivial
@@ -80,7 +80,7 @@ example (Q : Int → Int → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
       ⪯[Concretization.id Prop] (pure 0 : Id Int) ⦃Q; fun _ => ⊤⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill]
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill]
   exact le_top (α := Prop) _
 
 /-- The default exception relation `⊥` forbids every concrete throw. -/
@@ -88,8 +88,8 @@ example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
     ⪯[Concretization.id Prop] (pure 0 : Id Int) ⦃(⌜· = ·⌝)⦄ := by
   intro h
   have h2 := wrp_transport h.le_wrp (fun _ => True) estack⟨⟩
-  simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill, Lean.Order.top_meet,
-    WPMonadExact.wp_pure_eq] at h2
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill,
+    Lean.Order.top_meet, WPMonadExact.wp_pure_eq] at h2
   have hfalse : (⊥ : Nat → Prop) 3 := h2 trivial
   rw [bot_apply, bot_prop_eq] at hfalse
   exact hfalse

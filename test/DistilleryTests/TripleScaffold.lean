@@ -16,9 +16,11 @@ universe u v w w'
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u}
   [Monad CM] [Monad AM]
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-  [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred AEPosts]
+  [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
   [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
   {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}

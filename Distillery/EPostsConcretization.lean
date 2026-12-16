@@ -40,8 +40,9 @@ universe u v₁ v₂ v₃ w w₁ w₂
 /-- Computes the type `ERels` of exception relations between the exception stacks `CEPosts`
 and `AEPosts`, and the concrete exception postconditions for an exception relation. -/
 class EPostsConcretization (CPred APred : Type w) (CEPosts : Type w₁) (AEPosts : Type w₂)
-    (ERels : outParam (Type u)) [Assertion CPred] [Assertion APred] [Assertion CEPosts]
-    [Assertion ERels] where
+    (ERels : outParam (Type u)) [CompleteLattice CPred] [CompleteLattice APred]
+    [CompleteLattice CEPosts]
+    [CompleteLattice ERels] where
   /-- The concrete exception postconditions for the exception relation `E` and the abstract exception
   postconditions `Ea`. -/
   ePosts : Concretization CPred APred → ERels → AEPosts → CEPosts
@@ -51,21 +52,23 @@ class EPostsConcretization (CPred APred : Type w) (CEPosts : Type w₁) (AEPosts
 
 /-- The concretization of the exception postconditions of an aligned layer whose predicates have
 the types `P` and `P'`, for the concretization `γ` of the programs. -/
-class LayerConcretization (CPred APred : Type w) (P P' : Type w₁) [Assertion CPred] [Assertion APred]
-    [Assertion P] [Assertion P'] where
+class LayerConcretization (CPred APred : Type w) (P P' : Type w₁) [CompleteLattice CPred]
+    [CompleteLattice APred]
+    [CompleteLattice P] [CompleteLattice P'] where
   layer : Concretization CPred APred → Concretization P P'
 
-instance {CPred APred : Type w} [Assertion CPred] [Assertion APred] :
+instance {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred] :
     LayerConcretization CPred APred CPred APred where
   layer γ := γ
 
-instance (priority := low) {CPred APred : Type w} {P : Type w₁} [Assertion CPred] [Assertion APred]
-    [Assertion P] : LayerConcretization CPred APred P P where
+instance (priority := low) {CPred APred : Type w} {P : Type w₁} [CompleteLattice CPred]
+    [CompleteLattice APred]
+    [CompleteLattice P] : LayerConcretization CPred APred P P where
   layer _ := Concretization.id P
 
 namespace EPostsConcretization
 
-variable {CPred APred : Type w} [Assertion CPred] [Assertion APred]
+variable {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred]
 
 instance : EPostsConcretization CPred APred EStack⟨⟩ EStack⟨⟩ EStack⟨⟩ where
   ePosts _ _ _ := estack⟨⟩
@@ -76,14 +79,15 @@ noncomputable instance {εc εa : Type u} :
   ePosts γ R Ea := γ.post R Ea
   ePosts_mono γ _ _ Ea h := γ.post_mono Ea h
 
-instance {εc : Type u} {P : Type w₁} [Assertion P] :
+instance {εc : Type u} {P : Type w₁} [CompleteLattice P] :
     EPostsConcretization CPred APred (εc → P) EStack⟨⟩ (εc → P) where
   ePosts _ E _ := E
   ePosts_mono _ _ _ _ h := h
 
 noncomputable instance {εc εa : Type u} {P P' : Type w₁} {C : Type v₁} {A : Type v₂}
-    {ERels : Type v₃} [Assertion P] [Assertion P'] [LayerConcretization CPred APred P P']
-    [Assertion C] [Assertion ERels] [EPostsConcretization CPred APred C A ERels] :
+    {ERels : Type v₃} [CompleteLattice P] [CompleteLattice P']
+    [LayerConcretization CPred APred P P']
+    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred C A ERels] :
     EPostsConcretization CPred APred ((εc → P) × C) ((εa → P') × A) ((εc → εa → P) × ERels) where
   ePosts γ E Ea :=
     ((LayerConcretization.layer γ).post E.1 Ea.1, EPostsConcretization.ePosts γ E.2 Ea.2)
@@ -91,7 +95,7 @@ noncomputable instance {εc εa : Type u} {P P' : Type w₁} {C : Type v₁} {A 
     ⟨(LayerConcretization.layer γ).post_mono Ea.1 h.1, EPostsConcretization.ePosts_mono γ Ea.2 h.2⟩
 
 instance (priority := low) {εc : Type u} {P : Type w₁} {C : Type v₁} {A : Type v₂}
-    {ERels : Type v₃} [Assertion P] [Assertion C] [Assertion ERels]
+    {ERels : Type v₃} [CompleteLattice P] [CompleteLattice C] [CompleteLattice ERels]
     [EPostsConcretization CPred APred C A ERels] :
     EPostsConcretization CPred APred ((εc → P) × C) A ((εc → P) × ERels) where
   ePosts γ E Ea := (E.1, EPostsConcretization.ePosts γ E.2 Ea)
@@ -104,18 +108,20 @@ instance (priority := low) {εc : Type u} {P : Type w₁} {C : Type v₁} {A : T
     (R : εc → εa → CPred) (Ea : εa → APred) :
     ePosts γ R Ea = γ.post R Ea := rfl
 
-@[simp, grind norm] theorem ePosts_fill {εc : Type u} {P : Type w₁} [Assertion P]
+@[simp, grind norm] theorem ePosts_fill {εc : Type u} {P : Type w₁} [CompleteLattice P]
     (γ : Concretization CPred APred) (E : εc → P) (Ea : EStack⟨⟩) :
     ePosts γ E Ea = E := rfl
 
 @[simp, grind norm] theorem ePosts_cons {εc εa : Type u} {C : Type v₁} {A : Type v₂} {ERels : Type v₃}
-    [Assertion C] [Assertion ERels] [EPostsConcretization CPred APred C A ERels] (γ : Concretization CPred APred)
+    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred C A ERels]
+    (γ : Concretization CPred APred)
     (E : (εc → εa → CPred) × ERels) (Ea : (εa → APred) × A) :
     ePosts (CEPosts := (εc → CPred) × C) γ E Ea = (γ.post E.1 Ea.1, ePosts γ E.2 Ea.2) := rfl
 
 @[simp, grind norm] theorem ePosts_cons_layer {εc εa : Type u} {P P' : Type w₁} {C : Type v₁}
-    {A : Type v₂} {ERels : Type v₃} [Assertion P] [Assertion P'] [LayerConcretization CPred APred P P']
-    [Assertion C] [Assertion ERels] [EPostsConcretization CPred APred C A ERels]
+    {A : Type v₂} {ERels : Type v₃} [CompleteLattice P] [CompleteLattice P']
+    [LayerConcretization CPred APred P P']
+    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred C A ERels]
     (γ : Concretization CPred APred) (E : (εc → εa → P) × ERels) (Ea : (εa → P') × A) :
     ePosts (CEPosts := (εc → P) × C) γ E Ea =
       ((LayerConcretization.layer γ).post E.1 Ea.1, ePosts γ E.2 Ea.2) := rfl
@@ -123,11 +129,12 @@ instance (priority := low) {εc : Type u} {P : Type w₁} {C : Type v₁} {A : T
 @[simp, grind norm] theorem layer_self (γ : Concretization CPred APred) :
     LayerConcretization.layer (P := CPred) (P' := APred) γ = γ := rfl
 
-@[simp, grind norm] theorem layer_id {P : Type w₁} [Assertion P] (γ : Concretization CPred APred) :
+@[simp, grind norm] theorem layer_id {P : Type w₁} [CompleteLattice P]
+    (γ : Concretization CPred APred) :
     LayerConcretization.layer (P := P) (P' := P) γ = Concretization.id P := rfl
 
 @[simp, grind norm] theorem ePosts_cons_fill {εc : Type u} {P : Type w₁} {C : Type v₁} {A : Type v₂}
-    {ERels : Type v₃} [Assertion P] [Assertion C] [Assertion ERels]
+    {ERels : Type v₃} [CompleteLattice P] [CompleteLattice C] [CompleteLattice ERels]
     [EPostsConcretization CPred APred C A ERels] (γ : Concretization CPred APred)
     (E : (εc → P) × ERels) (Ea : A) :
     ePosts (CEPosts := (εc → P) × C) γ E Ea = (E.1, ePosts γ E.2 Ea) := rfl

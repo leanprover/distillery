@@ -166,7 +166,7 @@ theorem reverse_correct (hg : FunDecls.at (label "_swap") = some ⟨swap⟩) {A 
         ∧ words 8 64 t.dmem A n = (words 8 64 (s.push64 ra).dmem A n).reverse) := by
   have h := (reverse_refines_Pure s ra hg hrdi hrsi hmem).transport
     (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
-  refine ⟨fun t ht => WP.wp_monotone (x := reverse) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
+  refine ⟨fun t ht => WP.wp_mono (x := reverse) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hA := hmem.apart
   have hn := hmem.len

@@ -429,7 +429,7 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
     (fun _ => Qa ()) Ea t
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ht)
   rw [WPMonadExact.wp_bind_eq]
-  refine WP.wp_monotone_post (x := FixLoop.mk.forIn cinit fc) ?_ t h
+  refine WP.wp_mono_post (x := FixLoop.mk.forIn cinit fc) ?_ t h
   intro u t' h'
   rw [Concretization.post_pi] at h'
   obtain ⟨_, hq, hqa⟩ := h'
@@ -496,7 +496,7 @@ theorem wrp_forIn_lockstep_unit {βa : Type} (R : LockstepInvariant PUnit Machin
         (wrp_mono_post fun rc ra t h => by cases rc <;> exact h))
       (fun _ => Qa ()) Ea t
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ht)
-  refine WP.wp_monotone_post (x := FixLoop.mk.forIn PUnit.unit fc) ?_ t h
+  refine WP.wp_mono_post (x := FixLoop.mk.forIn PUnit.unit fc) ?_ t h
   intro u t' h'
   rw [Concretization.post_pi] at h' ⊢
   obtain ⟨_, hq, hqa⟩ := h'

@@ -28,11 +28,14 @@ namespace Distillery
 section
 variable {CProg : Type _} {m : Type u → Type v} {CVal : Type _} {β : Type u}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type _}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-  [WP CProg CVal CPred CEPosts] [Monad m] [MonadTail m] [WPMonad m APred AEPosts] [Nonempty β] [WPCont (m β)]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [WP CProg CVal CPred CEPosts] [Monad m] [MonadTail m] [MonadicWP m APred AEPosts]
+  [MonadicWP.IsLaxDistrib m] [Nonempty β] [WPCont (m β)]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
+omit [MonadicWP.IsLaxDistrib m] in
 theorem Refinement.forIn_fixLoop [Heyting CPred]
     (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
     {P : β → CPred} {c : β → CProg} {Q : CVal → β → CPred} {E : ERels}
@@ -52,7 +55,7 @@ theorem Refinement.get_ofStateRel {Cσ Aσ : Type} (J : Cσ → Aσ → Prop) :
   intro cs hcs
   simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred] at hcs
   obtain ⟨as, hJ, hwp⟩ := hcs
-  simp only [WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq] at hwp ⊢
+  simp only [MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq] at hwp ⊢
   simp only [Concretization.post_pi, Concretization.ofStateRel_pred, true_and]
   exact ⟨as, hJ, as, hJ, hwp⟩
 
@@ -106,7 +109,7 @@ theorem refines_relEq_self {σ α} (P : σ → Prop) (a : StateT σ Demonic α) 
   intro cs hcs
   simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRel_pred] at hcs
   obtain ⟨-, as, rfl, hwp⟩ := hcs
-  refine WP.wp_monotone_post (x := a) (post := Q) ?_ cs hwp
+  refine WP.wp_mono_post (x := a) (post := Q) ?_ cs hwp
   intro cv cs' hq
   simp only [Concretization.post_eq, Concretization.ofStateRel_pred]
   exact ⟨cs', rfl, hq⟩

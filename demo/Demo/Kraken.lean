@@ -8,9 +8,10 @@ namespace Distillery.Kraken
 
 variable [Host] [FunDecls]
   {AM : Type → Type} [Monad AM] {APred : Type} {AEPosts : Type} {ERels : Type}
-  [Assertion APred] [Assertion AEPosts]
-  [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-  [Assertion ERels] [EPostsConcretization (MachineData → Prop) APred (Int64 → MachineData → Prop) AEPosts ERels]
+  [CompleteLattice APred] [CompleteLattice AEPosts]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [CompleteLattice ERels]
+  [EPostsConcretization (MachineData → Prop) APred (Int64 → MachineData → Prop) AEPosts ERels]
   {γ : Concretization (MachineData → Prop) APred}
 
 @[distill] theorem wrp_cons {AV AV₂ : Type} (d : Directive) (p : Program) (a : AM AV) (k : AV → AM AV₂)
@@ -24,7 +25,7 @@ variable [Host] [FunDecls]
     (meet_le_of_le_himp
       (PartialOrder.rel_trans (iInf_le _ (fun av => wp (k av) Qa Ea)) (iInf_le _ Ea))) ?_
   refine PartialOrder.rel_trans
-    (WP.wp_monotone_post (x := d)
+    (WP.wp_mono_post (x := d)
       (post' := fun _ => wp p (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea)) ?_) ?_
   · intro _
     show iSup (fun av => wrp γ p (k av) Q E ⊓ γ.pred (wp (k av) Qa Ea)) ⊑ _

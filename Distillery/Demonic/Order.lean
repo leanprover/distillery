@@ -26,14 +26,14 @@ theorem Demonic.bind_congr {α β : Type} {x : Demonic α} {f₁ f₂ : α → D
     (h : wp x (fun a => f₁ a = f₂ a) estack⟨⟩) : (x >>= f₁) = (x >>= f₂) :=
   Demonic.ext fun _ _ => by
     simp only [Demonic.wp_bind_eq]
-    exact propext ⟨fun h₁ => WP.wp_monotone_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₁),
-     fun h₂ => WP.wp_monotone_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₂)⟩
+    exact propext ⟨fun h₁ => WP.wp_mono_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₁),
+     fun h₂ => WP.wp_mono_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₂)⟩
 
 theorem Demonic.bind_of_fail {α β : Type} {x : Demonic α} {f : α → Demonic β}
     (h : ¬wp x (fun a => f a ≠ Demonic.fail) estack⟨⟩) : (x >>= f) = Demonic.fail :=
   Demonic.ext fun Q _ => by
     simp only [Demonic.wp_bind_eq, Demonic.wp_fail_eq, bot_prop_eq]
-    exact propext ⟨fun hw => h (WP.wp_monotone_post (x := x) (fun a ha hf => by
+    exact propext ⟨fun hw => h (WP.wp_mono_post (x := x) (fun a ha hf => by
       rw [hf, Demonic.wp_fail_eq, bot_prop_eq] at ha; exact ha) hw), False.elim⟩
 
 instance : MonoBind Demonic where
@@ -44,16 +44,12 @@ instance : MonoBind Demonic where
   bind_mono_right {_ _ a f₁ f₂} h := by
     open Classical in
     by_cases hab : wp a (fun x => f₁ x ≠ Demonic.fail) estack⟨⟩
-    · rw [Demonic.bind_congr (WP.wp_monotone_post (x := a) (fun x hx => Demonic.eq_of_le (h x) hx) hab)]
+    · rw [Demonic.bind_congr (WP.wp_mono_post (x := a) (fun x hx => Demonic.eq_of_le (h x) hx) hab)]
     · rw [Demonic.bind_of_fail hab]
       exact FlatOrder.rel.bot
 
 instance {α : Type} : WPCont (Demonic α) where
-  wp_csup {ch} hch Q E := admissible_flatOrder (b := (Demonic.fail : Demonic α))
-    (fun u => wp (show Demonic α from u) Q E → iSup fun x : {x // ch x} => wp x.1 Q E)
-    (fun h => h.elim)
-    ch hch fun x hx h => by
-      rw [iSup_prop_eq_exists]
-      exact ⟨⟨x, hx⟩, h⟩
+  wp_csup_le {ch} hch Q E {R} h := admissible_flatOrder (b := (Demonic.fail : Demonic α))
+    (fun u => wp (show Demonic α from u) Q E → R) (fun h => h.elim) ch hch h
 
 end Distillery

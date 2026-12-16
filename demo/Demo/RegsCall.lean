@@ -83,15 +83,15 @@ theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
       refine ⟨hpre v, ?_⟩
       rw [hdm]
-      refine WP.wp_monotone (x := kL v) ?_ ?_ _ (hw v)
+      refine WP.wp_mono (x := kL v) ?_ ?_ _ (hw v)
       · intro u m hm'; exact hm'.1
       · exact Prod.mk_le _ _ _ (fun _ _ h => h) PartialOrder.rel_refl)
-  refine WP.wp_monotone (x := kT (r - 8#64) v) ?_ ?_ _ hc
+  refine WP.wp_mono (x := kT (r - 8#64) v) ?_ ?_ _ hc
   · intro u t' ht'
     simp only [Concretization.post_pi, ofStateRepr_pred, Qa', and_false, exists_false] at ht'
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro c t' ht'
-    simp only [Concretization.post_pi, ofStateRepr_pred] at ht'
+    simp only [Concretization.post_pi] at ht'
     obtain ⟨l, hE, hlv, hqa⟩ := ht'
     obtain ⟨hcl, hrs⟩ := hex _ _ _ hE
     refine ⟨⟨hcl.trans hlv, hrs⟩, ?_⟩
@@ -105,7 +105,7 @@ theorem Refinement.mono_exit_dmem {CV AV : Type} {c : BlockM MachineData CV} {a 
     ⦃P⦄ c ⪯[ofStateRepr MachineData.dmem] a ⦃Q; E'⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   refine PartialOrder.rel_trans (wrp_transport h.le_wrp Qa Ea) ?_
-  refine WP.wp_monotone (x := c) PartialOrder.rel_refl ?_
+  refine WP.wp_mono (x := c) PartialOrder.rel_refl ?_
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro x t ht
   simp only [EPostsConcretization.ePosts_cons, Concretization.post_pi, ofStateRepr_pred] at ht ⊢

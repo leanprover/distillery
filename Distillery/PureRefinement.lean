@@ -61,12 +61,14 @@ theorem PureRefinement.funRel {f : CV → AV} : PureRefinement cv (f cv) True (F
 
 end PureRefinement
 
-theorem Refinement.fail {CM : Type → Type} [Monad CM] [WPMonad CM Prop EStack⟨⟩] {CV AV : Type}
+theorem Refinement.fail {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
+    [MonadicWP.IsLaxDistrib CM] {CV AV : Type}
     {P : Prop} {Q : CV → AV → Prop} {E : EStack⟨⟩} (c : CM CV) :
     ⦃P⦄ c ⪯[Concretization.id Prop] (Demonic.fail : Demonic AV) ⦃Q; E⦄ :=
   ⟨wrp_intro fun _ _ => PartialOrder.rel_trans (meet_le_right _ _) False.elim⟩
 
-theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [WPMonad CM Prop EStack⟨⟩]
+theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
+    [MonadicWP.IsLaxDistrib CM]
     {CV AV : Type} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
     (h : PureRefinement cv av P R) {Q : CV → AV → Prop} {E : EStack⟨⟩} :
     ⦃(∀ c x, c = cv → PureRefinement c x True R → Q c x)⦄ (Pure.pure cv : CM CV)

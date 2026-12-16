@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -395,12 +395,749 @@
+@@ -491,6 +491,738 @@
      | .noProgress => return none
    | _ => return none
  
@@ -386,11 +386,12 @@
 +  let isPropBase ← forallBoundedTelescope info.Pred n fun _ B => return B.isProp
 +  unless isPropBase do return none
 +  let cacheKey := (``Distillery.wrp_mono_post_le, ExprPtr.mk info.instWP, n)
-+  let rule ← match (← get).splitBackwardRuleCache[cacheKey]? with
++  let rule ← match (← get).wpSplitBackwardRuleCache[cacheKey]? with
 +    | some rule => pure rule
 +    | none =>
 +      let rule ← (← withNewMCtxDepth <| liftMetaM <| mkBackwardRuleForConsequence info).shareCommon
-+      modify fun st => { st with splitBackwardRuleCache := st.splitBackwardRuleCache.insert cacheKey rule }
++      modify fun st =>
++        { st with wpSplitBackwardRuleCache := st.wpSplitBackwardRuleCache.insert cacheKey rule }
 +      pure rule
 +  let saved ← (saveState : MetaM Meta.SavedState)
 +  let .goals gs ← rule.apply goal | return none
@@ -494,11 +495,6 @@
 +    let goalTy ← goal.getType
 +    let_expr PartialOrder.rel α inst _ rhs := goalTy | return none
 +    let jpFVar ← mkFVarS jp
-+    let instCL ← match_expr info.instAL with
-+      | Std.WP.Assertion.mk _ instCL => pure instCL
-+      | _ =>
-+        let lvls := (← Sym.inferType info.instAL).getAppFn.constLevels!
-+        mkAppNS (← mkConstS ``Std.WP.Assertion.toCompleteLattice lvls) #[info.Pred, info.instAL]
 +    let lctx ← getLCtx
 +    let localInsts ← getLocalInstances
 +    -- `⊤`, the hypothesis `?H`, and the entailments over the join parameters `xs`, the states `ss`
@@ -507,7 +503,7 @@
 +        forallBoundedTelescope info.Pred info.excessArgs.size fun ss B' => do
 +      let xs ← xs.mapM (mkFVarS ·.fvarId!)
 +      let ss ← ss.mapM (mkFVarS ·.fvarId!)
-+      let some instB ← baseInstance? instCL ss | return none
++      let some instB ← latticeOfOrder? inst | return none
 +      let some u := (← Sym.getLevel B').dec | return none
 +      let top ← mkAppNS (← mkConstS ``Lean.Order.top [u]) #[← shareCommon B', instB]
 +      if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
@@ -693,7 +689,7 @@
 +  unless outside d do return none
 +  let T ← Sym.inferType d
 +  let l ← Sym.getLevel T
-+  let v := l.dec.getD levelZero
++  let v := l.dec.getD Level.zero
 +  let ad ← shareCommon (← mkFreshExprMVar T)
 +  let eqT ← mkAppNS (← mkConstS ``Eq [l]) #[T]
 +  let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
@@ -742,15 +738,16 @@
 +
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
- def wpMatch? (goal : MVarId) (info : WRPApp) :
-     VCGenM (Option (List MVarId)) := do
-   let some splitInfo ← liftMetaM <| Lean.Elab.Tactic.Do.getSplitInfo? info.prog | return none
+ def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+@@ -504,6 +1236,7 @@
+     let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
+     return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
 +  let (goal, filled) ← fillAbstractHole goal info
-   let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
-     | throwError "Failed to apply split rule for {indentExpr info.prog}"
-   let mut simpGoals := #[]
-@@ -453,8 +1190,8 @@
+   applySplitRule goal rule info.prog
+ 
+ /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
+@@ -548,8 +1281,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -761,7 +758,7 @@
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -466,8 +1203,17 @@
+@@ -561,8 +1294,17 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"

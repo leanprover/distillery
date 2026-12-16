@@ -27,7 +27,7 @@ namespace Distillery
 
 universe u v w w'
 
-theorem meet_iSup_le {l : Type w} [Assertion l] [Heyting l] {ι : Sort _} (x : l) (f : ι → l) :
+theorem meet_iSup_le {l : Type w} [CompleteLattice l] [Heyting l] {ι : Sort _} (x : l) (f : ι → l) :
     x ⊓ iSup f ⊑ iSup fun i => x ⊓ f i :=
   PartialOrder.rel_trans
     (meet_mono_right (iSup_le _ _ fun i =>
@@ -37,9 +37,10 @@ theorem meet_iSup_le {l : Type w} [Assertion l] [Heyting l] {ι : Sort _} (x : l
 section
 variable {CProg AProg : Type _} {CVal AVal : Type _}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [instA : WP AProg AVal APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
 
 /-- The weakest concrete assertion under which `c` refines `a`: every `wp` fact of `a`
 transports to `c` through `γ`, `Q` and `E`. -/
@@ -53,9 +54,10 @@ end
 section
 variable {CProg AProg : Type _} {CVal AVal : Type _}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [instA : WP AProg AVal APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
 
 variable {γ : Concretization CPred APred} {P : CPred}
   {c : CProg} {a : AProg} {Q : CVal → AVal → CPred} {E : ERels}
@@ -82,14 +84,14 @@ theorem himp_mono_right_of_le {l : Type w} [CompleteLattice l] {p q q' : l} (h :
 theorem wrp_mono_post {Q' : CVal → AVal → CPred}
     (hQ : ∀ cv av, Q cv av ⊑ Q' cv av) : wrp γ c a Q E ⊑ wrp γ c a Q' E := by
   refine iInf_mono fun Qa => iInf_mono fun Ea => ?_
-  refine himp_mono_right_of_le (WP.wp_monotone_post (x := c) fun cv => ?_)
+  refine himp_mono_right_of_le (WP.wp_mono_post (x := c) fun cv => ?_)
   refine iSup_le _ _ fun av => ?_
   refine PartialOrder.rel_trans ?_ (le_iSup (fun av' => Q' cv av' ⊓ γ.pred (Qa av')) av)
   exact meet_mono_left (hQ cv av)
 
 theorem wrp_mono_erel {E' : ERels} (hE : E ⊑ E') : wrp γ c a Q E ⊑ wrp γ c a Q E' :=
   iInf_mono fun _ => iInf_mono fun Ea => himp_mono_right_of_le
-    (WP.wp_monotone_epost (x := c) (EPostsConcretization.ePosts_mono γ Ea hE))
+    (WP.wp_mono_epost (x := c) (EPostsConcretization.ePosts_mono γ Ea hE))
 
 theorem wrp_anti [Heyting CPred] {W : WP AProg AVal APred AEPosts}
     (h : ∀ (a : AProg) Qa Ea, W.wp a Qa Ea ⊑ instA.wp a Qa Ea) :
@@ -102,9 +104,11 @@ section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u}
   [Monad CM] [Monad AM]
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-  [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
 theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
@@ -114,7 +118,7 @@ theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV
     (PartialOrder.rel_trans (meet_le_right _ _)
       (γ.pred_mono ((‹WPMonadExact AM APred AEPosts›).wp_pure_le av Qa Ea)))) ?_
   exact PartialOrder.rel_trans (le_iSup (fun av' => Q cv av' ⊓ γ.pred (Qa av')) av)
-    (WPMonad.pure_le_wp_pure cv (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
+    (MonadicWP.le_wp_pure cv (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
 
 theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
@@ -129,16 +133,19 @@ theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
     (meet_le_of_le_himp
       (PartialOrder.rel_trans (iInf_le _ (fun av => wp (a₂ av) Qa Ea)) (iInf_le _ Ea))) ?_
   refine PartialOrder.rel_trans
-    (WP.wp_monotone_post (x := c₁)
+    (WP.wp_mono_post (x := c₁)
       (post' := fun cv => wp (c₂ cv) (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea)) ?_)
-    (WPMonad.bind_le_wp_bind c₁ c₂ (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
+    (MonadicWP.wp_wp_le_wp_bind c₁ c₂ (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
   intro cv
   show iSup (fun av => wrp γ (c₂ cv) (a₂ av) Q E ⊓ γ.pred (wp (a₂ av) Qa Ea)) ⊑ _
   refine iSup_le _ _ fun av => ?_
   exact meet_le_of_le_himp
     (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
 
-theorem wrp_bind_assoc {CV CV₂ CV₃ AV : Type w} {c₁ : CM CV} {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
+omit [Monad AM] [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsLaxDistrib AM]
+  [WPMonadExact AM APred AEPosts] in
+theorem wrp_bind_assoc [LawfulMonad CM] {CV CV₂ CV₃ AV : Type w} {c₁ : CM CV}
+    {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
     {a : AM AV} {Q : CV₃ → AV → CPred} {E : ERels} :
     wrp γ (c₁ >>= (c₂ >=> c₃)) a Q E ⊑ wrp γ ((c₁ >>= c₂) >>= c₃) a Q E := by
   have h : (c₁ >>= c₂) >>= c₃ = c₁ >>= (c₂ >=> c₃) := bind_assoc c₁ c₂ c₃
@@ -159,9 +166,11 @@ section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u}
   [Monad CM] [Monad AM]
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
-  [WPMonad CM CPred CEPosts] [WPMonad AM APred AEPosts] [WPMonadExact AM APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred} {εc εa CV AV : Type w}
   {Q : CV → AV → CPred} {E : (εc → εa → CPred) × ERels}
 
@@ -172,7 +181,7 @@ theorem wrp_throw (ec : εc) (ea : εa) :
     WPMonadExact.wp_pure_le (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
   refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
   exact PartialOrder.rel_trans (le_iSup (fun ea' => E.1 ec ea' ⊓ γ.pred (Ea.1 ea')) ea)
-    (WPMonad.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
+    (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
       (eposts := EPostsConcretization.ePosts γ E Ea) ec)
 
 theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
@@ -185,7 +194,7 @@ theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa 
         | .ok a => pure (.ok a)
         | .error e => (ah e).run) (pushExcept Qa Ea.1) Ea.2 ⊑ _
     refine PartialOrder.rel_trans (WPMonadExact.wp_bind_le (m := AM) _ _ _ _)
-      (WP.wp_monotone_post (x := ax.run) fun r => ?_)
+      (WP.wp_mono_post (x := ax.run) fun r => ?_)
     cases r with
     | ok a => exact WPMonadExact.wp_pure_le (m := AM) _ _ _
     | error _ => exact PartialOrder.rel_refl
@@ -194,8 +203,8 @@ theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa 
     (meet_le_of_le_himp
       (PartialOrder.rel_trans (iInf_le _ Qa)
         (iInf_le _ (fun ea => wp (ah ea) Qa Ea, Ea.2)))) ?_
-  refine PartialOrder.rel_trans ?_ (WPMonad.le_wp_tryCatch_ExceptT_apply (m := CM) cx ch)
-  refine WP.wp_monotone_epost (x := cx) (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
+  refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_tryCatch_ExceptT_apply (m := CM) cx ch)
+  refine WP.wp_mono_epost (x := cx) (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
   refine iSup_le _ _ fun ea => ?_
   exact meet_le_of_le_himp (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
 
@@ -212,7 +221,7 @@ theorem wrp_throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec
       wrp γ (MonadExceptOf.throw ec : Except εc CV)
         (MonadExceptOf.throw ea : Except εa AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
-  simp only [WPMonad.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
 
 theorem wrp_tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
@@ -221,12 +230,12 @@ theorem wrp_tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E) ⊑
       wrp γ (MonadExceptOf.tryCatch cx ch) (MonadExceptOf.tryCatch ax ah) Q E := by
   refine wrp_intro fun Qa Ea => ?_
-  simp only [WPMonad.wp_tryCatch_Except_apply_eq]
+  simp only [MonadicWP.wp_tryCatch_Except_apply_eq]
   refine PartialOrder.rel_trans
     (meet_le_of_le_himp
       (PartialOrder.rel_trans (iInf_le _ Qa)
         (iInf_le _ (fun ea => wp (ah ea) Qa Ea)))) ?_
-  refine WP.wp_monotone (x := cx) PartialOrder.rel_refl ?_
+  refine WP.wp_mono (x := cx) PartialOrder.rel_refl ?_
   intro ec
   show iSup (fun ea => wrp γ (ch ec) (ah ea) Q E ⊓ γ.pred (wp (ah ea) Qa Ea)) ⊑ _
   refine iSup_le _ _ fun ea => ?_

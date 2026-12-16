@@ -28,9 +28,8 @@ namespace Distillery
 theorem admissible_wp_imp {ε σ α : Type} (Q : α → σ → Prop) (E : (ε → σ → Prop) × EStack⟨⟩)
     (s : σ) (R : Prop) : admissible fun u : ExceptT ε (StateT σ Demonic) α => wp u Q E s → R := by
   intro ch hch hall hw
-  have := WPCont.wp_csup (Prog := ExceptT ε (StateT σ Demonic) α) hch Q E s hw
-  simp only [iSup_apply, iSup_prop_eq_exists] at this
-  obtain ⟨⟨u, hu⟩, hwu⟩ := this
+  obtain ⟨u, hu, hwu⟩ := WPCont.wp_csup_le (Prog := ExceptT ε (StateT σ Demonic) α) hch Q E
+    (R := fun s => ∃ u, ch u ∧ wp u Q E s) (fun u hu s hwu => ⟨u, hu, hwu⟩) s hw
   exact hall u hu hwu
 
 @[spec_invariant_type, simp, grind =]
@@ -80,7 +79,7 @@ theorem wrp_forIn_lockstep {βc βa : Type} (R : LockstepInvariant βc σc βa) 
     (fun r => match r with | .done a' => Qa a' | .yield a' => wp (g a') Qa Ea) Ea t (by
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
       exact ⟨hR, hw⟩)
-  refine WP.wp_monotone_post (x := fc () c) ?_ t hb
+  refine WP.wp_mono_post (x := fc () c) ?_ t hb
   intro rc t' h'
   rw [Concretization.post_pi] at h'
   obtain ⟨ra, hrel, hq⟩ := h'

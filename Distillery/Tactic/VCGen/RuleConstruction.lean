@@ -153,9 +153,9 @@ verification conditions for the generalization.
 
 ### General idea
 
-Consider the spec theorem `WPMonad.bind_le_wp_bind`:
+Consider the spec theorem `MonadicWP.wp_wp_le_wp_bind`:
 ```
-WPMonad.bind_le_wp_bind :
+MonadicWP.wp_wp_le_wp_bind :
   wp x (fun a => wp (f a) post eposts) eposts ⊑ wp (x >>= f) post eposts
 ```
 This theorem is already in WP-form, so `post` and `eposts` are schematic. However, its precondition
@@ -165,7 +165,7 @@ prf : ∀ {α β} (x : m α) (f : α → m β) (post : β → Pred) (eposts : EP
   (pre : Pred) (hpre : pre ⊑ wp x (fun a => wp (f a) post eposts) eposts),
   pre ⊑ wp (x >>= f) post eposts
 ```
-The proof term is constructed with `PartialOrder.rel_trans hpre WPMonad.bind_le_wp_bind`.
+The proof term is constructed with `PartialOrder.rel_trans hpre MonadicWP.wp_wp_le_wp_bind`.
 
 #### Postcondition VCs
 
@@ -181,7 +181,7 @@ prf : ∀ (n : Nat) (pre : Prop) (hpre : pre ⊑ True)
   pre ⊑ wp (myPure n) post eposts
 ```
 The postcondition VC is pointwise over the return value and over any excess state arguments. The
-proof is generalized with `WP.wp_monotone_post_le`.
+proof is generalized with `WP.wp_mono_post_le`.
 
 #### Exception postcondition VCs
 
@@ -193,8 +193,8 @@ value, the relation `epostsSpec ⊑ eposts` is decomposed component by component
 and recursively for the tail. `decomposeProdRel` assembles these component VCs using
 `Prod.mk_le` and `Unit.unit_le`. A bare function value such as the one of `Except ε` yields the
 same pointwise VC. A value of a type with a `ToEStack` instance is first converted to a stack.
-The proof is then generalized with `WP.wp_monotone_epost_le`. When the spec exception
-postcondition is `⊥`, no VC is needed and `WP.wp_monotone_bot_le` is used instead.
+The proof is then generalized with `WP.wp_mono_epost_le`. When the spec exception
+postcondition is `⊥`, no VC is needed and `WP.wp_mono_bot_le` is used instead.
 
 #### Excess state arguments
 
@@ -212,7 +212,7 @@ arguments.
 
 It turns out we can cache backward rules for the cache key
 `(specThm.proof.key, instWP, excessArgs.size)`. This is important for performance and helps avoid
-rebuilding the same rule for every goal that uses the same spec theorem, `WPMonad` instance and
+rebuilding the same rule for every goal that uses the same spec theorem, `MonadicWP` instance and
 number of excess state arguments. We do that in the `VCGenM` wrapper
 `mkBackwardRuleFromSpecCached`.
 
@@ -223,11 +223,12 @@ context, such as generic monad or WP instance parameters.
 ### Specialization
 
 It is unnecessary to use the `bind` rule in full generality. It is much more efficient to specialize
-it for the particular predicate type, exception postcondition type and `WPMonad` instance.
+it for the particular predicate type, exception postcondition type and `MonadicWP` instance.
 `tryMkBackwardRuleFromSpec` does that by instantiating the spec theorem and checking that its
-`Pred` and `WPMonad` arguments match the ones from the use site.
+`Pred` and `MonadicWP` arguments match the ones from the use site.
 
-For `StateM Nat` and one excess state arg `s`, the type produced for `WPMonad.bind_le_wp_bind` becomes
+For `StateM Nat` and one excess state arg `s`, the type produced for
+`MonadicWP.wp_wp_le_wp_bind` becomes
 ```
 prf : ∀ (pre : Prop) (α : Type) (x : StateT Nat Id α) (β : Type)
   (f : α → StateT Nat Id β) (post : β → Nat → Prop) (eposts : Unit) (s : Nat),
@@ -260,7 +261,7 @@ def mkSpecBackwardProof (info : WRPApp)
     let hpostTy ← mkPostPointwisePremise postSpec postAbstract postTy ssTypes stateArgNames
     /- mvar `?postImpl` for the proof of the premise -/
     let hpost ← mkFreshExprMVar (userName := `postImpl) hpostTy
-    /- `wp_monotone_post_le` expects its premise at the *function-lattice* order `postSpec ⊑ postAbstract`,
+    /- `wp_mono_post_le` expects its premise at the *function-lattice* order `postSpec ⊑ postAbstract`,
        whereas `hpost` is stated pointwise (`∀ a s…, postSpec a s… ⊑ postAbstract a s…`). The two are
        defeq, but unfolding the function-lattice `⊑` instance is blocked when the post's domain is a
        metavariable (e.g. the accumulator `β` of a `forIn` loop spec). Cast `hpost` to the function
@@ -268,7 +269,7 @@ def mkSpecBackwardProof (info : WRPApp)
     let relTy ← mkAppM ``PartialOrder.rel #[postSpec, postAbstract]
     let hpostRel ← mkExpectedTypeHint hpost relTy
     /- get the proof of `pre ⊑ wp prog postAbstract epostsSpec`, where `post` is abstracted.
-       Uses wp_monotone_post_le: post ⊑ post' → pre ⊑ wp x post eposts → pre ⊑ wp x post' eposts -/
+       Uses wp_mono_post_le: post ⊑ post' → pre ⊑ wp x post eposts → pre ⊑ wp x post' eposts -/
     specApplied := mkAppN (wpLemma ``Distillery.wrp_mono_post_le)
       #[prog, postSpec, postAbstract, epostsSpec, hpostRel, pre, specApplied]
 
@@ -279,7 +280,7 @@ def mkSpecBackwardProof (info : WRPApp)
     /- mvar `epostsAbstract` for new abstract `eposts` -/
     epostsAbstract ← mkFreshExprMVar (userName := `EPosts) epostsTy
     /- if `eposts` is `⊥`, then `eposts ⊑ epostsAbstract` holds trivially and
-      abstracting `eposts` can be simply done by `WP.wp_monotone_bot_le` without
+      abstracting `eposts` can be simply done by `WP.wp_mono_bot_le` without
       introducing a new premise. This case is quite common, that's why we handle
       it specially.
       The test runs at a fresh metavariable depth, where a schematic component of
@@ -336,8 +337,8 @@ The schematic `Q`/`E` make the postcondition and exception-postcondition VCs col
 `mkSpecBackwardProof`, so the resulting rule rewrites a `wp lhs` goal to a `wp rhs` premise, matching
 the equational behaviour of a simp spec. Only the monad, the value type and the `WP` instance are
 pinned from the goal, mirroring how `tryMkBackwardRuleFromSpec` treats `⊑ wp` specs; the equation's
-remaining variables, including instance binders, stay schematic and become rule parameters that
-applying the rule binds against the concrete goal program. Dictionary projections this substitution
+remaining variables stay schematic and become rule parameters that applying the rule binds against
+the concrete goal program. Dictionary projections this substitution
 exposes in the premise program (e.g. for class projection unfold equations like
 `MonadState.modifyGet.eq_1`) are reduced by `wpHeadReduce?` before the next spec lookup.
 -/
@@ -354,7 +355,7 @@ def eqSpecToWp? (info : WRPApp) (eqPrf eqType : Expr) :
   -- `post`/`eposts` are schematic metavariables (their VCs collapse downstream).
   let post ← mkFreshExprMVar (userName := `Q) (← mkArrow info.Value (← mkArrow info.AValue info.Pred))
   let eposts ← mkFreshExprMVar (userName := `E) info.EPosts
-  -- The goal's leading `wp` arguments `#[Prog, Value, Pred, EPosts, instAL, instEAL, instWP]` are
+  -- The goal's leading `wp` arguments `#[Prog, Value, Pred, EPosts, instPO, instEPO, instWP]` are
   -- exactly the leading arguments of `wp_le_wp_of_eq`.
   let specProof ← mkAppOptM ``Distillery.wrp_le_wrp_of_eq <|
     (info.lemmaPrefix).map some ++ #[none, none, some eqPrf, some post, some eposts]
@@ -398,7 +399,8 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   -- concrete `WP` instance with the goal's, as core's guard, then the spec's instance binders whose
   -- types are closed by then are synthesized, then the remaining instances, at default
   -- transparency, since the goal can carry a registered instance (e.g. `Id.wpInst`) while the spec
-  -- spells `WPMonad.toWP ?inst`. Each argument must unify, or the spec does not apply to the goal.
+  -- spells it as the interpretation of a `MonadicWP` binder at the result type. Each argument must
+  -- unify, or the spec does not apply to the goal.
   let unify (i : Nat) : OptionT MetaM Unit := do
     guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
       else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
@@ -414,6 +416,10 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   for i in [10, 12, 14, 15, 16] do
     unify i
   let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
+  -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
+  -- left open, `BackwardRule.apply` synthesizes them at every application.
+  let specGoal := (← mkFreshExprMVar specType).mvarId!
+  synthAppInstances `vcgen specGoal _xs _bs (synthAssignedInstances := false) (allowSynthFailures := true)
   -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
   -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
   let mut ss := #[]
@@ -590,6 +596,65 @@ def mkMatchChain (matcherName : Name) : MetaM (Option MatchChain) := do
   let xs := ps ++ #[T, d] ++ alts
   return some { levelParams := lps, rhs := ← mkLambdaFVars xs rhs, proof := ← mkLambdaFVars xs prf }
 
+/-- The goal of a split rule as a function of the split term `t`. A `wp` split uses the goal
+`pre ⊑ wp t post eposts s₁ … sₙ` with the parameters `s₁ … sₙ, post, eposts, pre`. A precondition
+split uses the goal `t s₁ … sₙ ⊑ rhs` with the parameters `s₁ … sₙ, rhs`, and a right-hand side
+split uses `pre ⊑ t s₁ … sₙ` with the parameters `s₁ … sₙ, pre`. -/
+structure SplitContext where
+  /-- The parameters of the goal other than the split term. -/
+  params : Array Expr
+  /-- The goal whose split term is the argument. -/
+  mkGoal : Expr → Expr
+  /-- The split term of a goal that `mkGoal` built. -/
+  hole : Expr → Expr
+
+open Lean.Elab.Tactic.Do hiding VCGenM in
+/-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
+application `splitInfo` of type `resTy` in the goal that `withSplitContext` describes. -/
+@[inline] def mkBackwardRuleForSplitAt (splitInfo : SplitInfo) (resTy : Expr)
+    (withSplitContext : Expr → (SplitContext → MetaM Expr) → MetaM Expr) : MetaM BackwardRule := do
+  let prf ←
+    splitInfo.withAbstract resTy fun abstractInfo splitFVars => do
+    -- Eta-reduce matcher alts for the backward rule pattern to avoid expensive
+    -- higher-order unification. The alts are eta-expanded by `withAbstract` so that
+    -- `splitWith`/`matcherApp.transform` can `instantiateLambda` them directly.
+    let abstractTerm := match abstractInfo with
+      | .ite e | .dite e | .cond e => e
+      | .matcher matcherApp =>
+        { matcherApp with alts := matcherApp.alts.map Expr.eta }.toExpr
+    withSplitContext abstractTerm fun splitCtx => do
+    -- Use synthetic opaque mvars so that `rwIfOrMatcher`'s `assumption` cannot
+    -- accidentally assign our subgoal metavariables.
+    let subgoals ← splitInfo.altInfos.mapM fun _ =>
+      mkFreshExprSyntheticOpaqueMVar (mkSort 0)
+    let namedSubgoals := subgoals.mapIdx fun i mv => ((`h).appendIndexAfter (i+1), mv)
+    withLocalDeclsDND namedSubgoals fun subgoalHyps => do
+    let prf ←
+      abstractInfo.splitWith
+        (useSplitter := true)
+        (splitCtx.mkGoal abstractTerm)
+        (fun _name bodyType idx altFVars => do
+          -- Extract the split term from `bodyType` (the substituted alt goal type).
+          -- For matchers, `bodyType` has the discriminant replaced by the constructor
+          -- pattern (e.g., `Nat.zero` instead of `discr`), which is required for
+          -- `rwMatcher` to discharge the equality hypotheses of congr equation theorems.
+          -- For ite/dite/cond, `bodyType` equals `splitCtx.mkGoal abstractTerm` so this is equivalent.
+          let term := splitCtx.hole bodyType
+          let res ← rwIfOrMatcher idx term
+          if res.proof?.isNone then
+            throwError "mkBackwardRuleForSplit: rwIfOrMatcher failed for alt {idx}"
+          let altParams := altFVars.all
+          subgoals[idx]!.mvarId!.assign (← mkForallFVars altParams (splitCtx.mkGoal res.expr))
+          let context ← withLocalDecl `x .default resTy fun x =>
+            mkLambdaFVars #[x] (splitCtx.mkGoal x)
+          let eqProof ← mkAppM ``congrArg #[context, res.proof?.get!]
+          mkEqMPR eqProof (mkAppN subgoalHyps[idx]! altParams))
+    let prf ← instantiateMVars prf
+    mkLambdaFVars (splitFVars ++ splitCtx.params ++ subgoalHyps) prf
+  let prf ← instantiateMVars prf
+  let res ← abstractMVars prf
+  mkBackwardRuleFromExpr res.expr res.paramNames.toList
+
 open Lean.Elab.Tactic.Do hiding VCGenM in
 /-- Creates a reusable backward rule for splitting `ite`, `dite`, `cond`, or matchers.
 
@@ -616,13 +681,13 @@ def mkBackwardRuleForSplit
     let excessArgNamesTypes ← info.excessArgs.mapM fun arg =>
       return (`s, ← Meta.inferType arg)
     withLocalDeclsDND excessArgNamesTypes fun ss => do
-    withLocalDeclD `Post (← mkArrow info.Value (← mkArrow info.AValue info.Pred)) fun post => do
-    withLocalDeclD `EPosts info.EPosts fun eposts => do
+    withLocalDeclD `post (← mkArrow info.Value (← mkArrow info.AValue info.Pred)) fun post => do
+    withLocalDeclD `eposts info.EPosts fun eposts => do
     let mkWP (prog abs : Expr) : Expr :=
       let args := ((info.args.set! 18 prog).set! 19 abs |>.set! 20 post).set! 21 eposts
       mkAppN (mkAppN info.head args) ss
     let Pred' ← Meta.inferType (mkWP concreteProg abstractProg)
-    withLocalDeclD `Pre Pred' fun pre => do
+    withLocalDeclD `pre Pred' fun pre => do
     let sampleGoal ← mkAppM ``PartialOrder.rel #[pre, mkWP concreteProg abstractProg]
     let relArgs := sampleGoal.getAppArgs
     let relHead := mkAppN sampleGoal.getAppFn (relArgs.extract 0 3)
@@ -667,5 +732,26 @@ def mkBackwardRuleForSplit
   let prf ← instantiateMVars prf
   let res ← abstractMVars prf
   mkBackwardRuleFromExpr res.expr res.paramNames.toList
+
+open Lean.Elab.Tactic.Do hiding VCGenM in
+/-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
+application `splitInfo` in a goal `e s₁ … sₙ ⊑ rhs` (when `inPre`) or `pre ⊑ e s₁ … sₙ`, where
+`numStates` is `n` and `rel` is the partial application `PartialOrder.rel α inst` of the goal. -/
+def mkBackwardRuleForAssertionSplit (splitInfo : SplitInfo) (rel : Expr) (numStates : Nat)
+    (inPre : Bool) : MetaM BackwardRule := do
+  -- The types `σᵢ : Type ?uᵢ` of `s₁ … sₙ` are schematic, so the rule serves every state chain of
+  -- length `n`. In `Type ?uᵢ`, the level of the split application normalizes to a successor that
+  -- the goal's level unifies with.
+  let stateTypes ← (Array.range numStates).mapM fun _ => do
+    mkFreshExprMVar (mkSort (← mkFreshLevelMVar).succ)
+  let resTy ← stateTypes.foldrM (init := rel.getArg! 0) fun σ acc => mkArrow σ acc
+  mkBackwardRuleForSplitAt splitInfo resTy fun _ k => do
+    withLocalDeclsDND (stateTypes.map (`s, ·)) fun ss => do
+    withLocalDeclD (if inPre then `rhs else `pre) (rel.getArg! 0) fun other => do
+    let argIdx := if inPre then 2 else 3
+    k { params := ss.push other
+        mkGoal := fun e =>
+          if inPre then mkApp2 rel (mkAppN e ss) other else mkApp2 rel other (mkAppN e ss)
+        hole := fun goal => (goal.getArg! argIdx).stripArgsN ss.size }
 
 end Distillery.Tactic.VCGen

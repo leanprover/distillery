@@ -33,7 +33,7 @@ theorem MonoRun.wp {α : Type} {x : BlockM MachineData α} (hx : MonoRun M x) {a
     (h : wp x Q E a) :
     wp x (fun v b' => ∃ a', StRel M a' b' ∧ Q v a') (fun l b' => ∃ a', StRel M a' b' ∧ E.1 l a', E.2) b := by
   rw [wp_BlockM_eq] at h ⊢
-  refine WP.wp_monotone_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
+  refine WP.wp_mono_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
   obtain ⟨s, hs, hq⟩ := hr
   obtain ⟨e, s'⟩ := r
   cases e with
@@ -56,7 +56,7 @@ theorem wrp_rel_of_abs {CProg : Type} {CVal AV : Type}
   have hc := wrp_transport h (fun v b' => ∃ a', StRel M a' b' ∧ Qa v a')
     (fun l b' => ∃ a', StRel M a' b' ∧ Ea.1 l a', Ea.2) t
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hP, hb⟩)
-  refine (WP.wp_monotone (x := c) ?_ ?_) t hc
+  refine (WP.wp_mono (x := c) ?_ ?_) t hc
   · intro v t' h'
     simp only [Concretization.post_pi, ofStateRepr_pred, ofStateRel_pred] at h' ⊢
     obtain ⟨av, hq, a', hsub, hqa⟩ := h'
@@ -94,7 +94,7 @@ theorem monoRun_bind {α β : Type} {x : BlockM MachineData α} {k : α → Bloc
     (hx : MonoRun M x) (hk : ∀ v, MonoRun M (k v)) : MonoRun M (x >>= k) := by
   intro a b hab P h
   rw [BlockM.run_bind, Demonic.wp_bind_eq] at h ⊢
-  refine WP.wp_monotone_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
+  refine WP.wp_mono_post (x := x.run.run b) (fun r hr => ?_) (hx a b hab _ h)
   obtain ⟨s, hs, hq⟩ := hr
   obtain ⟨e, s'⟩ := r
   cases e with

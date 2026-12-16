@@ -63,7 +63,7 @@ theorem countdown_spec : Triple countdown (⊤ : Nat → Prop) (fun _ n => n = 0
   | zero => rw [countdown, FixLoop.wp_forIn_bind_eq]; rfl
   | succ n ih =>
     rw [countdown, FixLoop.wp_forIn_bind_eq]
-    simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+    simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
       Nat.zero_lt_succ, ↓reduceIte]
     exact ih (by simp)
 
@@ -73,7 +73,7 @@ example : Triple countdown (⊤ : Nat → Prop) (fun _ n => n = 0) ⊥ := by
   refine ⟨fun n _ => ?_⟩
   have hn := h.le_wp n (by simp [Concretization.ofStateRel_pred])
   rw [Concretization.ofStateRel_post_top] at hn
-  refine WP.wp_monotone (x := countdown) ?_ ?_ n hn
+  refine WP.wp_mono (x := countdown) ?_ ?_ n hn
   · rintro _ cs ⟨_, as, rfl, h0⟩
     exact h0
   · exact PartialOrder.rel_refl

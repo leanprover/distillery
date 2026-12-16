@@ -300,14 +300,14 @@ theorem refines_stepL2 (a b out : Addr) (n : USize) :
       at habs <;>
     (try exact habs.elim)
   simp only [ite_true] at habs
-  refine WP.wp_monotone_bot (x := stepL1) cs ?_
+  refine WP.wp_mono_bot (x := stepL1) cs ?_
   have key : ⦃fun s => invL2 a b out n s (i, cs.heap) ∧ s.heap.valid (a + i.toNat) = true ∧
       s.heap.valid (b + i.toNat) = true ∧ s.heap.valid (out + i.toNat) = true⦄
       stepL1
       ⦃fun _ cs' => invL2 a b out n cs' (i + 1, cs'.heap) ∧ Q () (i + 1, cs'.heap)⦄ := by
     vcgen [stepL1]
     all_goals grind [Value.toSize]
-  refine WP.wp_monotone_post (x := stepL1) ?_ cs
+  refine WP.wp_mono_post (x := stepL1) ?_ cs
     (key.le_wp cs ⟨⟨rfl, hi, hn, ha, hb, hout⟩, hv1, hv2, hv3⟩)
   rintro _ cs' ⟨h1, h2⟩
   exact ⟨(), _, h1, h2⟩
@@ -411,7 +411,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
     have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
       simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
     rw [loopL3, FixLoop.wp_forIn_bind_eq]
-    simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+    simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
       hcondF, WPMonadExact.wp_pure_eq]
     rw [hi]; exact hR
   | succ m ih =>
@@ -426,7 +426,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
       have hcheck : i.toNat < a.size ∧ i.toNat < b.size ∧
           i.toNat < (zippedL3 a b i.toNat out₀).size := by simp only [zippedL3_size]; omega
       rw [loopL3, FixLoop.wp_forIn_bind_eq]
-      simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
         hcond, ↓reduceIte]
       rw [wp_stepL3, ite_eq_left hcheck, zippedL3_body a b i.toNat out₀, ← hsucc]
       exact ih (i + 1) (by omega) (by omega)
@@ -434,7 +434,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
       have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
       rw [loopL3, FixLoop.wp_forIn_bind_eq]
-      simp only [WPMonadExact.wp_bind_eq, WPMonad.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
         hcondF, WPMonadExact.wp_pure_eq]
       rw [hi]; exact hR
 
@@ -585,7 +585,7 @@ theorem refines_L3L4 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
   have hcl := wrp_transport (refines_L1L3 a b out n a_arr b_arr hd).le_wrp (fun v p => Q v p.2) E s (by
     simp only [Lean.Order.top_meet, Concretization.comp, Function.comp, ofStateRel_pred]
     exact ⟨(0, s.heap), ⟨rfl, hloc⟩, (0, slice out n.toNat s.heap), ⟨rfl, rfl, hsa, hsb, hav⟩, hwp⟩)
-  refine WP.wp_monotone_post (x := loopL1 >>= fun _ => getSize "n") ?_ s hcl
+  refine WP.wp_mono_post (x := loopL1 >>= fun _ => getSize "n") ?_ s hcl
   intro cv s' hpost'
   simp only [Concretization.post_eq, Concretization.comp, Function.comp, ofStateRel_pred] at hpost'
   obtain ⟨⟨ic, heap⟩, hlc, ⟨counter, oa⟩, hac, hQ⟩ := hpost'

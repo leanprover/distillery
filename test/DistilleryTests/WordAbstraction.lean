@@ -51,4 +51,4 @@ example (a b : UInt64) (h : b ≤ a) :
 /-- A genuinely overflowing addition has no word abstraction: the no-overflow equation that
 `wrp_pure` demands is false, since `2^63 + 2^63` wraps to `0`. -/
 example : wordVal (2 ^ 63) + wordVal (2 ^ 63) ≠ wordVal ((2 ^ 63) + (2 ^ 63) : UInt64) := by
-  native_decide
+  decide +kernel

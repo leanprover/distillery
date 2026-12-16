@@ -206,7 +206,7 @@ theorem outView_split (hd : Mem.Blocks.Disjoint [(p, w * n)] bs) (hw : w ≤ 8) 
   rw [outView, outView, words_split hd hw hn]
 
 theorem Mapped.split_frame (h : Mem.Mapped bs m) : Mem.Mapped bs (FState.split bs m).frame := fun b hb => by
-  rw [get?_split_frame, if_pos hb]
+  rw [get?_split_frame, ite_eq_left hb]
   exact h b hb
 
 theorem outView_split_eq_words {p : BitVec 64} {n : Nat} (hd : Mem.Blocks.Disjoint [(p, 8 * n)] bs)
@@ -218,7 +218,7 @@ grind_pattern outView_split_eq_words => outView 8 64 p n (FState.split bs m).dme
 
 theorem Mapped.split {k : Nat} (h : Mem.Mapped [(p, k)] m) (hd : Mem.Blocks.Disjoint [(p, k)] bs) :
     Mem.Mapped [(p, k)] (FState.split bs m).dmem := fun c hc => by
-  rw [get?_split_dmem, if_neg (hd c hc)]
+  rw [get?_split_dmem, ite_eq_right (hd c hc)]
   exact h c hc
 
 theorem InputAt.split {o q : BitVec 64} {a : Array (BitVec b)} (h : InputAt w b m o n q a)

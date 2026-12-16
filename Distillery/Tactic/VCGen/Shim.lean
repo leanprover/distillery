@@ -24,9 +24,10 @@ universe u w w' u₁ u₂ u₃ u₄
 section
 variable {CProg : Type u₁} {AProg : Type u₂} {CVal : Type u₃} {AVal : Type u₄}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [Assertion CPred] [Assertion APred] [Assertion CEPosts] [Assertion AEPosts]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [WP AProg AVal APred AEPosts]
-  [Assertion ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred} {a : AProg}
 
 theorem wrp_mono_post_le (x : CProg) (post post' : CVal → AVal → CPred) (eposts : ERels)

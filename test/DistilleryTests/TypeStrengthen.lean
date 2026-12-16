@@ -24,7 +24,7 @@ theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
     funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
-  exact WPMonad.le_wp_monadLift_ExceptT_apply (ε := Unit) x Qa _
+  exact MonadicWP.le_wp_monadLift_ExceptT_apply (ε := Unit) x Qa _
 
 /-- Abstract (total) increment in the state monad. -/
 def absInc : StateT Nat Id Nat := do
@@ -78,7 +78,7 @@ theorem refines_liftOption {σ α : Type} (P : σ → Prop) (x : StateT σ Id α
     funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
-  exact WPMonad.le_wp_monadLift_OptionT_apply x
+  exact MonadicWP.le_wp_monadLift_OptionT_apply x
 
 /-- The same total increment, now strengthened out of the option monad. -/
 def concIncOpt : OptS Nat Nat := do

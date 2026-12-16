@@ -49,9 +49,9 @@ RULES = [
     (r"``Std\.WP\.Triple\.intro\b", "``Distillery.Refinement.intro"),
     (r"``Triple\b", "``Distillery.Refinement"),
     (r"\bunfoldTriple\b", "unfoldRefinement"),
-    (r"``WP\.wp_monotone_post_le\b", "``Distillery.wrp_mono_post_le"),
-    (r"``WP\.wp_monotone_epost_le\b", "``Distillery.wrp_mono_erel_le"),
-    (r"``WP\.wp_monotone_bot_le\b", "``Distillery.wrp_mono_bot_le"),
+    (r"``WP\.wp_mono_post_le\b", "``Distillery.wrp_mono_post_le"),
+    (r"``WP\.wp_mono_epost_le\b", "``Distillery.wrp_mono_erel_le"),
+    (r"``WP\.wp_mono_bot_le\b", "``Distillery.wrp_mono_bot_le"),
     (r"``Std\.WP\.wp_le_wp_of_eq\b", "``Distillery.wrp_le_wrp_of_eq"),
     (r"\btripleToWpProof\?", "refinementToWrpProof?"),
 ]

@@ -459,7 +459,7 @@ theorem Refinement.mono_exit {CProg AV CV : Type} [WP CProg CV (MachineData → 
     ⦃P⦄ c ⪯[Concretization.ofStateRel J] a ⦃Q; E'⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   refine PartialOrder.rel_trans (wrp_transport h.le_wrp Qa Ea) ?_
-  refine WP.wp_monotone (x := c) PartialOrder.rel_refl ?_
+  refine WP.wp_mono (x := c) PartialOrder.rel_refl ?_
   intro x t ht
   simp only [ePosts_ret, Concretization.post_pi, Concretization.ofStateRel_pred] at ht ⊢
   obtain ⟨y, hxy, b, hJ, hb⟩ := ht
@@ -571,7 +571,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       refine ⟨hJ₀, hw, fun _ => True, ?_, fun a' v _ hwv =>
         ⟨Classical.choice (nonempty_cfgSafe st T hwv), fun _ h => nomatch h⟩⟩
       rw [wp_BlockM_eq] at hw ⊢
-      refine WP.wp_monotone_post (Pred := Prop) (fun r _ => ?_) hw
+      refine WP.wp_mono_post (Pred := Prop) (fun r _ => ?_) hw
       rcases r with ⟨_ | _, _⟩ <;> trivial
     | some l =>
       rw [hl] at hI

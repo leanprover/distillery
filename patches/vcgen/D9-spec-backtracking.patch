@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -1251,23 +1251,31 @@
+@@ -1346,23 +1346,31 @@
  
  /--
  Handle a spec-ready program `info.prog`: apply the highest-priority `@[spec]` theorem whose backward

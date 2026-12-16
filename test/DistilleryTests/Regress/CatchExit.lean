@@ -28,12 +28,12 @@ theorem top_caught : Triple (catchExit Lbl.exit top) (fun _ => True) (fun _ v =>
 example : Triple (setC 3) (fun _ => True) (fun _ s => s.r = 3)
     (fun l s => l = Lbl.exit ∧ s.r = 3, estack⟨⟩) := by
   have h := Refinement.transport_catchExit (e := Lbl.exit) top.refines top_caught
-  refine ⟨fun s hs => WP.wp_monotone (x := setC 3) ?_ ?_ s (h.le_wp s (by grind))⟩
+  refine ⟨fun s hs => WP.wp_mono (x := setC 3) ?_ ?_ s (h.le_wp s (by grind))⟩
   · intro _ t ht
     simp only [Concretization.post_pi, ofStateRepr_pred] at ht
     grind [view]
   · refine Prod.mk_le _ _ _ (fun l t ht => ?_) PartialOrder.rel_refl
-    simp only [Concretization.post_pi, ofStateRepr_pred] at ht
+    simp only [Concretization.post_pi] at ht
     grind [view]
 
 end Distillery.Blocks.CatchExit
