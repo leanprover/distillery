@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -1427,6 +1427,7 @@
+@@ -1424,6 +1424,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs

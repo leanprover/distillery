@@ -158,15 +158,14 @@ of state arguments: a relation `εc → εa → σ → Prop` binds two, and a co
 `εc → σ → Prop` binds one.
 
 The rule unifies each argument of the spec's `wrp` application with the goal's schematic prefix,
-and the instances at default transparency. After the concrete `WP` instance unifies, the rule
-synthesizes each instance binder of the spec whose type is closed. For a spec with the exception
-postcondition `⊥`, the rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other
-monotonicity lemmas.
+and the instances at default transparency. For a spec with the exception postcondition `⊥`, the
+rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonicity lemmas.
 
 **Acceptance.** Tests: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
-exception relation is matched structurally, `Regress/HoleScope` for the return relation, and
-`Regress/Split` and `WordAbsEngine` for the schematic prefix. Bench: without the synthesis of the
-instance binders, `solve` of `Loop` takes 46 % more instructions.
+exception relation is matched structurally, `Regress/StateExceptionRelation` for a fixed relation
+over a state, `Regress/BotExceptionRelation` for the exception postcondition `⊥`,
+`Regress/HoleScope` for the return relation, and `Regress/Split` and `WordAbsEngine` for the
+schematic prefix. No test has a concrete-only layer with a fixed exception relation.
 
 ### D4. Schematic abstract program in a refinement spec
 
@@ -239,7 +238,8 @@ the new goal says no more than `G[t]`. The continuation then abstracts `set (x +
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/MixedHole`,
 `Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
-`Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`.
+`Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`. Bench: without the cache of the rule of
+consequence, `solve` of `MatchSplit` takes up to 174 % more instructions.
 
 ### D6. Pure refinements
 
@@ -264,9 +264,10 @@ discriminants.
 
 **Change.** `mkBackwardRuleForSplit` splits an `ite`, `dite`, `cond` or matcher on both sides, after
 `fillAbstractHole` fills the abstract hole. It rewrites the concrete and the abstract split term of
-each alternative, so it builds its proof by `SplitInfo.splitWith` directly. The splits of an
-assertion use `mkBackwardRuleForSplitAt` of core. `applySplitRule` runs `restoreHoleScope` after the
-rule applies. The abstract program is the same split over one fresh
+each alternative, so it builds its proof by `SplitInfo.splitWith` directly. The pattern of the rule
+has the η-reduced alternatives of a matcher. The splits of an assertion use
+`mkBackwardRuleForSplitAt` of core. `wpMatch?` runs `restoreHoleScope` after the split rule
+applies. The abstract program is the same split over one fresh
 abstract branch per alternative: for a matcher, the same matcher into the abstract program type,
 over the pattern variables of each concrete alternative. A matcher that eliminates only into `Prop`
 splits the concrete side only. Before the split, `wpAbstractCond?` abstracts a condition or a
@@ -289,7 +290,8 @@ the relation of the value solver: for `w` with the number `n` under `WordNat`, `
 After the split of a hole `?h xs`, the holes of the branches take the context of `?h` extended by
 `xs`, so that the split of a later `dite` of the chain recognizes `w` as outside of the hole.
 
-**Acceptance.** Test: `Regress/Split`.
+**Acceptance.** Test: `Regress/Split`. Bench: without the η-reduction of the matcher alternatives,
+the kernel takes 11 % more instructions on `MatchSplit`.
 
 ### D8. Existential witness
 

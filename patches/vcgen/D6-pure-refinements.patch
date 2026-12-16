@@ -18,7 +18,7 @@
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -136,6 +137,12 @@
+@@ -139,6 +140,12 @@
      | .stop reason =>
        emitVC goal reason (record := !s.dead)
      | .goals scope subgoals =>

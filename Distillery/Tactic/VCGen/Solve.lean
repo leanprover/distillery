@@ -316,11 +316,10 @@ def replaceTargetCongr (goal : MVarId) (α a a' C target' prf : Expr) : VCGenM M
 
 /-- Apply the split rule `rule` for the split application `e` to `goal`, and simplify the
 hypotheses of each alternative. -/
-def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr)
-    (afterApply : VCGenM Unit := pure ()) : VCGenM (Option (List MVarId)) := do
+def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
+    VCGenM (Option (List MVarId)) := do
   let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr e}"
     | throwError "Failed to apply split rule for {indentExpr e}"
-  afterApply
   let mut simpGoals := #[]
   for g in goals do
     match ← simpGoalTelescope g with
@@ -1239,7 +1238,9 @@ def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
   let rule ← mkBackwardRuleForSplitCached splitInfo info
   let (goal, filled) ← fillAbstractHole goal info
-  applySplitRule goal rule info.prog (restoreHoleScope filled (withArgs := true))
+  let gs ← applySplitRule goal rule info.prog
+  restoreHoleScope filled (withArgs := true)
+  return gs
 
 /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
 def wpFVarZeta? (goal : MVarId) (info : WRPApp) :

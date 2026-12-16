@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/VCGen/RuleConstruction.lean
 +++ b/Distillery/Tactic/VCGen/RuleConstruction.lean
-@@ -433,6 +433,169 @@
+@@ -426,6 +426,169 @@
  
  /-! ## Split rules -/
  
@@ -170,7 +170,7 @@
  /-- The goal of a split rule as a function of the split term `t`. A `wp` split uses the goal
  `pre ⊑ wp t post eposts s₁ … sₙ` with the parameters `s₁ … sₙ, post, eposts, pre`. A precondition
  split uses the goal `t s₁ … sₙ ⊑ rhs` with the parameters `s₁ … sₙ, rhs`, and a right-hand side
-@@ -493,27 +656,82 @@
+@@ -486,27 +649,82 @@
    mkBackwardRuleFromExpr res.expr res.paramNames.toList
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
@@ -267,68 +267,18 @@
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 --- a/Distillery/Tactic/VCGen/Solve.lean
 +++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -316,10 +316,11 @@
- 
- /-- Apply the split rule `rule` for the split application `e` to `goal`, and simplify the
- hypotheses of each alternative. -/
--def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
--    VCGenM (Option (List MVarId)) := do
-+def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr)
-+    (afterApply : VCGenM Unit := pure ()) : VCGenM (Option (List MVarId)) := do
-   let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr e}"
-     | throwError "Failed to apply split rule for {indentExpr e}"
-+  afterApply
-   let mut simpGoals := #[]
-   for g in goals do
-     match ← simpGoalTelescope g with
-@@ -1242,7 +1243,7 @@
+@@ -1238,7 +1238,9 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
    let (goal, filled) ← fillAbstractHole goal info
 -  applySplitRule goal rule info.prog
-+  applySplitRule goal rule info.prog (restoreHoleScope filled (withArgs := true))
++  let gs ← applySplitRule goal rule info.prog
++  restoreHoleScope filled (withArgs := true)
++  return gs
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
  def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
-@@ -1254,6 +1255,37 @@
-   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
-   return some (← replaceProgDefEq goal info prog)
- 
-+/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes. -/
-+structure DeadCandidate where
-+  goal : MVarId
-+  holes : Array MVarId
-+
-+/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
-+of its holes is still open: another branch can reach the hole first. -/
-+initialize deadCandidatesExt : SymExtension (Array DeadCandidate) ← registerSymExtension (pure {})
-+
-+/-- The open natural metavariables of `e`, the holes of an abstract program among them. -/
-+def openHoles (e : Expr) : VCGenM (Array MVarId) := do
-+  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
-+    return (← m.getKind) matches .natural && !(← m.isAssigned)
-+
-+/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
-+rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
-+postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
-+goal. -/
-+def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
-+  let n := info.excessArgs.size
-+  let some ty ← withLocalDeclD `cv info.Value fun cv => withLocalDeclD `av info.AValue fun av => do
-+      forallBoundedTelescope info.Pred n fun ss B => do
-+        unless B.isProp do return none
-+        let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
-+        let body ← betaS (← instantiateMVarsS info.args[20]!) xs
-+        return some (← mkForallFVarsS xs body)
-+    | return
-+  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-+  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes })
-+  trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
-+
- /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
- hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
- def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -1391,6 +1423,7 @@
+@@ -1418,6 +1420,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? goal rhs then return .goals scope [g]
@@ -336,7 +286,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1408,14 +1441,29 @@
+@@ -1435,14 +1438,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

@@ -747,7 +747,7 @@
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -548,8 +1281,8 @@
+@@ -579,8 +1312,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -758,22 +758,16 @@
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -561,8 +1294,17 @@
-         excessArgs: {info.excessArgs}"
+@@ -593,8 +1326,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
-+  let postHoles ← openHoles info.args[20]!
+   let postHoles ← openHoles info.args[20]!
 +  let saved ← (saveState : MetaM Meta.SavedState)
 +  let (goal, filled) ← fillAbstractHole goal info
    let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
 -    | return none
 +    | (saved.restore : MetaM Unit); return none
 +  restoreHoleScope filled
-+  -- A hole of the postcondition that no new goal mentions belongs to dead code.
-+  let dropped ← postHoles.filterM fun h => do
-+    if ← h.isAssigned then return false
-+    goals.allM fun g => do return !(← instantiateMVarsS (← g.getType)).hasAnyMVar (· == h)
-+  unless dropped.isEmpty do recordDeadPost info dropped
-   return some (.goals scope goals)
- 
- /--
+   -- A hole of the postcondition that no new goal mentions belongs to dead code.
+   let dropped ← postHoles.filterM fun h => do
+     if ← h.isAssigned then return false

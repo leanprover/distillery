@@ -396,8 +396,7 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   let postSpec := specInfo.post
   let epostsSpec := specInfo.eposts
   -- The abstract types and `γ` of the spec are unified with the goal's schematic prefix, then the
-  -- concrete `WP` instance with the goal's, as core's guard, then the spec's instance binders whose
-  -- types are closed by then are synthesized, then the remaining instances, at default
+  -- concrete `WP` instance with the goal's, as core's guard, then the remaining instances, at default
   -- transparency, since the goal can carry a registered instance (e.g. `Id.wpInst`) while the spec
   -- spells it as the interpretation of a `MonadicWP` binder at the result type. Each argument must
   -- unify, or the spec does not apply to the goal.
@@ -407,12 +406,6 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   for i in [1, 3, 5, 7, 8, 17] do
     unify i
   guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
-  for x in _xs, b in _bs do
-    if b.isInstImplicit && !(← x.mvarId!.isAssigned) then
-      let ty ← instantiateMVars (← Meta.inferType x)
-      unless ty.hasExprMVar do
-        if let some inst ← (monadLift (Meta.synthInstance? ty) : OptionT MetaM (Option Expr)) then
-          discard <| isDefEqGuarded x inst
   for i in [10, 12, 14, 15, 16] do
     unify i
   let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
