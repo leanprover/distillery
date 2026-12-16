@@ -35,5 +35,5 @@ words and bytes at unaligned offsets, and use the red zone below `rsp`. Build it
 `lake build Demo.Tests.StackFrame` in `demo/`.
 
 `demo/Demo/Tests/BlockLoop.lean` pins the header equation of the block loop `cfgLoop` of
-`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_def`. Build it with
+`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_synth`. Build it with
 `lake build Demo.Tests.BlockLoop` in `demo/`.

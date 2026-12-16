@@ -40,9 +40,9 @@ def swap : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] swap
 
-distill_def swapInstr [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
+synth_def swapInstr [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ swap ⪯[ofStateRepr abs] swapInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  distill [refines_cfg (p := swap) (habs := abs_regs)] with finish
+  by distill [refines_cfg (p := swap) (habs := abs_regs)] with finish
 
 end Distillery.Kraken

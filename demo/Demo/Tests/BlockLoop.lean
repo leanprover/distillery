@@ -56,7 +56,8 @@ register_sym_simp blockLoopM where
 
 def chain : Table Nat (M Unit) := [(0, throw 1), (1, throw 2), (2, throw 7)]
 
-sym_simp_def chainS : M Unit from cfgLoop (fun _ => true) chain 0 using blockLoopM [chain]
+synth_def chainS : M Unit from cfgLoop (fun _ => true) chain 0 = chainS
+  by sym_simp_synth blockLoopM [chain]
 
 /-- info: def Distillery.BlockLoopTest.chainS : M Unit :=
 throw 7 -/
@@ -65,7 +66,8 @@ throw 7 -/
 
 def cycle : Table Nat (M Unit) := [(0, throw 1), (1, throw 0)]
 
-sym_simp_def cycleS : M Unit from cfgLoop (fun _ => true) cycle 0 using blockLoopM [cycle]
+synth_def cycleS : M Unit from cfgLoop (fun _ => true) cycle 0 = cycleS
+  by sym_simp_synth blockLoopM [cycle]
 
 /-- info: def Distillery.BlockLoopTest.cycleS : M Unit :=
 { }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
@@ -77,7 +79,8 @@ inner loop never throws `0`. -/
 
 def nested : Table Nat (M Unit) := [(0, throw 1), (1, throw 1)]
 
-sym_simp_def nestedS : M Unit from cfgLoop (fun _ => true) nested 0 using blockLoopM [nested]
+synth_def nestedS : M Unit from cfgLoop (fun _ => true) nested 0 = nestedS
+  by sym_simp_synth blockLoopM [nested]
 
 /-- info: def Distillery.BlockLoopTest.nestedS : M Unit :=
 { }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
@@ -108,7 +111,7 @@ register_sym_simp blockLoopN where
 
 def ret : Table Nat (N Unit) := [(0, throw 1), (1, set 1 >>= fun _ => throw 0)]
 
-sym_simp_def retS : N Unit from cfgLoop (· == 0) ret 0 using blockLoopN [ret]
+synth_def retS : N Unit from cfgLoop (· == 0) ret 0 = retS by sym_simp_synth blockLoopN [ret]
 
 /-- info: def Distillery.BlockLoopTest.retS : N Unit :=
 condState (fun x => x == 0)

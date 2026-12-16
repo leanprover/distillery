@@ -17,10 +17,10 @@ namespace Distillery.Blocks.ExistsHole
 
 attribute [local distill] wrp_pure
 
-distill_def readR (r : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
+synth_def readR (r : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r r True Eq⦄ (pure () : BlockM CS Unit) ⪯[ofStateRepr view] readR
   ⦃fun _ ra t => ∃ a, ra = a ∧ PureRefinement t.r a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill []
+  by distill []
 
 example (r : BitVec 64) : readR r = pure r := rfl
 

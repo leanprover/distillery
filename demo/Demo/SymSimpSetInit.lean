@@ -8,11 +8,11 @@ import Std.Internal.Order.Automation
 # The seed of the demo's `Sym.simp` sets, and the variant `kraken`
 
 `@[kraken_sym_simp]` starts with the theorems of core's `@[sym_simp]` and `@[vcgen_simp]`, the
-logic and lattice laws, and with the monad laws that every `sym_simp_def` step of the demo uses.
+logic and lattice laws, and with the monad laws that every `sym_simp_synth` step of the demo uses.
 This module imports only core and Distillery, so the two sets of core hold core's theorems here.
 `@[kraken_sym_simp_pre]` starts with the theorems of `@[block_loop_sym_simp]`.
 
-Every `sym_simp_def` step of the demo simplifies with the variant `kraken`. Before visiting the
+Every `sym_simp_synth` step of the demo simplifies with the variant `kraken`. Before visiting the
 subterms of a term, `kraken` reduces beta-redexes, projections, matches and conditions, and rewrites
 with `@[kraken_sym_simp_pre]`. After, it evaluates ground terms, reduces equations of constructors
 and rewrites with `@[kraken_sym_simp]`. The variant reads the two sets at each step, so a theorem

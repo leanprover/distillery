@@ -14,9 +14,9 @@ open scoped Program.WP
 
 namespace Distillery.Kraken
 
-sym_simp_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from swapInstr r₀ ra
-  using kraken [swapInstr, swap, Program.loop, Program.entryNext, Table.get_cons, Program.table,
+synth_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from swapInstr r₀ ra = swapLoops
+  by sym_simp_synth kraken [swapInstr, swap, Program.loop, Program.entryNext, Table.get_cons, Program.table,
     List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none, List.reverse_cons,
     List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq, reduceCtorEq,
     jumpTo_none, jumpTo_some, Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
@@ -36,7 +36,7 @@ sym_simp_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
 
 theorem swapLoops.refines [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ swap ⪯[ofStateRepr abs] (swapLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  swapLoops.eq r₀ ra ▸ swapInstr.refines r₀ ra
+  swapLoops.spec r₀ ra ▸ swapInstr.spec r₀ ra
 
 /--
 info: def Distillery.Kraken.swapLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

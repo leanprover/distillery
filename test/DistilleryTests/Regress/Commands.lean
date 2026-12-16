@@ -1,9 +1,9 @@
 import DistilleryTests.Setup.Blocks
 
 /-!
-# `distill_def` and `sym_simp_def`
+# `synth_def` with `distill` and with `sym_simp_synth`
 
-Regressions of the two commands:
+Regressions of the command `synth_def`:
 - a binder of type `Array Nat` elaborates with an assigned universe metavariable, which the added
   declarations instantiate (`a14ae3e`, `62af746`);
 - the declarations are named in the current namespace (`0581e81`);
@@ -19,12 +19,13 @@ namespace Distillery.Blocks.Commands
 
 attribute [local distill] wrp_bind wrp_pure
 
-distill_def arr (a : Array Nat) (_unused : Nat) : BlockM (BitVec 64) Unit from
+synth_def arr (a : Array Nat) (_unused : Nat) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (do setC (BitVec.ofNat 64 a.size); setC 0) ⪯[ofStateRepr view] arr
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill []
+  by distill []
 
-sym_simp_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 using [Nat.add_zero]
+synth_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 = arrS
+  by sym_simp_synth [Nat.add_zero]
 
 /-- info: Distillery.Blocks.Commands.arr (a : Array Nat) : BlockM (BitVec 64) Unit -/
 #guard_msgs in
@@ -35,7 +36,7 @@ sym_simp_def arrS (a : Array Nat) (_unused : Nat) : Nat from a.size + 0 using [N
 #check Distillery.Blocks.Commands.arrS
 
 /--
-info: Distillery.Blocks.Commands.arr.refines (a : Array Nat) (_unused : Nat) :
+info: Distillery.Blocks.Commands.arr.spec (a : Array Nat) (_unused : Nat) :
   ⦃ fun x => True ⦄
     (do
       setC (BitVec.ofNat 64 a.size)
@@ -43,8 +44,8 @@ info: Distillery.Blocks.Commands.arr.refines (a : Array Nat) (_unused : Nat) :
     (arr a) ⦃ fun x x_1 x_2 => True; estack⟨fun l l' x => l = l'⟩ ⦄
 -/
 #guard_msgs in
-#check Distillery.Blocks.Commands.arr.refines
+#check Distillery.Blocks.Commands.arr.spec
 
-example (a : Array Nat) (n : Nat) : a.size + 0 = arrS a := arrS.eq a n
+example (a : Array Nat) (n : Nat) : a.size + 0 = arrS a := arrS.spec a n
 
 end Distillery.Blocks.Commands

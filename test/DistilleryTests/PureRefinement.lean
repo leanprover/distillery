@@ -30,12 +30,12 @@ attribute [local distill] wrp_bind Refinement.pure_rel
 
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
 
-distill_def progN : Demonic Nat from
+synth_def progN : Demonic Nat from
   ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id Prop] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
-  distill [prog]
+  by distill [prog]
 
 example : ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id Prop] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄ :=
-  progN.refines
+  progN.spec
 
 -- The precondition and the value of each step are simplified. A power of literals with an exponent
 -- above `distill.maxExponent` stays a power.
@@ -63,8 +63,8 @@ error: distill: no `@[distill_pure]` rule abstracts
   x✝³ * 3
 -/
 #guard_msgs in
-distill_def progMulN : Demonic Nat from
+synth_def progMulN : Demonic Nat from
   ⦃(⊤ : Prop)⦄ progMul ⪯[Concretization.id Prop] progMulN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
-  distill [progMul]
+  by distill [progMul]
 
 end PureRefinementTest

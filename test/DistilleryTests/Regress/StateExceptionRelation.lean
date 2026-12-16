@@ -39,10 +39,10 @@ noncomputable def prog : BlockM CS Unit := do
   setC 5
   jmpC 3
 
-distill_def progA : BlockM (BitVec 64) Unit from
+synth_def progA : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ prog ⪯[ofStateRepr view] progA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [prog]
+  by distill [prog]
 
 /--
 info: def Distillery.Blocks.StateExceptionRelation.progA : BlockM (BitVec 64) Unit :=

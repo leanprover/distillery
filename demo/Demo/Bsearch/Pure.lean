@@ -16,7 +16,7 @@ or `-1` when a sorted `a` holds no `key`.
 
 `bsearchArrays_spec` states that the array program returns `binarySearch a key 0 n`. `vcgen` proves it
 with the invariant `binarySearch a key lo hi = binarySearch a key 0 n` on the bounds `lo` and `hi`, and
-`distill_def` then synthesizes the pure program `bsearchPure`.
+`synth_def` then synthesizes the pure program `bsearchPure`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -100,11 +100,11 @@ theorem bsearchArrays_spec (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
 
 /-! ## The pure program -/
 
-distill_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
+synth_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     Id (Option Nat) from
   ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[purify Unit] bsearchPure
     ⦃fun v o _ => v = o; (fun _ _ => False, estack⟨⟩)⦄
-  distill [wrp_purify_ret (bsearchArrays_spec key n a)] with finish
+  by distill [wrp_purify_ret (bsearchArrays_spec key n a)] with finish
 
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Id (Option Nat) :=
@@ -159,7 +159,7 @@ theorem bsearchResult_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Arra
       ⦃fun _ o t => t.regs.get64 .rax = encodeIdx o ∧ t.regs.get64 .rsp = r₀ + 8;
         (fun l l' _ => l = l', estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (bsearchRegs₀_refines_Arrays r₀ ra)
-    ((bsearchRegs₀.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken fun _ h => h.1)
+    ((bsearchRegs₀.spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken fun _ h => h.1)
 
 end
 
@@ -188,7 +188,7 @@ theorem bsearch_correct {A key : BitVec 64} {n : Nat}
     exact h
   have h := Refinement.transport_catchExit ((bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken (P' := (· = s.push64 ra)) fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
-    ((bsearchResult.eq ((s.push64 ra).regs.get64 .rsp) ra).symm ▸ (bsearchResult_refines_Arrays ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
+    ((bsearchResult.spec ((s.push64 ra).regs.get64 .rsp) ra).symm ▸ (bsearchResult_refines_Arrays ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
       (rax := (s.push64 ra).regs.get64 .rax) (a := (words 8 64 (s.push64 ra).dmem A n).toArray)).transport
       (bsearchArrays_mem_spec key n _ hs (size_words_toArray _ _ _)))
   refine ⟨fun t ht => WP.wp_mono (x := bsearch)

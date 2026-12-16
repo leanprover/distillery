@@ -7,7 +7,7 @@ import Distillery.Tactic.VCGen.Command
 The concrete program `straight n` is one block of `n` pairs `addq %rbx, %rax; movq %rax, %rcx`
 followed by `retq`, on the stub of kraken's x64 machine. The Instr step `refines_cfg` refines the
 text to the block loop of the abstract machine, with one abstract step per instruction. The family
-stresses the instruction semantics of `Demo.Instr` on a long block, and the `sym_simp_def` step
+stresses the instruction semantics of `Demo.Instr` on a long block, and the `sym_simp_synth` step
 that structures the block loop. No `vcgen` case corresponds to this family.
 -/
 

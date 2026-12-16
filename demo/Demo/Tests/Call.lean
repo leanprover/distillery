@@ -30,7 +30,7 @@ def caller : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] caller
 
-distill_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDecls.at (label "_swap") = some g)
+synth_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDecls.at (label "_swap") = some g)
     (k : BitVec 64 → Int64 → BlockM MachineData Unit)
     (hk : ∀ (r : BitVec 64) (ra : Int64),
       ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
@@ -38,7 +38,7 @@ distill_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDe
     (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ caller ⪯[ofStateRepr abs] callerA
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  distill [refines_cfg (p := caller) (habs := abs_regs), wrp_call hg _ _ hk] with finish
+  by distill [refines_cfg (p := caller) (habs := abs_regs), wrp_call hg _ _ hk] with finish
 
 /--
 info: def Distillery.Kraken.Tests.Call.callerA : [Host] →
@@ -59,7 +59,7 @@ example [Host] [FunDecls] [Embeds swap] :
     ∀ (r : BitVec 64) (ra : Int64),
       ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ (⟨swap⟩ : Fragment).prog
         ⪯[ofStateRepr abs] (swapInstr r ra) ⦃fun _ _ => ⊤; AddrRel r ra⦄ :=
-  fun r ra => swapInstr.refines r ra
+  fun r ra => swapInstr.spec r ra
 
 /-! ## Two calls in sequence
 

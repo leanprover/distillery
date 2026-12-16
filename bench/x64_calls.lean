@@ -3,7 +3,7 @@ import CasesX64.Calls
 
 /-! # `X64Calls`, engine measurements
 
-The size `n` is the number of calls. The `sym_simp_def` step uses the rewrite rules of the straight-line
+The size `n` is the number of calls. The `sym_simp_synth` step uses the rewrite rules of the straight-line
 stack frame tests of the demo. -/
 
 open Lean Meta Elab Std.WP Lean.Order Distillery DistillBench Distillery.Kraken Distillery.Kraken.AInstr

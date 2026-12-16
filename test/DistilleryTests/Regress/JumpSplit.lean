@@ -76,9 +76,9 @@ def prog (v : Nat) : EM Unit := do
   step v
   set v
 
-distill_def progA (v : Nat) : EM Unit from
+synth_def progA (v : Nat) : EM Unit from
   ⦃fun _ => True⦄ (prog v) ⪯[γ Nat] progA ⦃fun _ _ _ => True; (fun e e' _ => e = e', estack⟨⟩)⦄
-  distill [prog, step]
+  by distill [prog, step]
 
 /--
 info: def JumpSplitTest.progA : Nat → EM Unit :=

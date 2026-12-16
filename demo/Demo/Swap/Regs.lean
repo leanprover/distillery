@@ -14,22 +14,22 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-distill_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def swapRegs₀ (rdi rsi rsp rbx rbp r12 r13 r14 r15 : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rsp, rsp), (.rbx, rbx), (.rbp, rbp), (.r12, r12), (.r13, r13),
     (.r14, r14), (.r15, r15)]⦄
   (swapLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] swapRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8 ∧ RegsRel [(.rbx, rbx), (.rbp, rbp), (.r12, r12), (.r13, r13),
     (.r14, r14), (.r15, r15)] t, estack⟨⟩)⦄
-  distill [swapLoops]
+  by distill [swapLoops]
   with finish
 
-sym_simp_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
-    swapRegs₀ rdi rsi rsp rsp ra
-  using kraken [swapRegs₀]
+synth_def swapRegs (rdi rsi : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem Unit from
+    swapRegs₀ rdi rsi rsp rsp ra = swapRegs
+  by sym_simp_synth kraken [swapRegs₀]
 
 theorem swapRegs.eq_fun (rdi rsi rsp : BitVec 64) : swapRegs₀ rdi rsi rsp rsp = swapRegs rdi rsi rsp :=
-  funext (swapRegs.eq rdi rsi rsp)
+  funext (swapRegs.spec rdi rsi rsp)
 
 
 theorem swapRegs.refines (rdi rsi rbx rbp r12 r13 r14 r15 : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
@@ -38,7 +38,7 @@ theorem swapRegs.refines (rdi rsi rbx rbp r12 r13 r14 r15 : BitVec 64) (rsp : Bi
       (swapLoops rsp ra) ⪯[ofStateRepr MachineData.dmem] (swapRegs rdi rsi rsp ra)
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = rsp + 8 ∧ RegsRel [(.rbx, rbx), (.rbp, rbp), (.r12, r12),
         (.r13, r13), (.r14, r14), (.r15, r15)] t, estack⟨⟩)⦄ :=
-  swapRegs.eq rdi rsi rsp ra ▸ swapRegs₀.refines rdi rsi rsp rbx rbp r12 r13 r14 r15 rsp ra
+  swapRegs.spec rdi rsi rsp ra ▸ swapRegs₀.spec rdi rsi rsp rbx rbp r12 r13 r14 r15 rsp ra
 
 /--
 info: def Distillery.Kraken.swapRegs : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem Unit :=

@@ -23,13 +23,13 @@ attribute [local distill] Distillery.wrp_pure
 def ctc : Except Nat Nat :=
   MonadExceptOf.tryCatch (MonadExceptOf.throw 5) (fun e => pure e)
 
-distill_def atc from
-  ⦃(⊤ : Prop)⦄ ctc ⪯[γe] (_ : Except Nat Nat) ⦃(fun c a => ⌜c = a⌝); (fun ec ea => ⌜ec = ea⌝)⦄
-  by first | rfl | (intro h; exact h) | simp_all
+synth_def atc : Except Nat Nat from
+  ⦃(⊤ : Prop)⦄ ctc ⪯[γe] atc ⦃(fun c a => ⌜c = a⌝); (fun ec ea => ⌜ec = ea⌝)⦄
+  by distill [ctc] <;> first | rfl | (intro h; exact h) | simp_all
 
 /-- The command produced a refinement theorem against the synthesized constant. -/
 example : Refinement ctc atc γe ⊤ (fun c a => ⌜c = a⌝) (fun ec ea => ⌜ec = ea⌝) :=
-  atc.refines
+  atc.spec
 
 /-- The synthesized program is the identity image of the concrete one. -/
 example : atc = MonadExceptOf.tryCatch (MonadExceptOf.throw 5) (fun e => pure e) := rfl

@@ -67,19 +67,19 @@ info: def zipWithAdd : Program :=
 #guard_msgs in
 #print zipWithAdd
 
-/-! ## 2. Blocks, synthesized by `distill_def`
+/-! ## 2. Blocks, synthesized by `synth_def`
 
 `zipWithAddInstr` is a loop over the blocks of the text, one guarded step per instruction, with the flags
 cleared and `cmp; jcc` fused into one branch. Each step is a register write `setReg64`, a load into a
-register `loadReg 8`, or a store `storeWord 8`. `distill_def` synthesized it and proved: -/
+register `loadReg 8`, or a store `storeWord 8`. `synth_def` synthesized it and proved: -/
 
 /--
-info: @zipWithAddInstr.refines : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),
+info: @zipWithAddInstr.spec : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),
   ⦃ fun s => s.regs.get64 Reg64.rsp = r₀ ∧ s.retAddr = some ra ⦄ zipWithAdd ⪯[ofStateRepr abs] (zipWithAddInstr r₀ ra) ⦃
     fun x x_1 => ⊤; AddrRel r₀ ra ⦄
 -/
 #guard_msgs in
-#check @zipWithAddInstr.refines
+#check @zipWithAddInstr.spec
 
 /--
 info: def zipWithAddInstr : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -111,10 +111,10 @@ fun [Host] r₀ ra =>
 
 /-! ## 3. A structured loop, by rewriting
 
-`sym_simp_def` rewrites the block loop of `zipWithAddInstr` into an `if` and a `repeat'` loop over the
+`sym_simp_synth` rewrites the block loop of `zipWithAddInstr` into an `if` and a `repeat'` loop over the
 machine state: the jump of the loop block to itself becomes `continue`, and the return ends the
 program in both branches. The command proves
-the equation `zipWithAddLoops.eq`, so the first refinement carries over to `zipWithAddLoops`: -/
+the equation `zipWithAddLoops.spec`, so the first refinement carries over to `zipWithAddLoops`: -/
 
 /--
 info: @zipWithAddLoops.refines : ∀ [inst : Host] [inst_1 : FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64),
@@ -153,12 +153,12 @@ fun r₀ ra =>
 #guard_msgs in
 #print zipWithAddLoops
 
-/-! ## 4. Registers as values, synthesized by `distill_def`
+/-! ## 4. Registers as values, synthesized by `synth_def`
 
 The state is the data memory alone. The lifting relation, the one hint of the run, is
 `RegsRel [(.rdi, rdi), …, (.rax, rax)]`: it names the registers that become values. `rdi`, `rsi`,
 `rdx`, `rcx` and `rsp` are parameters, and `rax` is the value of the loop. The loaded values of
-`r8` become variables. `distill_def` synthesized `zipWithAddRegs₀`, and `sym_simp_def` states its
+`r8` become variables. `synth_def` synthesized `zipWithAddRegs₀`, and `sym_simp_synth` states its
 branch conditions as comparisons of the values in `zipWithAddRegs`. A jump is an `assert` that the
 stack pointer lies in the frame; with `rsp` the stack pointer of the entry, these tests hold and
 vanish. The return is an `assert` that the return slot at `rsp` holds the return address `ra`,
@@ -195,7 +195,7 @@ fun rdi rsi rdx rcx rsp ra =>
 #guard_msgs in
 #print zipWithAddRegs
 
-/-! ## 5. The stack frame, synthesized by `distill_def`
+/-! ## 5. The stack frame, synthesized by `synth_def`
 
 The state splits the memory at the frame of the function into `frame` and `dmem`. The frame of
 `zipWithAdd` is `Fr rsp 0 0`, the return slot alone. An address computed from the stack pointer goes
@@ -228,7 +228,7 @@ fun rdi rsi rdx rcx rsp ra =>
 #guard_msgs in
 #print zipWithAddFrame
 
-/-! ## 6. Arrays, synthesized by `distill_def`
+/-! ## 6. Arrays, synthesized by `synth_def`
 
 The state is the output array. The input arrays are parameters, named by their base addresses, and
 the loads and the store become array reads and an array update. The words that count become
@@ -236,8 +236,8 @@ numbers: the loop counter `v` of `zipWithAddRegs` holds the number `i` (`v ≐�
 holds `n`, and the comparisons of the words become comparisons of the numbers. The relation of the
 loop, the hint of the run, states `v ≐ₙ i`, the bound `i < n`, the layout
 `ArrayLayout 8 64 [(A, a), (B, b)] O n` of `dmem`, and `ZipApart`: each array misses the frame,
-which discharges the assumption of each access. `distill_def` synthesized `zipWithAddArrays₀`, and
-`sym_simp_def` puts the array reads in place and states the conditions as propositions in
+which discharges the assumption of each access. `synth_def` synthesized `zipWithAddArrays₀`, and
+`sym_simp_synth` puts the array reads in place and states the conditions as propositions in
 `zipWithAddArrays`: -/
 
 /--
@@ -271,7 +271,7 @@ fun ra n a b =>
 /-! ## 7. The pure program
 
 `vcgen` proves that the array program exits with `Array.zipWith (· + ·)` of its inputs, from a loop
-invariant and a measure. `distill_def` takes this result as the premise of `wrp_purify_throw` and
+invariant and a measure. `synth_def` takes this result as the premise of `wrp_purify_throw` and
 synthesizes the pure program: -/
 
 /--
@@ -381,7 +381,7 @@ fun ra n a back =>
 #guard_msgs in
 #print memmoveArrays
 
-/-! `vcgen` proves that both loops leave the destination equal to `a`, and `distill_def` synthesizes
+/-! `vcgen` proves that both loops leave the destination equal to `a`, and `synth_def` synthesizes
 the pure program from that result: -/
 
 /--
@@ -458,7 +458,7 @@ fun key n a => do
 #print bsearchArrays
 
 /-! `vcgen` proves that the loop returns the result of the recursive search `binarySearch`, and
-`distill_def` synthesizes the pure program: -/
+`synth_def` synthesizes the pure program: -/
 
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Id (Option Nat) :=

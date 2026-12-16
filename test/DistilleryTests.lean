@@ -12,13 +12,13 @@ import DistilleryTests.ForkTracer
 import DistilleryTests.WordAbsEngine
 import DistilleryTests.Corpus.ZipL1L2
 import DistilleryTests.DistillUnfold
-import DistilleryTests.DistillDef
+import DistilleryTests.SynthDef
 import DistilleryTests.PureRefinement
 import DistilleryTests.FixLoopDelab
 import DistilleryTests.Setup.Blocks
 import DistilleryTests.Regress.HoleScope
 import DistilleryTests.Regress.BinderHole
-import DistilleryTests.SymSimpDef
+import DistilleryTests.SymSimpSynth
 import DistilleryTests.Regress.Split
 import DistilleryTests.Regress.Have
 import DistilleryTests.Regress.JoinPoint

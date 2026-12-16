@@ -4,9 +4,9 @@ import DistilleryTests.Setup.Blocks
 # Projections of constructor applications in the synthesized program
 
 `wrp_cells` gives the abstract table the keys `ctbl.map Prod.fst`. On the table `[(1, setC 7)]`, the
-run synthesizes the key `(1, setC 7).fst`. `distill_def` reduces the projections of constructor
+run synthesizes the key `(1, setC 7).fst`. `synth_def` reduces the projections of constructor
 applications and the beta redexes in the synthesized program, so the key of the definition `pr` is
-`1`. The theorem `pr.refines` states the refinement for the constant `pr`, and the kernel checks
+`1`. The theorem `pr.spec` states the refinement for the constant `pr`, and the kernel checks
 its proof against the unreduced program.
 -/
 
@@ -15,10 +15,10 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ProjReduce
 
-distill_def pr : BlockM (BitVec 64) Unit from
+synth_def pr : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(1, setC 7)]) ⪯[ofStateRepr view] pr
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [wrp_cells (I := fun _ => True)] with finish
+  by distill [wrp_cells (I := fun _ => True)] with finish
 
 /--
 info: def Distillery.Blocks.ProjReduce.pr : BlockM (BitVec 64) Unit :=

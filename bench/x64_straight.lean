@@ -4,7 +4,7 @@ import CasesX64.Straight
 /-! # `X64Straight`, engine measurements
 
 The size `n` is the number of instruction pairs, so the block has `2 n + 1` instructions. The
-`sym_simp_def` step uses the rewrite rules of the straight-line stack frame tests of the demo. -/
+`sym_simp_synth` step uses the rewrite rules of the straight-line stack frame tests of the demo. -/
 
 open Lean Meta Elab Std.WP Lean.Order Distillery DistillBench Distillery.Kraken Distillery.Kraken.AInstr
 open DistillBench.X64Straight

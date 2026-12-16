@@ -17,12 +17,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp sp : BitVec 64)
+synth_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp sp : BitVec 64)
     (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))] reverseFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.refines,
+  by distill [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.spec,
     wrp_forIn_lockstep_bind_unit _ _ (_, _, _, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) m
@@ -30,9 +30,9 @@ distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rs
       | (a, b, c, d), (a', b', c', d') => a ≐ a' ∧ b ≐ b' ∧ c ≐ c' ∧ d ≐ d' ∧ retAddrAt m rsp = some ra
   with finish
 
-sym_simp_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64)
-    (ra : Int64) : BlockM FState Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp ra
-  using kraken [reverseFrame₀, swapFrame₀, callFrame, bind_assoc, tryCatch_bind_of_throwsOnly,
+synth_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64)
+    (ra : Int64) : BlockM FState Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp ra = reverseFrame
+  by sym_simp_synth kraken [reverseFrame₀, swapFrame₀, callFrame, bind_assoc, tryCatch_bind_of_throwsOnly,
     ThrowsOnly.loadIn, ThrowsOnly.storeIn, ExceptT.throw_bind, ExceptT.tryCatch_throw,
     modifyIf_true_id]
 
@@ -42,8 +42,8 @@ theorem reverseFrame.refines [Host] [FunDecls] [Embeds swap]
       (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))]
       (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp ra)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  reverseFrame.eq rdi rsi rax rbx r12 r14 r15 rsp ra ▸
-    reverseFrame₀.refines rdi rsi rax rbx r12 r14 r15 rsp rsp ra
+  reverseFrame.spec rdi rsi rax rbx r12 r14 r15 rsp ra ▸
+    reverseFrame₀.spec rdi rsi rax rbx r12 r14 r15 rsp rsp ra
 
 /--
 info: def Distillery.Kraken.reverseFrame : BitVec 64 →

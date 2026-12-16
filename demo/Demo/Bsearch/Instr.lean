@@ -99,10 +99,10 @@ def bsearch : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] bsearch
 
-distill_def bsearchInstr [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
+synth_def bsearchInstr [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ bsearch ⪯[ofStateRepr abs] bsearchInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  distill [refines_cfg (p := bsearch) (habs := abs_regs)] with finish
+  by distill [refines_cfg (p := bsearch) (habs := abs_regs)] with finish
 
 
 

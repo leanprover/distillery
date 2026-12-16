@@ -15,47 +15,47 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken.Tests.StackFrame
 
-distill_def pushPopFrame₀ [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+synth_def pushPopFrame₀ [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (pushPopRegs rbx r12 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 2 0))] pushPopFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [pushPopRegs]
+  by distill [pushPopRegs]
   with finish
 
 #print pushPopFrame₀
 
-distill_def localsFrame₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+synth_def localsFrame₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (localsRegs rdi rsi rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 2 0))] localsFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [localsRegs]
+  by distill [localsRegs]
   with finish
 
 #print localsFrame₀
 
-distill_def bytesFrame₀ [Host] [Embeds bytes] (rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+synth_def bytesFrame₀ [Host] [Embeds bytes] (rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (bytesRegs rax rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 2 0))] bytesFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [bytesRegs]
+  by distill [bytesRegs]
   with finish
 
 #print bytesFrame₀
 
-distill_def halvesFrame₀ [Host] [Embeds halves] (rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+synth_def halvesFrame₀ [Host] [Embeds halves] (rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (halvesRegs rax rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 2 0))] halvesFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [halvesRegs]
+  by distill [halvesRegs]
   with finish
 
 #print halvesFrame₀
 
-distill_def redZoneFrame₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+synth_def redZoneFrame₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (redZoneRegs rdi rax rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 2 0))] redZoneFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [redZoneRegs]
+  by distill [redZoneRegs]
   with finish
 
 #print redZoneFrame₀
@@ -69,9 +69,9 @@ value. -/
 
 namespace Distillery.Kraken.Tests.StackFrame
 
-sym_simp_def pushPopFrame [Host] [Embeds pushPop] (rbx r12 sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    pushPopFrame₀ rbx r12 sp sp ra
-  using kraken [pushPopFrame₀]
+synth_def pushPopFrame [Host] [Embeds pushPop] (rbx r12 sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    pushPopFrame₀ rbx r12 sp sp ra = pushPopFrame
+  by sym_simp_synth kraken [pushPopFrame₀]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.pushPopFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
@@ -85,9 +85,9 @@ fun rbx r12 sp ra => do
 
 #print pushPopFrame
 
-sym_simp_def localsFrame [Host] [Embeds locals] (rdi rsi sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    localsFrame₀ rdi rsi sp sp ra
-  using kraken [localsFrame₀]
+synth_def localsFrame [Host] [Embeds locals] (rdi rsi sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    localsFrame₀ rdi rsi sp sp ra = localsFrame
+  by sym_simp_synth kraken [localsFrame₀]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.localsFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
@@ -101,9 +101,9 @@ fun rdi rsi sp ra => do
 
 #print localsFrame
 
-sym_simp_def bytesFrame [Host] [Embeds bytes] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    bytesFrame₀ rax sp sp ra
-  using kraken [bytesFrame₀]
+synth_def bytesFrame [Host] [Embeds bytes] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    bytesFrame₀ rax sp sp ra = bytesFrame
+  by sym_simp_synth kraken [bytesFrame₀]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.bytesFrame : BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
@@ -116,9 +116,9 @@ fun rax sp ra => do
 
 #print bytesFrame
 
-sym_simp_def halvesFrame [Host] [Embeds halves] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    halvesFrame₀ rax sp sp ra
-  using kraken [halvesFrame₀]
+synth_def halvesFrame [Host] [Embeds halves] (rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    halvesFrame₀ rax sp sp ra = halvesFrame
+  by sym_simp_synth kraken [halvesFrame₀]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.halvesFrame : BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=
@@ -132,9 +132,9 @@ fun rax sp ra => do
 
 #print halvesFrame
 
-sym_simp_def redZoneFrame [Host] [Embeds redZone] (rdi rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
-    redZoneFrame₀ rdi rax sp sp ra
-  using kraken [redZoneFrame₀]
+synth_def redZoneFrame [Host] [Embeds redZone] (rdi rax sp : BitVec 64) (ra : Int64) : BlockM FState Unit from
+    redZoneFrame₀ rdi rax sp sp ra = redZoneFrame
+  by sym_simp_synth kraken [redZoneFrame₀]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.redZoneFrame : BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM FState Unit :=

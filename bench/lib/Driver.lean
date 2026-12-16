@@ -10,7 +10,7 @@ hole for the abstract program, under the binders of the problem, and unseals the
 metavariable. It unfolds the definitions of the concrete program by `Sym.simp`, hands the goal to a
 solver, and measures each phase separately: the solve time, the number of verification conditions
 and the time of the tactic that closes them, the golden `isDefEq` check of the synthesized program
-against its expected image, the `sym_simp_def` simplification of the synthesized program, and the
+against its expected image, the `sym_simp_synth` simplification of the synthesized program, and the
 kernel check of the final proof after `shareCommon`. The last field is the wall time of all phases.
 Each phase reports its wall time and the user-space instructions that the thread of the driver
 retired, from the hardware counter of `ffi/instructions.c`. If the environment variable `BENCH_CSV`
@@ -77,9 +77,10 @@ def solveUsingTactic (goal : MVarId) (tac : TSyntax `tactic) : MetaM (List MVarI
   let (mvarIds, _) ← Lean.Elab.runTactic goal tac.raw {} {}
   return mvarIds
 
-/-- The simplification of `sym_simp_def a from c using v [ts]`, applied to `c`: `Sym.simp` with
-the variant `v` and the extra theorems `ts`. The anonymous name stands for the default variant. -/
-def symSimpDef (c : Expr) (variant : Name) (extras : List Name) : TermElabM Expr := do
+/-- The simplification of `sym_simp_synth v [ts]` on a goal `c = ?a`, applied to `c`: `Sym.simp`
+with the variant `v` and the extra theorems `ts`. The anonymous name stands for the default
+variant. -/
+def symSimpSynth (c : Expr) (variant : Name) (extras : List Name) : TermElabM Expr := do
   let (e, _) ← Distillery.Tactic.VCGen.symSimpWithVariant c variant extras.toArray
   instantiateMVars e
 
@@ -100,7 +101,7 @@ Run one synthesis benchmark and print a measurement line.
 * `unfold`: definitions to unfold in the goal by `Sym.simp`, the equations of the concrete program.
 * `solve`: the solver under measurement, which returns the verification conditions.
 * `discharge`: the tactic for the verification conditions, run only when there are any.
-* `symSimp?`: the variant and the extra theorems of a `sym_simp_def` step on the synthesized
+* `symSimp?`: the variant and the extra theorems of a `sym_simp_synth` step on the synthesized
   program.
 -/
 def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
@@ -136,7 +137,7 @@ def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
     logInfo m!"{label} synthesized:{indentExpr a}"
   let golden? ← expectedE?.mapM fun expectedE => measure (isDefEq a expectedE)
   let simp? ← symSimp?.mapM fun (variant, extras) => do
-    let (b, simpS) ← measure (symSimpDef a variant extras)
+    let (b, simpS) ← measure (symSimpSynth a variant extras)
     if showSynth then
       logInfo m!"{label} simplified:{indentExpr b}"
     return simpS
@@ -156,13 +157,13 @@ def driver (family : String) (size : Nat) (prob : Problem) (unfold : List Name)
   if let some (ok, goldenS) := golden? then
     msg := msg ++ s!", golden{if ok then "" else " FAILED"} {goldenS.show}"
   if let some simpS := simp? then
-    msg := msg ++ s!", sym_simp_def {simpS.show}"
+    msg := msg ++ s!", sym_simp_synth {simpS.show}"
   msg := msg ++ s!", instantiate {instS.show}, share {shareS.show}, kernel {kernelS.show}, \
     total {totalS.show}"
   IO.println msg
   appendCsv family size <| [("unfold", unfoldS), ("solve", solveS), ("finish", dischargeS)] ++
     (golden?.map fun (_, s) => [("golden", s)]).getD [] ++
-    (simp?.map fun s => [("sym_simp_def", s)]).getD [] ++
+    (simp?.map fun s => [("sym_simp_synth", s)]).getD [] ++
     [("instantiate", instS), ("share", shareS), ("kernel", kernelS), ("total", totalS)]
 
 /-- Run a benchmark family over `sizes`. `mk` builds the problem of each size, and `solve` gets the

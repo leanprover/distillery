@@ -38,9 +38,9 @@ theorem wp_throwThe_M {α : Type} (e : Nat) (Q : α → String → Nat → Prop)
 
 def prog : M Unit := throwThe Nat 3
 
-distill_def progA : M Unit from
+synth_def progA : M Unit from
   ⦃fun _ _ => True⦄ prog ⪯[γ] progA ⦃fun _ _ _ _ => True; ((fun e e' _ => e = e'), estack⟨⟩)⦄
-  distill [prog]
+  by distill [prog]
 
 /--
 info: def InnerExceptionTest.progA : M Unit :=

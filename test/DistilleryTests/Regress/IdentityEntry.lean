@@ -26,9 +26,9 @@ attribute [local distill] wrp_bind Refinement.pure_rel
 
 def prog (c : Nat) : Demonic Nat := pure (c + 1)
 
-distill_def progA (c : Nat) : Demonic Nat from
+synth_def progA (c : Nat) : Demonic Nat from
   ⦃(PureRefinement c c True Eq : Prop)⦄ (prog c) ⪯[Concretization.id Prop] progA ⦃(⌜Eq · ·⌝)⦄
-  distill [prog]
+  by distill [prog]
 
 /--
 info: def IdentityEntryTest.progA : Nat → Demonic Nat :=

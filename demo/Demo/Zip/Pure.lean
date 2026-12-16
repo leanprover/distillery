@@ -6,7 +6,7 @@ import Demo.Zip.Arrays
 `zipWithAddArrays_spec` states the result of the synthesized array program `zipWithAddArrays`: it exits
 with the output array `Array.zipWith (· + ·) a b`. `vcgen` proves it with the loop invariant
 "the first `i` cells hold the sums" and the measure `n - i`, and `finish` closes the verification
-conditions. `distill_def` synthesizes the pure program `zipWithAddPure` from this result through
+conditions. `synth_def` synthesizes the pure program `zipWithAddPure` from this result through
 `wrp_purify_throw`.
 
 `Refinement.comp_le` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
@@ -74,11 +74,11 @@ theorem zipWithAddArrays_spec {ra : Int64} {n : Nat} {a b : Array (BitVec 64)} (
 
 /-! ## The pure program -/
 
-distill_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
+synth_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
     (hb : b.size = n) : Id (Array (BitVec 64)) from
   ⦃(·.size = n)⦄ (zipWithAddArrays ra n a b) ⪯[purify (Array (BitVec 64))] zipWithAddPure
     ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run zipWithAddPure, estack⟨⟩)⦄
-  distill [wrp_purify_throw (zipWithAddArrays_spec ha hb)] with finish
+  by distill [wrp_purify_throw (zipWithAddArrays_spec ha hb)] with finish
 
 /-! ## The chain of refinements -/
 
@@ -112,7 +112,7 @@ theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Arra
       (zipWithAddArrays ra n a b)
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddRegs₀_refines_Arrays r₀ ra)
-    ((zipWithAddRegs₀.refines A B O (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
+    ((zipWithAddRegs₀.spec A B O (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
 
 theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)}
     (ha : a.size = n) (hb : b.size = n) :
@@ -127,7 +127,7 @@ theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b : Array 
       (zipWithAddPure a b)
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = Id.run (zipWithAddPure a b), estack⟨⟩)⦄ := by
-  exact Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddPure.refines ra n a b ha hb)
+  exact Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddPure.spec ra n a b ha hb)
     (zipWithAddLoops_refines_Arrays r₀ ra)
 
 end

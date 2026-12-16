@@ -4,11 +4,17 @@ import Lean.Meta.Sym.Simp.Variant
 import Lean.Meta.Tactic.Grind.NormSymProcs
 
 /-!
-# `Sym.simp` variants for `sym_simp_def`
+# `Sym.simp` variants and the tactic `sym_simp_synth`
 
-`sym_simp_def` simplifies with a `Sym.simp` variant that `register_sym_simp` declares. This module
-adds the simprocs `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of these variants.
-For example, a variant that unfolds the definition `f` and reduces the result reads
+The tactic `sym_simp_synth v [ts]` closes a goal `c = ?a`, in which `?a` is an unassigned
+metavariable. It simplifies `c` with the `Sym.simp` variant `v` that `register_sym_simp` declares,
+and the theorems of the declarations `ts` rewrite after the `post` simprocs of `v`. The tactic
+assigns the normal form of `c` to `?a`. Without `v`, the default variant of `Sym.simp` applies, as
+in `sym => simp [ts]`. The command `synth_def` uses the tactic to define a constant as a normal
+form.
+
+This module adds the simprocs `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of
+these variants. For example, a variant that unfolds the definition `f` and reduces the result reads
 
 ```
 register_sym_simp unfoldF where
@@ -55,7 +61,7 @@ def runGrindTacticM (k : Grind.GrindTacticM α) : TermElabM α := do
   let params ← Grind.mkDefaultParams {}
   let (ctx, state) ← Grind.GrindM.run (params := params) do
     let ctx := {
-      elaborator := `symSimpDef, ctx := ← readThe Meta.Grind.Context,
+      elaborator := `symSimpSynth, ctx := ← readThe Meta.Grind.Context,
       sctx := ← readThe Sym.Context, methods := ← Grind.getMethods, params }
     return (ctx, { grindState := ← get, symState := ← getThe Sym.State, goals := [] })
   return (← Grind.GrindTacticM.run k ctx state).1
@@ -98,5 +104,25 @@ def symSimpWithVariant (c : Expr) (variant : Name) (extras : Array Name) :
     match r with
     | .rfl .. => return (c, ← mkEqRefl c)
     | .step e h .. => return (e, h)
+
+syntax (name := symSimpSynthTac)
+  "sym_simp_synth" (ppSpace colGt ident)? (" [" ident,* "]")? : tactic
+
+@[tactic symSimpSynthTac]
+def elabSymSimpSynth : Tactic := fun stx => withMainContext do
+  let goal ← getMainGoal
+  let target ← instantiateMVars (← goal.getType)
+  let some (_, c, a) := target.eq?
+    | throwError "sym_simp_synth: the goal is not an equation `c = ?a`:{indentExpr target}"
+  let .mvar aId := a
+    | throwError "sym_simp_synth: the right-hand side of the goal is not a hole:{indentExpr a}"
+  let variant := if stx[1].isNone then .anonymous else stx[1][0].getId
+  let extras ← (if stx[2].isNone then #[] else stx[2][1].getSepArgs).mapM
+    (realizeGlobalConstNoOverloadWithInfo ·)
+  let (value, proof) ← symSimpWithVariant c variant extras
+  unless ← isDefEq (mkMVar aId) value do
+    throwError "sym_simp_synth: cannot assign the hole to the normal form{indentExpr value}"
+  goal.assign proof
+  replaceMainGoal []
 
 end Distillery.Tactic.VCGen

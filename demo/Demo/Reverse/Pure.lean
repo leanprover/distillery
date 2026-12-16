@@ -5,7 +5,7 @@ import Demo.Reverse.Arrays
 
 `reverseArrays_spec` states the result of the synthesized array program `reverseArrays`: it exits
 with the array reversed. `vcgen` proves it with the loop invariant "the cells outside `[i, j]` hold
-the reversed values, the cells inside hold the input" and the measure `j - i`. `distill_def`
+the reversed values, the cells inside hold the input" and the measure `j - i`. `synth_def`
 synthesizes the pure program `reversePure` from this result through `wrp_purify_throw`.
 
 `Refinement.comp_le` composes the refinements of the layers into `reverse_refines_Pure`, from the
@@ -36,10 +36,10 @@ theorem reverseArrays_spec {ra : Int64} {n : Nat} {a : Array (BitVec 64)} (ha : 
 
 /-! ## The pure program -/
 
-distill_def reversePure (ra : Int64) (n : Nat) (a : Array (BitVec 64)) (ha : a.size = n) : Id (Array (BitVec 64)) from
+synth_def reversePure (ra : Int64) (n : Nat) (a : Array (BitVec 64)) (ha : a.size = n) : Id (Array (BitVec 64)) from
   ⦃(· = a)⦄ (reverseArrays ra n) ⪯[purify (Array (BitVec 64))] reversePure
     ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run reversePure, estack⟨⟩)⦄
-  distill [wrp_purify_throw (reverseArrays_spec ha)] with finish
+  by distill [wrp_purify_throw (reverseArrays_spec ha)] with finish
 
 /--
 info: def Distillery.Kraken.reversePure : Array (BitVec 64) → Id (Array (BitVec 64)) :=
@@ -117,7 +117,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
       (reversePure a)
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
         outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = Id.run (reversePure a), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.refines ra n a ha)
+  Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.spec ra n a ha)
     ((reverseLoops_refines_Arrays rsp ra).weaken fun _ h => h.1)
 
 end

@@ -15,10 +15,10 @@ namespace Distillery.Blocks.BinderHole
 
 attribute [local distill] wrp_bind wrp_pure
 
-distill_def bh : BlockM (BitVec 64) Unit from
+synth_def bh : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (do decC; setC 3) ⪯[ofStateRepr view] bh
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill []
+  by distill []
 
 example : bh = (do
     let _ ← (do let z ← peek fun a => a - 1 == 0; modifyIf (fun _ => True) (· - 1); pure z)

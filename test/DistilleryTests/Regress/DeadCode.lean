@@ -55,9 +55,9 @@ def progThrow : EM Nat := do
   let _ ← (do let _ ← get; throw "e" : EM Nat)
   pure 2
 
-distill_def progThrowA : EM Nat from
+synth_def progThrowA : EM Nat from
   ⦃fun _ => True⦄ progThrow ⪯[γ Nat] progThrowA ⦃fun _ _ _ => True; (fun e e' _ => e = e', estack⟨⟩)⦄
-  distill [progThrow]
+  by distill [progThrow]
 
 /--
 info: def DeadCodeTest.progThrowA : EM Nat :=
@@ -71,10 +71,10 @@ do
 #guard_msgs in
 #print progThrowA
 
-distill_def progThrowPostA : EM Nat from
+synth_def progThrowPostA : EM Nat from
   ⦃fun _ => True⦄ progThrow ⪯[γ Nat] progThrowPostA
     ⦃fun r _ _ => r = 3; (fun e e' _ => e = e', estack⟨⟩)⦄
-  distill [progThrow]
+  by distill [progThrow]
 
 example : progThrowPostA = progThrowA := rfl
 
@@ -82,9 +82,9 @@ def progClosed : SM Nat Unit := do
   (do let s ← get; set s : SM Nat Unit)
   set 0
 
-distill_def progClosedA : SM Nat Unit from
+synth_def progClosedA : SM Nat Unit from
   ⦃fun s => s = 0⦄ progClosed ⪯[γ Nat] progClosedA ⦃fun _ _ _ => True⦄
-  distill [progClosed]
+  by distill [progClosed]
 
 /--
 info: def DeadCodeTest.progClosedA : SM Nat Unit :=

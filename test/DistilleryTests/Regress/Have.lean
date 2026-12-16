@@ -31,9 +31,9 @@ def progLet (v : Nat) : SM Nat Unit := do
   let s ← get
   set (s - offset)
 
-distill_def progLetA (v : Nat) : SM Nat Unit from
+synth_def progLetA (v : Nat) : SM Nat Unit from
   ⦃fun _ => True⦄ (progLet v) ⪯[γ Nat] progLetA ⦃fun _ _ _ => True⦄
-  distill [progLet]
+  by distill [progLet]
 
 /--
 info: def HaveTest.progLetA : Nat → SM Nat Unit :=
@@ -53,9 +53,9 @@ def progMut (v : Nat) : SM Nat Unit := do
   if 1 < x then x := x + v else x := x - v
   set x
 
-distill_def progMutA (v : Nat) : SM Nat Unit from
+synth_def progMutA (v : Nat) : SM Nat Unit from
   ⦃fun _ => True⦄ (progMut v) ⪯[γ Nat] progMutA ⦃fun _ _ _ => True⦄
-  distill [progMut]
+  by distill [progMut]
 
 /--
 info: def HaveTest.progMutA : Nat → SM Nat Unit :=
@@ -81,9 +81,9 @@ def progIf (v : Nat) : SM Nat Unit := do
 
 def progTwo (v : Nat) : SM Nat Unit := do progIf v; progIf v
 
-distill_def progTwoA (v : Nat) : SM Nat Unit from
+synth_def progTwoA (v : Nat) : SM Nat Unit from
   ⦃fun _ => True⦄ (progTwo v) ⪯[γ Nat] progTwoA ⦃fun _ _ _ => True⦄
-  distill [progTwo, progIf]
+  by distill [progTwo, progIf]
 
 /--
 info: def HaveTest.progTwoA : Nat → SM Nat Unit :=

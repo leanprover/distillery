@@ -39,7 +39,7 @@ The instruction count of a phase varies by less than 1 % between runs, the wall 
 | `VCs` | the number of verification conditions that the solver returns |
 | `finish` | the discharge tactic on all verification conditions |
 | `golden` | `isDefEq` of the synthesized program and the expected program, if the case gives one |
-| `sym_simp_def` | the simplification of `sym_simp_def` on the synthesized program, if the case gives its variant and rules |
+| `sym_simp_synth` | the simplification of `sym_simp_synth` on the synthesized program, if the case gives its variant and rules |
 | `instantiate` | `instantiateMVars` of the synthesized program and of the proof |
 | `share` | `ShareCommon.shareCommon` of the proof |
 | `kernel` | the kernel check of the shared proof |
@@ -108,7 +108,7 @@ database. It is the reference for the engine families of the guarded word chain.
 ### x64 families on the kraken stub
 
 Each family refines an x64 text over the stub `demo/Demo/Kraken/` to the block loop of the
-abstract machine by `refines_cfg`. Then the driver runs the `sym_simp_def` step with the variant
+abstract machine by `refines_cfg`. Then the driver runs the `sym_simp_synth` step with the variant
 `kraken` of the demo and the rules of the straight-line stack frame tests of the demo.
 
 | Family | File | Program | Sizes | Time |

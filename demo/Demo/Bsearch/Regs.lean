@@ -16,12 +16,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
+synth_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rax, rax), (.rsp, rsp)]⦄
   (bsearchResult r₀ ra) ⪯[ofStateRepr MachineData.dmem] bsearchRegs₀
   ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = r₀ + 8;
     (fun l l' _ => l = l', estack⟨⟩)⦄
-  distill [bsearchResult, wrp_forIn_lockstep_pure _ _ _ (_, _, _)]
+  by distill [bsearchResult, wrp_forIn_lockstep_pure _ _ _ (_, _, _)]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
       | (lo, hi, res) => RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
@@ -30,9 +30,9 @@ distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) 
           t.regs.get64 .rsp = r₀ + 8
   with finish
 
-sym_simp_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
-    bsearchRegs₀ rdi rsi rdx rax rsp rsp ra
-  using kraken [bsearchRegs₀, condState_const, CondCode.cmp_be_eq_true, CondCode.cmp_l_eq_true,
+synth_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
+    bsearchRegs₀ rdi rsi rdx rax rsp rsp ra = bsearchRegs
+  by sym_simp_synth kraken [bsearchRegs₀, condState_const, CondCode.cmp_be_eq_true, CondCode.cmp_l_eq_true,
     CondCode.cmp_le_eq_true, Bool.not_eq_true']
 
 
@@ -41,7 +41,7 @@ theorem bsearchRegs.refines (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra 
       (bsearchResult rsp ra) ⪯[ofStateRepr MachineData.dmem] (bsearchRegs rdi rsi rdx rax rsp ra)
       ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = rsp + 8;
         (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  bsearchRegs.eq rdi rsi rdx rax rsp ra ▸ bsearchRegs₀.refines rdi rsi rdx rax rsp rsp ra
+  bsearchRegs.spec rdi rsi rdx rax rsp ra ▸ bsearchRegs₀.spec rdi rsi rdx rax rsp rsp ra
 
 /--
 info: def Distillery.Kraken.bsearchRegs : BitVec 64 →

@@ -33,9 +33,9 @@ def progPure (x : Nat) : SM Nat Unit := do
   let y ← (pure (x + 1) : SM Nat Nat)
   set y
 
-distill_def progPureA (x : Nat) : SM Nat Unit from
+synth_def progPureA (x : Nat) : SM Nat Unit from
   ⦃fun _ => True⦄ (progPure x) ⪯[γ Nat] progPureA ⦃fun _ _ _ => True⦄
-  distill [progPure]
+  by distill [progPure]
 
 /--
 info: def HoleArgTest.progPureA : Nat → SM Nat Unit :=
@@ -59,9 +59,9 @@ def catchN : Nat → Nat → Except Nat Nat
   | 0, x => MonadExceptOf.throw x
   | n+1, x => MonadExceptOf.tryCatch (catchN n x) fun e => MonadExceptOf.throw (e + 1)
 
-distill_def catchA (x : Nat) : Except Nat Nat from
+synth_def catchA (x : Nat) : Except Nat Nat from
   ⦃True⦄ (catchN 2 x) ⪯[γe] catchA ⦃fun _ _ => True; (fun e e' => e = e')⦄
-  distill [catchN] with finish
+  by distill [catchN] with finish
 
 /--
 info: def HoleArgTest.catchA : Nat → Except Nat Nat :=

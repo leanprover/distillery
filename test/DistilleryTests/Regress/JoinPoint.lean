@@ -36,9 +36,9 @@ def steps (v : Nat) : SM Nat Unit := do
   if 2 < x then x := x + v else x := x - v
   set x
 
-distill_def stepsA (v : Nat) : SM Nat Unit from
+synth_def stepsA (v : Nat) : SM Nat Unit from
   ⦃fun _ => True⦄ (steps v) ⪯[γ Nat] stepsA ⦃fun _ _ _ => True⦄
-  distill [steps]
+  by distill [steps]
 
 /--
 info: def JoinPointTest.stepsA : Nat → SM Nat Unit :=
@@ -89,9 +89,9 @@ def wide : SM Nat Nat := do
   if x < 2 then y ← pick x
   return y + 1
 
-distill_def wideA : SM Nat Nat from
+synth_def wideA : SM Nat Nat from
   ⦃fun _ => True⦄ wide ⪯[γ Nat] wideA ⦃fun _ _ _ => True⦄
-  distill [wide, pick]
+  by distill [wide, pick]
 
 /--
 info: def JoinPointTest.wideA : SM Nat Nat :=

@@ -82,13 +82,13 @@ def rev10 : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] rev10
 
-distill_def rev10Instr [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) :
+synth_def rev10Instr [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ rev10 ⪯[ofStateRepr abs] rev10Instr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  distill [refines_cfg (p := rev10) (habs := abs_regs)] with finish
+  by distill [refines_cfg (p := rev10) (habs := abs_regs)] with finish
 
-sym_simp_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from rev10Instr r₀ ra
-  using kraken [rev10Instr, rev10, Program.loop, Program.entryNext, Program.table,
+synth_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from rev10Instr r₀ ra = rev10Loops
+  by sym_simp_synth kraken [rev10Instr, rev10, Program.loop, Program.entryNext, Program.table,
     Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
     Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
     tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
@@ -96,7 +96,7 @@ sym_simp_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : 
 
 theorem rev10Loops.refines [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ rev10 ⪯[ofStateRepr abs] (rev10Loops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  rev10Loops.eq r₀ ra ▸ rev10Instr.refines r₀ ra
+  rev10Loops.spec r₀ ra ▸ rev10Instr.spec r₀ ra
 
 /--
 info: def Distillery.Kraken.rev10Loops : BitVec 64 → Int64 → BlockM MachineData Unit :=

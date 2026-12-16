@@ -7,7 +7,7 @@ import Demo.Zip.Instr
 `zipWithAddLoops` is the block loop `zipWithAddInstr` rewritten by the equations of `Demo.CfgRewrite`: the
 entry test is a `condState`, the loop block a `repeat'` loop that continues on its jump to itself
 and leaves it by the return. `zipWithAddLoops.refines` is the refinement of `zipWithAddInstr`,
-rewritten along `zipWithAddLoops.eq`.
+rewritten along `zipWithAddLoops.spec`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken.AInstr
@@ -24,9 +24,9 @@ theorem zipWithAdd.label_ne' [Host] [Embeds zipWithAdd] :
     (label "LBB0_3" = label "LBB0_2") = False :=
   Program.label_eq_false (p := zipWithAdd) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-sym_simp_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from zipWithAddInstr r₀ ra
-  using kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
+synth_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from zipWithAddInstr r₀ ra = zipWithAddLoops
+  by sym_simp_synth kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
     Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, zipWithAdd.label_ne, zipWithAdd.label_ne', jumpTo_none, jumpTo_some,
@@ -44,7 +44,7 @@ sym_simp_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra :
 
 theorem zipWithAddLoops.refines [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ zipWithAdd ⪯[ofStateRepr abs] (zipWithAddLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  zipWithAddLoops.eq r₀ ra ▸ zipWithAddInstr.refines r₀ ra
+  zipWithAddLoops.spec r₀ ra ▸ zipWithAddInstr.spec r₀ ra
 
 /--
 info: def Distillery.Kraken.zipWithAddLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

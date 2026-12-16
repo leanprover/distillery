@@ -14,18 +14,18 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken.Tests.StackFrame
 
-distill_def pushPopRegs₀ [Host] [Embeds pushPop] (rdi rsi rbx r12 rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def pushPopRegs₀ [Host] [Embeds pushPop] (rdi rsi rbx r12 rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rbx, rbx), (.r12, r12), (.rsp, rsp)]⦄
   (pushPopLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] pushPopRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  distill [pushPopLoops]
+  by distill [pushPopLoops]
   with finish
 
-sym_simp_def pushPopRegs [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (ra : Int64) :
+synth_def pushPopRegs [Host] [Embeds pushPop] (rbx r12 rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    pushPopRegs₀ rbx r12 rsp rsp ra
-  using krakenStack [pushPopRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    pushPopRegs₀ rbx r12 rsp rsp ra = pushPopRegs
+  by sym_simp_synth krakenStack [pushPopRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
     Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -41,18 +41,18 @@ fun rbx r12 rsp ra => do
 #guard_msgs in
 #print pushPopRegs
 
-distill_def localsRegs₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def localsRegs₀ [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rsp, rsp)]⦄
   (localsLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] localsRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  distill [localsLoops]
+  by distill [localsLoops]
   with finish
 
-sym_simp_def localsRegs [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (ra : Int64) :
+synth_def localsRegs [Host] [Embeds locals] (rdi rsi rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    localsRegs₀ rdi rsi rsp rsp ra
-  using krakenStack [localsRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    localsRegs₀ rdi rsi rsp rsp ra = localsRegs
+  by sym_simp_synth krakenStack [localsRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
     Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -68,18 +68,18 @@ fun rdi rsi rsp ra => do
 #guard_msgs in
 #print localsRegs
 
-distill_def bytesRegs₀ [Host] [Embeds bytes] (rax rcx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def bytesRegs₀ [Host] [Embeds bytes] (rax rcx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rax, rax), (.rcx, rcx), (.rsp, rsp)]⦄
   (bytesLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] bytesRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  distill [bytesLoops]
+  by distill [bytesLoops]
   with finish
 
-sym_simp_def bytesRegs [Host] [Embeds bytes] (rax rsp : BitVec 64) (ra : Int64) :
+synth_def bytesRegs [Host] [Embeds bytes] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    bytesRegs₀ rax rsp rsp ra
-  using krakenStack [bytesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    bytesRegs₀ rax rsp rsp ra = bytesRegs
+  by sym_simp_synth krakenStack [bytesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
     Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -94,18 +94,18 @@ fun rax rsp ra => do
 #guard_msgs in
 #print bytesRegs
 
-distill_def halvesRegs₀ [Host] [Embeds halves] (rax rcx rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def halvesRegs₀ [Host] [Embeds halves] (rax rcx rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rax, rax), (.rcx, rcx), (.rdx, rdx), (.rsp, rsp)]⦄
   (halvesLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] halvesRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  distill [halvesLoops]
+  by distill [halvesLoops]
   with finish
 
-sym_simp_def halvesRegs [Host] [Embeds halves] (rax rsp : BitVec 64) (ra : Int64) :
+synth_def halvesRegs [Host] [Embeds halves] (rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    halvesRegs₀ rax rsp rsp ra
-  using krakenStack [halvesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    halvesRegs₀ rax rsp rsp ra = halvesRegs
+  by sym_simp_synth krakenStack [halvesRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
     Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
@@ -121,18 +121,18 @@ fun rax rsp ra => do
 #guard_msgs in
 #print halvesRegs
 
-distill_def redZoneRegs₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+synth_def redZoneRegs₀ [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
   ⦃RegsRel [(.rdi, rdi), (.rax, rax), (.rsp, rsp)]⦄
   (redZoneLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] redZoneRegs₀
   ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄
-  distill [redZoneLoops]
+  by distill [redZoneLoops]
   with finish
 
-sym_simp_def redZoneRegs [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (ra : Int64) :
+synth_def redZoneRegs [Host] [Embeds redZone] (rdi rax rsp : BitVec 64) (ra : Int64) :
     BlockM DataMem Unit from
-    redZoneRegs₀ rdi rax rsp rsp ra
-  using krakenStack [redZoneRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
+    redZoneRegs₀ rdi rax rsp rsp ra = redZoneRegs
+  by sym_simp_synth krakenStack [redZoneRegs₀, BitVec.sub_add_cancel, BitVec.ofInt_int64ToInt, Int64.toBitVec_ofNat,
     Int64.toBitVec_neg, BitVec.ofNat_eq_ofNat, BitVec.add_neg_eq_sub]
 
 /--
