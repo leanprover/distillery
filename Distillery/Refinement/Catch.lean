@@ -31,7 +31,7 @@ theorem wp_catchExit (e : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (Q : Uni
       = fun l t => if l = e then Q () t else E.1 l t := by
     funext l t
     by_cases hl : l = e
-    · simp [hl, WPMonadExact.wp_pure_eq]
+    · simp [hl, MonadicWP.wp_pure_eq]
     · simp [hl, ExceptT.wp_throw]
   rw [catchExit, ExceptT.wp_tryCatch, h]
 

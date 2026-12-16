@@ -233,7 +233,7 @@ local macro "aomega" : tactic => `(tactic| (unfold Addr at *; omega))
 Demonic otherwise. -/
 theorem wp_getSize (x : Ident) (Q : USize → State → Prop) (E : EStack⟨⟩) (s : State) :
     wp (getSize x) Q E s = match s.locals x with | some (.size n) => Q n s | _ => (⊥ : Prop) := by
-  rw [getSize, WPMonadExact.wp_bind_eq]
+  rw [getSize, MonadicWP.wp_bind_eq]
   simp only [StateT.wp_apply_eq, StateT.run, get, getThe, MonadStateOf.get, StateT.get, Demonic.wp_pure_eq]
   cases hl : s.locals x with
   | none => simp [StateT.lift, liftM, monadLift, MonadLift.monadLift]
@@ -254,7 +254,7 @@ theorem wp_getSize (x : Ident) (Q : USize → State → Prop) (E : EStack⟨⟩)
 Demonic otherwise. -/
 theorem wp_getPtr (x : Ident) (Q : Addr → State → Prop) (E : EStack⟨⟩) (s : State) :
     wp (getPtr x) Q E s = match s.locals x with | some (.ptr a) => Q a s | _ => (⊥ : Prop) := by
-  rw [getPtr, WPMonadExact.wp_bind_eq]
+  rw [getPtr, MonadicWP.wp_bind_eq]
   simp only [StateT.wp_apply_eq, StateT.run, get, getThe, MonadStateOf.get, StateT.get, Demonic.wp_pure_eq]
   cases hl : s.locals x with
   | none => simp [StateT.lift, liftM, monadLift, MonadLift.monadLift]
@@ -411,8 +411,8 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
     have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
       simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
     rw [loopL3, FixLoop.wp_forIn_bind_eq]
-    simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
-      hcondF, WPMonadExact.wp_pure_eq]
+    simp only [MonadicWP.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      hcondF, MonadicWP.wp_pure_eq]
     rw [hi]; exact hR
   | succ m ih =>
     intro i hm hle
@@ -426,7 +426,7 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
       have hcheck : i.toNat < a.size ∧ i.toNat < b.size ∧
           i.toNat < (zippedL3 a b i.toNat out₀).size := by simp only [zippedL3_size]; omega
       rw [loopL3, FixLoop.wp_forIn_bind_eq]
-      simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+      simp only [MonadicWP.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
         hcond, ↓reduceIte]
       rw [wp_stepL3, ite_eq_left hcheck, zippedL3_body a b i.toNat out₀, ← hsucc]
       exact ih (i + 1) (by omega) (by omega)
@@ -434,8 +434,8 @@ theorem wp_realizeL3 (a b : Array I) (n : USize) (R : Array I → Prop) (E : ESt
       have hcondF : ¬ (guardL3 n (i, zippedL3 a b i.toNat out₀) = true) := by
         simp only [guardL3, decide_eq_true_eq, USize.lt_iff_toNat_lt]; omega
       rw [loopL3, FixLoop.wp_forIn_bind_eq]
-      simp only [WPMonadExact.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
-        hcondF, WPMonadExact.wp_pure_eq]
+      simp only [MonadicWP.wp_bind_eq, MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq,
+        hcondF, MonadicWP.wp_pure_eq]
       rw [hi]; exact hR
 
 @[simp] theorem slice_size (p : Addr) (n : Nat) (h : Heap) : (slice p n h).size = n := by simp [slice]

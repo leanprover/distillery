@@ -585,7 +585,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
           ⟨next (a', v) hy, fun _ _ => by rw [hg]; exact ⟨hy, rfl⟩⟩⟩
   obtain ⟨hJa, hw, Pb, hPb, hdec⟩ := hrun
   let c := cell blk.label
-  rw [WPMonadExact.wp_bind_eq] at hw hPb
+  rw [MonadicWP.wp_bind_eq] at hw hPb
   let Qa' : Unit → MachineData → Prop := fun _ st' =>
     wp (jumpTo st blk.next : BlockM MachineData Unit) Qa H st' ∧
       wp (jumpTo st blk.next : BlockM MachineData Unit) (fun _ _ => True)
@@ -661,7 +661,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
     show Program.GhostNext Inv Q R blk.label g blk.next u'.data
     cases hn : blk.next with
     | none =>
-      rw [hn, jumpTo_none, WPMonadExact.wp_pure_eq] at hQ
+      rw [hn, jumpTo_none, MonadicWP.wp_pure_eq] at hQ
       simp only [Program.GhostNext, Q, Concretization.post_pi, top_apply, top_prop_eq,
         Concretization.ofStateRel_pred]
       exact ⟨(), trivial, b, hJb, hQ⟩

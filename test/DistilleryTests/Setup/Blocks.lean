@@ -94,8 +94,8 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
             pure z : BlockM (BitVec 64) Bool) Qb E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_peek,
-    wp_modifyIf, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
+    wp_modifyIf, MonadicWP.wp_pure_eq] at hs
   obtain ⟨hk, -, hw⟩ := hs
   simp only [decC, wp_modifyIf, true_and]
   rw [Concretization.post_pi]

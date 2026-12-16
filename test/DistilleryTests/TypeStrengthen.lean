@@ -55,10 +55,10 @@ example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
       (EPostsConcretization.ePosts (CEPosts := EStack⟨Unit → Nat → Prop⟩)
         (Concretization.id (Nat → Prop)) ⊥ estack⟨⟩) = (⊥ : Nat → Prop) := by
     simp [EPostsConcretization.ePosts_cons_fill, ExceptT.wp_apply_eq,
-      WPMonadExact.wp_pure_eq]
+      MonadicWP.wp_pure_eq]
   have hpure : (Concretization.id (Nat → Prop)).pred
       (wp (pure 0 : StateT Nat Id Nat) (fun _ _ => True) estack⟨⟩) = (fun _ => True) := by
-    simp [WPMonadExact.wp_pure_eq]
+    simp [MonadicWP.wp_pure_eq]
   rw [hthrow, hpure] at H
   have hfalse := H 0
   simp at hfalse

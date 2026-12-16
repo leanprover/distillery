@@ -252,7 +252,7 @@ theorem storeIn_frame {bs : List (BitVec 64 × Nat)} {n : Nat} {a v : BitVec 64}
 theorem wp_assert_bind {σ α : Type} (g : σ → Prop) (x : BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (do StateT.assert g; x : BlockM σ α) Q E s = (g s ∧ wp x Q E s) := by
-  rw [WPMonadExact.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq]
+  rw [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq]
 
 section
 variable {a b x y : BitVec 64} {P₁ P₂ : Prop} {bs : List (BitVec 64 × Nat)} {n : Nat}
@@ -383,7 +383,7 @@ theorem store_load_self {β : Type} (r : Region) (n : Nat) (a v : BitVec 64) (k 
   intro Q E s
   have hw : n ≤ 2 ^ 64 := by omega
   have hb : 8 * n ≤ 64 := by omega
-  simp only [WPMonadExact.wp_bind_eq, wp_zoom, wp_store, wp_load, FState.get_set, FState.set_set,
+  simp only [MonadicWP.wp_bind_eq, wp_zoom, wp_store, wp_load, FState.get_set, FState.set_set,
     Mem.loadInt_storeInt _ _ _ _ hw, Option.isSome_some, Option.get!_some, ofBytes_toBytes,
     Int.take_def, ofInt_emod_two_pow, true_and, ← setWidth_ofInt hb,
     ← BitVec.signExtend_eq_setWidth_of_le v hb, BitVec.signExtend]
@@ -394,7 +394,7 @@ theorem store_load_comm {β : Type} (r r' : Region) (n n' : Nat) (a v b : BitVec
       = (zoom r' (load n' b) >>= fun x => zoom r (store n a v) >>= fun _ => k x) := by
   apply wp_bind_eq_of (x' := zoom r (store n a v))
   intro Q E s
-  simp only [WPMonadExact.wp_bind_eq, wp_zoom, wp_store, wp_load, FState.set_get]
+  simp only [MonadicWP.wp_bind_eq, wp_zoom, wp_store, wp_load, FState.set_get]
   rcases h with hr | hd
   · simp only [FState.get_set_of_ne _ hr, FState.get_set_of_ne _ (Ne.symm hr), FState.set_comm _ hr]
     exact propext ⟨fun ⟨h₁, h₂, h₃⟩ => ⟨h₂, h₁, h₃⟩, fun ⟨h₁, h₂, h₃⟩ => ⟨h₂, h₁, h₃⟩⟩

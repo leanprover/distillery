@@ -96,9 +96,9 @@ instance : LawfulMonad Demonic := LawfulMonad.mk'
 instance : MonadicWP Demonic Prop EStack⟨⟩ where
   toWP _ := inferInstance
 
-instance : MonadicWP.IsLaxDistrib Demonic where
-  pure_le _ := PartialOrder.rel_refl
-  bind_le _ _ := PartialOrder.rel_refl
+instance : MonadicWP.IsDistrib Demonic where
+  trans_pure _ := rfl
+  trans_bind _ _ := rfl
 
 @[simp] theorem wp_selectFilter {α : Type} (F : (α → Prop) → Prop) (h₁ h₂) (Q : α → Prop)
     (E : EStack⟨⟩) : wp (selectFilter F h₁ h₂) Q E = F Q := rfl
@@ -165,12 +165,6 @@ theorem assert_bind_of_neg {α : Type} {g : Prop} (h : ¬g) (f : Unit → Demoni
 @[spec] theorem Spec.fail {α : Type} {Q : α → Prop} {E : EStack⟨⟩} :
     ⦃⊥⦄ (fail : Demonic α) ⦃Q; E⦄ := ⟨bot_le _⟩
 
-theorem wp_pure_le {α : Type} (a : α) (post : α → Prop) (epost : EStack⟨⟩) :
-    wp (pure a : Demonic α) post epost ⊑ post a := PartialOrder.rel_refl
-
-theorem wp_bind_le {α β : Type} (x : Demonic α) (f : α → Demonic β) (post : β → Prop) (epost : EStack⟨⟩) :
-    wp (x >>= f) post epost ⊑ wp x (fun a => wp (f a) post epost) epost := PartialOrder.rel_refl
-
 end Demonic
 
 @[simp] theorem wp_ite {Prog Value Pred EPosts} [CompleteLattice Pred] [CompleteLattice EPosts]
@@ -180,10 +174,6 @@ end Demonic
   split <;> rfl
 
 end Distillery
-
-instance : WPMonadExact Demonic Prop EStack⟨⟩ where
-  wp_pure_le := Demonic.wp_pure_le
-  wp_bind_le := Demonic.wp_bind_le
 
 instance {α : Type} (x : Demonic α) : WP.IsConjunctive x := x.2
 

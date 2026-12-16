@@ -209,7 +209,7 @@ variable {σa : Type} {view : DataMem → σa}
           (pure ((arr[j]!).setWidth 64) : BlockM σa (BitVec 64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
   have hcell : p + o = cell w p j := by rw [hij hP]; rfl
   have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) = (arr[j]!).setWidth 64 := by
@@ -281,7 +281,7 @@ end
           (pure ((arr[j - 1]!).setWidth 64) : BlockM σa (BitVec 64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hj0, hd, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
   have hcell : p + o + BitVec.ofInt 64 d = cell w p (j - 1) := by rw [hij hP, hd, cell_pred p hj0]
   have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) =
@@ -343,7 +343,7 @@ end
           Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_get_bind, WPMonadExact.wp_pure_eq] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_get_bind, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
   have hcell : c = cell w p j := hij hP
   have hwd : words w b m p (outView w b p n m).size = (outView w b p n m).toList := by

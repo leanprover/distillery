@@ -107,7 +107,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
   [CompleteLattice AEPosts]
   [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
-  [MonadicWP AM APred AEPosts] [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
@@ -116,7 +116,7 @@ theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV
   refine wrp_intro fun Qa Ea => ?_
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
     (PartialOrder.rel_trans (meet_le_right _ _)
-      (γ.pred_mono ((‹WPMonadExact AM APred AEPosts›).wp_pure_le av Qa Ea)))) ?_
+      (γ.pred_mono (PartialOrder.rel_of_eq (MonadicWP.wp_pure_eq (m := AM) av Qa Ea))))) ?_
   exact PartialOrder.rel_trans (le_iSup (fun av' => Q cv av' ⊓ γ.pred (Qa av')) av)
     (MonadicWP.le_wp_pure cv (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
 
@@ -128,7 +128,7 @@ theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
   refine wrp_intro fun Qa Ea => ?_
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
     (PartialOrder.rel_trans (meet_le_right _ _)
-      (γ.pred_mono ((‹WPMonadExact AM APred AEPosts›).wp_bind_le a₁ a₂ Qa Ea)))) ?_
+      (γ.pred_mono (PartialOrder.rel_of_eq (MonadicWP.wp_bind_eq a₁ a₂ Qa Ea))))) ?_
   refine PartialOrder.rel_trans
     (meet_le_of_le_himp
       (PartialOrder.rel_trans (iInf_le _ (fun av => wp (a₂ av) Qa Ea)) (iInf_le _ Ea))) ?_
@@ -142,8 +142,7 @@ theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
   exact meet_le_of_le_himp
     (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
 
-omit [Monad AM] [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsLaxDistrib AM]
-  [WPMonadExact AM APred AEPosts] in
+omit [Monad AM] [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsDistrib AM] in
 theorem wrp_bind_assoc [LawfulMonad CM] {CV CV₂ CV₃ AV : Type w} {c₁ : CM CV}
     {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
     {a : AM AV} {Q : CV₃ → AV → CPred} {E : ERels} :
@@ -169,7 +168,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
   [CompleteLattice AEPosts]
   [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
-  [MonadicWP AM APred AEPosts] [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred} {εc εa CV AV : Type w}
   {Q : CV → AV → CPred} {E : (εc → εa → CPred) × ERels}
@@ -178,7 +177,7 @@ theorem wrp_throw (ec : εc) (ea : εa) :
     E.1 ec ea ⊑ wrp γ (throw ec : ExceptT εc CM CV) (throw ea : ExceptT εa AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   have ha : wp (throw ea : ExceptT εa AM AV) Qa Ea ⊑ Ea.1 ea :=
-    WPMonadExact.wp_pure_le (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
+    PartialOrder.rel_of_eq <| MonadicWP.wp_pure_eq (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
   refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
   exact PartialOrder.rel_trans (le_iSup (fun ea' => E.1 ec ea' ⊓ γ.pred (Ea.1 ea')) ea)
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
@@ -193,10 +192,10 @@ theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa 
     change wp (ax.run >>= fun r => match r with
         | .ok a => pure (.ok a)
         | .error e => (ah e).run) (pushExcept Qa Ea.1) Ea.2 ⊑ _
-    refine PartialOrder.rel_trans (WPMonadExact.wp_bind_le (m := AM) _ _ _ _)
+    refine PartialOrder.rel_trans (PartialOrder.rel_of_eq (MonadicWP.wp_bind_eq (m := AM) _ _ _ _))
       (WP.wp_mono_post (x := ax.run) fun r => ?_)
     cases r with
-    | ok a => exact WPMonadExact.wp_pure_le (m := AM) _ _ _
+    | ok a => exact PartialOrder.rel_of_eq <| MonadicWP.wp_pure_eq (m := AM) _ _ _
     | error _ => exact PartialOrder.rel_refl
   refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
   refine PartialOrder.rel_trans

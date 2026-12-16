@@ -19,7 +19,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
   [CompleteLattice AEPosts]
   [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred AEPosts]
-  [MonadicWP.IsLaxDistrib AM] [WPMonadExact AM APred AEPosts]
+  [MonadicWP.IsDistrib AM]
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
   [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}

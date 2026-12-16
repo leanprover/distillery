@@ -1,5 +1,4 @@
 import Std.WP
-import Distillery.WPMonadExact
 
 /-!
 # Concretization

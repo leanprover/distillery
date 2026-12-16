@@ -477,7 +477,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
           (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l) >>= k) Q (BlockExit p r₀ E) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨⟨hjmp, hfall⟩, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -519,7 +519,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
           (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra &&& st.regs.get64 rb) 0) (label l) >>= k) Q (BlockExit p r₀ E) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -564,7 +564,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
             branch (stayIn (r₀)) (fun _ => c) (label l) >>= k) Q (BlockExit p r₀ E) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq, wp_peek,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, wp_branch] at hs
   obtain ⟨⟨hjmp, hfall⟩, a, hJ, -, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -615,7 +615,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
             branch (stayIn (r₀)) (fun st => c₂.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₂) >>= k) Q (BlockExit p r₀ E) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨⟨hjmp₁, hfall₁⟩, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -678,7 +678,7 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
               { cf := false, af := false, of := false })) (label l) >>= k) Q (BlockExit p r₀ E) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw

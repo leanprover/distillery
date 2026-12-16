@@ -507,7 +507,7 @@ writes are cleared by `abs`. -/
           (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨⟨hjmp, hfall⟩, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -565,7 +565,7 @@ writes are cleared by `abs`. -/
           (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra &&& st.regs.get64 rb) 0) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -756,8 +756,8 @@ so the branch reads the flag that `dec` wrote. -/
             pure z : BlockM MachineData Bool) Qb E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_peek,
-    wp_modifyIf, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
+    wp_modifyIf, MonadicWP.wp_pure_eq] at hs
   obtain ⟨hk, -, hw⟩ := hs
   refine (Program.WP.Spec.dec_reg asz r).le_wp s ?_
   show (ofStateRepr abs).post Qb Qa () _
@@ -930,7 +930,7 @@ values before the write, which the abstract program reads with `peek`. -/
             branch (stayIn (r₀)) (fun _ => c) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq, wp_peek,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, wp_branch] at hs
   obtain ⟨⟨hjmp, hfall⟩, a, hJ, -, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -1000,7 +1000,7 @@ first jump when it is not taken. -/
             branch (stayIn (r₀)) (fun st => c₂.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₂) >>= k) Q (AddrRel r₀ ra₀) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨⟨hjmp₁, hfall₁⟩, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -1086,7 +1086,7 @@ first jump when it is not taken. -/
               { cf := false, af := false, of := false })) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, WPMonadExact.wp_bind_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, MonadicWP.wp_bind_eq,
     wp_branch] at hs
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
@@ -1212,7 +1212,7 @@ open scoped Program.WP
             modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 8#64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_modifyIf] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf] at hs
   obtain ⟨hk, hm, -, hw⟩ := hs
   refine (Program.WP.Spec.push_reg rs).le_wp s ⟨hm, ?_⟩
   show (ofStateRepr abs).post Q Qa () _
@@ -1231,7 +1231,7 @@ open scoped Program.WP
               (loadReg 8 rd (fun st => st.regs.get64 .rsp - 8#64) fun w _ => w)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_modifyIf,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf,
     loadOk, setReg64_regs, setReg64_dmem, abs_regs, abs_dmem, Reg64s.get64_set64, ↓reduceIte,
     BitVec.add_sub_cancel] at hs
   obtain ⟨hk, -, hm, hw⟩ := hs
@@ -1438,7 +1438,7 @@ open scoped Program.WP
             modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 2#64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_modifyIf] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf] at hs
   obtain ⟨hk, hm, -, hw⟩ := hs
   refine (Spec.push_reg16 rs).le_wp s ⟨hm, ?_⟩
   show (ofStateRepr abs).post Q Qa () _
@@ -1459,7 +1459,7 @@ open scoped Program.WP
                 fun w st => (st.regs.get64 rd).replaceLow (w.setWidth 16))) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq, wp_modifyIf,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf,
     loadOk, setReg64_regs, setReg64_dmem, abs_regs, abs_dmem, Reg64s.get64_set64, ↓reduceIte,
     BitVec.add_sub_cancel] at hs
   obtain ⟨hk, -, hm, hw⟩ := hs

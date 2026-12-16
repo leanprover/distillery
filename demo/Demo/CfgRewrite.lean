@@ -47,7 +47,7 @@ theorem tryCatch_modifyIf_bind (g : σ → Prop) (f : σ → σ) (k : Unit → B
     (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.modifyIf g f >>= k) h = AInstr.modifyIf g f >>= fun a => tryCatch (k a) h := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
+    simp only [ExceptT.wp_tryCatch, MonadicWP.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
 
 theorem tryCatch_peek_bind {γ : Type} (c : σ → γ) (k : γ → BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.peek c >>= k) h = AInstr.peek c >>= fun z => tryCatch (k z) h := rfl
@@ -56,7 +56,7 @@ theorem tryCatch_exitIf_handle {α : Type} (g : σ → Prop) (f : σ → σ) (l 
     (h : Int64 → BlockM σ α) :
     tryCatch (AInstr.exitIf g f l : BlockM σ α) h = AInstr.modifyIf g f >>= fun _ => h l := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;>
+    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, MonadicWP.wp_bind_eq, AInstr.wp_modifyIf] <;>
     exact id
 
 theorem tryCatch_branch_bind (st c : σ → Bool) (l : Int64) (k : Unit → BlockM σ β)
@@ -64,7 +64,7 @@ theorem tryCatch_branch_bind (st c : σ → Bool) (l : Int64) (k : Unit → Bloc
     tryCatch (AInstr.branch st c l >>= k) h
       = condState c (AInstr.modifyIf (fun s => st s = true) id >>= fun _ => h l) (tryCatch (k ()) h) := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_branch, wp_condState,
+    simp only [ExceptT.wp_tryCatch, MonadicWP.wp_bind_eq, AInstr.wp_branch, wp_condState,
       AInstr.wp_modifyIf, id] <;> split <;> exact id
 
 theorem tryCatch_branch (st c : σ → Bool) (l : Int64) (h : Int64 → BlockM σ Unit) :
@@ -86,19 +86,19 @@ theorem modifyIf_true_bind_condState (f : σ → σ) (c : σ → Bool) (x y : Bl
       = condState (fun st => c (f st)) (AInstr.modifyIf (fun _ => True) f >>= fun _ => x)
           (AInstr.modifyIf (fun _ => True) f >>= fun _ => y) := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf, wp_condState] <;> split <;> simp_all
+    simp only [MonadicWP.wp_bind_eq, AInstr.wp_modifyIf, wp_condState] <;> split <;> simp_all
 
 theorem modifyIf_id_bind_condState (g : σ → Prop) (c : σ → Bool) (x y : BlockM σ β) :
     (AInstr.modifyIf g id >>= fun _ => condState c x y)
       = condState c (AInstr.modifyIf g id >>= fun _ => x) (AInstr.modifyIf g id >>= fun _ => y) := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf, wp_condState, id] <;> split <;> simp_all
+    simp only [MonadicWP.wp_bind_eq, AInstr.wp_modifyIf, wp_condState, id] <;> split <;> simp_all
 
 theorem modifyIf_stay_bind_condState (c : σ → Bool) (x y : BlockM σ β) :
     (AInstr.modifyIf (fun s => c s = true) id >>= fun _ => condState c x y)
       = AInstr.modifyIf (fun s => c s = true) id >>= fun _ => x := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf, wp_condState, id] <;>
+    simp only [MonadicWP.wp_bind_eq, AInstr.wp_modifyIf, wp_condState, id] <;>
     rintro ⟨h, hw⟩ <;> simp_all
 
 theorem tryCatch_exitIf_handler {α : Type} (g : σ → Prop) (f : σ → σ) (a h : Int64) (c : σ → Bool)

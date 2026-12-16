@@ -80,7 +80,7 @@ noncomputable def retK (r : BitVec 64) (ra : Int64) : BlockM MachineData Unit :=
 
 example (s : MachineData) (h : (Mem.loadInt s.dmem (s.regs.get64 .rsp - 8#64) 8).isSome = true) :
     wp (callInstr retK >>= fun _ => callInstr retK) (fun _ _ => True) (fun _ _ => True, estack⟨⟩) s := by
-  simp only [callInstr, retK, WPMonadExact.wp_bind_eq, wp_peek, ExceptT.wp_tryCatch, wp_modifyIf_fun,
+  simp only [callInstr, retK, MonadicWP.wp_bind_eq, wp_peek, ExceptT.wp_tryCatch, wp_modifyIf_fun,
     wp_pushUnknown_fun, wp_throw_block]
   simpa [setReg64, MachineData.dmem_push64, MachineData.regs_push64, BitVec.sub_add_cancel, Mem.loadInt_storeInt_64] using h
 

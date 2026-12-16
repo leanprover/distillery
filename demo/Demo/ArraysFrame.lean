@@ -160,7 +160,7 @@ An access to the frame leaves `dmem` unchanged, so it refines a `pure` step. -/
           (pure () : BlockM σa Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hm, hq⟩, hqa⟩ := hs
   rw [wp_zoom, wp_store, Concretization.post_pi]
   exact ⟨hm, (), hq, hqa⟩
@@ -173,7 +173,7 @@ An access to the frame leaves `dmem` unchanged, so it refines a `pure` step. -/
           (pure 0#64 : BlockM σa (BitVec 64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hm, hq⟩, hqa⟩ := hs
   rw [wp_zoom, wp_load, FState.set_get, Concretization.post_pi]
   exact ⟨hm, 0#64, hq, hqa⟩

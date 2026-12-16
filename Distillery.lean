@@ -1,4 +1,3 @@
-import Distillery.WPMonadExact
 import Distillery.WPCont
 import Distillery.Demonic
 import Distillery.PureRefinement

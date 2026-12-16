@@ -89,7 +89,7 @@ example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
   intro h
   have h2 := wrp_transport h.le_wrp (fun _ => True) estack⟨⟩
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill,
-    Lean.Order.top_meet, WPMonadExact.wp_pure_eq] at h2
+    Lean.Order.top_meet, MonadicWP.wp_pure_eq] at h2
   have hfalse : (⊥ : Nat → Prop) 3 := h2 trivial
   rw [bot_apply, bot_prop_eq] at hfalse
   exact hfalse

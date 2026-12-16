@@ -26,7 +26,7 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨hk, hw⟩ := ht
-  rw [WPMonadExact.wp_bind_eq, wp_modifyIf]
+  rw [MonadicWP.wp_bind_eq, wp_modifyIf]
   refine ⟨trivial, wrp_transport (P := wrp (ofStateRepr view) (k ()) a Q E)
     PartialOrder.rel_refl Qa Ea _ ?_⟩
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, view_mk]
@@ -38,7 +38,7 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
           (pure () : BlockM (BitVec 64) Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hg, hq⟩, hw⟩ := hs
   simp only [wp_modifyIf]
   refine ⟨hg, ?_⟩

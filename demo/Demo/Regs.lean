@@ -78,7 +78,7 @@ grind_pattern Mem.Mapped.loadInt_isSome_single => Mem.Mapped [(a, n)] m, Mem.loa
 
 theorem wp_assert_throw {α : Type} {Qα : α → DataMem → Prop} (g : DataMem → Prop) (l : Int64) :
     wp (do StateT.assert g; throw l : BlockM DataMem α) Qα E m = (g m ∧ E.1 l m) := by
-  rw [WPMonadExact.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, wp_throw_block]
+  rw [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, wp_throw_block]
 
 end
 
@@ -369,7 +369,7 @@ variable {Q : Unit → BitVec 64 → MachineData → Prop} {Qu : Unit → Unit �
       ⊑ wrp (ofStateRepr MachineData.dmem) (peek c) (pure b : BlockM DataMem γ) Qγ E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at ht
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at ht
   obtain ⟨⟨hb, hq⟩, hqa⟩ := ht
   rw [wp_peek, Concretization.post_pi]
   exact ⟨b, hq b hb, hqa⟩
@@ -421,19 +421,19 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
       (FixLoop.mk.forIn ainit (fun _ v => fa v) >>= fun _ => pure ()) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq,
-    WPMonadExact.wp_pure_eq] at ht
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
+    MonadicWP.wp_pure_eq] at ht
   have h := wrp_transport (wrp_forIn_lockstep R cinit ainit (fa := fa)
     (Q := fun _ _ t => Q () () t) fun c i => PartialOrder.rel_trans (hbody c i)
       (wrp_mono_post fun rc ra t h => by cases rc <;> exact h))
     (fun _ => Qa ()) Ea t
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ht)
-  rw [WPMonadExact.wp_bind_eq]
+  rw [MonadicWP.wp_bind_eq]
   refine WP.wp_mono_post (x := FixLoop.mk.forIn cinit fc) ?_ t h
   intro u t' h'
   rw [Concretization.post_pi] at h'
   obtain ⟨_, hq, hqa⟩ := h'
-  simp only [WPMonadExact.wp_pure_eq]
+  simp only [MonadicWP.wp_pure_eq]
   rw [Concretization.post_pi]
   exact ⟨(), hq, hqa⟩
 
@@ -443,7 +443,7 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
           (pure () : BlockM σa PUnit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hg, hq⟩, hw⟩ := hm
   simp only [ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq]
   refine ⟨hg, ?_⟩
@@ -465,7 +465,7 @@ attribute [distill] wrp_throw
       ⊑ wrp (ofStateRepr view) (pure c : BlockM σc γ) (pure b : BlockM σa γ) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at ht ⊢
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at ht ⊢
   obtain ⟨⟨hb, hP, hq⟩, hqa⟩ := ht
   rw [Concretization.post_pi]
   exact ⟨b, hq b (PureRefinement.of_rel (hb hP)), hqa⟩
@@ -488,8 +488,8 @@ theorem wrp_forIn_lockstep_unit {βa : Type} (R : LockstepInvariant PUnit Machin
       (FixLoop.mk.forIn ab (fun _ v => fa v) >>= fun _ => pure ()) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_bind_eq,
-    WPMonadExact.wp_pure_eq] at ht
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
+    MonadicWP.wp_pure_eq] at ht
   have h := wrp_transport
     (wrp_forIn_lockstep R PUnit.unit ab (fa := fa)
       (Q := fun u _ t => Q u () t) fun _ v => PartialOrder.rel_trans (hbody v)
@@ -534,7 +534,7 @@ theorem wrp_forIn_lockstep_unit {βa : Type} (R : LockstepInvariant PUnit Machin
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨hk, hw⟩ := ht
-  rw [WPMonadExact.wp_bind_eq, wp_modifyIf]
+  rw [MonadicWP.wp_bind_eq, wp_modifyIf]
   refine ⟨trivial, wrp_transport (P := wrp (ofStateRepr MachineData.dmem) (k ()) a Q E)
     PartialOrder.rel_refl Qa Ea (f t) ?_⟩
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, hf]
@@ -613,13 +613,13 @@ def retAddrAt (m : DataMem) (p : BitVec 64) : Option Int64 :=
 theorem assert_true_bind {σ α : Type} (k : PUnit → BlockM σ α) :
     ((do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) >>= k) = k PUnit.unit := by
   apply ExceptT.ext_wp <;> intro Q E m <;>
-    simp only [WPMonadExact.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
+    simp only [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
     exact id
 
 theorem assert_true {σ : Type} :
     (do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) = pure PUnit.unit := by
   apply ExceptT.ext_wp <;> intro Q E m <;>
-    simp only [WPMonadExact.wp_pure_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
+    simp only [MonadicWP.wp_pure_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
     exact id
 
 attribute [kraken_sym_simp] assert_true_bind assert_true

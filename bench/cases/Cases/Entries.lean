@@ -28,7 +28,7 @@ def unitView (_ : RF) : Unit := ()
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred,
-    WPMonadExact.wp_pure_eq] at ht
+    MonadicWP.wp_pure_eq] at ht
   obtain ⟨⟨-, hq⟩, hqa⟩ := ht
   rw [wp_peek, Concretization.post_pi]
   exact ⟨b, hq, hqa⟩

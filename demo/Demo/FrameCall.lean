@@ -29,7 +29,7 @@ variable {α β : Type}
 
 theorem KeepsFrame.pure (a : α) : KeepsFrame (pure a : BlockM FState α) = True :=
     eq_true fun Q E s hw => by
-  rw [WPMonadExact.wp_pure_eq] at hw ⊢
+  rw [MonadicWP.wp_pure_eq] at hw ⊢
   exact ⟨hw, rfl⟩
 
 theorem KeepsFrame.throw (l : Int64) : KeepsFrame (throw l : BlockM FState α) = True :=
@@ -39,7 +39,7 @@ theorem KeepsFrame.throw (l : Int64) : KeepsFrame (throw l : BlockM FState α) =
 
 theorem KeepsFrame.bind {x : BlockM FState α} {k : α → BlockM FState β} (hx : KeepsFrame x)
     (hk : ∀ a, KeepsFrame (k a)) : KeepsFrame (x >>= k) = True := eq_true fun Q E s hw => by
-  rw [WPMonadExact.wp_bind_eq] at hw ⊢
+  rw [MonadicWP.wp_bind_eq] at hw ⊢
   refine WP.wp_mono (x := x) (fun a t ⟨ht, hf⟩ => ?_)
     (Prod.mk_le _ _ _ (fun _ _ h => h) PartialOrder.rel_refl) s (hx _ _ s hw)
   refine WP.wp_mono (x := k a) (fun b u ⟨hu, hf'⟩ => ⟨hu, hf'.trans hf⟩) ?_ t (hk a _ _ t ht)
@@ -120,13 +120,13 @@ theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → Bl
   obtain ⟨⟨hl, hP, hq⟩, hw⟩ := hm
   obtain ⟨hrx, hf⟩ := hl hP
   subst hrx
-  simp only [callFrame, WPMonadExact.wp_bind_eq, wp_pushUnknownFrame_fun, ExceptT.wp_tryCatch,
+  simp only [callFrame, MonadicWP.wp_bind_eq, wp_pushUnknownFrame_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨⟨hd, hm⟩, hw⟩ := hw
   have hr := InRegion.of_ok hf hd
   obtain ⟨hpre, hQ⟩ := hq hd
   rw [hr.loadInt] at hm
-  simp only [callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
+  simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun]
   refine ⟨hm, fun v => ?_⟩
   have hsplit := hr.split_storeInt (m := m) v.toBitVec.toInt
@@ -164,7 +164,7 @@ theorem wrp_pushUnknownFrame_frame {σa : Type} {view : DataMem → σa} {Q : In
           (pure () : BlockM σa Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, WPMonadExact.wp_pure_eq] at hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hm, hq⟩, hqa⟩ := hs
   rw [wp_pushUnknownFrame_fun]
   refine ⟨⟨trivial, hm⟩, fun v => ?_⟩
@@ -186,7 +186,7 @@ theorem tryCatch_bind_of_throwsOnly {σ α β : Type} {x : BlockM σ α}
 theorem modifyIf_true_id {σ : Type} :
     modifyIf (fun _ : σ => True) id = (pure () : BlockM σ Unit) := by
   apply ExceptT.ext_wp <;> intro Q E s hw <;>
-    simp only [wp_modifyIf, WPMonadExact.wp_pure_eq, true_and, id] at hw ⊢ <;> exact hw
+    simp only [wp_modifyIf, MonadicWP.wp_pure_eq, true_and, id] at hw ⊢ <;> exact hw
 
 theorem ThrowsOnly.loadIn {P : Int64 → FState → Prop} (bs : List (BitVec 64 × Nat)) (r : Region)
     (n : Nat) (a : BitVec 64) : ThrowsOnly P (loadIn bs r n a) = True := eq_true fun Q E s hw => by

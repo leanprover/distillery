@@ -82,7 +82,7 @@ theorem BlockLoop.tryCatch_condState (c : σ → Bool) (x y : ExceptT κ (StateT
 theorem condState_bind {β : Type} (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
     (k : α → ExceptT κ (StateT σ Demonic) β) :
     (condState c x y >>= k) = condState c (x >>= k) (y >>= k) := by
-  apply ext_wp <;> intro Q E s <;> simp only [WPMonadExact.wp_bind_eq, wp_condState] <;> split <;>
+  apply ext_wp <;> intro Q E s <;> simp only [MonadicWP.wp_bind_eq, wp_condState] <;> split <;>
     exact id
 
 @[partial_fixpoint_monotone]
@@ -155,10 +155,10 @@ theorem BlockLoop.wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Un
     funext l' t
     split
     · rw [wp_condState]
-      simp only [WPMonadExact.wp_pure_eq, wp_throw]
+      simp only [MonadicWP.wp_pure_eq, wp_throw]
     · exact wp_throw _ _ _ _
-  rw [wp_tryCatch, hH, WPMonadExact.wp_bind_eq]
-  simp only [WPMonadExact.wp_pure_eq]
+  rw [wp_tryCatch, hH, MonadicWP.wp_bind_eq]
+  simp only [MonadicWP.wp_pure_eq]
   rw [wp_tryCatch]
 
 theorem BlockLoop.unit_post (Q : Unit → σ → Prop) : (fun _ : Unit => Q ()) = Q := funext fun u => by cases u; rfl
@@ -376,7 +376,7 @@ variable {α β : Type} {P : κ → σ → Prop}
 omit [DecidableEq κ] in
 theorem ThrowsOnly.pure (a : α) : ThrowsOnly P (pure a : ExceptT κ (StateT σ Demonic) α) = True := eq_true <| by
   intro Q E s hw
-  simpa only [WPMonadExact.wp_pure_eq] using hw
+  simpa only [MonadicWP.wp_pure_eq] using hw
 
 omit [DecidableEq κ] in
 theorem ThrowsOnly.throw {l : κ} (hl : ∀ s, P l s) :
@@ -389,7 +389,7 @@ omit [DecidableEq κ] in
 theorem ThrowsOnly.bind {x : ExceptT κ (StateT σ Demonic) α} {k : α → ExceptT κ (StateT σ Demonic) β}
     (hx : ThrowsOnly P x) (hk : ∀ a, ThrowsOnly P (k a)) : ThrowsOnly P (x >>= k) = True := eq_true <| by
   intro Q E s hw
-  rw [WPMonadExact.wp_bind_eq] at hw ⊢
+  rw [MonadicWP.wp_bind_eq] at hw ⊢
   exact WP.wp_mono (x := x) (fun a t ht => hk a Q E t ht) PartialOrder.rel_refl s
     (hx _ _ s hw)
 
@@ -453,16 +453,16 @@ theorem BlockLoop.tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → 
     tryCatch (x >>= k) H = x >>= fun r => tryCatch (k r) H := by
   apply ext_wp
   · intro Q E s hw
-    rw [wp_tryCatch, WPMonadExact.wp_bind_eq] at hw
-    rw [WPMonadExact.wp_bind_eq]
+    rw [wp_tryCatch, MonadicWP.wp_bind_eq] at hw
+    rw [MonadicWP.wp_bind_eq]
     refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
     · rw [wp_tryCatch]; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ⟨hl, ht⟩
       exact (hH Q E l t hl).mp ht
   · intro Q E s hw
-    rw [WPMonadExact.wp_bind_eq] at hw
-    rw [wp_tryCatch, WPMonadExact.wp_bind_eq]
+    rw [MonadicWP.wp_bind_eq] at hw
+    rw [wp_tryCatch, MonadicWP.wp_bind_eq]
     refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
     · rw [wp_tryCatch] at ht; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -562,7 +562,7 @@ theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
       | yield v' => exact ih v' t' hx
     · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
       by_cases he : l = e
-      · simp only [he, ↓reduceIte, WPMonadExact.wp_pure_eq] at hl ⊢
+      · simp only [he, ↓reduceIte, MonadicWP.wp_pure_eq] at hl ⊢
         exact hl
       · simp only [he, ↓reduceIte, wp_throw] at hl ⊢
         exact hl
@@ -583,7 +583,7 @@ theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
       | yield v' => exact ih v' t' hx
     · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
       by_cases he : l = e
-      · simp only [he, ↓reduceIte, WPMonadExact.wp_pure_eq] at hl ⊢
+      · simp only [he, ↓reduceIte, MonadicWP.wp_pure_eq] at hl ⊢
         exact hl
       · simp only [he, ↓reduceIte, wp_throw] at hl ⊢
         exact hl

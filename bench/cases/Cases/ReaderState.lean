@@ -14,17 +14,6 @@ open Std.WP Lean.Order Distillery
 
 namespace DistillBench.ReaderState
 
-instance {ρ : Type u} {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'}
-    [Monad m] [CompleteLattice Pred] [CompleteLattice EPosts] [MonadicWP m Pred EPosts]
-    [MonadicWP.IsLaxDistrib m] [WPMonadExact m Pred EPosts] :
-    WPMonadExact (ReaderT ρ m) (ρ → Pred) EPosts where
-  wp_pure_le a := fun post epost r => by
-    rw [ReaderT.wp_apply_eq]
-    exact WPMonadExact.wp_pure_le (m := m) a (fun a => post a r) epost
-  wp_bind_le x f := fun post epost r => by
-    simp only [ReaderT.wp_apply_eq]
-    exact WPMonadExact.wp_bind_le (m := m) (x.run r) (fun a => (f a).run r) (fun a => post a r) epost
-
 abbrev RM := ReaderT Nat (StateT Nat Demonic)
 
 abbrev γ : Concretization (Nat → Nat → Prop) (Nat → Nat → Prop) := Concretization.id _
