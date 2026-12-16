@@ -1252,10 +1252,14 @@ def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
   return some (← replaceProgDefEq goal info prog)
 
-/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes. -/
+/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
+`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
+postcondition. -/
 structure DeadCandidate where
   goal : MVarId
   holes : Array MVarId
+  aValue : Expr
+  value : Expr
 
 /-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
 of its holes is still open: another branch can reach the hole first. -/
@@ -1280,7 +1284,8 @@ def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
         return some (← mkForallFVarsS xs body)
     | return
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes })
+  deadCandidatesExt.modifyState
+    (·.push { goal := g.mvarId!, holes, aValue := info.AValue, value := info.Value })
   trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
 
 /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a

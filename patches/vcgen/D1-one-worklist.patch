@@ -1,13 +1,18 @@
---- a/Distillery/Tactic/VCGen/Solve.lean
-+++ b/Distillery/Tactic/VCGen/Solve.lean
-@@ -516,6 +516,37 @@
+diff -ruN a/Distillery/Tactic/VCGen/Solve.lean b/Distillery/Tactic/VCGen/Solve.lean
+--- a/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 12:21:29.710199367 +0000
++++ b/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 12:21:29.720324564 +0000
+@@ -516,6 +516,42 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
-+/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes. -/
++/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
++`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
++postcondition. -/
 +structure DeadCandidate where
 +  goal : MVarId
 +  holes : Array MVarId
++  aValue : Expr
++  value : Expr
 +
 +/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
 +of its holes is still open: another branch can reach the hole first. -/
@@ -32,13 +37,14 @@
 +        return some (← mkForallFVarsS xs body)
 +    | return
 +  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-+  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes })
++  deadCandidatesExt.modifyState
++    (·.push { goal := g.mvarId!, holes, aValue := info.AValue, value := info.Value })
 +  trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
 +
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -680,8 +711,14 @@
+@@ -680,8 +716,14 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -53,8 +59,9 @@
    return some (.goals scope goals)
  
  /--
---- a/Distillery/Tactic/VCGen/Driver.lean
-+++ b/Distillery/Tactic/VCGen/Driver.lean
+diff -ruN a/Distillery/Tactic/VCGen/Driver.lean b/Distillery/Tactic/VCGen/Driver.lean
+--- a/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 12:21:29.710966638 +0000
++++ b/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 12:21:29.717767154 +0000
 @@ -11,6 +11,7 @@
  import Distillery.Tactic.VCGen.Solve
  import Lean.Meta.Sym.Grind
@@ -77,7 +84,7 @@
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -95,31 +98,62 @@
+@@ -95,31 +98,65 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -132,19 +139,22 @@
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
 -        { goal := { goal with mvarId := mv }, scope })
 +        { goal := { goal with mvarId := mv }, scope, coreScope := s.coreScope, dead := s.dead })
-+  -- The dead-code goals whose holes no live goal assigned.
++  -- The dead-code goals whose holes no live goal assigned. No live goal fixes an open abstract
++  -- result type of the program that dropped the postcondition, so it defaults to the concrete one.
 +  let cands ← deadCandidatesExt.getState
 +  deadCandidatesExt.modifyState fun _ => #[]
 +  let mut found := false
 +  for c in cands do
 +    if ← c.holes.anyM fun h => return !(← h.isAssigned) then
++      let aValue ← instantiateMVarsS c.aValue
++      if aValue.isMVar then discard <| isDefEqS aValue c.value
 +      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, coreScope, dead := true }
 +      found := true
 +  unless found do break
  
  structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
-@@ -139,7 +173,7 @@
+@@ -139,7 +176,7 @@
  
  `stepLimit?`, when `some n`, seeds the fuel counter to `n`; when `none`, fuel is unlimited.
  -/
@@ -153,7 +163,7 @@
      (stepLimit? : Option Nat := none) (frameDB : FrameDB := {}) :
      Grind.GrindM Result := do
    let initState : Lean.Elab.Tactic.VCGen.State :=
-@@ -147,7 +181,7 @@
+@@ -147,7 +184,7 @@
    -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
    -- exposes kernel projections in intermediate terms and restores the invariant in its
    -- final result, so the `shareCommon` kernel-projection check is disabled.

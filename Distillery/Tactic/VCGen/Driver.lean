@@ -152,12 +152,15 @@ def work (scope coreScope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       let subgoals ← handleInvariantSubgoals subgoals
       worklist := worklist ++ subgoals.reverse.map (fun mv =>
         { goal := { goal with mvarId := mv }, scope, coreScope := s.coreScope, dead := s.dead })
-  -- The dead-code goals whose holes no live goal assigned.
+  -- The dead-code goals whose holes no live goal assigned. No live goal fixes an open abstract
+  -- result type of the program that dropped the postcondition, so it defaults to the concrete one.
   let cands ← deadCandidatesExt.getState
   deadCandidatesExt.modifyState fun _ => #[]
   let mut found := false
   for c in cands do
     if ← c.holes.anyM fun h => return !(← h.isAssigned) then
+      let aValue ← instantiateMVarsS c.aValue
+      if aValue.isMVar then discard <| isDefEqS aValue c.value
       worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, coreScope, dead := true }
       found := true
   unless found do break

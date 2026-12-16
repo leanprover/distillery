@@ -39,17 +39,12 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
-@[local distill] theorem wrp_throw_EM {α : Type} (e : String) {Q : α → α → Nat → Prop}
-    {E : (String → String → Nat → Prop) × EStack⟨⟩} :
-    (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e : EM α) (throw e : EM α) Q E :=
-  wrp_throw e e
-
 @[local distill] theorem wrp_pure_EM {α : Type} (c a : α) {Q : α → α → Nat → Prop}
     {E : (String → String → Nat → Prop) × EStack⟨⟩} :
     (fun s => PureRefinement c a True Eq ∧ Q c a s) ⊑ wrp (γ Nat) (pure c : EM α) (pure a : EM α) Q E :=
   fun s h => wrp_pure (Q := Q) (E := E) c a s h.2
 
-attribute [local distill] wrp_bind
+attribute [local distill] wrp_bind wrp_throw
 
 def progThrow : EM Nat := do
   let _ ← (do let _ ← get; throw "e" : EM Nat)

@@ -129,8 +129,14 @@ candidate with a hole that is still open, since another branch can reach the hol
 repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` cleans up its
 verification conditions, which assigns the holes of their equations, without recording them.
 
+A candidate also records the abstract and the concrete result types of the program that dropped
+`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `wrp_bind` gives the abstract part
+`?x : EM ?AV`, and `wrp_throw` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
+runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
+
 **Acceptance.** The frontend passes both scopes to `run`, and the call of core's `emitVC` needs the
-import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`, and
+import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`,
+`Regress/ThrowResultType` for the default of the abstract result type, and
 `Regress/FailedRuleRestore` for the goals without a proposition.
 
 ### D2. No frame rules
