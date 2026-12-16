@@ -25,6 +25,8 @@ enough numbers, so proofs about runs use `wp` and `meet`, not outcome sets.
 
 open Std.WP Lean.Order Distillery
 
+namespace Distillery
+
 def Demonic (α : Type) : Type := { t : PredTrans Prop EStack⟨⟩ α // t.Conjunctive }
 
 namespace Demonic
@@ -166,8 +168,6 @@ theorem wp_bind_le {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
     wp (x >>= f) post epost ⊑ wp x (fun a => wp (f a) post epost) epost := PartialOrder.rel_refl
 
 end Demonic
-
-namespace Distillery
 
 @[simp] theorem wp_ite {Prog Value Pred EPosts} [Assertion Pred] [Assertion EPosts]
     [WP Prog Value Pred EPosts] (c : Prop) [Decidable c]

@@ -9,7 +9,9 @@ import Distillery.WPCont
 satisfies `WPCont`, so fixpoint induction applies to loops in `Demonic` and in the monads over it.
 -/
 
-open Std.WP Lean.Order Distillery
+open Std.WP Lean.Order
+
+namespace Distillery
 
 instance {α : Type} : PartialOrder (Demonic α) :=
   inferInstanceAs (PartialOrder (FlatOrder (Demonic.fail : Demonic α)))
@@ -53,3 +55,5 @@ instance {α : Type} : WPCont (Demonic α) where
     ch hch fun x hx h => by
       rw [iSup_prop_eq_exists]
       exact ⟨⟨x, hx⟩, h⟩
+
+end Distillery
