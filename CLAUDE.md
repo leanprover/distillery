@@ -44,6 +44,10 @@ that the demo needs of an opaque constant is an axiom with kraken's statement.
 
 ## The engine and its patch series
 
+A mechanism of core vcgen that the engine needs works the same way in the engine, in the
+translated and in the hand-written modules. A mechanism that differs states its reason in
+`docs/vcgen-fork.md`.
+
 `Distillery/Tactic/VCGen/` has two kinds of modules:
 
 - **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`):
