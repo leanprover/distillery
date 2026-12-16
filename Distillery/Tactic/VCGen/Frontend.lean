@@ -91,22 +91,13 @@ def closeTables (hole : MVarId) : MetaM Unit := do
       mv.assign (mkApp (mkConst ``List.nil [0]) ty.appArg!)
 
 /-- A spec passed at the invocation, `distill [t]`: the proof `t` with its metavariables abstracted,
-in `pre ⊑ wrp …` form, at the priority of core's explicit specs, above the unfold equations. For a
-`Refinement` theorem `t`, also the backward rule of `t` itself, for `Refinement` premises. -/
-def mkSpecTheoremFromTerm (term : Syntax) : TacticM (SpecTheorem × Option RefinementSpec) := withRef term do
+in `pre ⊑ wrp …` form, at the priority of core's explicit specs, above the unfold equations. -/
+def mkSpecTheoremFromTerm (term : Syntax) : TacticM SpecTheorem := withRef term do
   let e ← Tactic.elabTerm term none (mayPostpone := true)
   Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
   let e ← instantiateMVars e
   let isRefinement ← forallTelescope (← inferType e) fun _ body => do
     return (← whnfR body).isAppOf ``Distillery.Refinement
-  let rule? ← if isRefinement then
-      let r ← abstractMVars e
-      let spec : RefinementSpec :=
-        { expr := r.expr
-          levelParams := r.paramNames.toList
-          numBinders := numForalls (← inferType r.expr) }
-      pure (some spec)
-    else pure none
   let e ← if isRefinement then
       forallTelescope (← inferType e) fun xs _ => do
         mkLambdaFVars xs (← mkAppM ``Distillery.Refinement.le_wrp #[mkAppN e xs])
@@ -117,13 +108,11 @@ def mkSpecTheoremFromTerm (term : Syntax) : TacticM (SpecTheorem × Option Refin
       | throwError "distill: the conclusion of {term} is not `pre ⊑ wrp …`:{indentExpr type}"
     return (prog, ())
   let id ← mkFreshId
-  let spec : SpecTheorem :=
-    { pattern := eraseUnusedVarsFromPattern pattern
-      proof := .stx id term r.expr
-      kind := .triple
-      conjunctivePre := true
-      priority := explicitSpecPrio }
-  return (spec, rule?)
+  return { pattern := eraseUnusedVarsFromPattern pattern
+           proof := .stx id term r.expr
+           kind := .triple
+           conjunctivePre := true
+           priority := explicitSpecPrio }
 
 /-- The unfold equations of the definitions `declNames`, added to the spec database `specs`. -/
 def addUnfoldSpecs (specs : SpecTheorems) (declNames : Array Name) : MetaM SpecTheorems := do
@@ -201,11 +190,8 @@ def elabDistill : Tactic := fun stx => withMainContext do
       termCtx := { ← readThe Term.Context with tacSnap? := none },
       levelNames := ← Term.getLevelNames }
   let mut specs ← addUnfoldSpecs (← getDistillSpecTheorems) declNames
-  let mut refinementRules := #[]
   for term in termSpecs do
-    let (spec, rule?) ← mkSpecTheoremFromTerm term
-    specs := specs.insert spec
-    if let some rule := rule? then refinementRules := refinementRules.push rule
+    specs := specs.insert (← mkSpecTheoremFromTerm term)
   let scope : Scope := { specs }
   let coreScope : Scope := { specs := ← addUnfoldSpecs (← getSpecTheorems) declNames }
   let params ← Grind.mkDefaultParams { clean := false }
@@ -215,7 +201,6 @@ def elabDistill : Tactic := fun stx => withMainContext do
       if let some decl := holeDecl? then
         pureEnvExt.modifyState fun envs =>
           { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
-      refinementSpecsExt.modifyState fun _ => refinementRules
       run g ctx scope coreScope
     for (n, alt) in ctx.invariantAlts do
       if n > result.invariants.size then

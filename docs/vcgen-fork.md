@@ -181,7 +181,7 @@ schematic prefix. No test has a concrete-only layer with a fixed exception relat
 of `D3`, so the rule does not capture the goal's hole. An equation spec gets a schematic return
 relation over the concrete and the abstract value.
 
-**Acceptance.** Tests: `Regress/RefinementPremise`, `Regress/InnerException`.
+**Acceptance.** Tests: `Regress/CalleeSpec`, `Regress/InnerException`.
 
 ### D5. Synthesis holes in their context
 
@@ -244,7 +244,7 @@ the new goal says no more than `G[t]`. The continuation then abstracts `set (x +
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/MixedHole`,
 `Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
-`Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`. Bench: without the cache of the rule of
+`Regress/CalleeSpecBinder`, `Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`. Bench: without the cache of the rule of
 consequence, `solve` of `MatchSplit` takes up to 174 % more instructions.
 
 ### D6. Pure refinements
@@ -253,15 +253,13 @@ consequence, `solve` of `MatchSplit` takes up to 174 % more instructions.
 `PureRefinement` solver of `Distillery/Tactic/VCGen/PureRefinement.lean`.
 
 **Change.** The worklist solves a `PureRefinement` subgoal at once, so that the continuation sees
-the abstract value and the precondition, and solves a `Refinement` subgoal with the specs of the
-invocation. A verification condition that an entry of the solver's environment states is closed
-by that entry. A hypothesis about a closed term, such as the state that a precondition fixes to a
-literal, gives no entry: the rules abstract the term, and the variable of the entry can be out of
-the scope of a later hole.
-
+the abstract value and the precondition. A verification condition that an entry of the solver's
+environment states is closed by that entry. A hypothesis about a closed term, such as the state
+that a precondition fixes to a literal, gives no entry: the rules abstract the term, and the
+variable of the entry can be out of the scope of a later hole.
 
 **Acceptance.** `D5` and `D9` use the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
-`Regress/RefinementPremise`, `Regress/RefinementPremiseForall`, `Regress/SpecBacktrack`.
+`Regress/SpecBacktrack`.
 
 ### D7. Two-sided split
 

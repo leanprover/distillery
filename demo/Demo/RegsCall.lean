@@ -6,12 +6,13 @@ import Demo.Regs
 
 `callRegs r k` is the call over the data memory alone, for the stack pointer `r` of the caller. It
 pushes an unknown word `v` below `r` (`pushUnknownRegs`), runs the abstract callee `k v` with `v` as
-its return address, and continues when `k` throws `v`. The call rule refines `callInstr kT` to
-`callRegs r kL` from the refinement of `kT (r - 8) v` to `kL v` for every `v`, a premise that a
-`Refinement` spec of the callee closes. The precondition `Pre` of that refinement names the
-registers that the callee reads, and its exit relation `Ec` names the registers that the return
-keeps. The caller continues with `Ec` alone, so the registers that the callee clobbers have no
-value.
+its return address, and continues when `k` throws `v`. The call rule `wrp_callA_callL` refines
+`callInstr kT` to `callRegs r kL`. Its precondition is the `wrp` of `kT (r - 8) v` and `kL v` for
+every `v`, whose exception postcondition is the continuation `Q` of the caller at a return to `v`
+with the stack pointer `r`. The spec of the callee, a `distill_def`, fills the hole `?kL v` and
+proves this `wrp` by the rule of consequence. Its precondition names the registers that the callee
+reads, and its exit relation names the registers that the return keeps. The caller continues with
+that exit relation alone, so the registers that the callee clobbers have no value.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -53,13 +54,13 @@ theorem tryCatch_callL_bind {β : Type} (r : BitVec 64) (k : Int64 → BlockM Da
 section
 variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
 
-theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
-    {kL : Int64 → BlockM DataMem Unit} {Pre : MachineData → Prop}
+theorem wrp_callA_callL_of_refines {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
+    {kL : Int64 → BlockM DataMem Unit} {Pre : Int64 → MachineData → Prop}
     {Qc : Unit → Unit → MachineData → Prop} {Ec : Int64 → Int64 → MachineData → Prop} {r : BitVec 64}
-    (hk : ∀ v : Int64, ⦃Pre⦄ (kT (r - 8#64) v) ⪯[ofStateRepr MachineData.dmem] (kL v)
+    (hk : ∀ v : Int64, ⦃Pre v⦄ (kT (r - 8#64) v) ⪯[ofStateRepr MachineData.dmem] (kL v)
       ⦃Qc; (Ec, estack⟨⟩)⦄)
     (hex : ∀ c l t, Ec c l t → c = l ∧ t.regs.get64 .rsp = r) :
-    (fun t => t.regs.get64 .rsp ≐ r ∧ (∀ v, Pre (t.push64 v)) ∧
+    (fun t => t.regs.get64 .rsp ≐ r ∧ (∀ v, Pre v (t.push64 v)) ∧
       ∀ t', t'.regs.get64 .rsp ≐ r → ∀ c l, Ec c l t' → Q () () t')
       ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E := by
   refine wrp_intro fun Qa Ea => ?_
@@ -97,6 +98,16 @@ theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
     refine ⟨⟨hcl.trans hlv, hrs⟩, ?_⟩
     rw [Concretization.post_pi]
     exact ⟨(), hQ t' (PureRefinement.of_rel hrs) _ _ hE, hqa⟩
+
+theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
+    {kL : Int64 → BlockM DataMem Unit} {r : BitVec 64} :
+    (fun t => t.regs.get64 .rsp ≐ r ∧
+      ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => True)
+        (fun c l t' => c = l ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () () t'),
+          estack⟨⟩) (t.push64 v))
+      ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E :=
+  fun t ⟨hr, hk⟩ => wrp_callA_callL_of_refines (fun _ => Refinement.intro PartialOrder.rel_refl)
+    (fun _ _ _ h => ⟨h.1, h.2.1⟩) t ⟨hr, hk, fun _ hr' _ _ h => h.2.2 hr'⟩
 
 theorem Refinement.mono_exit_dmem {CV AV : Type} {c : BlockM MachineData CV} {a : BlockM DataMem AV}
     {P : MachineData → Prop} {Q : CV → AV → MachineData → Prop}

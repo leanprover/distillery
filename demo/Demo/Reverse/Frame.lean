@@ -6,8 +6,8 @@ import Demo.Swap.Frame
 
 `reverseFrame₀` is `reverseRegs` over the split state `FState`, for the frame `Fr rsp 6 0`: the
 five saved registers below the return slot and the return slot of the call to `swap`. The call
-becomes `callFrame` of `swapFrame₀`, whose refinement closes the callee premise of the call rule,
-and after the call the frame is as before the call. `reverseFrame` takes `rsp` for `sp`, and the
+becomes `callFrame` of `swapFrame₀`: the spec `swapFrame₀.synth_spec` fills the abstract callee
+in the precondition of the call rule, and after the call the frame is as before the call. `reverseFrame` takes `rsp` for `sp`, and the
 call is the body of `swapFrame₀`: the handler of the call catches the return and checks the
 return address that the body threw, so only the push of the unknown return address stays.
 -/
@@ -22,7 +22,7 @@ distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rs
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 6 0))] reverseFrame₀
   ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [reverseRegs, wrp_callRegs_callFrame, swapFrame₀.synth_spec,
+  using [reverseRegs, wrp_callRegs_callFrame,
     wrp_forIn_lockstep_bind_unit _ _ (_, _, _, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) m

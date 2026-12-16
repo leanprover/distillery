@@ -42,8 +42,9 @@ import DistilleryTests.Regress.RuleBacktrack
 import DistilleryTests.Regress.WeakenPreValEq
 import DistilleryTests.Regress.SpecBacktrack
 import DistilleryTests.Regress.BareExceptionRelation
-import DistilleryTests.Regress.RefinementPremise
-import DistilleryTests.Regress.RefinementPremiseForall
+import DistilleryTests.Regress.CalleeSpec
+import DistilleryTests.Regress.CalleeSpecBinder
+import DistilleryTests.Regress.CalleeSpecConcretization
 import DistilleryTests.Regress.ClosedHoleArg
 import DistilleryTests.Regress.FailedRuleRestore
 import DistilleryTests.Regress.SchematicOrder
