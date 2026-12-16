@@ -80,7 +80,7 @@ translation and each patch, with a test for each.
   of abstract programs, the predicate transformers `PredTrans` that are `Conjunctive`, where undefined
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
-  and `wp` lemmas for `StateT σ Demonic`.
+  and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstractions `ofStateRepr` and `ofStateRel`, purification, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
@@ -97,11 +97,10 @@ translation and each patch, with a test for each.
   abstract value under a guard.
 * `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
   least fixed points.
-* `Distillery/Table.lean`, `Distillery/BlockLoop.lean`: tables of cells, and block programs whose
-  jumps are exceptions, with the loop that runs them and their termination. The `Sym.simp` set
-  `@[block_loop_sym_simp]` (`Distillery/BlockLoop/SymSimpSet.lean`) holds the laws that push a
-  handler of `tryCatch` into its body. A variant of a structuring step rewrites with it before it
-  visits the subterms of a term.
+* `Distillery/Table.lean`: tables of cells, finite maps from keys to programs that a run of
+  `distill` fills one key at a time.
+* `Distillery/ExceptT.lean`: the `tryCatch` laws of `ExceptT κ m` for a lawful monad `m`, and the
+  monotonicity of `tryCatch` in its handler for `partial_fixpoint`.
 * `Distillery/Tactic/`: the `distill` tactic and the `distill_def` command. On a goal
   `⦃P⦄ c ⪯[γ] (_ : AM AV) ⦃Q; E⦄` the tactic computes the abstract program into the hole and
   proves the triple, leaving the verification conditions as goals. The command stores the
@@ -121,7 +120,10 @@ translation and each patch, with a test for each.
 * `bench/`: the synthesis benchmark harness.
 * `demo/`: pipelines from x64 programs to pure functions for `zipWithAdd`, `memmove`, a binary
   search and an in-place reverse with a call, over a stub of kraken's x64 API in
-  `demo/Demo/Kraken/`.
+  `demo/Demo/Kraken/`. `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs a
+  table of blocks whose jumps are exceptions, with its header equations and its termination. The
+  `Sym.simp` set `@[block_loop_sym_simp]` (`demo/Demo/BlockLoop/SymSimpSet.lean`) holds the laws
+  that push a handler of `tryCatch` into its body.
 
 ## Build
 

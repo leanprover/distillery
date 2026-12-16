@@ -1,6 +1,6 @@
 import Demo.Kraken
 import Distillery.Table
-import Distillery.BlockLoop
+import Demo.BlockLoop
 import Demo.SymSimpSetInit
 import Demo.Kraken.WP
 import Demo.CfgGhost
@@ -13,7 +13,7 @@ import Distillery.Refinement.Lockstep
 
 `Program.loop p r₀ cell` is the abstract program of a kraken text `p` with labels, for a function
 whose frame has the stack pointer `r₀`. It runs the abstract cell of the entry block and then the
-block loop of `Distillery.BlockLoop` over the table of the text. The table maps the address `label l`
+block loop of `Demo.BlockLoop` over the table of the text. The table maps the address `label l`
 of each label `l` to its cell followed by the fall through to the successor in the text. A block
 program lives in `BlockM σ`, and a jump is the exception that carries its target address.
 
@@ -394,8 +394,8 @@ end
 
 theorem wp_BlockM_eq {σ α : Type} (x : BlockM σ α) (Qa : α → σ → Prop)
     (Ea : (Int64 → σ → Prop) × EStack⟨⟩) (st : σ) :
-    wp x Qa Ea st = wp (x.run.run st) (BlockLoop.runPost Qa Ea) Ea.2 :=
-  BlockLoop.wp_run_eq x Qa Ea st
+    wp x Qa Ea st = wp (x.run.run st) (ExceptT.runPost Qa Ea) Ea.2 :=
+  ExceptT.wp_run_eq x Qa Ea st
 
 theorem BlockM.run_bind {σ α β : Type} (x : BlockM σ α) (k : α → BlockM σ β) (st : σ) :
     (x >>= k).run.run st = (x.run.run st >>= fun p =>
@@ -409,12 +409,12 @@ theorem BlockM.run_bind {σ α β : Type} (x : BlockM σ α) (k : α → BlockM 
 
 theorem wp_throw_block {σ α : Type} (l : Int64) (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩)
     (s : σ) : wp (throw l : BlockM σ α) Q E s = E.1 l s :=
-  BlockLoop.wp_throw l Q E s
+  ExceptT.wp_throw l Q E s
 
 theorem wp_tryCatch_block {σ α : Type} (x : BlockM σ α) (h : Int64 → BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (tryCatch x h) Q E s = wp x Q (fun l => wp (h l) Q E, E.2) s :=
-  BlockLoop.wp_tryCatch x h Q E s
+  ExceptT.wp_tryCatch x h Q E s
 
 theorem wp_get {σ : Type} (Q : σ → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (get : BlockM σ σ) Q E s = Q s s := by
@@ -567,7 +567,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         exact List.mem_of_mem_head? hentry
       have hw : wp (cell none >>= fun _ => jumpTo st blk.next) Qa H a₀ := by
         rw [hblk]
-        simpa only [Program.loop, BlockLoop.wp_tryCatch] using hpre
+        simpa only [Program.loop, ExceptT.wp_tryCatch] using hpre
       refine ⟨hJ₀, hw, fun _ => True, ?_, fun a' v _ hwv =>
         ⟨Classical.choice (nonempty_cfgSafe st T hwv), fun _ h => nomatch h⟩⟩
       rw [wp_BlockM_eq] at hw ⊢
@@ -592,7 +592,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         (fun l s => Pb (l, s), estack⟨⟩) st'
   let Ea' : (Int64 → MachineData → Prop) × EStack⟨⟩ :=
     (fun a' st' => wp (cfgLoop st T a') Qa Ea st' ∧ Pb (a', st'), Ea.2)
-  have hpre' : wp c Qa' Ea' g.1 := BlockLoop.wp_and hw hPb
+  have hpre' : wp c Qa' Ea' g.1 := ExceptT.wp_and hw hPb
   have hb := wrp_transport (h blk hmem u).le_wrp Qa' Ea'
   have hmeet : ((fun t' => t' = u) ⊓ (Concretization.ofStateRel J).pred (wp c Qa' Ea')) u := by
     simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRel_pred]

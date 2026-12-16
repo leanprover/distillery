@@ -10,10 +10,10 @@ with this set before it visits the subterms of a term, as in
 `pre := beta >> proj >> reduce_control >> rewrite block_loop_sym_simp with self`.
 -/
 
-namespace Distillery
+namespace Distillery.Kraken
 
 initialize blockLoopSymSimpExt : Lean.Meta.Sym.Simp.SymSimpExtension ←
   Lean.Meta.Sym.Simp.registerSymSimpAttr `block_loop_sym_simp
     "a `Sym.simp` theorem that pushes a handler of `tryCatch` into its body"
 
-end Distillery
+end Distillery.Kraken

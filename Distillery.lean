@@ -11,7 +11,7 @@ import Distillery.EPostsConcretization
 import Distillery.WRP
 import Distillery.Refinement
 import Distillery.Table
-import Distillery.BlockLoop
+import Distillery.ExceptT
 import Distillery.Refinement.Catch
 import Distillery.Refinement.WhileLoop
 import Distillery.Refinement.StateRepr

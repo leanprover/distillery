@@ -1,5 +1,5 @@
 import Demo.SymSimpSet
-import Distillery.BlockLoop
+import Demo.BlockLoop
 import Distillery.Tactic.VCGen.SymSimpVariant
 import Demo.SymSimpDischarger
 import Std.Internal.Order.Automation

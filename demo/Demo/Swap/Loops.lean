@@ -24,7 +24,7 @@ sym_simp_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn,
     ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
     ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
-    true_or, or_false, false_or, ite_true, ite_false, ite_self, BlockLoop.throw_bind,
+    true_or, or_false, false_or, ite_true, ite_false, ite_self, ExceptT.throw_bind,
     AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map, throw_label_step, map_exitIf,
     condState_exitIf_map, condState_map_exitIf, map_bind_exitIf, condState_bind_exitIf_map,
     condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf, forIn_bind_exitIf,

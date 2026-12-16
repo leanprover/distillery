@@ -612,13 +612,13 @@ def retAddrAt (m : DataMem) (p : BitVec 64) : Option Int64 :=
 
 theorem assert_true_bind {σ α : Type} (k : PUnit → BlockM σ α) :
     ((do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) >>= k) = k PUnit.unit := by
-  apply BlockLoop.ext_wp <;> intro Q E m <;>
+  apply ExceptT.ext_wp <;> intro Q E m <;>
     simp only [WPMonadExact.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
     exact id
 
 theorem assert_true {σ : Type} :
     (do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) = pure PUnit.unit := by
-  apply BlockLoop.ext_wp <;> intro Q E m <;>
+  apply ExceptT.ext_wp <;> intro Q E m <;>
     simp only [WPMonadExact.wp_pure_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
     exact id
 

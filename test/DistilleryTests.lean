@@ -32,7 +32,6 @@ import DistilleryTests.Regress.TopLevelRule
 import DistilleryTests.Regress.MixedHole
 import DistilleryTests.Regress.ExistsHole
 import DistilleryTests.Regress.GuardConsequence
-import DistilleryTests.Regress.BlockLoop
 import DistilleryTests.Regress.CatchExit
 import DistilleryTests.Regress.IdentityEntry
 import DistilleryTests.Regress.OuterKeys

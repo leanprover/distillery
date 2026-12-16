@@ -1,4 +1,5 @@
-import Distillery.BlockLoop
+import Distillery.Demonic.StateT
+import Distillery.EPostsConcretization
 
 /-!
 # Catching an exit
@@ -31,8 +32,8 @@ theorem wp_catchExit (e : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (Q : Uni
     funext l t
     by_cases hl : l = e
     · simp [hl, WPMonadExact.wp_pure_eq]
-    · simp [hl, BlockLoop.wp_throw]
-  rw [catchExit, BlockLoop.wp_tryCatch, h]
+    · simp [hl, ExceptT.wp_throw]
+  rw [catchExit, ExceptT.wp_tryCatch, h]
 
 end
 

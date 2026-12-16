@@ -1,4 +1,4 @@
-import Distillery.BlockLoop
+import Demo.BlockLoop
 import Distillery.Tactic.VCGen.Command
 
 /-!
@@ -15,7 +15,9 @@ In `ret` the state is a stack pointer and the loop stays while it is `0`. Block 
 pointer to `1` and jumps to the address `0`, which has a block: the loop leaves at `0` all the same.
 -/
 
-open Std.WP Lean.Order Distillery
+set_option sym.debug true
+
+open Std.WP Lean.Order Distillery Distillery.Kraken
 
 namespace Distillery.BlockLoopTest
 
@@ -46,7 +48,7 @@ register_sym_simp blockLoopM where
   pre := beta >> proj >> reduce_control >> rewrite block_loop_sym_simp with self
   post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
     Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-    BlockLoop.throw_bind, FixLoop.forIn_throw, FixLoop.forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
+    ExceptT.throw_bind, FixLoop.forIn_throw, FixLoop.forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
     ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.condState,
     condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self
   discharger := self
@@ -98,7 +100,7 @@ register_sym_simp blockLoopN where
   post := ground >> ctor_eq >> rewrite sym_simp >>
     rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
       Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-      BlockLoop.throw_bind, bind_assoc, FixLoop.forIn_bind_throw, FixLoop.forIn_throw, condState_condState_left,
+      ExceptT.throw_bind, bind_assoc, FixLoop.forIn_bind_throw, FixLoop.forIn_throw, condState_condState_left,
       condState_condState_right, Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false,
       ite_true, reduceIte] with self
   discharger := self

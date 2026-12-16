@@ -44,19 +44,19 @@ theorem wp_modifyIf_fun {σ : Type} (g : σ → Prop) (f : σ → σ) (Q : Unit 
 
 theorem wp_tryCatch_fun {σ α : Type} (x : BlockM σ α) (h : Int64 → BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) : wp (tryCatch x h) Q E = wp x Q (fun l => wp (h l) Q E, E.2) :=
-  funext fun s => BlockLoop.wp_tryCatch x h Q E s
+  funext fun s => ExceptT.wp_tryCatch x h Q E s
 
 theorem ThrowsOnly.callInstr {P : Int64 → MachineData → Prop} (k : BitVec 64 → Int64 → BlockM MachineData Unit) :
-    Distillery.ThrowsOnly P (callInstr k) = True := eq_true fun Q E s hw => by
-  simp only [Kraken.callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, BlockLoop.wp_tryCatch,
+    Distillery.Kraken.ThrowsOnly P (callInstr k) = True := eq_true fun Q E s hw => by
+  simp only [Kraken.callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw ⊢
   exact hw
 
 theorem tryCatch_callA_bind {β : Type} (k : BitVec 64 → Int64 → BlockM MachineData Unit)
     (f : Unit → BlockM MachineData β) (h : Int64 → BlockM MachineData β) :
     tryCatch (callInstr k >>= f) h = callInstr k >>= fun u => tryCatch (f u) h := by
-  apply BlockLoop.ext_wp <;> intro Q E s hw <;>
-    simp only [Kraken.callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, BlockLoop.wp_tryCatch,
+  apply ExceptT.ext_wp <;> intro Q E s hw <;>
+    simp only [Kraken.callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
       wp_modifyIf_fun, wp_tryCatch_fun] at hw ⊢ <;>
     exact hw
 
@@ -82,7 +82,7 @@ variable [Host] [FunDecls]
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
   obtain ⟨hQ, hw⟩ := hs
-  simp only [callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, BlockLoop.wp_tryCatch,
+  simp only [callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨hm, hw⟩ := hw
   refine (Program.WP.wp_call_iff hg).mpr fun [h : Embeds _] => ?_

@@ -4,7 +4,10 @@ import Distillery.Demonic
 # `wp` lemmas for `StateT σ Demonic`
 
 `bind` pointwise in the state, `get`, and `StateT.assert g`,
-which continues if the state satisfies `g` and fails otherwise.
+which continues if the state satisfies `g` and fails otherwise. For `ExceptT κ (StateT σ Demonic)`,
+`ExceptT.wp_run_eq` states `wp` by the run of a program, `ExceptT.wp_throw` and
+`ExceptT.wp_tryCatch` compute `throw` and `tryCatch`, and `ExceptT.ext_wp` proves two programs equal
+by their `wp`s.
 -/
 
 open Std.WP Lean.Order
@@ -37,5 +40,67 @@ theorem ExceptT.wp_monadLift_StateT_Demonic {ε σ α : Type} (x : StateT σ Dem
   simp only [ExceptT.wp_apply_eq, StateT.wp_apply_eq, monadLift, MonadLift.monadLift,
     ExceptT.run_lift, StateT.run_map, Demonic.wp_map_eq]
   rfl
+
+namespace ExceptT
+
+section
+variable {κ σ α : Type}
+
+/-- The postcondition of a run of a program, on the pair of its result and its state. -/
+def runPost (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) : Except κ α × σ → Prop
+  | (.ok a, s') => Q a s'
+  | (.error e, s') => E.1 e s'
+
+theorem wp_run_eq (x : ExceptT κ (StateT σ Demonic) α) (Q : α → σ → Prop)
+    (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
+    wp x Q E s = wp (x.run.run s) (runPost Q E) E.2 := by
+  rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq]
+  congr 1
+  funext p
+  rcases p with ⟨_ | _, _⟩ <;> rfl
+
+theorem wp_and {x : ExceptT κ (StateT σ Demonic) α} {Q₁ Q₂ : α → σ → Prop}
+    {E₁ E₂ : (κ → σ → Prop) × EStack⟨⟩} {s : σ} (h₁ : wp x Q₁ E₁ s) (h₂ : wp x Q₂ E₂ s) :
+    wp x (fun a s' => Q₁ a s' ∧ Q₂ a s') (fun l s' => E₁.1 l s' ∧ E₂.1 l s', E₁.2) s := by
+  rw [wp_run_eq] at h₁ h₂ ⊢
+  refine WP.wp_monotone_post (x := x.run.run s) (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
+  rcases r with ⟨_ | _, _⟩ <;> exact hr
+
+theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
+    wp (throw l : ExceptT κ (StateT σ Demonic) α) Q E s = E.1 l s := by
+  rw [wp_run_eq]
+  rfl
+
+theorem wp_tryCatch (x : ExceptT κ (StateT σ Demonic) α) (h : κ → ExceptT κ (StateT σ Demonic) α)
+    (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
+    wp (tryCatch x h) Q E s = wp x Q (fun l => wp (h l) Q E, E.2) s := by
+  rw [wp_run_eq, wp_run_eq, ExceptT.run_tryCatch, StateT.run_bind, Demonic.wp_bind_eq]
+  congr 1
+  funext p
+  rcases p with ⟨l | a, s'⟩
+  · exact (wp_run_eq (h l) Q E s').symm
+  · rfl
+
+theorem ext_wp {x y : ExceptT κ (StateT σ Demonic) α}
+    (h : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp x Q E s → wp y Q E s)
+    (h' : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp y Q E s → wp x Q E s) :
+    x = y := by
+  have key : ∀ (u : ExceptT κ (StateT σ Demonic) α) s (P : Except κ α × σ → Prop),
+      wp u (fun a st => P (.ok a, st)) (fun e st => P (.error e, st), estack⟨⟩) s = wp (u.run.run s) P estack⟨⟩ := by
+    intro u s P
+    rw [wp_run_eq]
+    congr 1
+    funext p
+    rcases p with ⟨_ | _, _⟩ <;> rfl
+  apply ExceptT.ext
+  apply StateT.ext
+  intro s
+  refine Demonic.ext fun P _ => propext ⟨fun hx => ?_, fun hy => ?_⟩
+  · rw [← key] at hx ⊢; exact h _ _ s hx
+  · rw [← key] at hy ⊢; exact h' _ _ s hy
+
+end
+
+end ExceptT
 
 end Distillery

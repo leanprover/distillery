@@ -33,3 +33,7 @@ imports kraken. `demo/Demo/Tests/StackFrame.lean` pins the instruction-level syn
 functions that push and pop words and 16-bit values, reserve a local area with `sub rsp`, spill
 words and bytes at unaligned offsets, and use the red zone below `rsp`. Build it with
 `lake build Demo.Tests.StackFrame` in `demo/`.
+
+`demo/Demo/Tests/BlockLoop.lean` pins the header equation of the block loop `cfgLoop` of
+`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_def`. Build it with
+`lake build Demo.Tests.BlockLoop` in `demo/`.

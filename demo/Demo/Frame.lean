@@ -373,7 +373,7 @@ grind_pattern Apart.of_sub => Apart r a n r b n'
 
 theorem wp_bind_eq_of {σ α β : Type} {x x' : BlockM σ α} {k : α → BlockM σ β}
     {y : BlockM σ β} (h : ∀ Q E s, wp (x >>= k) Q E s = wp y Q E s) : (x >>= k) = y :=
-  BlockLoop.ext_wp (fun Q E s hx => h Q E s ▸ hx) (fun Q E s hy => (h Q E s).symm ▸ hy)
+  ExceptT.ext_wp (fun Q E s hx => h Q E s ▸ hx) (fun Q E s hy => (h Q E s).symm ▸ hy)
 
 theorem store_load_self {β : Type} (r : Region) (n : Nat) (a v : BitVec 64) (k : BitVec 64 → BlockM FState β)
     (hn : n ≤ 8) :

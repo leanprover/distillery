@@ -120,13 +120,13 @@ theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → Bl
   obtain ⟨⟨hl, hP, hq⟩, hw⟩ := hm
   obtain ⟨hrx, hf⟩ := hl hP
   subst hrx
-  simp only [callFrame, WPMonadExact.wp_bind_eq, wp_pushUnknownFrame_fun, BlockLoop.wp_tryCatch,
+  simp only [callFrame, WPMonadExact.wp_bind_eq, wp_pushUnknownFrame_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨⟨hd, hm⟩, hw⟩ := hw
   have hr := InRegion.of_ok hf hd
   obtain ⟨hpre, hQ⟩ := hq hd
   rw [hr.loadInt] at hm
-  simp only [callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, BlockLoop.wp_tryCatch,
+  simp only [callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun]
   refine ⟨hm, fun v => ?_⟩
   have hsplit := hr.split_storeInt (m := m) v.toBitVec.toInt
@@ -181,11 +181,11 @@ catches the return and checks the return address, which the body threw. -/
 theorem tryCatch_bind_of_throwsOnly {σ α β : Type} {x : BlockM σ α}
     (hx : ThrowsOnly (fun _ _ => False) x) (k : α → BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (x >>= k) h = x >>= fun a => tryCatch (k a) h :=
-  Distillery.BlockLoop.tryCatch_bind_of_throwsOnly (fun _ _ _ _ hl => hl.elim) hx
+  BlockLoop.tryCatch_bind_of_throwsOnly (fun _ _ _ _ hl => hl.elim) hx
 
 theorem modifyIf_true_id {σ : Type} :
     modifyIf (fun _ : σ => True) id = (pure () : BlockM σ Unit) := by
-  apply BlockLoop.ext_wp <;> intro Q E s hw <;>
+  apply ExceptT.ext_wp <;> intro Q E s hw <;>
     simp only [wp_modifyIf, WPMonadExact.wp_pure_eq, true_and, id] at hw ⊢ <;> exact hw
 
 theorem ThrowsOnly.loadIn {P : Int64 → FState → Prop} (bs : List (BitVec 64 × Nat)) (r : Region)

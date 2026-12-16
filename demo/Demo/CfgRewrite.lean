@@ -5,7 +5,7 @@ import Distillery.FixLoop.Delab
 /-!
 # Structuring a block loop by rewriting
 
-The block loop of a text is structured by `cfgLoop_header` of `Distillery.BlockLoop`, applied at every
+The block loop of a text is structured by `cfgLoop_header` of `Demo.BlockLoop`, applied at every
 label: each label becomes the header of a `repeat'` loop over the other blocks that continues on a
 return to the label in a state with the stack test. The equations of this file push the loop's
 `try` into the blocks, through a mapped computation as well, until it meets the throws.
@@ -31,7 +31,7 @@ theorem BlockM.ext_wp {σ α : Type} {x y : BlockM σ α}
     (h : ∀ (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) s, wp x Q E s → wp y Q E s)
     (h' : ∀ (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) s, wp y Q E s → wp x Q E s) :
     x = y :=
-  BlockLoop.ext_wp h h'
+  ExceptT.ext_wp h h'
 
 /-! ## Pushing `try` into a block -/
 
@@ -47,7 +47,7 @@ theorem tryCatch_modifyIf_bind (g : σ → Prop) (f : σ → σ) (k : Unit → B
     (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.modifyIf g f >>= k) h = AInstr.modifyIf g f >>= fun a => tryCatch (k a) h := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [BlockLoop.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
+    simp only [ExceptT.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
 
 theorem tryCatch_peek_bind {γ : Type} (c : σ → γ) (k : γ → BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.peek c >>= k) h = AInstr.peek c >>= fun z => tryCatch (k z) h := rfl
@@ -56,7 +56,7 @@ theorem tryCatch_exitIf_handle {α : Type} (g : σ → Prop) (f : σ → σ) (l 
     (h : Int64 → BlockM σ α) :
     tryCatch (AInstr.exitIf g f l : BlockM σ α) h = AInstr.modifyIf g f >>= fun _ => h l := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [BlockLoop.wp_tryCatch, AInstr.wp_exitIf, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;>
+    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, WPMonadExact.wp_bind_eq, AInstr.wp_modifyIf] <;>
     exact id
 
 theorem tryCatch_branch_bind (st c : σ → Bool) (l : Int64) (k : Unit → BlockM σ β)
@@ -64,13 +64,13 @@ theorem tryCatch_branch_bind (st c : σ → Bool) (l : Int64) (k : Unit → Bloc
     tryCatch (AInstr.branch st c l >>= k) h
       = condState c (AInstr.modifyIf (fun s => st s = true) id >>= fun _ => h l) (tryCatch (k ()) h) := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [BlockLoop.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_branch, wp_condState,
+    simp only [ExceptT.wp_tryCatch, WPMonadExact.wp_bind_eq, AInstr.wp_branch, wp_condState,
       AInstr.wp_modifyIf, id] <;> split <;> exact id
 
 theorem tryCatch_branch (st c : σ → Bool) (l : Int64) (h : Int64 → BlockM σ Unit) :
     tryCatch (AInstr.branch st c l) h
       = condState c (AInstr.modifyIf (fun s => st s = true) id >>= fun _ => h l) (pure ()) := by
-  rw [← bind_pure_unit (x := AInstr.branch st c l), tryCatch_branch_bind, BlockLoop.tryCatch_pure]
+  rw [← bind_pure_unit (x := AInstr.branch st c l), tryCatch_branch_bind, ExceptT.tryCatch_pure]
 
 theorem tryCatch_ite (p : Prop) [Decidable p] (x y : BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (if p then x else y) h = if p then tryCatch x h else tryCatch y h := by
@@ -107,14 +107,14 @@ theorem tryCatch_exitIf_handler {α : Type} (g : σ → Prop) (f : σ → σ) (a
         (fun l' => if l' = h then condState c x (throw l') else throw l')
       = AInstr.exitIf g f a := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [BlockLoop.wp_tryCatch, AInstr.wp_exitIf] <;> rintro ⟨hg, hw⟩ <;> refine ⟨hg, ?_⟩ <;>
-    split at * <;> simp_all [wp_condState, BlockLoop.wp_throw]
+    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf] <;> rintro ⟨hg, hw⟩ <;> refine ⟨hg, ?_⟩ <;>
+    split at * <;> simp_all [wp_condState, ExceptT.wp_throw]
 
 theorem tryCatch_exitIf_cfgLoop (g : σ → Prop) (f : σ → σ) (a : Int64) (c : σ → Bool)
     (T : Table Int64 (BlockM σ Unit)) (hc : ∀ s, c (f s) = false) :
     tryCatch (AInstr.exitIf g f a : BlockM σ Unit) (cfgLoop c T) = AInstr.exitIf g f a := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [BlockLoop.wp_tryCatch, AInstr.wp_exitIf, wp_cfgLoop_leave c T Q E (hc s)] <;> exact id
+    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, wp_cfgLoop_leave c T Q E (hc s)] <;> exact id
 
 theorem pure_done_eq (u : PUnit) :
     (pure (ForInStep.done u) : BlockM σ (ForInStep PUnit)) = ForInStep.done <$> (pure u : BlockM σ PUnit) :=
@@ -136,22 +136,22 @@ theorem tryCatch_map_condState {γ δ : Type} (f : γ → δ) (c : σ → Bool) 
 
 theorem tryCatch_map_throw {γ δ : Type} (f : γ → δ) (l : Int64) (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> (throw l : BlockM σ γ)) h = h l := by
-  rw [map_eq_pure_bind, BlockLoop.throw_bind, BlockLoop.tryCatch_throw]
+  rw [map_eq_pure_bind, ExceptT.throw_bind, ExceptT.tryCatch_throw]
 
 theorem tryCatch_map_pure {γ δ : Type} (f : γ → δ) (a : γ) (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> (pure a : BlockM σ γ)) h = f <$> (pure a : BlockM σ γ) := by
-  rw [map_pure, BlockLoop.tryCatch_pure]
+  rw [map_pure, ExceptT.tryCatch_pure]
 
 theorem tryCatch_map_modifyIf {δ : Type} (f : Unit → δ) (g : σ → Prop) (u : σ → σ)
     (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> AInstr.modifyIf g u) h = f <$> AInstr.modifyIf g u := by
   rw [map_eq_pure_bind, ← bind_pure (AInstr.modifyIf g u >>= _), bind_assoc, tryCatch_modifyIf_bind]
-  simp only [pure_bind, BlockLoop.tryCatch_pure, bind_pure_comp]
+  simp only [pure_bind, ExceptT.tryCatch_pure, bind_pure_comp]
 
 theorem throw_label_step [Host] (s : Label) :
     (throw (label s) : BlockM σ (ForInStep PUnit))
       = ForInStep.done <$> (throw (label s) : BlockM σ PUnit) := by
-  rw [map_eq_pure_bind, BlockLoop.throw_bind]
+  rw [map_eq_pure_bind, ExceptT.throw_bind]
 
 theorem condState_exitIf_map {γ δ : Type} (c : σ → Bool) (g : σ → Prop) (h : σ → σ) (l : Int64)
     (f : γ → δ) (y : BlockM σ γ) :

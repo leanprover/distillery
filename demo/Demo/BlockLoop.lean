@@ -1,7 +1,9 @@
 import Distillery.Table
 import Distillery.FixLoop
+import Distillery.ExceptT
+import Distillery.Demonic.StateT
 import Distillery.Refinement.Lockstep
-import Distillery.BlockLoop.SymSimpSet
+import Demo.BlockLoop.SymSimpSet
 
 /-!
 # Block loops
@@ -27,121 +29,21 @@ rule for each program form, and the rule for a loop asks the effect of the loop 
 (`tryCatch_forIn_bind`).
 
 The `tryCatch` laws of this module and of its clients follow from seven laws and the monad laws.
-Five of them hold in `ExceptT κ m` for a lawful monad `m`: `tryCatch_throw`, `tryCatch_pure`,
-`tryCatch_tryCatch`, `throw_bind` and `tryCatch_lift_bind`. The other two are
+Five of them hold in `ExceptT κ m` for a lawful monad `m`: `ExceptT.tryCatch_throw`,
+`ExceptT.tryCatch_pure`, `ExceptT.tryCatch_tryCatch`, `ExceptT.throw_bind` and
+`ExceptT.tryCatch_lift_bind` of `Distillery.ExceptT`. The other two are
 `tryCatch_bind_of_throwsOnly` and `tryCatch_forIn_return`. The set `@[block_loop_sym_simp]` holds
 the laws in the form that a structuring step rewrites with.
 -/
 
 open Std.WP Lean.Order
 
-namespace Distillery
+namespace Distillery.Kraken
 
-namespace BlockLoop
+attribute [block_loop_sym_simp] ExceptT.tryCatch_throw ExceptT.throw_bind ExceptT.tryCatch_pure
+  ExceptT.tryCatch_tryCatch
 
-section
-variable {κ σ α : Type}
-
-/-- The postcondition of a run of a block program, on the pair of its result and its state. -/
-def runPost (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) : Except κ α × σ → Prop
-  | (.ok a, s') => Q a s'
-  | (.error e, s') => E.1 e s'
-
-theorem wp_run_eq (x : ExceptT κ (StateT σ Demonic) α) (Q : α → σ → Prop)
-    (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp x Q E s = wp (x.run.run s) (runPost Q E) E.2 := by
-  rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq]
-  congr 1
-  funext p
-  rcases p with ⟨_ | _, _⟩ <;> rfl
-
-theorem wp_and {x : ExceptT κ (StateT σ Demonic) α} {Q₁ Q₂ : α → σ → Prop}
-    {E₁ E₂ : (κ → σ → Prop) × EStack⟨⟩} {s : σ} (h₁ : wp x Q₁ E₁ s) (h₂ : wp x Q₂ E₂ s) :
-    wp x (fun a s' => Q₁ a s' ∧ Q₂ a s') (fun l s' => E₁.1 l s' ∧ E₂.1 l s', E₁.2) s := by
-  rw [wp_run_eq] at h₁ h₂ ⊢
-  refine WP.wp_monotone_post (x := x.run.run s) (fun r hr => ?_) ((x.run.run s).meet h₁ h₂)
-  rcases r with ⟨_ | _, _⟩ <;> exact hr
-
-theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp (throw l : ExceptT κ (StateT σ Demonic) α) Q E s = E.1 l s := by
-  rw [wp_run_eq]
-  rfl
-
-theorem wp_tryCatch (x : ExceptT κ (StateT σ Demonic) α) (h : κ → ExceptT κ (StateT σ Demonic) α)
-    (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp (tryCatch x h) Q E s = wp x Q (fun l => wp (h l) Q E, E.2) s := by
-  rw [wp_run_eq, wp_run_eq, ExceptT.run_tryCatch, StateT.run_bind, Demonic.wp_bind_eq]
-  congr 1
-  funext p
-  rcases p with ⟨l | a, s'⟩
-  · exact (wp_run_eq (h l) Q E s').symm
-  · rfl
-
-theorem ext_wp {x y : ExceptT κ (StateT σ Demonic) α}
-    (h : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp x Q E s → wp y Q E s)
-    (h' : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp y Q E s → wp x Q E s) :
-    x = y := by
-  have key : ∀ (u : ExceptT κ (StateT σ Demonic) α) s (P : Except κ α × σ → Prop),
-      wp u (fun a st => P (.ok a, st)) (fun e st => P (.error e, st), estack⟨⟩) s = wp (u.run.run s) P estack⟨⟩ := by
-    intro u s P
-    rw [wp_run_eq]
-    congr 1
-    funext p
-    rcases p with ⟨_ | _, _⟩ <;> rfl
-  apply ExceptT.ext
-  apply StateT.ext
-  intro s
-  refine Demonic.ext fun P _ => propext ⟨fun hx => ?_, fun hy => ?_⟩
-  · rw [← key] at hx ⊢; exact h _ _ s hx
-  · rw [← key] at hy ⊢; exact h' _ _ s hy
-
-end
-
-section
-variable {κ α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
-
-@[block_loop_sym_simp]
-theorem tryCatch_throw (l : κ) (h : κ → ExceptT κ m α) : tryCatch (throw l : ExceptT κ m α) h = h l := by
-  apply ExceptT.ext
-  simp [ExceptT.run_tryCatch]
-
-@[block_loop_sym_simp]
-theorem throw_bind (l : κ) (k : α → ExceptT κ m β) : ((throw l : ExceptT κ m α) >>= k) = throw l := by
-  apply ExceptT.ext
-  simp
-
-@[block_loop_sym_simp]
-theorem tryCatch_pure (a : α) (h : κ → ExceptT κ m α) : tryCatch (pure a) h = pure a := by
-  apply ExceptT.ext
-  simp [ExceptT.run_tryCatch]
-
-@[block_loop_sym_simp]
-theorem tryCatch_tryCatch (x : ExceptT κ m α) (h₁ h₂ : κ → ExceptT κ m α) :
-    tryCatch (tryCatch x h₁) h₂ = tryCatch x (fun l => tryCatch (h₁ l) h₂) := by
-  apply ExceptT.ext
-  simp only [ExceptT.run_tryCatch, bind_assoc]
-  congr
-  funext r
-  cases r <;> simp
-
-theorem tryCatch_lift_bind (x : m α) (k : α → ExceptT κ m β) (h : κ → ExceptT κ m β) :
-    tryCatch (ExceptT.lift x >>= k) h = ExceptT.lift x >>= fun a => tryCatch (k a) h := by
-  apply ExceptT.ext
-  simp [ExceptT.run_tryCatch, ExceptT.run_bind]
-
-end
-
-@[partial_fixpoint_monotone]
-theorem monotone_tryCatch {κ α : Type} {m : Type → Type} [Monad m] [∀ α, PartialOrder (m α)] [MonoBind m]
-    {γ : Sort _} [PartialOrder γ] (x : ExceptT κ m α) (h : γ → κ → ExceptT κ m α) (hmono : monotone h) :
-    monotone fun g => tryCatch x (h g) :=
-  fun _ _ hg => MonoBind.bind_mono_right (m := m) fun
-    | .ok _ => PartialOrder.rel_refl
-    | .error l => hmono _ _ hg l
-
-end BlockLoop
-
-open BlockLoop
+open Distillery.ExceptT
 
 section
 variable {κ σ α : Type}
@@ -293,7 +195,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
         (fun l'' => if l'' = h then wp G Q E else E.1 l'', E.2), E.2) s := by
     intro Q E s
     refine (congrFun (FixLoop.wp_forIn_eq _ _ _ Q E) s).trans ?_
-    rw [wp_header_body]
+    rw [BlockLoop.wp_header_body]
     refine congrArg (fun F => wp b (fun _ => Q ()) (F, E.2) s) (funext fun l' => ?_)
     refine congrArg (fun F => wp (cfgLoop stay (T.erase h) l') (fun _ => Q ()) (F, E.2))
       (funext fun l'' => funext fun t => ?_)
@@ -302,7 +204,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     · rfl
   have key := cfgLoop.fixpoint_induct stay T
     (fun f => ∀ l Q E s, wp (f l) Q E s → wp (tryCatch (cfgLoop stay (T.erase h) l) H) Q E s)
-    (admissible_wp_imp_fn _)
+    (BlockLoop.admissible_wp_imp_fn _)
   refine fun hw => ?_
   have hR := (key ?_) h Q E s hw
   · rw [wp_tryCatch, wp_cfgLoop_none _ _ _ _ hnone, hH] at hR
@@ -334,7 +236,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       obtain rfl := Option.some.inj hl
       rw [wp_cfgLoop_none _ _ _ _ hnone]
       simp only [↓reduceIte, hG, hs]
-      rw [hloop, unit_post]
+      rw [hloop, BlockLoop.unit_post]
       refine WP.wp_monotone (x := b) (fun _ _ ht => ht) ?_ s hwf
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
@@ -430,14 +332,14 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   simp only [hs0, ↓reduceIte] at hw0
   refine this ?_ Q E s hs0 hw0
   intro g ih Q E s hs hw
-  rw [FixLoop.wp_step_eq, wp_header_body] at hw
+  rw [FixLoop.wp_step_eq, BlockLoop.wp_header_body] at hw
   rw [wp_cfgLoop_some _ _ _ _ hb hs]
-  rw [← unit_post Q]
+  rw [← BlockLoop.unit_post Q]
   refine WP.wp_monotone (x := b) (fun _ _ ht => ht) ?_ s hw
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro l' t ht
-  rw [unit_post]
-  rw [unit_post] at ht
+  rw [BlockLoop.unit_post]
+  rw [BlockLoop.unit_post] at ht
   exact inner g ih Q E l' t ht
 
 theorem cfgLoop_header_of_some : cfgLoop stay T h = condState stay (FixLoop.mk.forIn PUnit.unit (fun _ _ =>
@@ -763,7 +665,7 @@ theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ →
     (h : wp (cfgLoop stay T l) Q E s) : Nonempty (CfgSafe stay T (l, s)) := by
   have key : ∀ l Q E s, wp (cfgLoop stay T l) Q E s → Nonempty (CfgSafe stay T (l, s)) := by
     refine cfgLoop.fixpoint_induct stay T _
-      (admissible_wp_imp_fn fun l _ _ s => Nonempty (CfgSafe stay T (l, s))) ?_
+      (BlockLoop.admissible_wp_imp_fn fun l _ _ s => Nonempty (CfgSafe stay T (l, s))) ?_
     intro f ih l Q E s hw
     refine ⟨.intro (fun y => wp (f y.1) Q E y.2) (fun b hs hb => ?_)
       fun y hy => Classical.choice (ih y.1 Q E y.2 hy)⟩
@@ -778,4 +680,4 @@ theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ →
 
 end
 
-end Distillery
+end Distillery.Kraken

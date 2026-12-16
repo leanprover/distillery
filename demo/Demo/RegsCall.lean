@@ -37,16 +37,16 @@ noncomputable def callRegs (r : BitVec 64) (k : Int64 → BlockM DataMem Unit) :
   tryCatch (do k v; modifyIf (fun _ => False) id) fun l => modifyIf (fun _ => l = v) id
 
 theorem ThrowsOnly.callRegs {P : Int64 → DataMem → Prop} (r : BitVec 64) (k : Int64 → BlockM DataMem Unit) :
-    Distillery.ThrowsOnly P (callRegs r k) = True := eq_true fun Q E s hw => by
-  simp only [Kraken.callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, BlockLoop.wp_tryCatch,
+    Distillery.Kraken.ThrowsOnly P (callRegs r k) = True := eq_true fun Q E s hw => by
+  simp only [Kraken.callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw ⊢
   exact hw
 
 theorem tryCatch_callL_bind {β : Type} (r : BitVec 64) (k : Int64 → BlockM DataMem Unit)
     (f : Unit → BlockM DataMem β) (h : Int64 → BlockM DataMem β) :
     tryCatch (callRegs r k >>= f) h = callRegs r k >>= fun u => tryCatch (f u) h := by
-  apply BlockLoop.ext_wp <;> intro Q E s hw <;>
-    simp only [Kraken.callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, BlockLoop.wp_tryCatch,
+  apply ExceptT.ext_wp <;> intro Q E s hw <;>
+    simp only [Kraken.callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
       wp_modifyIf_fun, wp_tryCatch_fun] at hw ⊢ <;>
     exact hw
 
@@ -67,10 +67,10 @@ theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨⟨hr, hpre, hQ⟩, hw⟩ := ht
   have hr : t.regs.get64 .rsp = r := hr trivial
-  simp only [callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, BlockLoop.wp_tryCatch,
+  simp only [callRegs, WPMonadExact.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun] at hw
   obtain ⟨hm, hw⟩ := hw
-  simp only [callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, BlockLoop.wp_tryCatch,
+  simp only [callInstr, WPMonadExact.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun]
   rw [hr]
   refine ⟨hm, fun v => ?_⟩
