@@ -3,8 +3,10 @@ import CasesX64.Calls
 
 /-! # `X64Calls`, engine measurements
 
-The size `n` is the number of calls. The `sym_simp_synth` step uses the rewrite rules of the straight-line
-stack frame tests of the demo. -/
+The size `n` is the number of calls. The `sym_simp_synth` step uses the rewrite rules of the
+straight-line stack frame tests of the demo. The discharge closes the verification condition of the
+premise `FunDecls.at (label "_swap") = some ⟨swap⟩` of the callee spec by the hypothesis `hs`, as
+the grind step `call_finish hs` of the demo does, and the other verification conditions by `grind`. -/
 
 open Lean Meta Elab Std.WP Lean.Order Distillery DistillBench Distillery.Kraken Distillery.Kraken.AInstr
 open DistillBench.X64Calls
@@ -36,5 +38,5 @@ def solve (n : Nat) (goal : MVarId) : MetaM (List MVarId) := do
 set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000
 
-#eval runFamily "X64Calls" mk [] solve `(tactic| grind) [150, 300, 450]
+#eval runFamily "X64Calls" mk [] solve `(tactic| first | with_reducible exact hs | grind) [150, 300, 450]
   (symSimp? := some (`kraken, loopsPost))

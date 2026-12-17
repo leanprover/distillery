@@ -37,7 +37,7 @@ distill_def callerA [Host] [FunDecls] [Embeds caller] [Embeds swap]
     BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ caller ⪯[ofStateRepr abs] callerA
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := caller) (habs := abs_regs)] with finish
+  using [refines_cfg (p := caller) (habs := abs_regs)] with call_finish hs
 
 /--
 info: def Distillery.Kraken.Tests.Call.callerA : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
