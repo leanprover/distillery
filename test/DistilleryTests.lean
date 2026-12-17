@@ -52,6 +52,7 @@ import DistilleryTests.Regress.FailedRuleRestore
 import DistilleryTests.Regress.SchematicOrder
 import DistilleryTests.Regress.JumpSplit
 import DistilleryTests.Regress.StateExceptionRelation
+import DistilleryTests.Regress.ConcreteOnlyExceptionRelation
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Demonic

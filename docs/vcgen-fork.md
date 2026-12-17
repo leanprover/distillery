@@ -170,8 +170,9 @@ rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonic
 **Acceptance.** Tests: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
 exception relation is matched structurally, `Regress/StateExceptionRelation` for a fixed relation
 over a state, `Regress/BotExceptionRelation` for the exception postcondition `⊥`,
+`Regress/ConcreteOnlyExceptionRelation` for a fixed relation of a concrete-only layer,
 `Regress/HoleScope` for the return relation, and `Regress/Split` and `WordAbsEngine` for the
-schematic prefix. No test has a concrete-only layer with a fixed exception relation.
+schematic prefix.
 
 ### D4. Schematic abstract program in a refinement spec
 
