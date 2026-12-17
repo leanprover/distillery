@@ -1,13 +1,15 @@
 # The distill fork of vcgen
 
-`distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen` and the spec attribute in
-`Lean.Elab.Tactic.Do.Attr`). `vcgen` decomposes goals `pre ⊑ wp x Q E s⃗`. `distill` decomposes
-goals `pre ⊑ wrp γ c a Q E s⃗`, where `a` contains the synthesis hole of the abstract program.
-The fork consists of three parts:
+`distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen`). `vcgen` decomposes goals
+`pre ⊑ wp x Q E s⃗`. `distill` decomposes goals `pre ⊑ wrp γ c a Q E s⃗`, where `a` contains the
+synthesis hole of the abstract program. The fork consists of four parts:
 
 1. modules of `vcgen` that `distill` imports and calls unchanged,
 2. modules that a fixed translation table derives from `vcgen` (`T1` to `T4` below),
-3. a list of deviations, one patch each, in the order of `patches/vcgen/series`.
+3. a list of deviations, one patch each, in the order of `patches/vcgen/series`,
+4. hand-written modules: the goal metadata `WRPApp`, the counterparts `Shim` of the `vcgen` lemmas,
+   the frontend, the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and
+   `sym_simp_synth`.
 
 Every change to `vcgen` code that is not in the translation table is a deviation, and this
 document lists it with its intent, the place it changes, and its acceptance test.
@@ -37,58 +39,75 @@ unification.
 
 | Path | Content |
 |---|---|
-| `Distillery/Tactic/VCGen/` | the translated modules, one file for each `vcgen` file it derives from |
-| `Distillery/Tactic/Shim.lean` | the `wrp` lemmas that `T4` substitutes, with the binder order of their `wp` counterparts |
+| `Distillery/Tactic/VCGen/` | the translated modules `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
+| `Distillery/Tactic/VCGen/WRPApp.lean` | the goal metadata that `T3` substitutes |
+| `Distillery/Tactic/VCGen/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, and the `@[distill]` attribute |
+| `Distillery/Tactic/VCGen/Frontend.lean` | the tactic `distill` (section "The frontend") |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
-| `scripts/sync-vcgen` | regenerates `Distillery/Tactic/VCGen/` from the toolchain in `lean-toolchain` |
+| `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
+| `scripts/refresh-patch.py` | rewrites one patch of the series from the committed tree |
 
-`scripts/sync-vcgen` copies the source files from the pinned toolchain, applies `T1` to `T4`, and
-then applies the patches in `series`. CI runs the script and fails if its output differs from
-the committed `Distillery/Tactic/VCGen/`. So `diff` between the toolchain source and the committed
-tree shows exactly the translation and the deviations.
+`scripts/sync-vcgen.py` copies the five source files from the pinned toolchain, applies `T1` to
+`T4`, and then applies the patches in `series`. With `--check`, it fails if its output differs from
+the committed translated modules. Every commit passes this check. So `diff` between the toolchain
+source and the committed tree shows exactly the translation and the deviations.
 
 ## Imported unchanged
 
-`distill` runs in `VCGenM` with an additional state layer:
-`DistillM := StateRefT DistillState VCGenM`. These modules are imported, and their functions are
-called through `liftM`:
+`distill` runs in core's `VCGenM`, with core's `Context` and `State`. The value solver of `D6`
+keeps its state in the `SymM` extensions `pureEnvExt` and `pureSolutionsExt`. The translated
+modules import these core modules and call their functions:
 
-- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`: phases 1 to 3 of `solve`,
-  `introsExcessArgs`, `simpGoalTelescope`, `cleanupVC`.
-- `Solve`, `SpecDB`, `RuleConstruction`, `RuleCache`, `FrameProc`: the `vcgen` goals of the
-  worklist.
+- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`: phases 1
+  to 3 of `solve`, `introsExcessArgs`, `simpGoalTelescope`, `cleanupVC`.
+- `SpecDB` and the spec database of `Do/Attr.lean`: `SpecTheorem`, `SpecProof.instantiate`,
+  `addSimpSpecs`, `findSpecs`.
+- `Do/VCGen/Split`: `SplitInfo` of the split rules.
+- `Solve`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Driver`: the `vcgen` goals of the
+  worklist (`D1`). A translated module imports its core original as well.
 - The `@[spec_invariant_type]` attribute: invariant holes of loop specs.
 
 ## Translation table
+
+`scripts/sync-vcgen.py` applies these rules as regular expressions, in this order.
 
 `T1`. Namespaces and names. The namespace `Lean.Elab.Tactic.VCGen` becomes
 `Distillery.Tactic.VCGen`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
 qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, and
 the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
-`Lean.Elab.Tactic.VCGen.State`. The attribute `spec` becomes `distill`.
+`Lean.Elab.Tactic.VCGen.State`.
 
-`T2`. Module headers. `module`, `prelude` and `public section` are removed. `public import`
-becomes `import`. `builtin_initialize` becomes `initialize`.
+`T2`. Module headers. `module` and `prelude` are removed. `public import` and `meta import` become
+`import`. The modifier `public` of a section or a declaration is removed. Each translated module
+imports `Distillery.Tactic.VCGen.Shim`, and an import of a translated sibling imports the
+translated module as well.
 
 `T3`. Goal metadata. `WPApp` becomes `WRPApp`, and `isWPApp?` becomes `isWRPApp?`, which
-recognizes `wrp` with its 22 arguments followed by the excess state arguments. The accessors
-map as follows:
+recognizes `wrp` with its 22 arguments followed by the excess state arguments. The accessors keep
+their names:
 
-| `WPApp` | `WRPApp` |
-|---|---|
-| `prog` | `c` (the abstract program is `a`) |
-| `post` | `Q` |
-| `eposts` | `E` |
-| `Pred` | `CPred` |
-| `M` | `CM` |
-| `instWP` | `instWPc` |
+| Accessor | `WPApp` | `WRPApp` |
+|---|---|---|
+| `prog` | the program `x` | the concrete program `c` (the abstract program is `abs`) |
+| `post` | the postcondition | the return relation `Q` |
+| `eposts` | the exception postconditions | the exception relation `E` |
+| `Pred` | the assertion type | the concrete assertion type `CPred` |
+| `M` | the monad | the concrete monad |
+| `instWP` | the `WP` instance | the concrete `WP` instance |
 
-`T4`. Lemmas. Each lemma in the left column becomes the `Shim.lean` lemma in the right column:
+The program index `7` of `wp` becomes `WRPApp.progIdx`, and the 7 arguments of `wp` before the
+program, `info.args.take 7`, become `info.lemmaPrefix`: the 18 arguments of `wrp` before `c`, and
+`a`.
+
+`T4`. Lemmas and functions. Each name in the left column becomes the name in the right column. The
+lemmas and `unfoldRefinement` are in `Shim.lean`:
 
 | `vcgen` | `distill` |
 |---|---|
 | `Std.WP.Triple.intro` | `Distillery.Refinement.intro` |
+| `Triple` | `Distillery.Refinement` |
+| `unfoldTriple` | `unfoldRefinement` |
 | `WP.wp_mono_post_le` | `Distillery.wrp_mono_post_le` |
 | `WP.wp_mono_epost_le` | `Distillery.wrp_mono_erel_le` |
 | `WP.wp_mono_bot_le` | `Distillery.wrp_mono_bot_le` |
@@ -100,12 +119,6 @@ Its counterpart `instantiateSpec` of `Shim.lean` is the same function with `refi
 which brings a `Refinement` spec into the form `pre ⊑ wrp …` by the field `Refinement.le_wrp`, built
 from the arguments of the spec's type. So `@[distill]` and `distill [h]` register a `Refinement`
 spec as it is, as `@[spec]` and `vcgen [h]` register a `Triple` spec.
-
-The translated modules are `WPApp`, the phase 4 steps of `Solve` (`wpLet?`, `wpSimpStateArgs?`,
-`wpMatch?`, `wpFVarZeta?`, `wpHeadReduce?`, `applySpec`, `applySpecs`), `SpecDB`, the spec rule
-construction of `RuleConstruction` (`mkSpecBackwardProof`, `tryMkBackwardRuleFromSpec`,
-`mkBackwardRuleForSplit`), `RuleCache`, `Driver`, `Frontend`, and the spec attribute of
-`Do/Attr.lean`.
 
 ## The frontend
 
@@ -205,6 +218,21 @@ each component of the relation. It counts the exception arguments of a component
 of state arguments: a relation `εc → εa → σ → Prop` binds two, and a concrete-only layer
 `εc → σ → Prop` binds one.
 
+The schematic prefix (`WRPApp.schematic`) is the goal's prefix with three arguments of the abstract
+side replaced by metavariables, which become rule parameters: the abstract value type `AVal`, the
+abstract `WP` instance, and the abstract program. The rule cache keeps core's key, the spec proof,
+the concrete `WP` instance and the number of state arguments, so a rule serves every goal with the
+same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
+type differs between goals of the same concrete program, and it is open when a hole such as the
+continuation `?a₂ : EM ?AV` of `wrp_bind` is the abstract program. The abstract `WP` instance
+`instWPOfMonadicWP m APred AEPosts po epo inst ?α` takes the abstract value type as its last
+argument, so it is rebuilt over `?α`. Its orders `po` and `epo` are `CompleteLattice.toPartialOrder`
+of the goal's complete lattices, so that the instance of the rule is the goal's instance
+syntactically, and the matcher does not unfold an order at each application
+(`Regress/SchematicOrder`). The other arguments of the abstract side, such as `γ` and the abstract
+assertion type, come from the goal that builds the rule. An abstract program type that is not
+monadic stays as the goal spells it.
+
 The rule unifies each argument of the spec's `wrp` application with the goal's schematic prefix,
 and the instances at default transparency. For a spec with the exception postcondition `⊥`, the
 rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonicity lemmas.
@@ -213,12 +241,12 @@ rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonic
 exception relation is matched structurally, `Regress/StateExceptionRelation` for a fixed relation
 over a state, `Regress/BotExceptionRelation` for the exception postcondition `⊥`,
 `Regress/ConcreteOnlyExceptionRelation` for a fixed relation of a concrete-only layer,
-`Regress/HoleScope` for the return relation, and `Regress/Split` and `WordAbsEngine` for the
-schematic prefix.
+`Regress/HoleScope` for the return relation, `Regress/Split` and `WordAbsEngine` for the
+schematic prefix, and `Regress/SchematicOrder` for its orders.
 
 ### D4. Schematic abstract program in a refinement spec
 
-**Intent.** A spec stated as a `Refinement` applies to a goal whose abstract program is a hole.
+**Intent.** A spec applies to a goal whose abstract program is a hole.
 
 **Change.** The conclusion of the rule built from such a spec has the schematic abstract program
 of `D3`, so the rule does not capture the goal's hole. An equation spec gets a schematic return
@@ -302,8 +330,34 @@ environment states is closed by that entry. A hypothesis about a closed term, su
 that a precondition fixes to a literal, gives no entry: the rules abstract the term, and the
 variable of the entry can be out of the scope of a later hole.
 
+The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
+
+- **Entries.** An entry is a hypothesis `PureRefinement c x True R` of the local context, or such a
+  hypothesis inside a conjunction (`pureEntries`). Core introduces a conjunction as one hypothesis,
+  and the run meets entries in conjunctions: the postcondition
+  `PureRefinement cv av True ?R ∧ ?H cv av ss` of `wpWeakenPost?` (`D5`), and the preconditions of
+  callee specs and of `distill_def` statements (`Regress/MixedHole`, `Regress/JoinPoint`).
+- **Entries before rules.** The candidates are the entries that match `c`, the most recent first,
+  then the `@[distill_pure]` rules by priority. The variable `x` of an entry is already bound in the
+  abstract program, and a rule would compute a second abstraction of `c` without the link to `x`.
+  A later read of the state rebinds `c`, so the most recent entry is the current one. Core puts the
+  local specs below the global ones, at `eval_prio low`: a local spec of `vcgen` states a fact about a
+  program, and chooses no term.
+- **Search with backtracking.** The solver applies a candidate and solves its premises at once,
+  depth first. When a premise fails, it restores the state and tries the next candidate
+  (`Regress/RuleBacktrack`). Core emits the premises of a rule as goals of the worklist and never
+  returns to the choice of a rule, since `vcgen` chooses no term. The solver chooses an abstract
+  term among overlapping candidates, such as an entry, the guarded rule `abs_add` and `abs_refl`,
+  and a choice can fail only in a premise.
+- **Scope.** The abstract program uses only the variables of the hole's context. `outer` holds these
+  variables. `keys` holds the concrete variable `c` of each entry, and for a compound `c` its
+  variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
+  abstract value mentions a variable of `keys`: that value is a concrete variable, and the entry of
+  that variable gives its abstract value (`Regress/OuterKeys`, `Regress/IdentityEntry`). An entry
+  is exempt, since its abstract value is in scope.
+
 **Acceptance.** `D5` and `D9` use the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
-`Regress/SpecBacktrack`.
+`Regress/RuleBacktrack`, `Regress/SpecBacktrack`.
 
 ### D7. Two-sided split
 
@@ -374,11 +428,13 @@ metavariables and `match` on constructors.
 
 On a toolchain update:
 
-1. Update `lean-toolchain` and run `scripts/sync-vcgen`.
+1. Update `lean-toolchain` and run `scripts/sync-vcgen.py`.
 2. If a patch fails to apply, rewrite the patch from its intent in this document. Record
    whether the hunks applied exactly, applied with an offset, or needed a rewrite.
 3. If a deviation is now in `vcgen`, delete its patch and its entry.
-4. Run `lake build`, `lake test` and the bench. The bench must not regress.
+4. Build the four targets of `CLAUDE.md` (library, tests, demo, bench), and run
+   `scripts/sync-vcgen.py --check`. Record the bench with `scripts/bench-record.py` and compare it
+   with the last recorded commit. The bench must not regress.
 
 A new deviation needs an entry in this document, a patch in `series`, and an acceptance test in
 `test/`.

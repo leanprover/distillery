@@ -46,8 +46,6 @@ def Pred (info : WRPApp) : Expr := info.args[4]!
 def EPosts (info : WRPApp) : Expr := info.args[8]!
 /-- The concrete `WP` instance. -/
 def instWP (info : WRPApp) : Expr := info.args[13]!
-/-- The concretization `γ`. -/
-def γ (info : WRPApp) : Expr := info.args[17]!
 /-- The concrete program `c`. -/
 def prog (info : WRPApp) : Expr := info.args[18]!
 /-- The abstract program `a`. -/
@@ -60,9 +58,6 @@ def eposts (info : WRPApp) : Expr := info.args[21]!
 /-- The arguments that the `Shim` lemmas take before the concrete program: the 18 arguments of
 `wrp` before `c`, then `a`. -/
 def lemmaPrefix (info : WRPApp) : Array Expr := (info.args.take 18).push info.args[19]!
-
-/-- The `wrp` application itself, before the excess state arguments apply. -/
-def wp (info : WRPApp) : Expr := info.expr.stripArgsN info.excessArgs.size
 
 /-- The monad `m` of the program type `m α` on the concrete (`side = 0`) or abstract (`side = 1`)
 side, with its `MonadicWP m Pred EPosts` instance: read off a `WP` instance of the form
@@ -97,19 +92,6 @@ def schematic (info : WRPApp) : MetaM WRPApp := do
     args := args.set! 3 v |>.set! 1 (mkApp m v) |>.set! 14 instWP
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }
-
-/-- The arguments a rule built from `schematic` bakes in, as one term for hash-consing: the
-concrete `WP` instance, as core's key; the abstract monad where `monadOf?` finds one, else the
-abstract program type and its `WP` instance; the abstract assertion type, the abstract exception
-postcondition type, the exception relation type, and `γ`. `γ` is baked in so that a structured
-concretization is unified once, at rule construction, and then compared by pointer at every
-application. The term is a key, never a well-typed expression. -/
-def ruleKey (info : WRPApp) : MetaM Expr := do
-  let abs ← match ← info.monadOf? 1 with
-    | some (m, _) => pure #[m]
-    | none => pure #[info.args[1]!, info.args[14]!]
-  return mkAppN (mkConst `Distillery.ruleKey)
-    (#[info.instWP] ++ abs ++ #[info.args[5]!, info.args[7]!, info.args[8]!, info.γ])
 
 end WRPApp
 

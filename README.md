@@ -58,7 +58,8 @@ so a property of `progN` holds of `prog` only on the runs without overflow.
 
 Three kinds of rules drive a run:
 
-* `@[distill]` rules are `Refinement` theorems keyed by the concrete program, such as `wrp_bind`.
+* `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program,
+  such as `wrp_bind`.
   The list of a run names definitions to unfold, such as `prog` above, and further rules. It takes
   the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
   `Triple` spec applies to the `vcgen` goals of the run.
@@ -108,8 +109,8 @@ translation and each patch, with a test for each.
   for `a`, and stores the value of the hole as a definition `a` with the theorem
   `a.synth_spec : ∀ xs, stmt`. The macro `distill_def a xs : T from stmt using [specs] with g` is
   `synth_def a xs : T from stmt by distill [specs] with g`, and it adds `@[distill]` to
-  `a.synth_spec`. Rules are `Refinement` theorems registered with `@[distill]`, keyed by the
-  concrete program. The run rewrites values, hypotheses and verification conditions with the
+  `a.synth_spec`. Rules are `Refinement` or `pre ⊑ wrp …` theorems registered with `@[distill]`,
+  keyed by the concrete program. The run rewrites values, hypotheses and verification conditions with the
   `Sym.simp` set `@[distill_simp]`, and destructures binders with the rules of `@[distill_rintro]`.
   Both sets start with the theorems of core's `@[vcgen_simp]` and `@[vcgen_rintro]`
   (`Distillery/Tactic/VCGen/SetsInit.lean`). The tactic `sym_simp_synth v [ts]` closes a goal
