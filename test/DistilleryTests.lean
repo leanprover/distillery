@@ -37,7 +37,6 @@ import DistilleryTests.Regress.TopLevelRule
 import DistilleryTests.Regress.MixedHole
 import DistilleryTests.Regress.ExistsHole
 import DistilleryTests.Regress.GuardConsequence
-import DistilleryTests.Regress.CatchExit
 import DistilleryTests.Regress.IdentityEntry
 import DistilleryTests.Regress.OuterKeys
 import DistilleryTests.Regress.Invariants
@@ -61,4 +60,3 @@ import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
-import DistilleryTests.SpecCorollaries

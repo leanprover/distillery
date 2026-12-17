@@ -4,8 +4,8 @@ import Distillery.Demonic
 /-!
 # Exceptions: the refinement meaning of `throw` and `tryCatch`
 
-`wrp_throw_Except` consumes the exception relation as `Spec.pure_plain` consumes the return relation.
-`wrp_tryCatch_Except` rebinds the exception relation with the `wrp` of the handlers as `wrp_bind`
+`Spec.throw_Except` consumes the exception relation as `Spec.pure` consumes the return relation.
+`Spec.tryCatch_Except` rebinds the exception relation with the `wrp` of the handlers as `Spec.bind`
 rebinds the return relation with the `wrp` of the continuations.
 -/
 
@@ -23,10 +23,9 @@ abbrev exc : Concretization Prop Prop := Concretization.id
 example {AV CV : Type} (e : Nat) (Q : CV → AV → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw e : Except Nat CV)
       ⪯[exc] (MonadExceptOf.throw e : Except Nat AV) ⦃Q; (⌜· = ·⌝)⦄ :=
-  Refinement.weaken (Refinement.intro (wrp_throw_Except e e))
-    (CompleteLattice.le_ofProp _ _ rfl)
+  ⟨Refinement.le_wrp_of_pre ⟨Distillery.Spec.throw_Except e e⟩ (CompleteLattice.le_ofProp _ _ rfl)⟩
 
-/-- A `tryCatch` around matching throws runs the handlers: `wrp_throw_Except` consumes the rebound
+/-- A `tryCatch` around matching throws runs the handlers: `Spec.throw_Except` consumes the rebound
 exception relation at the thrown codes, landing on the handlers' refinement. -/
 example {AV CV : Type} {P : Prop} (Q : CV → AV → Prop) (E : Nat → Nat → Prop)
     (ah : Nat → Except Nat AV) (ch : Nat → Except Nat CV)
@@ -34,8 +33,8 @@ example {AV CV : Type} {P : Prop} (Q : CV → AV → Prop) (E : Nat → Nat → 
     ⦃P⦄ (MonadExceptOf.tryCatch (MonadExceptOf.throw 3) ch)
       ⪯[exc] (MonadExceptOf.tryCatch (MonadExceptOf.throw 3) ah) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h.le_wrp
-    (PartialOrder.rel_trans (wrp_throw_Except (E := fun ec ea => wrp exc (ch ec) (ah ea) Q E) 3 3)
-      wrp_tryCatch_Except)⟩
+    (PartialOrder.rel_trans (Distillery.Spec.throw_Except (E := fun ec ea => wrp exc (ch ec) (ah ea) Q E) 3 3)
+      Distillery.Spec.tryCatch_Except)⟩
 
 /-- A caught throw is the handler call: the `throw`/`tryCatch` round trip is erased. -/
 theorem refines_catch_throw {AV CV : Type} {P : Prop} {Q : CV → AV → Prop} {E : Nat → Nat → Prop}
@@ -71,8 +70,7 @@ example (Q : Int → Int → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
       ⪯[Concretization.id] (MonadExceptOf.throw true : Except Bool Int)
       ⦃Q; fun ec ea => ⌜ea = decide (0 < ec)⌝⦄ :=
-  Refinement.weaken (Refinement.intro (wrp_throw_Except 3 true))
-    (CompleteLattice.le_ofProp _ _ (by decide))
+  ⟨Refinement.le_wrp_of_pre ⟨Distillery.Spec.throw_Except 3 true⟩ (CompleteLattice.le_ofProp _ _ (by decide))⟩
 
 /-- A concrete-only exception layer carries a postcondition on the concrete thrown values. `⊤`
 permits every concrete throw. -/

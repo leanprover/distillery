@@ -4,8 +4,8 @@ import DistilleryTests.Regress.Split
 # The abstract result type of a bind whose first part throws
 
 In `progThrow`, the first part of the bind is `throw "e" : EM String`, so the continuation
-`fun _ => throw "f"` is dead. The rule `wrp_bind` splits the hole of the abstract program into
-`?x >>= ?k` with a fresh abstract result type `?AV` for `?x`. The rule `wrp_throw` assigns
+`fun _ => throw "f"` is dead. The rule `Spec.bind` splits the hole of the abstract program into
+`?x >>= ?k` with a fresh abstract result type `?AV` for `?x`. The rule `Spec.throw_ExceptT` assigns
 `?x := throw "e"`, and no live goal fixes `?AV`. Before the run distills the dead continuation, it
 assigns `?AV` the concrete result type `String`. The test pins this default of the deviation "one
 worklist" of `dev/vcgen-fork.md`.
@@ -20,7 +20,6 @@ namespace ThrowResultTypeTest
 
 abbrev EM := ExceptT String (StateT Nat Demonic)
 
-attribute [local distill] wrp_bind wrp_throw
 
 def progThrow : EM Nat := do
   let _ ← (throw "e" : EM String)

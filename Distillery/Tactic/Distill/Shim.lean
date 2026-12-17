@@ -48,7 +48,7 @@ theorem wrp_mono_post_le (x : CProg) (post post' : CVal → AVal → CPred) (epo
 theorem wrp_mono_erel_le (x : CProg) (post : CVal → AVal → CPred) (eposts eposts' : ERels)
     (h : eposts ⊑ eposts') {pre : CPred} (h' : pre ⊑ wrp γ x a post eposts) :
     pre ⊑ wrp γ x a post eposts' :=
-  PartialOrder.rel_trans h' (wrp_mono_erel h)
+  PartialOrder.rel_trans h' (wrp_mono_epost h)
 
 theorem wrp_mono_bot_le (x : CProg) (post : CVal → AVal → CPred) (eposts : ERels) {pre : CPred}
     (h : pre ⊑ wrp γ x a post ⊥) : pre ⊑ wrp γ x a post eposts :=

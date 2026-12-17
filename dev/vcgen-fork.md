@@ -222,7 +222,7 @@ and `@[spec]` database.
 scope of the work item, and stores the core scope that `solve` returns in that field. A backward
 rule that assigns a metavariable of the goal, such as the hole of the abstract program, also
 returns the arguments that its unification leaves open, such as the abstract continuation `?a₂` of
-`wrp_bind`.
+`Spec.bind`.
 `work` skips a goal whose type is no proposition: the goals of the other premises assign it.
 
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
@@ -234,8 +234,8 @@ repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` c
 verification conditions, which assigns the holes of their equations, without recording them.
 
 A candidate also records the abstract and the concrete result types of the program that dropped
-`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `wrp_bind` gives the abstract part
-`?x : EM ?AV`, and `wrp_throw` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
+`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `Spec.bind` gives the abstract part
+`?x : EM ?AV`, and `Spec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
@@ -272,7 +272,7 @@ abstract `WP` instance, and the abstract program. The rule cache keeps core's ke
 the concrete `WP` instance and the number of state arguments, so a rule serves every goal with the
 same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
 type differs between goals of the same concrete program, and it is open when a hole such as the
-continuation `?a₂ : EM ?AV` of `wrp_bind` is the abstract program. The abstract `WP` instance
+continuation `?a₂ : EM ?AV` of `Spec.bind` is the abstract program. The abstract `WP` instance
 `instWPOfMonadicWP m APred AEPosts po epo inst ?α` takes the abstract value type as its last
 argument, so it is rebuilt over `?α`. Its orders `po` and `epo` are `CompleteLattice.toPartialOrder`
 of the goal's complete lattices, so that the instance of the rule is the goal's instance

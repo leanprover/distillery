@@ -1,3 +1,4 @@
+import Demo.Exit
 import Demo.Memmove.Arrays
 import Demo.Zip.Pure
 
@@ -85,7 +86,7 @@ theorem memmoveRegs₀_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (Bi
       (memmoveArrays ra n a back)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (memmoveArrays.refines O S r₀ ra n a back)
-    ((memmoveFrame.refines O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
+    ⟨(memmoveFrame.refines O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitVec 8)} {back : Bool} :
     ⦃fun t => RegsRel [(.rdi, O), (.rsi, S), (.rdx, BitVec.ofNat 64 n), (.rsp, r₀)] t ∧
@@ -99,7 +100,7 @@ theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitV
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rax = O ∧
         t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (memmoveRegs₀_refines_Arrays r₀ ra)
-    ((memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken fun _ h => h.1)
+    ⟨(memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a : Array (BitVec 8)} {back : Bool}
     (ha : a.size = n) :
@@ -136,8 +137,8 @@ theorem memmove_refines_Pure {O S : BitVec 64} {n : Nat}
   exact Refinement.comp_le (by grind) (by grind) (by grind)
     (memmoveLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (S := S) (back := CondCode.nc.cmp O S)
       (size_bytes_toArray _ _ _))
-    ((memmoveLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
+    ⟨(memmoveLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
 
 /-- What the x64 text of `memmove` computes on disjoint regions: started at `s.push64 ra` with
 `rdi` pointing to the destination, `rsi` to the source and `rdx` holding the length `n`, it returns

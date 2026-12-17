@@ -26,7 +26,6 @@ section
 open Distillery.Blocks
 open Distillery.Concretization (ofStateRepr)
 
-attribute [local distill] wrp_bind
 
 distill_def sp (b : Bool) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (if b = true then setC 1 else setC 2) ⪯[ofStateRepr view] sp
@@ -92,7 +91,6 @@ end
     (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a - b) (x - y) (P₁ ∧ P₂) Eq :=
   fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
 
-attribute [local distill] wrp_bind
 
 def progIte : SM Nat Unit := do let s ← get; if 1 < s then set 0 else set s
 

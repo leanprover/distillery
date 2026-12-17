@@ -41,7 +41,6 @@ abbrev γw : Concretization Prop Prop := Concretization.id
     ⦃Q c x⦄ (pure c : Id UInt64) ⪯[γw] (pure x : Demonic Int) ⦃Q; E⦄ :=
   ⟨Spec.pure_plain c x⟩
 
-attribute [distill] wrp_bind
 
 attribute [local grind =] funRel_iff
 

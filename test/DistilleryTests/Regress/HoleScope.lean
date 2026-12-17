@@ -16,7 +16,6 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.HoleScope
 
-attribute [local distill] wrp_bind
 
 noncomputable def c1 : BlockM CS Unit := do decC; jnzC 1; setC 5
 noncomputable def c2 : BlockM CS Unit := setC 7

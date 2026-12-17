@@ -25,8 +25,15 @@ forward simulation proof applies, one program construct at a time.
 
 Three kinds of rules drive a run of `distill`:
 
-* `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program,
-  such as `wrp_bind`.
+* `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program.
+  A spec is such a rule for one concrete operation, in the namespace `Distillery.Spec`. Its name
+  follows `Std.WP`: `Spec.<op>_<Monad>` holds for every concretization, and
+  `Spec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers `Spec.bind` and
+  `Spec.kleisli`, and with low priority `Spec.pure`, `Spec.throw_ExceptT`, `Spec.tryCatch_ExceptT`,
+  `Spec.throw_Except` and `Spec.tryCatch_Except`. Where `Std.WP` is open, a name that
+  `Std.WP.Spec` also has takes the prefix `Distillery.`, as in `attribute [local distill]
+  Distillery.Spec.bind`. The other rules relate an arbitrary concrete program, such as the stutter
+  rule `wrp_stutter`, and the library registers none of them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
   the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
   `Triple` spec applies to the `vcgen` goals of the run.
@@ -53,14 +60,19 @@ translation and each patch, with a test for each.
   state abstractions `ofStateRepr` and `ofStateRel`, purification, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp` and its laws for `pure`, `bind`, `throw` and `tryCatch`.
-* `Distillery/Refinement.lean`: `Refinement`, its notation, the triple forms of the laws,
-  composition of refinements, and purification of a write-once program.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `Spec.pure`, `Spec.bind`,
+  `Spec.throw_ExceptT` and `Spec.tryCatch_ExceptT`.
+* `Distillery/Refinement.lean`: `Refinement`, its notation, the consequence lemmas
+  `Refinement.le_wrp_of_pre`, `Refinement.le_wrp_of_post` and `Refinement.le_wrp_of_pre_post`, the
+  triple forms of the specs, composition of refinements, and purification of a write-once program.
+* `Distillery/Spec/Loop.lean`, `Distillery/Spec/State.lean`: the lockstep spec
+  `Spec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
+  and `Spec.ofStateRel.get_StateT`.
 * `Distillery/Refinement/WhileLoop.lean`: fixpoint induction over `FixLoop` loops, and the lockstep
   rule for `while'` loops in `StateT σ Demonic`.
-* `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/Catch.lean`,
-  `Distillery/Refinement/StateRepr.lean`: loops that refine step by step, the transport of a triple
-  about a caught program, and the rules of the state abstraction `ofStateRepr`.
+* `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/StateRepr.lean`: the lockstep specs
+  of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under `ofStateRepr`, and the stutter and read
+  rules of `ofStateRepr` and `ofStateRel`.
 * `Distillery/PureRefinement/Basic.lean`, `Distillery/PureRefinement.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and its triple form in
   `Demonic`. `Spec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
@@ -96,7 +108,8 @@ translation and each patch, with a test for each.
 * `bench/`: the synthesis benchmark harness.
 * `demo/`: pipelines from x64 programs to pure functions for `zipWithAdd`, `memmove`, a binary
   search and an in-place reverse with a call, over a stub of kraken's x64 API in
-  `demo/Demo/Kraken/`. `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs a
+  `demo/Demo/Kraken/`. `demo/Demo/Exit.lean` has the function exit `catchExit` and the last
+  steps of the chains to the pure functions. `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs a
   table of blocks whose jumps are exceptions, with its header equations and its termination. The
   `Sym.simp` set `@[block_loop_sym_simp]` (`demo/Demo/BlockLoop/SymSimpSet.lean`) holds the laws
   that push a handler of `tryCatch` into its body.

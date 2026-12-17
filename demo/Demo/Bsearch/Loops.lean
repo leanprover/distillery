@@ -1,6 +1,6 @@
+import Demo.Exit
 import Demo.CfgRewrite
 import Demo.Bsearch.Instr
-import Distillery.Refinement.Catch
 
 /-!
 # The structured program of the binary search

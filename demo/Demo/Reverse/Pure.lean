@@ -1,3 +1,4 @@
+import Demo.Exit
 import Demo.Reverse.Arrays
 
 /-!
@@ -86,7 +87,7 @@ theorem reverseRegs_refines_Arrays {rdi rax rbx r12 r14 r15 : BitVec 64} {n : Na
       (reverseArrays ra n)
       ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (reverseArrays.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra n)
-    ((reverseFrame.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra).weaken fun _ h => h.1)
+    ⟨(reverseFrame.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} {n : Nat} :
     ⦃fun t => RegsRel [(.rdi, rdi), (.rsi, BitVec.ofNat 64 n), (.rax, rax), (.rsp, rsp), (.rbx, rbx), (.rbp, rbp),
@@ -101,7 +102,7 @@ theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64
       (reverseArrays ra n)
       ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = rsp + 8, estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (reverseRegs_refines_Arrays rsp ra)
-    ((reverseRegs.refines rdi (BitVec.ofNat 64 n) rax rbx rbp r12 r13 r14 r15 rsp ra).weaken fun _ h => h.1)
+    ⟨(reverseRegs.refines rdi (BitVec.ofNat 64 n) rax rbx rbp r12 r13 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} {n : Nat} {a : Array (BitVec 64)}
     (ha : a.size = n) :
@@ -118,7 +119,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
         outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = Id.run (reversePure a), estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.synth_spec ra n a ha)
-    ((reverseLoops_refines_Arrays rsp ra).weaken fun _ h => h.1)
+    ⟨(reverseLoops_refines_Arrays rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
 end
 
@@ -144,8 +145,8 @@ theorem reverse_refines_Pure (hg : FunDecls.at (label "_swap") = some ⟨swap⟩
       (rbp := (s.push64 ra).regs.get64 .rbp) (r12 := (s.push64 ra).regs.get64 .r12)
       (r13 := (s.push64 ra).regs.get64 .r13) (r14 := (s.push64 ra).regs.get64 .r14)
       (r15 := (s.push64 ra).regs.get64 .r15) (size_words_toArray _ _ _))
-    ((reverseLoops.refines hg ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
+    ⟨(reverseLoops.refines hg ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
 
 omit [Host] [FunDecls] [Embeds swap] [Embeds reverse] in
 @[grind →] theorem words_eq_reverse_of_outView {m m' : DataMem} {A : BitVec 64} {n : Nat}

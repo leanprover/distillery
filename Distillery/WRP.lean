@@ -17,11 +17,15 @@ them, then `c` establishes their concretization. The return relation
 `Q : CVal → AVal → CPred` relates returned values, and the exception relation `E` relates thrown
 values.
 
-The laws of `wrp` follow the laws of `wp`. `Spec.pure` consumes `Q`, and `wrp_bind` rebinds `Q`
-with the `wrp` of the continuations. The premise `PureRefinement cv av P R` of `Spec.pure` chooses
-the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a verification
-condition. `Spec.pure_plain cv av` is `Spec.pure` without the premise. `wrp_throw` consumes `E`, and `wrp_tryCatch` rebinds `E`
-with the `wrp` of the handlers.
+The specs of `wrp` follow the laws of `wp`, one spec for each operation. `Spec.pure` consumes `Q`,
+and `Spec.bind` rebinds `Q` with the `wrp` of the continuations. `Spec.throw_ExceptT` consumes `E`,
+and `Spec.tryCatch_ExceptT` rebinds `E` with the `wrp` of the handlers. `Spec.throw_Except` and
+`Spec.tryCatch_Except` are the same specs for `Except`. The premise `PureRefinement cv av P R` of
+`Spec.pure` chooses the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a
+verification condition. `Spec.pure_plain cv av` is `Spec.pure` without the premise.
+
+The rules `wrp_intro`, `wrp_transport`, `wrp_mono_post`, `wrp_mono_epost` and `wrp_bind_assoc`
+hold for every concrete program.
 -/
 
 open Std.WP Lean.Order
@@ -59,7 +63,7 @@ variable {CProg AProg : Type _} {CVal AVal : Type _}
   {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
   [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
   [CompleteLattice AEPosts]
-  [WP CProg CVal CPred CEPosts] [instA : WP AProg AVal APred AEPosts]
+  [WP CProg CVal CPred CEPosts] [WP AProg AVal APred AEPosts]
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
 
 variable {γ : Concretization CPred APred} {P : CPred}
@@ -92,14 +96,9 @@ theorem wrp_mono_post {Q' : CVal → AVal → CPred}
   refine PartialOrder.rel_trans ?_ (le_iSup (fun av' => Q' cv av' ⊓ γ.pred (Qa av')) av)
   exact meet_mono_left (hQ cv av)
 
-theorem wrp_mono_erel {E' : ERels} (hE : E ⊑ E') : wrp γ c a Q E ⊑ wrp γ c a Q E' :=
+theorem wrp_mono_epost {E' : ERels} (hE : E ⊑ E') : wrp γ c a Q E ⊑ wrp γ c a Q E' :=
   iInf_mono fun _ => iInf_mono fun Ea => himp_mono_right_of_le
     (WP.wp_mono_epost (x := c) (EPostsConcretization.ePosts_mono γ Ea hE))
-
-theorem wrp_anti [Heyting CPred] {W : WP AProg AVal APred AEPosts}
-    (h : ∀ (a : AProg) Qa Ea, W.wp a Qa Ea ⊑ instA.wp a Qa Ea) :
-    wrp (instA := instA) γ c a Q E ⊑ wrp (instA := W) γ c a Q E :=
-  iInf_mono fun Qa => iInf_mono fun Ea => himp_mono (γ.pred_mono (h a Qa Ea)) PartialOrder.rel_refl
 
 end
 
@@ -128,7 +127,7 @@ theorem Spec.pure_plain {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (
     Q cv av ⊑ wrp γ (Pure.pure cv : CM CV) (Pure.pure av : AM AV) Q E :=
   Spec.pure (P := True) (R := fun _ _ => True) (fun _ => trivial) trivial
 
-theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
+theorem Spec.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
     {Q : CV₂ → AV₂ → CPred} {E : ERels} :
     wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E) E ⊑
@@ -158,12 +157,12 @@ theorem wrp_bind_assoc [LawfulMonad CM] {CV CV₂ CV₃ AV : Type w} {c₁ : CM 
   have h : (c₁ >>= c₂) >>= c₃ = c₁ >>= (c₂ >=> c₃) := bind_assoc c₁ c₂ c₃
   rw [h]
 
-theorem wrp_kleisli [Heyting CPred] {CV AV CV₂ AV₂ CV₃ : Type w}
+theorem Spec.kleisli [Heyting CPred] {CV AV CV₂ AV₂ CV₃ : Type w}
     {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃} {x : CV} {a₁ : AM AV} {a₂ : AV → AM AV₂}
     {Q : CV₃ → AV₂ → CPred} {E : ERels} :
     wrp γ (c₂ x) a₁ (fun cv av => wrp γ (c₃ cv) (a₂ av) Q E) E ⊑
       wrp γ ((c₂ >=> c₃) x) (a₁ >>= a₂) Q E :=
-  wrp_bind
+  Spec.bind
 
 end
 
@@ -181,7 +180,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   {γ : Concretization CPred APred} {εc εa CV AV : Type w}
   {Q : CV → AV → CPred} {E : (εc → εa → CPred) × ERels}
 
-theorem wrp_throw (ec : εc) (ea : εa) :
+theorem Spec.throw_ExceptT (ec : εc) (ea : εa) :
     E.1 ec ea ⊑ wrp γ (throw ec : ExceptT εc CM CV) (throw ea : ExceptT εa AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   have ha : wp (throw ea : ExceptT εa AM AV) Qa Ea ⊑ Ea.1 ea :=
@@ -191,14 +190,14 @@ theorem wrp_throw (ec : εc) (ea : εa) :
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
       (eposts := EPostsConcretization.ePosts γ E Ea) ec)
 
-theorem wrp_tryCatch [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
+theorem Spec.tryCatch_ExceptT [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
     {ch : εc → ExceptT εc CM CV} {ah : εa → ExceptT εa AM AV} :
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E, E.2) ⊑
       wrp γ (tryCatch cx ch) (tryCatch ax ah) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   have ha : wp (tryCatch ax ah) Qa Ea ⊑ wp ax Qa (fun ea => wp (ah ea) Qa Ea, Ea.2) := by
     change wp (ax.run >>= fun r => match r with
-        | .ok a => pure (.ok a)
+        | .ok a => Pure.pure (.ok a)
         | .error e => (ah e).run) (pushExcept Qa Ea.1) Ea.2 ⊑ _
     refine PartialOrder.rel_trans (PartialOrder.rel_of_eq (MonadicWP.wp_bind_eq (m := AM) _ _ _ _))
       (WP.wp_mono_post (x := ax.run) fun r => ?_)
@@ -223,7 +222,7 @@ section
 variable {εc εa CV AV : Type}
   {γ : Concretization Prop Prop}
 
-theorem wrp_throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
+theorem Spec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
     E ec ea ⊑
       wrp γ (MonadExceptOf.throw ec : Except εc CV)
         (MonadExceptOf.throw ea : Except εa AV) Q E := by
@@ -231,7 +230,7 @@ theorem wrp_throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
 
-theorem wrp_tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
+theorem Spec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}
     {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E) ⊑

@@ -1,4 +1,4 @@
-import Distillery.Refinement.Catch
+import Demo.Exit
 import Demo.Bsearch.Arrays
 import Demo.Zip.Pure
 
@@ -144,7 +144,7 @@ theorem bsearchRegs₀_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Arr
       (bsearchArrays key n a)
       ⦃fun v o _ => PureRefinement v o True IdxWord; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (bsearchArrays.refines A key rax r₀ n a)
-    ((bsearchFrame.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken fun _ h => h.1)
+    ⟨(bsearchFrame.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem bsearchResult_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Array (BitVec 64)} :
     ⦃fun t => RegsRel [(.rdi, A), (.rsi, BitVec.ofNat 64 n), (.rdx, key), (.rax, rax), (.rsp, r₀)] t ∧
@@ -159,7 +159,7 @@ theorem bsearchResult_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Arra
       ⦃fun _ o t => t.regs.get64 .rax = encodeIdx o ∧ t.regs.get64 .rsp = r₀ + 8;
         (fun l l' _ => l = l', estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (bsearchRegs₀_refines_Arrays r₀ ra)
-    ((bsearchRegs₀.synth_spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken fun _ h => h.1)
+    ⟨(bsearchRegs₀.synth_spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 end
 
@@ -186,8 +186,8 @@ theorem bsearch_correct {A key : BitVec 64} {n : Nat}
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  have h := Refinement.transport_catchExit ((bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken (P' := (· = s.push64 ra)) fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
+  have h := transport_catchExit ⟨(bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre (P := (· = s.push64 ra)) fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
     ((bsearchResult.synth_spec ((s.push64 ra).regs.get64 .rsp) ra).symm ▸ (bsearchResult_refines_Arrays ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
       (rax := (s.push64 ra).regs.get64 .rax) (a := (words 8 64 (s.push64 ra).dmem A n).toArray)).transport
       (bsearchArrays_mem_spec key n _ hs (size_words_toArray _ _ _)))

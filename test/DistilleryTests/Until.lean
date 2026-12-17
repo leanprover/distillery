@@ -19,9 +19,9 @@ theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
     (fun s => Q () () ⟨v, s.zf⟩) ⊑ wrp (ofStateRepr view) (setC v) (setA v) Q E :=
   wrp_setC v
 
-attribute [local distill] wrp_bind wrp_setC_setA
+attribute [local distill] wrp_setC_setA
 
-/-! `until setC 8` stops before `setC 8`, after the steps of `wrp_bind` and `wrp_setC 7`. -/
+/-! `until setC 8` stops before `setC 8`, after the steps of `Spec.bind` and `wrp_setC 7`. -/
 
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by

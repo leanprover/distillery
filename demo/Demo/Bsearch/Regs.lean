@@ -21,7 +21,7 @@ distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) 
   (bsearchResult r₀ ra) ⪯[ofStateRepr MachineData.dmem] bsearchRegs₀
   ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = r₀ + 8;
     (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [bsearchResult, wrp_forIn_lockstep_pure _ _ _ (_, _, _)]
+  using [bsearchResult, Spec.ofStateRepr.forIn_fixLoop_pure_ExceptT _ _ _ (_, _, _)]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
       | (lo, hi, res) => RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t

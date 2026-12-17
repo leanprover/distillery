@@ -14,7 +14,6 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.CalleeSpecConcretization
 
-attribute [local distill] wrp_bind
 
 def view₂ (s : CS) : BitVec 64 := s.r
 

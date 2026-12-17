@@ -20,9 +20,8 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 
 abbrev γw : Concretization Prop Prop := Concretization.id
 
-attribute [distill] wrp_bind Refinement.pure_rel
+attribute [distill] Refinement.pure_rel
 attribute [distill default + 1] wrp_bind_assoc
-attribute [distill] wrp_kleisli
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :

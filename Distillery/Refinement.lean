@@ -64,13 +64,18 @@ variable {CProg AProg : Type _} {CVal AVal : Type _}
 variable {γ : Concretization CPred APred} {P : CPred}
   {c : CProg} {a : AProg} {Q : CVal → AVal → CPred} {E : ERels}
 
-theorem Refinement.weaken {P' : CPred}
-    (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (hP : P' ⊑ P) : ⦃P'⦄ c ⪯[γ] a ⦃Q; E⦄ :=
-  ⟨PartialOrder.rel_trans hP h.le_wrp⟩
+theorem Refinement.le_wrp_of_pre_post {P' : CPred} {Q' : CVal → AVal → CPred}
+    (h : ⦃P'⦄ c ⪯[γ] a ⦃Q'; E⦄) (hP : P ⊑ P') (hQ : ∀ cv av, Q' cv av ⊑ Q cv av) :
+    P ⊑ wrp γ c a Q E :=
+  PartialOrder.rel_trans hP (PartialOrder.rel_trans h.le_wrp (wrp_mono_post hQ))
 
-theorem Refinement.mono_post {Q' : CVal → AVal → CPred}
-    (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (hQ : ∀ cv av, Q cv av ⊑ Q' cv av) : ⦃P⦄ c ⪯[γ] a ⦃Q'; E⦄ :=
-  ⟨PartialOrder.rel_trans h.le_wrp (wrp_mono_post hQ)⟩
+theorem Refinement.le_wrp_of_pre {P' : CPred} (h : ⦃P'⦄ c ⪯[γ] a ⦃Q; E⦄) (hP : P ⊑ P') :
+    P ⊑ wrp γ c a Q E :=
+  PartialOrder.rel_trans hP h.le_wrp
+
+theorem Refinement.le_wrp_of_post {Q' : CVal → AVal → CPred} (h : ⦃P⦄ c ⪯[γ] a ⦃Q'; E⦄)
+    (hQ : ∀ cv av, Q' cv av ⊑ Q cv av) : P ⊑ wrp γ c a Q E :=
+  PartialOrder.rel_trans h.le_wrp (wrp_mono_post hQ)
 
 theorem Refinement.of_prop {p : Prop} (h : p → ⦃(⊤ : CPred)⦄ c ⪯[γ] a ⦃Q; E⦄) :
     ⦃(⌜p⌝ : CPred)⦄ c ⪯[γ] a ⦃Q; E⦄ :=
@@ -154,7 +159,7 @@ theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
     (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h₁.le_wrp
-    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) wrp_bind)⟩
+    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) Spec.bind)⟩
 
 theorem Refinement.pure_pure {CV AV : Type w} {P : CPred} {Q : CV → AV → CPred} {E : ERels}
     {cv : CV} {av : AV} (h : P ⊑ Q cv av) : ⦃P⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
@@ -244,38 +249,5 @@ theorem Refinement.purify {CProg σ α : Type} [WP CProg α (σ → Prop) EStack
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   refine PartialOrder.rel_trans ?_ (hc (fun cv s => Qa (cv, s)) _)
   exact le_of_forall_le fun s => PartialOrder.rel_refl
-
-theorem wrp_purify_throw {CProg σ ε CV : Type}
-    [WP CProg CV (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop} {v : σ}
-    {l : ε} {Q : CV → σ → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
-    (h : Triple c P (fun _ _ => False) (fun l' o => l' = l ∧ o = v, estack⟨⟩)) :
-    (fun o => P o ∧ E.1 l v) ⊑ wrp (Distillery.purify σ) c (Pure.pure v : Id σ) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro o ho
-  simp only [meet_apply, meet_prop_eq_and] at ho
-  obtain ⟨⟨hP, hE⟩, -⟩ := ho
-  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
-  · intro _ _ hq
-    exact hq.elim
-  · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
-    rintro l' o' ⟨rfl, rfl⟩
-    exact hE
-
-theorem wrp_purify_ret {CProg σ ε α : Type}
-    [WP CProg α (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop}
-    {r : α} {Q : α → α → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
-    (h : Triple c P (fun v _ => v = r) (fun _ _ => False, estack⟨⟩)) :
-    (fun o => P o ∧ ∀ o', Q r r o') ⊑ wrp (Distillery.purify σ) c (Pure.pure r : Id α) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro o ho
-  simp only [meet_apply, meet_prop_eq_and] at ho
-  obtain ⟨⟨hP, hQ⟩, hw⟩ := ho
-  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
-  · intro v o' hv
-    rw [Concretization.post_pi]
-    exact ⟨r, hv ▸ hQ o', hw⟩
-  · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
-    intro _ _ hf
-    exact hf.elim
 
 end Distillery

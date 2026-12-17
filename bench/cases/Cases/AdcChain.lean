@@ -74,7 +74,6 @@ variable {Q : Unit → Unit → S → Prop} {E : EStack⟨⟩}
 
 end
 
-attribute [distill] wrp_bind
 
 def chain : Nat → SM S Unit
   | 0 => pure ()

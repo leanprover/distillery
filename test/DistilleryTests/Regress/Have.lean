@@ -18,7 +18,6 @@ open Std.WP Lean.Order Distillery SplitTest
 
 namespace HaveTest
 
-attribute [local distill] wrp_bind
 
 @[distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
     (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=

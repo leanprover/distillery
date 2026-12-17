@@ -1,6 +1,8 @@
 import Distillery.FixLoop
 import Distillery.Demonic.StateT
 import Distillery.Refinement
+import Distillery.Spec.Loop
+import Distillery.Spec.State
 
 /-!
 # Refinement of `FixLoop` loops
@@ -11,14 +13,10 @@ value `b`, the program `c b` refines one iteration `FixLoop.step f g b` at each 
 motive must be admissible. `Refinement.admissible` proves this for every concretization that
 preserves suprema.
 
-`Refinement.forIn_lockstep` refines a `FixLoop` loop by another under `Concretization.ofStateRel J`.
-The relation `R bc ba` between the concrete loop value `bc` and the abstract loop value `ba` holds at
-the start. One iteration of the two bodies keeps `R`, and both bodies continue or both stop. At the
-stop, the bodies establish the return relation `Q`.
-
-`Refinement.whileLoop_lockstep` instantiates it for `while' cond (← get) do body` in
-`StateT σ Demonic`: the conditions agree on `J`-related states, and the bodies refine each other.
-`Refinement.get_ofStateRel` relates the two reads of the state.
+`Refinement.whileLoop_lockstep` refines `while' cond (← get) do body` in `StateT σ Demonic` by
+another such loop under `Concretization.ofStateRel J`: the conditions agree on `J`-related states,
+and the bodies refine each other. Its proof is `Spec.forIn_fixLoop_lockstep` with
+`Spec.ofStateRel.get_StateT` for the two reads of the state.
 -/
 
 open Std.WP Lean.Order
@@ -48,42 +46,6 @@ theorem Refinement.forIn_fixLoop [Heyting CPred]
 
 end
 
-theorem Refinement.get_ofStateRel {Cσ Aσ : Type} (J : Cσ → Aσ → Prop) :
-    ⦃(⊤ : Cσ → Prop)⦄ (get : StateT Cσ Demonic Cσ) ⪯[Concretization.ofStateRel J]
-      (get : StateT Aσ Demonic Aσ) ⦃fun cs as s => s = cs ∧ J cs as⦄ := by
-  refine ⟨wrp_intro fun Qa E => ?_⟩
-  intro cs hcs
-  simp only [Lean.Order.top_meet, Concretization.ofStateRel_pred] at hcs
-  obtain ⟨as, hJ, hwp⟩ := hcs
-  simp only [MonadicWP.wp_get_MonadState_apply_eq, StateT.wp_get_eq] at hwp ⊢
-  simp only [Concretization.post_pi, Concretization.ofStateRel_pred, true_and]
-  exact ⟨as, hJ, as, hJ, hwp⟩
-
-theorem Refinement.forIn_lockstep {Cσ Aσ βc βa : Type} {J : Cσ → Aσ → Prop}
-    (R : βc → βa → Cσ → Prop) {Q : βc → βa → Cσ → Prop} {cinit : βc} {ainit : βa}
-    {fc : Unit → βc → StateT Cσ Demonic (ForInStep βc)}
-    {fa : Unit → βa → StateT Aσ Demonic (ForInStep βa)}
-    (hbody : ∀ bc ba, ⦃R bc ba⦄ (fc () bc) ⪯[Concretization.ofStateRel J] (fa () ba)
-      ⦃fun rc ra => match rc, ra with
-        | .yield c, .yield a => R c a
-        | .done c, .done a => Q c a
-        | _, _ => ⊥⦄) :
-    ⦃R cinit ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[Concretization.ofStateRel J]
-      (forIn FixLoop.mk ainit fa) ⦃Q⦄ := by
-  haveI : Nonempty βa := ⟨ainit⟩
-  refine FixLoop.forIn_induct fa
-    (fun g => ∀ bc ba, ⦃R bc ba⦄ (forIn FixLoop.mk bc fc) ⪯[Concretization.ofStateRel J] (g ba) ⦃Q⦄)
-    (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
-      Refinement.admissible (fun _ X => Concretization.ofStateRel_pred_iSup J X) _ _ _ _)
-    (fun g ih bc ba => ?_) cinit ainit
-  rw [FixLoop.forIn_eq_forIn, FixLoop.forIn_eq, FixLoop.step]
-  refine Refinement.bind (hbody bc ba) fun rc ra => ?_
-  cases rc <;> cases ra
-  · exact Refinement.pure_pure PartialOrder.rel_refl
-  · exact ⟨bot_le _⟩
-  · exact ⟨bot_le _⟩
-  · exact ih _ _
-
 theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop)
     (ccond : Cσ → Prop) [DecidablePred ccond] (cbody : StateT Cσ Demonic Unit)
     (acond : Aσ → Prop) [DecidablePred acond] (abody : StateT Aσ Demonic Unit)
@@ -92,11 +54,13 @@ theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop
     ⦃(⊤ : Cσ → Prop)⦄ (do while' ccond (← get) do cbody : StateT Cσ Demonic Unit)
       ⪯[Concretization.ofStateRel J] (do while' acond (← get) do abody : StateT Aσ Demonic Unit)
       ⦃fun _ _ => ⊤⦄ := by
-  refine Refinement.bind (Refinement.forIn_lockstep (Q := fun _ _ => ⊤) (fun _ _ => ⊤)
-    fun _ _ => ?_) fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
-  refine Refinement.bind (Refinement.get_ofStateRel J) fun cs as => ?_
-  refine Refinement.weaken (Refinement.of_prop (p := J cs as) fun hJ => ?_) fun _ h => by
-    simpa only [CompleteLattice.ofProp_apply, CompleteLattice.ofProp_prop_eq] using h.2
+  refine Refinement.bind ⟨?_⟩ fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
+  refine Spec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup J X)
+    (fun _ _ => ⊤) fun _ _ => ?_
+  refine (Refinement.bind ⟨Spec.ofStateRel.get_StateT (m := Demonic) (n := Demonic) J⟩
+    fun cs as => ?_).le_wrp
+  refine ⟨Refinement.le_wrp_of_pre (Refinement.of_prop (p := J cs as) fun hJ => ?_) fun _ h => by
+    simpa only [CompleteLattice.ofProp_apply, CompleteLattice.ofProp_prop_eq] using h.2⟩
   by_cases hc : ccond cs
   · rw [ite_eq_left hc, ite_eq_left ((hcond cs as hJ).1 hc)]
     exact Refinement.bind hbody fun _ _ => Refinement.pure_pure PartialOrder.rel_refl

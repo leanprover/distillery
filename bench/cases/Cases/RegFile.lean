@@ -88,7 +88,6 @@ theorem wp_addi (d a : R) (i : BitVec 64) (Q : Unit → Regs → Prop) (E : ESta
   rw [Concretization.post_pi]
   exact ⟨(), h.1, h.2⟩
 
-attribute [distill] wrp_bind
 
 def step : SM Regs Unit := do
   addi .r0 .r0 1

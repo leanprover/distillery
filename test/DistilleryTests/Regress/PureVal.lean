@@ -11,7 +11,7 @@ later uses of the value abstract through the entry: `setV (x + 1)` to `fun _ => 
 `setV (x + 1 + 1)` to `fun _ => y + 1`.
 
 The bug: the value equation `x + 1 = ?a` of the solution stayed open to the end of the run.
-The continuation met the hole `?k ?a`, which no hole fill covers, and `wrp_bind` failed on the
+The continuation met the hole `?k ?a`, which no hole fill covers, and `Spec.bind` failed on the
 continuation. The test pins the deviations "pure refinements" and "synthesis holes in their
 context" of `dev/vcgen-fork.md`.
 -/
@@ -21,7 +21,6 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.PureValTest
 
-attribute [local distill] wrp_bind
 
 @[local distill_pure] theorem abs_add1 {a x : BitVec 64} {P : Prop} (h : PureRefinement a x P Eq) :
     PureRefinement (a + 1) (x + 1) P Eq :=

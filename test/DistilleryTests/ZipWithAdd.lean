@@ -538,7 +538,7 @@ theorem refines_L2L3_tail (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
       (loopL3 a_arr b_arr n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
   .bind (refines_L2L3 a b out n a_arr b_arr hd) fun _ _ =>
-    Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ rfl)
+    ⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ rfl)⟩
 
 /-- The locals lift (`refines_L1L2_tail`, `State ⇝ USize × Heap`) and the heap→array lift
 (`refines_L2L3_tail`, `USize × Heap ⇝ USize × Array`) chained by `Refinement.comp`. Relates the
@@ -644,10 +644,10 @@ example {X : Type} (f : Heap → X) (P : State → Prop) (v : USize) :
       rw [wp_setSize]
       exact ⟨s₀, h₀, rfl⟩
     refine .bind
-      (((refines_setSize_st f P "n" v).mono_post fun _ _ => le_top _).conj_wp himg)
+      (Refinement.conj_wp ⟨(refines_setSize_st f P "n" v).le_wrp_of_post fun _ _ => le_top _⟩ himg)
       fun cv _ => ?_
-    refine ((refines_getSize_st f _ "n" v fun s hs => ?_).mono_post
-      getSize_rel_eq).weaken (meet_le_right _ _)
+    refine ⟨(refines_getSize_st f _ "n" v fun s hs => ?_).le_wrp_of_pre_post
+      (meet_le_right _ _) getSize_rel_eq⟩
     obtain ⟨s₀, -, rfl⟩ := hs
     simp
 
@@ -663,12 +663,12 @@ example {X : Type} (f : Heap → X) (P : State → Prop) (v : USize) :
   have key : ⦃P⦄ (setSize "n" v >>= fun _ => getSize "n")
       ⪯[Concretization.ofStateRepr fun s => f s.heap]
       ((pure () : StateT X Demonic Unit) >>= fun _ => pure v) ⦃(⌜· = ·⌝)⦄ := by
-    refine .bind ((refines_setSize_st f P "n" v).mono_post fun cv _ => ?_)
+    refine .bind ⟨(refines_setSize_st f P "n" v).le_wrp_of_post fun cv _ => ?_⟩
       fun cv _ => ⟨PartialOrder.rel_refl⟩
     intro s' hs'
     obtain ⟨s₀, -, rfl⟩ := hs'
-    exact ((refines_getSize_st f (fun s => s.locals "n" = some (.size v)) "n" v
-      fun _ h => h).mono_post getSize_rel_eq).le_wrp _ (by simp)
+    exact (refines_getSize_st f (fun s => s.locals "n" = some (.size v)) "n" v
+      fun _ h => h).le_wrp_of_post getSize_rel_eq _ (by simp)
   simpa only [pure_bind] using key
 
 /-- **End to end: `zipL1` is `Array.zipWith`.** Under the function-entry precondition, validity, and
@@ -698,7 +698,7 @@ theorem refines_zip (a b out : Addr) (la lb : USize) (a_arr b_arr : Array I)
     refine .bind (refines_getSize_st _ _ "len_b" lb fun s hs => hs.1.1.2.1) fun cv2 _ => ?_
     refine .bind (refines_setSize_st _ _ "n" (min cv1 cv2)) fun _ _ => ?_
     refine .bind (refines_setSize_st _ _ "i" 0) fun _ _ => ?_
-    refine (refines_L3L4 a b out (min la lb) a_arr b_arr ha hb hd).weaken ?_
+    refine ⟨(refines_L3L4 a b out (min la lb) a_arr b_arr ha hb hd).le_wrp_of_pre ?_⟩
     rintro s'' ⟨s', ⟨s, ⟨⟨⟨hentry, hsa, hsb, hav⟩, -, rfl⟩, -, rfl⟩, rfl⟩, rfl⟩
     refine ⟨⟨by simp, by simp, ?_, ?_, ?_⟩, hsa, hsb, hav⟩
     · simp [hentry.2.2.1]

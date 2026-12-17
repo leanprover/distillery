@@ -13,7 +13,7 @@ miniature, built from `bind`/`pure`/leaf rules only.
 
 The engine uses the fixed-relation specs `refines_addW` and `refines_pureW`: after each step the
 engine introduces the related values as free variables, and the continuation hole of each bind
-is applied to the abstract one. `wrp_bind` is the bind rule.
+is applied to the abstract one. `Spec.bind` is the bind rule.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -51,7 +51,7 @@ no-overflow guard, the sum stays related. -/
     ⦃(⌜wordVal cv = av⌝ : Prop)⦄
       (pure (cv + y) : Id UInt64)
       ⪯[γw] ((do Demonic.assert (av + wordVal y < 2 ^ 64); pure (av + wordVal y))) ⦃(⌜wordVal · = ·⌝); E⦄ := by
-  refine (addW_spec av cv y).weaken ?_
+  refine ⟨(addW_spec av cv y).le_wrp_of_pre ?_⟩
   simp only [CompleteLattice.ofProp_prop_eq]
   intro hav
   exact ⟨hav, fun _ hcpl => hcpl⟩
@@ -65,9 +65,8 @@ theorem pureW_spec (cv : UInt64) {Q : UInt64 → Int → Prop} {E : EStack⟨⟩
 @[distill] theorem refines_pureW (cv : UInt64) {E : EStack⟨⟩} :
     ⦃(⊤ : Prop)⦄ (pure cv : Id UInt64) ⪯[γw] (pure (wordVal cv) : Demonic Int)
       ⦃(⌜wordVal · = ·⌝); E⦄ :=
-  Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ rfl)
+  ⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ rfl)⟩
 
-attribute [distill] wrp_bind
 
 /-- The concrete chain: `n` dependent additions of the constant `c`. -/
 def chainC (c : UInt64) : Nat → Id UInt64

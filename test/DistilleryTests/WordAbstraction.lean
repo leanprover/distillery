@@ -24,7 +24,7 @@ def wordAbstraction : Concretization Prop Prop :=
 example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :
     ⦃(⊤ : Prop)⦄ (pure (a + b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a + wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine ⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ ?_)⟩
   show wordVal (a + b) = wordVal a + wordVal b
   simp only [wordVal, UInt64.toNat_add, Nat.mod_eq_of_lt h]
   omega
@@ -33,7 +33,7 @@ example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :
 example (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) :
     ⦃(⊤ : Prop)⦄ (pure (a * b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a * wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine ⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ ?_)⟩
   show wordVal (a * b) = wordVal a * wordVal b
   simp only [wordVal, UInt64.toNat_mul, Nat.mod_eq_of_lt h]
   rfl
@@ -42,7 +42,7 @@ example (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) :
 example (a b : UInt64) (h : b ≤ a) :
     ⦃(⊤ : Prop)⦄ (pure (a - b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a - wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine ⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ ?_)⟩
   show wordVal (a - b) = wordVal a - wordVal b
   have hle : b.toNat ≤ a.toNat := h
   simp only [wordVal, UInt64.toNat_sub_of_le _ _ h]

@@ -39,6 +39,7 @@ import Demo.Tests.StackFrame.Regs
 import Demo.Tests.StackFrame.Frame
 import Demo.Tests.Call
 import Demo.Tests.BlockLoop
+import Demo.Tests.CatchExit
 import Demo.Reverse.Instr
 import Demo.Reverse.Loops
 import Demo.RegsCall

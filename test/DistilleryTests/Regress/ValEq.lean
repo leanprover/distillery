@@ -14,13 +14,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ValEq
 
-attribute [local distill] wrp_bind
 
 distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
     (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_forIn_lockstep (R := _) () (v + 0)]
+  using [Spec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (v + 0)]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq
   with finish

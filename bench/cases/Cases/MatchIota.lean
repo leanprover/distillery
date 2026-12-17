@@ -14,7 +14,7 @@ open Std.WP Lean.Order Distillery DistillBench.State
 
 namespace DistillBench.MatchIota
 
-attribute [distill] wrp_bind wrp_get_EM wrp_set_EM wrp_throw
+attribute [distill] wrp_get_EM wrp_set_EM
 attribute [distill_pure low] abs_refl
 attribute [distill_pure] abs_add abs_sub
 

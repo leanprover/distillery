@@ -26,13 +26,12 @@ def Idx (p c : BitVec 64) (j : Nat) : Prop := c = p + BitVec.ofNat 64 j
   subst this
   simp only [BitVec.ofNat_add, BitVec.ofNat_eq_ofNat, BitVec.add_assoc]
 
-attribute [local distill] wrp_bind
 
 distill_def lp (p : BitVec 64) : BlockM (BitVec 64) Nat from
   ⦃fun t => PureRefinement t.r 0 True (Idx p)⦄
     (FixLoop.mk.forIn () fun _ _ => do setC (p + 1); pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_forIn_lockstep (R := _) () (0 : Nat)]
+  using [Spec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (0 : Nat)]
   invariants
   · fun _ t a => PureRefinement t.r a True (Idx p)
 

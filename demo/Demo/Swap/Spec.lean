@@ -42,8 +42,8 @@ theorem swap_refines_L (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q
     (swapRegs.refines p q (s.regs.get64 .rbx) (s.regs.get64 .rbp)
       (s.regs.get64 .r12) (s.regs.get64 .r13) (s.regs.get64 .r14) (s.regs.get64 .r15)
       ((s.push64 ra).regs.get64 .rsp) ra)
-    ((swapLoops.refines hs ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
+    ⟨(swapLoops.refines hs ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
 
 theorem swap_correct (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q : BitVec 64}
     (hrdi : (s.push64 ra).regs.get64 .rdi = p) (hrsi : (s.push64 ra).regs.get64 .rsi = q)

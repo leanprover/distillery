@@ -39,7 +39,6 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
-attribute [local distill] wrp_bind wrp_throw
 
 def progThrow : EM Nat := do
   let _ ← (do let _ ← get; throw "e" : EM Nat)

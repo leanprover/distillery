@@ -1,22 +1,26 @@
 import Distillery.Demonic.StateT
-import Distillery.EPostsConcretization
+import Distillery.Refinement
 
 /-!
-# Catching an exit
+# Leaving a function through an exception
 
 A block program `b` leaves a function through the exception `e`. `catchExit e b` is the function:
 it returns where `b` throws `e`, and throws every other label again. The layers of a refinement
 chain relate such caught programs, and their structuring passes remove the catch by equations.
 
-`Refinement.transport_catchExit` connects the chain to the concrete program at the top: a triple
+`transport_catchExit` connects the chain to the concrete program at the top: a triple
 about `catchExit e b` and a refinement of the concrete program to `b` give a triple about the
 concrete program, whose exception postcondition at `e` is the return postcondition of the caught
 program.
+
+The last layer of a chain relates a block program `c` to a pure value under `purify σ`.
+`wrp_purify_throw` applies when `c` leaves through the exception `l` with the final state `v`: `c`
+refines `pure v`. `wrp_purify_ret` applies when `c` returns the value `r`: `c` refines `pure r`.
 -/
 
 open Std.WP Lean.Order
 
-namespace Distillery
+namespace Distillery.Kraken
 
 section
 variable {κ σ : Type} [DecidableEq κ]
@@ -44,7 +48,7 @@ variable {κ σ : Type} [DecidableEq κ] {CProg CVal CPred CEPosts : Type _} {ER
   [EPostsConcretization CPred (σ → Prop) CEPosts ((κ → σ → Prop) × EStack⟨⟩) ERels]
   [Heyting CPred]
 
-theorem Refinement.transport_catchExit {e : κ} {γ : Concretization CPred (σ → Prop)}
+theorem transport_catchExit {e : κ} {γ : Concretization CPred (σ → Prop)}
     {P : CPred} {Q : CVal → Unit → CPred} {E : ERels} {c : CProg} {b : ExceptT κ (StateT σ Demonic) Unit}
     {Pb : σ → Prop} {Qb : Unit → σ → Prop} {Eb : (κ → σ → Prop) × EStack⟨⟩}
     (h : ⦃P⦄ c ⪯[γ] b ⦃Q; E⦄) (hb : Triple (catchExit e b) Pb Qb Eb) :
@@ -55,4 +59,37 @@ theorem Refinement.transport_catchExit {e : κ} {γ : Concretization CPred (σ �
 
 end
 
-end Distillery
+theorem wrp_purify_throw {CProg σ ε CV : Type}
+    [WP CProg CV (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop} {v : σ}
+    {l : ε} {Q : CV → σ → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
+    (h : Triple c P (fun _ _ => False) (fun l' o => l' = l ∧ o = v, estack⟨⟩)) :
+    (fun o => P o ∧ E.1 l v) ⊑ wrp (Distillery.purify σ) c (Pure.pure v : Id σ) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro o ho
+  simp only [meet_apply, meet_prop_eq_and] at ho
+  obtain ⟨⟨hP, hE⟩, -⟩ := ho
+  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
+  · intro _ _ hq
+    exact hq.elim
+  · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
+    rintro l' o' ⟨rfl, rfl⟩
+    exact hE
+
+theorem wrp_purify_ret {CProg σ ε α : Type}
+    [WP CProg α (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop}
+    {r : α} {Q : α → α → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
+    (h : Triple c P (fun v _ => v = r) (fun _ _ => False, estack⟨⟩)) :
+    (fun o => P o ∧ ∀ o', Q r r o') ⊑ wrp (Distillery.purify σ) c (Pure.pure r : Id α) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro o ho
+  simp only [meet_apply, meet_prop_eq_and] at ho
+  obtain ⟨⟨hP, hQ⟩, hw⟩ := ho
+  refine WP.wp_mono (x := c) ?_ ?_ o (h.le_wp o hP)
+  · intro v o' hv
+    rw [Concretization.post_pi]
+    exact ⟨r, hv ▸ hQ o', hw⟩
+  · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
+    intro _ _ hf
+    exact hf.elim
+
+end Distillery.Kraken

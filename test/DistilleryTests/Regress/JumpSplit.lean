@@ -49,10 +49,9 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
 @[local distill high] theorem wrp_throw_bind_EM {α β : Type} (e : String) (k : α → EM β)
     {Q : β → β → Nat → Prop} :
     (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e >>= k : EM β) (throw e : EM β) Q E :=
-  PartialOrder.rel_trans (wrp_throw e e) (wrp_le_wrp_of_eq (γ := γ Nat) (a := (throw e : EM β))
+  PartialOrder.rel_trans (Distillery.Spec.throw_ExceptT e e) (wrp_le_wrp_of_eq (γ := γ Nat) (a := (throw e : EM β))
     (rfl : (throw e >>= k : EM β) = throw e) Q E)
 
-attribute [local distill] wrp_bind
 
 @[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
     (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=

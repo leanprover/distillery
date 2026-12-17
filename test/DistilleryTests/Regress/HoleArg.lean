@@ -18,7 +18,6 @@ open Std.WP Lean.Order Distillery SplitTest
 
 namespace HoleArgTest
 
-attribute [local distill] wrp_bind
 
 @[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
     (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=
@@ -51,9 +50,8 @@ abbrev γe : Concretization Prop Prop := Concretization.id
 @[local distill] theorem wrp_throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     (PureRefinement ec ea True Eq ∧ E ec ea) ⊑
       wrp γe (MonadExceptOf.throw ec : Except Nat Nat) (MonadExceptOf.throw ea : Except Nat Nat) Q E :=
-  fun h => wrp_throw_Except ec ea h.2
+  fun h => Distillery.Spec.throw_Except ec ea h.2
 
-attribute [local distill] wrp_tryCatch_Except
 
 def catchN : Nat → Nat → Except Nat Nat
   | 0, x => MonadExceptOf.throw x

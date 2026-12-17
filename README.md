@@ -23,11 +23,11 @@ computes the hole. The test `test/DistilleryTests/PureRefinement.lean` abstracts
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
 
 distill_def progN : Demonic Nat from
-  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id Prop] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
+  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
   using [prog]
 ```
 
-The run unfolds `prog`, applies the rule `wrp_bind` at each `>>=` and the rule
+The run unfolds `prog`, applies the spec `Spec.bind` at each `>>=` and the rule
 `Refinement.pure_rel` at each `pure`. At each `pure`, it asks for an abstract value of the concrete
 value. For `a + 7`, the rule `abs_add` abstracts the sum to `x + 7`, where `x` is the abstract value
 of `a`, under the guard `x + 7 < 2 ^ 64`. The result is
@@ -40,7 +40,7 @@ def progN : Demonic Nat := do
   pure (x + 7)
 ```
 
-with the theorem `progN.synth_spec : ⦃⊤⦄ prog ⪯[Concretization.id Prop] progN ⦃⌜FunRel UInt64.toNat · ·⌝⦄`.
+with the theorem `progN.synth_spec : ⦃⊤⦄ prog ⪯[Concretization.id] progN ⦃⌜FunRel UInt64.toNat · ·⌝⦄`.
 The guards are part of the abstract program: a `Demonic.assert` that fails is undefined behaviour,
 so a property of `progN` holds of `prog` only on the runs without overflow.
 

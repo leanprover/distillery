@@ -14,7 +14,6 @@ open Std.WP Lean.Order Distillery DistillBench.State
 
 namespace DistillBench.AddSubCancelSimp
 
-attribute [distill] wrp_bind
 attribute [distill_pure low] abs_refl
 attribute [distill_pure] abs_add abs_sub
 

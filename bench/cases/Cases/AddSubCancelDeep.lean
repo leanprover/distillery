@@ -64,7 +64,6 @@ theorem wp_set_DM (v : Nat) (Q : PUnit → DPred) (Ea : DEPosts) (r : String) (s
 
 end
 
-attribute [distill] wrp_bind
 attribute [distill_pure low] abs_refl
 attribute [distill_pure] abs_add abs_sub
 

@@ -13,7 +13,6 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.BinderHole
 
-attribute [local distill] wrp_bind
 
 distill_def bh : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (do decC; setC 3) ⪯[ofStateRepr view] bh

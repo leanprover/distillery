@@ -180,3 +180,6 @@ end Distillery.Tactic.Distill
 
 attribute [distill low] Distillery.Spec.pure
 attribute [distill_pure] Distillery.PureRefinement.punit
+attribute [distill] Distillery.Spec.bind Distillery.Spec.kleisli
+attribute [distill low] Distillery.Spec.throw_ExceptT Distillery.Spec.tryCatch_ExceptT
+  Distillery.Spec.throw_Except Distillery.Spec.tryCatch_Except

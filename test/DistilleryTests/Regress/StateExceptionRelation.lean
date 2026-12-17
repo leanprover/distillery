@@ -33,7 +33,6 @@ def jmpC (l : Nat) : BlockM CS Unit := branch (fun _ => true) (.lbl l)
   rw [Concretization.post_pi]
   exact ⟨.lbl l, rfl, hs.2⟩
 
-attribute [local distill] wrp_bind
 
 noncomputable def prog : BlockM CS Unit := do
   setC 5

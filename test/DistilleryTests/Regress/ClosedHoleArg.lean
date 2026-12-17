@@ -16,7 +16,6 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ClosedHoleArg
 
-attribute [local distill] wrp_bind
 
 @[local distill] theorem wrp_pure_B {α : Type} (c a : α) {Q : α → α → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
