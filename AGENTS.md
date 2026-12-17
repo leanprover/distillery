@@ -50,6 +50,12 @@ A mechanism of core vcgen that the engine needs works the same way in the engine
 translated and in the hand-written modules. A mechanism that differs states its reason in
 `dev/vcgen-fork.md`.
 
+The engine does not backtrack. It commits to the spec of the highest priority whose rule applies,
+and the premises of the rule become goals of the worklist. A loop that saves the state, tries a
+spec, a rule or an entry, and restores the state on failure needs one of two conditions: core vcgen
+has the same loop, or the maintainer approves that loop explicitly. Resolve an overlap of specs or
+rules by priorities or by narrower keys.
+
 `Distillery/Tactic/Distill/` has two kinds of modules:
 
 - **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`,
