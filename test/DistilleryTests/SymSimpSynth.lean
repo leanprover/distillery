@@ -1,4 +1,4 @@
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `sym_simp_synth` on terms that are no programs

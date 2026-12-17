@@ -30,7 +30,7 @@ register_sym_simp unfoldF where
 
 open Lean Meta Elab
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic
 
@@ -125,4 +125,4 @@ def elabSymSimpSynth : Tactic := fun stx => withMainContext do
   goal.assign proof
   replaceMainGoal []
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

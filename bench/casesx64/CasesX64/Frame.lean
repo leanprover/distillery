@@ -1,5 +1,5 @@
 import Demo.CfgRewrite
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `X64Frame`: pushes and pops

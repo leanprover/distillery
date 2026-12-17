@@ -1,5 +1,5 @@
 import Distillery.Refinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `Catch`: nested handlers

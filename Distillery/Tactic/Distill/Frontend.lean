@@ -1,6 +1,6 @@
 import Lean.Elab.Tactic.VCGen.Frontend
-import Distillery.Tactic.VCGen.Driver
-import Distillery.Tactic.VCGen.SetsInit
+import Distillery.Tactic.Distill.Driver
+import Distillery.Tactic.Distill.SetsInit
 
 /-!
 # The `distill` tactic
@@ -22,7 +22,7 @@ matches `p`. As for `vcgen`, the tactic `distill … with g` runs the `grind` st
 
 open Lean Meta Elab Tactic Sym
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen Lean.Parser.Tactic
 
@@ -450,4 +450,4 @@ def elabDistill : Tactic := fun stx => withMainContext do
     closeTables hole
   replaceMainGoal (state.goals.map (·.mvarId))
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

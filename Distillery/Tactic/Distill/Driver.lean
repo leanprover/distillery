@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.Meta
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Solve
-import Distillery.Tactic.VCGen.Solve
+import Distillery.Tactic.Distill.Solve
 import Lean.Meta.Sym.Grind
 import Lean.Elab.Tactic.RenameInaccessibles
 import Lean.Elab.Tactic.VCGen.Driver
@@ -16,7 +16,7 @@ import Lean.Elab.Tactic.VCGen.Driver
 open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
 open Lean.Elab.Tactic.Do.SpecAttr
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -203,4 +203,4 @@ partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scop
     unmatchedFrames }
 
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

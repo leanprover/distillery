@@ -1,5 +1,5 @@
 import DistilleryTests.ZipWithAdd
-import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.Distill.Frontend
 import Distillery.Refinement.StateRepr
 
 /-!

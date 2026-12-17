@@ -13,7 +13,7 @@ relation `E`.
 
 open Lean Meta Sym
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 /-- The metadata of a goal whose right-hand side is `wrp γ c a Q E s₁ … sₙ`. -/
 structure WRPApp where
@@ -103,4 +103,4 @@ def isWRPApp? (rhs : Expr) : Option WRPApp :=
     else
       none
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

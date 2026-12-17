@@ -1,5 +1,5 @@
 import Demo.CfgRewrite
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `X64Array`: loads and stores at distinct indices

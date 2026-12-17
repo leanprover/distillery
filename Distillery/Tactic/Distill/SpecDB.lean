@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.Do.Attr
 import Lean.Meta.Sym.Pattern
 import Lean.Meta.DiscrTree.Util
@@ -21,7 +21,7 @@ this module adds the operations the VC generator needs on top: instantiating a s
 database, and looking up the specs matching a program.
 -/
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -102,4 +102,4 @@ def SpecAttr.SpecTheorems.findSpecs (database : SpecTheorems) (e : Expr) :
   -- It appears that insertion sort is *much* faster than qsort here.
   return candidates.insertionSort (·.priority > ·.priority)
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

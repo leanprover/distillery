@@ -1,5 +1,5 @@
 import Demo.Kraken.Syntax
-import Distillery.Tactic.VCGen.Sets
+import Distillery.Tactic.Distill.Sets
 import Demo.SymSimpSet
 import Demo.Kraken.Mem
 

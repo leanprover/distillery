@@ -1,17 +1,17 @@
-diff -ruN a/Distillery/Tactic/VCGen/Solve.lean b/Distillery/Tactic/VCGen/Solve.lean
---- a/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 17:43:38.433575986 +0000
-+++ b/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 17:43:38.437390317 +0000
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-16 17:43:38.433575986 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-16 17:43:38.437390317 +0000
 @@ -8,6 +8,7 @@
  import Lean.Elab.Tactic.VCGen.Context
  import Lean.Elab.Tactic.VCGen.RuleCache
- import Distillery.Tactic.VCGen.RuleCache
-+import Distillery.Tactic.VCGen.PureRefinement
+ import Distillery.Tactic.Distill.RuleCache
++import Distillery.Tactic.Distill.PureRefinement
  import Lean.Elab.Tactic.VCGen.Entails
  import Lean.Elab.Tactic.VCGen.JoinPoint
- import Distillery.Tactic.VCGen.JoinPoint
-diff -ruN a/Distillery/Tactic/VCGen/Driver.lean b/Distillery/Tactic/VCGen/Driver.lean
---- a/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 17:43:38.431031399 +0000
-+++ b/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 17:43:34.113555116 +0000
+ import Distillery.Tactic.Distill.JoinPoint
+diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-16 17:43:38.431031399 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-16 17:43:34.113555116 +0000
 @@ -84,6 +84,7 @@
  -/
  def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do

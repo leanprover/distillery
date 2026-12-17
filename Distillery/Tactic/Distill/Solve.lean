@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.RuleCache
-import Distillery.Tactic.VCGen.RuleCache
-import Distillery.Tactic.VCGen.PureRefinement
+import Distillery.Tactic.Distill.RuleCache
+import Distillery.Tactic.Distill.PureRefinement
 import Lean.Elab.Tactic.VCGen.Entails
 import Lean.Elab.Tactic.VCGen.JoinPoint
-import Distillery.Tactic.VCGen.JoinPoint
+import Distillery.Tactic.Distill.JoinPoint
 import Lean.Elab.Tactic.VCGen.BinderName
 import Lean.Meta.Sym.InstantiateS
 import Lean.Meta.Sym.Simp.App
@@ -24,7 +24,7 @@ open Lean.Elab.Tactic.VCGen.SpecAttr
 open Lean.Elab.Tactic.VCGen
 open Std.WP Lean.Order
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -1490,4 +1490,4 @@ def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withConte
   return .stop (.noProgress pre rhs)
 
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

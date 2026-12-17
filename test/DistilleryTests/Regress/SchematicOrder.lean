@@ -1,5 +1,5 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Tactic.VCGen.WRPApp
+import Distillery.Tactic.Distill.WRPApp
 
 /-!
 # The abstract `WP` instance of a rule spells the orders of the goal
@@ -21,7 +21,7 @@ rule application. The `solve` phase of the bench families `Loop` and `PurePrecon
 instructions.
 -/
 
-open Lean Meta Elab Term Std.WP Lean.Order Distillery Distillery.Blocks Distillery.Tactic.VCGen
+open Lean Meta Elab Term Std.WP Lean.Order Distillery Distillery.Blocks Distillery.Tactic.Distill
 open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.SchematicOrder

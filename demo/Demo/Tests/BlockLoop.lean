@@ -1,5 +1,5 @@
 import Demo.BlockLoop
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # The block loop and its structuring equations

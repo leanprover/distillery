@@ -15,4 +15,4 @@ import Distillery.Refinement.Catch
 import Distillery.Refinement.WhileLoop
 import Distillery.Refinement.StateRepr
 import Distillery.Refinement.Lockstep
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command

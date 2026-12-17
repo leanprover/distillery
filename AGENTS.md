@@ -50,7 +50,7 @@ A mechanism of core vcgen that the engine needs works the same way in the engine
 translated and in the hand-written modules. A mechanism that differs states its reason in
 `dev/vcgen-fork.md`.
 
-`Distillery/Tactic/VCGen/` has two kinds of modules:
+`Distillery/Tactic/Distill/` has two kinds of modules:
 
 - **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`,
   `SpecDB`):

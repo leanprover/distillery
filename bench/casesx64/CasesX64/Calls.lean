@@ -1,7 +1,7 @@
 import Demo.CfgRewrite
 import Demo.InstrCall
 import Demo.Swap.Instr
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `X64Calls`: calls to one callee

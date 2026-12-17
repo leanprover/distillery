@@ -1,5 +1,5 @@
---- a/Distillery/Tactic/VCGen/RuleConstruction.lean
-+++ b/Distillery/Tactic/VCGen/RuleConstruction.lean
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean
 @@ -313,7 +313,8 @@
    /- proof of the original theorem with abstracted `post` and `eposts` specialized to the excess state arguments -/
    specApplied := mkAppN specApplied ss

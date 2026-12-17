@@ -1,5 +1,5 @@
---- a/Distillery/Tactic/VCGen/RuleConstruction.lean
-+++ b/Distillery/Tactic/VCGen/RuleConstruction.lean
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean
 @@ -426,6 +426,169 @@
  
  /-! ## Split rules -/
@@ -265,8 +265,8 @@
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
---- a/Distillery/Tactic/VCGen/Solve.lean
-+++ b/Distillery/Tactic/VCGen/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean
++++ b/Distillery/Tactic/Distill/Solve.lean
 @@ -1238,7 +1238,9 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info

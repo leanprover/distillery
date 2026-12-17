@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.Do.VCGen.Split
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Reduce
 import Lean.Elab.Tactic.VCGen.SpecDB
-import Distillery.Tactic.VCGen.SpecDB
+import Distillery.Tactic.Distill.SpecDB
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Elab.Tactic.VCGen.ExcessArgsFrame
 import Lean.Meta.Sym.Apply
@@ -19,7 +19,7 @@ import Std.WP.Frame
 open Lean Meta Elab Tactic Sym
 open Lean.Elab.Tactic.VCGen.SpecAttr
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -748,4 +748,4 @@ def mkBackwardRuleForAssertionSplit (splitInfo : SplitInfo) (rel : Expr) (numSta
           if inPre then mkApp2 rel (mkAppN e ss) other else mkApp2 rel other (mkAppN e ss)
         hole := fun goal => (goal.getArg! argIdx).stripArgsN ss.size }
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

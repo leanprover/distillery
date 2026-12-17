@@ -1,6 +1,6 @@
-diff -ruN a/Distillery/Tactic/VCGen/Solve.lean b/Distillery/Tactic/VCGen/Solve.lean
---- a/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 12:21:29.710199367 +0000
-+++ b/Distillery/Tactic/VCGen/Solve.lean	2026-12-16 12:21:29.720324564 +0000
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-16 12:21:29.710199367 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-16 12:21:29.720324564 +0000
 @@ -516,6 +516,42 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
@@ -59,11 +59,11 @@ diff -ruN a/Distillery/Tactic/VCGen/Solve.lean b/Distillery/Tactic/VCGen/Solve.l
    return some (.goals scope goals)
  
  /--
-diff -ruN a/Distillery/Tactic/VCGen/Driver.lean b/Distillery/Tactic/VCGen/Driver.lean
---- a/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 12:21:29.710966638 +0000
-+++ b/Distillery/Tactic/VCGen/Driver.lean	2026-12-16 12:21:29.717767154 +0000
+diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-16 12:21:29.710966638 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-16 12:21:29.717767154 +0000
 @@ -11,6 +11,7 @@
- import Distillery.Tactic.VCGen.Solve
+ import Distillery.Tactic.Distill.Solve
  import Lean.Meta.Sym.Grind
  import Lean.Elab.Tactic.RenameInaccessibles
 +import Lean.Elab.Tactic.VCGen.Driver

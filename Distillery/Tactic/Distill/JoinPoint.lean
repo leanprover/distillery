@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.WPApp
 import Lean.Meta.Sym.InferType
@@ -21,7 +21,7 @@ import Lean.Elab.Tactic.VCGen.Reduce
 open Lean Meta Sym Sym.Internal
 open Lean.Order
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -534,4 +534,4 @@ def finalizeJoinPoint (goal : MVarId) : VCGenM MVarId := do
         (← mkStepsProof φ top fun φ => mkTrieProof φ paths[k]! steps leafPfsₖ.toList)
   introsHygienic goal
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

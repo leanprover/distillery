@@ -1,5 +1,5 @@
---- a/Distillery/Tactic/VCGen/Solve.lean
-+++ b/Distillery/Tactic/VCGen/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean
++++ b/Distillery/Tactic/Distill/Solve.lean
 @@ -1343,23 +1343,31 @@
  
  /--

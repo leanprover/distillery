@@ -41,10 +41,10 @@ unification.
 
 | Path | Content |
 |---|---|
-| `Distillery/Tactic/VCGen/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
-| `Distillery/Tactic/VCGen/WRPApp.lean` | the goal metadata that `T3` substitutes |
-| `Distillery/Tactic/VCGen/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, and the `@[distill]` attribute |
-| `Distillery/Tactic/VCGen/Frontend.lean` | the tactic `distill` (section "The frontend") |
+| `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
+| `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
+| `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, and the `@[distill]` attribute |
+| `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill` (section "The frontend") |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
@@ -78,14 +78,14 @@ modules import these core modules and call their functions:
 
 `T1`. Namespaces and names. A public declaration in `_root_`, such as `Pattern.shareCommon` of
 `SpecDB`, is core's, and the translation drops it. The namespace `Lean.Elab.Tactic.VCGen` becomes
-`Distillery.Tactic.VCGen`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
+`Distillery.Tactic.Distill`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
 qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, and
 the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
 `Lean.Elab.Tactic.VCGen.State`.
 
 `T2`. Module headers. `module` and `prelude` are removed. `public import` and `meta import` become
 `import`. The modifier `public` of a section or a declaration is removed. Each translated module
-imports `Distillery.Tactic.VCGen.Shim`, and an import of a translated sibling imports the
+imports `Distillery.Tactic.Distill.Shim`, and an import of a translated sibling imports the
 translated module as well.
 
 `T3`. Goal metadata. `WPApp` becomes `WRPApp`, and `isWPApp?` becomes `isWRPApp?`, which
@@ -130,7 +130,7 @@ register a `Refinement` spec as it is, as `@[spec]` and `vcgen [h]` register a `
 The call `specThm.instantiate` names the translated function explicitly. Dot notation resolves
 `specThm.instantiate` in the namespace of the type of `specThm`, and that type is core's
 `SpecTheorem`, so dot notation reaches core's function. The name `SpecAttr.SpecTheorem.instantiate`
-resolves in the current namespace `Distillery.Tactic.VCGen` first, so it reaches the translated
+resolves in the current namespace `Distillery.Tactic.Distill` first, so it reaches the translated
 function. The other functions of `SpecDB` are core's functions with their core bodies, and the
 translated modules reach either copy.
 
@@ -350,7 +350,7 @@ takes up to 174 % more instructions.
 ### D6. Pure refinements
 
 **Intent.** A value of the concrete program is refined to an abstract value by the
-`PureRefinement` solver of `Distillery/Tactic/VCGen/PureRefinement.lean`.
+`PureRefinement` solver of `Distillery/Tactic/Distill/PureRefinement.lean`.
 
 **Change.** The worklist solves a `PureRefinement` subgoal at once, so that the continuation sees
 the abstract value and the precondition. A verification condition that an entry of the solver's
@@ -428,7 +428,7 @@ the kernel takes 11 % more instructions on `MatchSplit`.
 **Intent.** An existential on the right side of an entailment is solved by synthesis.
 
 **Change.** `solve` turns `pre ⊑ ∃ x, p x` on the `Prop` lattice into `pre ⊑ p ?x`, with `?x` a
-fresh hole in the goal's context (`Distillery.Tactic.VCGen.le_exists_of_le`). For a tuple type the witness is
+fresh hole in the goal's context (`Distillery.Tactic.Distill.le_exists_of_le`). For a tuple type the witness is
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Acceptance.** Tests: `Regress/ExistsHole`, `Regress/Lockstep`, `Regress/MixedHole`.

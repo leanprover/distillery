@@ -1,5 +1,5 @@
 import Distillery.PureRefinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # A compound entry over a parameter

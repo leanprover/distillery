@@ -1,5 +1,5 @@
 import Demo.CfgRewrite
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `X64Straight`: a straight-line block of x64 instructions

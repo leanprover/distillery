@@ -1,5 +1,5 @@
 import DistilleryTests.DistillUnfold
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # The `synth_def` command and its macros `distill_def` and `sym_simp_def`
@@ -45,7 +45,7 @@ sym_simp_def progS : Id UInt64 from prog using [prog]
 /-- info: [true, false] -/
 #guard_msgs in
 #eval show Lean.Elab.Command.CommandElabM (List Bool) from do
-  let specs := (Distillery.Tactic.VCGen.distillSpecExt.getState (← Lean.getEnv)).specs.values
+  let specs := (Distillery.Tactic.Distill.distillSpecExt.getState (← Lean.getEnv)).specs.values
   return [`SynthDef.chainA3.synth_spec, `SynthDef.progS.synth_spec].map fun n =>
     specs.any fun s => match s.proof with | .global m => m == n | _ => false
 

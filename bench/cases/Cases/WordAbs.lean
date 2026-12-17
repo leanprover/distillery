@@ -1,6 +1,6 @@
 import Distillery.Refinement
 import Distillery.Demonic
-import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.Distill.Frontend
 
 /-!
 # Guarded word abstraction: the first synthesis family

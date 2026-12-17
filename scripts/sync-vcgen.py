@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate `Distillery/Tactic/VCGen/` from the `vcgen` sources of the pinned toolchain.
+"""Regenerate `Distillery/Tactic/Distill/` from the `vcgen` sources of the pinned toolchain.
 
 Each translated module is copied from the toolchain, rewritten by the translation table `RULES`
 (T1 to T4 of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`.
@@ -17,7 +17,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "Distillery" / "Tactic" / "VCGen"
+OUT = ROOT / "Distillery" / "Tactic" / "Distill"
 PATCHES = ROOT / "patches" / "vcgen"
 
 # Translated modules, in import order.
@@ -27,8 +27,8 @@ RULES = [
     # T1. Names. A public declaration in `_root_` is core's, and the translation drops it.
     (r"(?s)^/--(?:(?!-/).)*?-/\npublic def _root_\..*?\n\n", ""),
     (r"^namespace Lean\.Elab\.Tactic\.VCGen$",
-     "namespace Distillery.Tactic.VCGen\n\nopen Lean.Elab.Tactic.VCGen"),
-    (r"^end Lean\.Elab\.Tactic\.VCGen$", "end Distillery.Tactic.VCGen"),
+     "namespace Distillery.Tactic.Distill\n\nopen Lean.Elab.Tactic.VCGen"),
+    (r"^end Lean\.Elab\.Tactic\.VCGen$", "end Distillery.Tactic.Distill"),
     (r"^open Lean\.Elab\.Tactic\.Do in$", "open Lean.Elab.Tactic.Do hiding VCGenM in"),
     (r"\(ctx : Context\)", "(ctx : Lean.Elab.Tactic.VCGen.Context)"),
     (r"\binitState : State\b", "initState : Lean.Elab.Tactic.VCGen.State"),
@@ -76,12 +76,12 @@ def translate(text: str) -> str:
     def sibling(m: re.Match) -> str:
         line = m.group(0)
         if m.group(1) in MODULES:
-            return line + "\nimport Distillery.Tactic.VCGen." + m.group(1)
+            return line + "\nimport Distillery.Tactic.Distill." + m.group(1)
         return line
 
     text = SIBLING_IMPORT.sub(sibling, text)
     # Every translated module sees the hand-written metadata and lemmas.
-    return text.replace("\nimport ", "\nimport Distillery.Tactic.VCGen.Shim\nimport ", 1)
+    return text.replace("\nimport ", "\nimport Distillery.Tactic.Distill.Shim\nimport ", 1)
 
 
 def generate(dest: pathlib.Path, patches: bool = True) -> None:
@@ -102,7 +102,7 @@ def main() -> None:
         sys.exit(__doc__)
     if "--check" in sys.argv:
         with tempfile.TemporaryDirectory() as tmp:
-            tree = pathlib.Path(tmp) / "Distillery" / "Tactic" / "VCGen"
+            tree = pathlib.Path(tmp) / "Distillery" / "Tactic" / "Distill"
             generate(tree)
             diff = subprocess.run(["diff", "-r", "-q", str(tree), str(OUT),
                                    "-x", "Shim.lean", "-x", "WRPApp.lean", "-x", "Frontend.lean",

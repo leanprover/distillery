@@ -9,13 +9,13 @@ import Lean.Elab.Tactic.VCGen.RIntroAttr
 - `@[distill_rintro]`: the rules by which `distill` destructures a binder while it introduces the
   binders of a target, in the format of `@[vcgen_rintro]`.
 
-`Distillery.Tactic.VCGen.SetsInit` adds the theorems of `@[vcgen_simp]` to `@[distill_simp]`, and
+`Distillery.Tactic.Distill.SetsInit` adds the theorems of `@[vcgen_simp]` to `@[distill_simp]`, and
 the rules of `@[vcgen_rintro]` to `@[distill_rintro]`.
 -/
 
 open Lean Meta Elab.Tactic.VCGen
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 initialize distillSimpExt : Sym.Simp.SymSimpExtension ←
   Sym.Simp.registerSymSimpAttr `distill_simp
@@ -49,4 +49,4 @@ def getDistillRIntros : MetaM (DiscrTree RIntroEntry) := do
       d := d.insertKeyValue e.keys e
   return d
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

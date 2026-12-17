@@ -1,7 +1,7 @@
 import Distillery.FixLoop
 import Distillery.Refinement
 import Distillery.Demonic.StateT
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # Lockstep loops over `ExceptT ε (StateT σ Demonic)`

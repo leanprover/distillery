@@ -1,4 +1,4 @@
-import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.Distill.Frontend
 import Distillery.Refinement.StateRepr
 import Distillery.Demonic.StateT
 import Std.Tactic.Do

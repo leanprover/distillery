@@ -1,5 +1,5 @@
---- a/Distillery/Tactic/VCGen/Solve.lean
-+++ b/Distillery/Tactic/VCGen/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean
++++ b/Distillery/Tactic/Distill/Solve.lean
 @@ -491,6 +491,738 @@
      | .noProgress => return none
    | _ => return none

@@ -1,5 +1,5 @@
 import Distillery.Refinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # A spec with a fixed bare exception relation

@@ -1,5 +1,5 @@
 import Demo.Instr
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # `swap`

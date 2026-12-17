@@ -1,5 +1,5 @@
-import Distillery.Tactic.VCGen.Frontend
-import Distillery.Tactic.VCGen.SymSimpVariant
+import Distillery.Tactic.Distill.Frontend
+import Distillery.Tactic.Distill.SymSimpVariant
 
 /-!
 # The `synth_def` command
@@ -18,7 +18,7 @@ Two tactics assign the hole:
 * `distill [specs] with g` synthesizes the abstract program `a` of a refinement
   `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`.
 * `sym_simp_synth v [ts]` closes an equation `c = a` and assigns to `a` the `Sym.simp` normal form
-  of `c` (`Distillery.Tactic.VCGen.SymSimpVariant`).
+  of `c` (`Distillery.Tactic.Distill.SymSimpVariant`).
 
 For example, `synth_def b (x : Nat) : Nat from (x + 0) * 1 = b by sym_simp_synth [Nat.mul_one]`
 defines `b := fun x => x` and proves `b.synth_spec : ∀ x, (x + 0) * 1 = b x`.
@@ -37,7 +37,7 @@ Two macros expand to `synth_def`:
 
 open Lean Meta Elab Command Term
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -176,4 +176,4 @@ macro_rules
     let a := mkIdentFrom name name.getId (canonical := false)
     `(synth_def $name $binders* : $type from $c = $a by $tacs)
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

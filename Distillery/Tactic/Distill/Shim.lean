@@ -3,7 +3,7 @@ import Lean.Elab.Tactic.VCGen.Util
 import Lean.Meta.Sym.AlphaShareBuilder
 import Lean.Meta.Sym.InstantiateS
 import Distillery.Refinement
-import Distillery.Tactic.VCGen.WRPApp
+import Distillery.Tactic.Distill.WRPApp
 
 /-!
 # The `wrp` counterparts of the `vcgen` lemmas and helpers
@@ -55,7 +55,7 @@ end
 
 end Distillery
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
 
@@ -184,4 +184,4 @@ initialize registerBuiltinAttribute {
 def getDistillSpecTheorems : CoreM SpecTheorems :=
   return distillSpecExt.getState (← getEnv)
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

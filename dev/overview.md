@@ -80,13 +80,13 @@ translation and each patch, with a test for each.
   keyed by the concrete program. The run rewrites values, hypotheses and verification conditions with the
   `Sym.simp` set `@[distill_simp]`, and destructures binders with the rules of `@[distill_rintro]`.
   Both sets start with the theorems of core's `@[vcgen_simp]` and `@[vcgen_rintro]`
-  (`Distillery/Tactic/VCGen/SetsInit.lean`). The tactic `sym_simp_synth v [ts]` closes a goal
+  (`Distillery/Tactic/Distill/SetsInit.lean`). The tactic `sym_simp_synth v [ts]` closes a goal
   `c = ?a` and assigns the `Sym.simp` normal form of `c` to `?a`. Thus
   `sym_simp_def a xs : T from c using v [ts]`, the macro for
   `synth_def a xs : T from c = a by sym_simp_synth v [ts]`, defines `a` as the normal form of any
   term `c`, with the theorem `a.synth_spec : ∀ xs, c = a xs`. The tactic simplifies with the variant `v`
   of `register_sym_simp`, and with the extra theorems `ts` after the `post` simprocs of `v`, as
-  `sym => simp v [ts]` does. `Distillery/Tactic/VCGen/SymSimpVariant.lean` adds the simprocs
+  `sym => simp v [ts]` does. `Distillery/Tactic/Distill/SymSimpVariant.lean` adds the simprocs
   `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of variants. The demo's steps use
   the variant `kraken` (`demo/Demo/SymSimpSetInit.lean`), with the demo's discharger
   `self_or_grind`.

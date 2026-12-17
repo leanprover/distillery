@@ -1,5 +1,5 @@
 import Distillery.PureRefinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # Value abstraction through `@[distill_pure]` rules

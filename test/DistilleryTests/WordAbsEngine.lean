@@ -1,5 +1,5 @@
 import Distillery.PureRefinement
-import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.Distill.Frontend
 
 /-!
 # Word abstraction through the engine

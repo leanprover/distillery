@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 
-import Distillery.Tactic.VCGen.Shim
+import Distillery.Tactic.Distill.Shim
 import Lean.Elab.Tactic.Do.VCGen.Split
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.RuleConstruction
-import Distillery.Tactic.VCGen.RuleConstruction
+import Distillery.Tactic.Distill.RuleConstruction
 import Lean.Elab.Tactic.VCGen.LatticeOp
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Meta.Sym.InferType
@@ -22,7 +22,7 @@ open Lean.Elab.Tactic.VCGen
 `VCGen.RuleConstruction`.
 -/
 
-namespace Distillery.Tactic.VCGen
+namespace Distillery.Tactic.Distill
 
 open Lean.Elab.Tactic.VCGen
 
@@ -108,4 +108,4 @@ def mkBackwardRuleForRIntroCached (e : RIntroEntry) : VCGenM BackwardRule := do
   return rule
 
 
-end Distillery.Tactic.VCGen
+end Distillery.Tactic.Distill

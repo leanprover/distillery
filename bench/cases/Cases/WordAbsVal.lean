@@ -1,6 +1,6 @@
 import Distillery.PureRefinement
 import Distillery.Demonic
-import Distillery.Tactic.VCGen.Frontend
+import Distillery.Tactic.Distill.Frontend
 
 /-!
 # Guarded word abstraction through `@[distill_pure]` rules

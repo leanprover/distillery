@@ -1,6 +1,6 @@
 import Lean
 import Distillery.Refinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # The distill benchmark driver
@@ -81,7 +81,7 @@ def solveUsingTactic (goal : MVarId) (tac : TSyntax `tactic) : MetaM (List MVarI
 with the variant `v` and the extra theorems `ts`. The anonymous name stands for the default
 variant. -/
 def symSimpSynth (c : Expr) (variant : Name) (extras : List Name) : TermElabM Expr := do
-  let (e, _) ← Distillery.Tactic.VCGen.symSimpWithVariant c variant extras.toArray
+  let (e, _) ← Distillery.Tactic.Distill.symSimpWithVariant c variant extras.toArray
   instantiateMVars e
 
 @[noinline] def shareCommonAt (e : Expr) (_ : Nat) : Expr := ShareCommon.shareCommon e

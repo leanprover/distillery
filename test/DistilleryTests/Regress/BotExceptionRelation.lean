@@ -1,6 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.PureRefinement
-import Distillery.Tactic.VCGen.Command
+import Distillery.Tactic.Distill.Command
 
 /-!
 # A spec with the exception relation `⊥`
