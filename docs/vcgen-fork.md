@@ -135,7 +135,7 @@ translated modules reach either copy.
 ## The frontend
 
 `Frontend.lean` is hand-written. It follows core's `VCGen/Frontend.lean`: the syntax of `vcgen`
-without `until` and `frames`, the configuration `Do.VCGen.Config` with its elaborator
+without `frames`, the configuration `Do.VCGen.Config` with its elaborator
 `Do.elabConfig`, the spec-first classification of the list (`mkContext`), the elaboration of a
 proof term (`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods
 `beta`, `reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
@@ -143,7 +143,11 @@ proof term (`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `
 `specEraseProofs`, `mkSimpContext` and the spec functions of `Do/Attr.lean` directly, and the
 translated `addSimpSpecs` of `SpecDB`.
 It copies the functions that core does not export: `elabProofArg`, `parseInvariantMap`,
-`warnIgnoredConfig` and `elabSimpTheorems`. The differences and their reasons:
+`warnIgnoredConfig`, `elabSimpTheorems`, `isMonadicWP` and the elaboration of the `until` pattern
+(`mkUntilPattern`, `withPatternElab`, `elabProgPattern`, `elabUntilPattern`). Its `inferProgType?`
+reads the concrete program type of a `wrp` goal, where core's reads the program type of a `wp`
+goal. The frontend passes it the goal type with its metavariables instantiated and its head
+beta-reduced, since `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. The differences and their reasons:
 
 - **Two scopes.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]` for the
   scope of the `wrp` goals, and `@[spec]` for the scope of the `wp` goals of `D1`. Each entry of the
@@ -151,8 +155,7 @@ It copies the functions that core does not export: `elabProofArg`, `parseInvaria
   `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Shim.lean`) goes to the first scope, a
   `Triple` or `pre ⊑ wp …` spec (core's functions) to the second, and every other entry is a simp
   lemma of both. `-foo` erases `foo` from both databases.
-- **No `until` and no `frames`.** `D2` removes the frame rules. No test and no program of the demo
-  needs `until`.
+- **No `frames`.** `D2` removes the frame rules.
 - **`distill.maxExponent`.** `evalGround` evaluates a power `a ^ n` of literals only for `n` up to
   this option, default `16`, where core uses `255`. The simp normal form of a value or a guard
   becomes text of the synthesized abstract program, and `2 ^ 64` is the readable form of the
@@ -166,7 +169,7 @@ It copies the functions that core does not export: `elabProofArg`, `parseInvaria
 - **The step of `with`.** `distill` runs the step on each verification condition in turn, as
   `vcgen … <;> g` does, and adds the verification condition to the error of a failed step.
 
-The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `stepLimit`, `debug` and a core spec in the
+The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `stepLimit`, `debug` and a core spec in the
 list.
 
 ## Deviations

@@ -10,12 +10,13 @@ import Distillery.Tactic.VCGen.SetsInit
 `a` is a synthesis hole.
 
 The arguments follow core `vcgen`: the configuration `(stepLimit := n)`, `+debug` and the other
-options of `vcgen`, the list `[...]`, `invariants`, the clause `simp [...]` and `with g`. The list
-gives each scope its specs as `vcgen [...]` does. An entry is a spec of the `wrp` goals if it is a
-`Refinement` or `pre ⊑ wrp …` spec, and a spec of the `wp` goals if it is a `Triple` or `pre ⊑ wp …`
-spec. Every other entry is a simp lemma of both scopes: a definition `f` unfolds, and an equation
-`h : l = r` rewrites the program `l` to `r`. `-foo` erases a spec, and `*` adds every local
-hypothesis. `distill … with g` runs the `grind` step `g` on every verification condition, as
+options of `vcgen`, the list `[...]`, `until p`, `invariants`, the clause `simp [...]` and
+`with g`. The list gives each scope its specs as `vcgen [...]` does. An entry is a spec of the
+`wrp` goals if it is a `Refinement` or `pre ⊑ wrp …` spec, and a spec of the `wp` goals if it is a
+`Triple` or `pre ⊑ wp …` spec. Every other entry is a simp lemma of both scopes: a definition `f`
+unfolds, and an equation `h : l = r` rewrites the program `l` to `r`. `-foo` erases a spec, and `*`
+adds every local hypothesis. `until p` stops the run at the first goal whose concrete program
+matches `p`. `distill … with g` runs the `grind` step `g` on every verification condition, as
 `vcgen … with g` does.
 -/
 
@@ -35,6 +36,7 @@ register_option distill.maxExponent : Nat := {
 
 syntax (name := distillTac) "distill" optConfig
   (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  (&" until " term)?
   (invariantAlts)?
   (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
   (&" with " vcgenDischarge)? : tactic
@@ -278,12 +280,68 @@ def parseInvariantMap (stx : Syntax) :
     return some map
   | _ => return none
 
+def isMonadicWP (m : Expr) : MetaM Bool := withDefault do
+  try return (← synthInstanceOpt? ``Std.WP.MonadicWP #[some m]).isSome
+  catch _ => return false
+
+/-- The program type of a `distill` goal, the expected type of the `until` pattern. Peels leading
+binders, then reads the concrete program type from a bare `wrp …` target, a `Refinement` or a
+`pre ⊑ wrp …` entailment.
+When the program type is `m α` with `m` a `MonadicWP` monad, the monad `m` is returned, otherwise
+the whole program type. `none` when the goal exposes no program. -/
+def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
+  forallTelescopeReducing goalType fun _ body => do
+    let body := body.consumeMData
+    let progTy? : Option Expr ←
+      if let some info := isWRPApp? body then
+        pure (some info.Prog)
+      else if body.isAppOfArity ``Distillery.Refinement 23 then
+        pure (some (← inferType body.getAppArgs[13]!))
+      else if let some (_, _, _, rhs) := body.app4? ``Lean.Order.PartialOrder.rel then
+        pure ((isWRPApp? rhs).map (·.Prog))
+      else
+        pure none
+    let some progTy := progTy? | return none
+    let progTy ← whnf progTy
+    if progTy.isApp then
+      if ← isMonadicWP progTy.appFn! then
+        return some progTy.appFn!
+    return some progTy
+
+def mkUntilPattern (xs : Array Expr) (e : Expr) : MetaM Sym.Pattern := do
+  let pattern := e.abstract xs
+  let mut varTypes := #[]
+  for h : i in [0:xs.size] do
+    varTypes := varTypes.push ((← inferType xs[i]).abstractRange i xs)
+  let mut fnInfos : AssocList Name Sym.ProofInstInfo := {}
+  for declName in pattern.getUsedConstants do
+    if let some info ← Sym.mkProofInstInfo? declName then
+      fnInfos := fnInfos.insertNew declName info
+  let varInfos? ← Sym.mkProofInstArgInfo? xs
+  return { levelParams := [], varTypes, pattern, fnInfos, varInfos?, checkTypeMask? := none }
+
+def withPatternElab (k : TermElabM α) : TermElabM α :=
+  Term.withoutModifyingElabMetaStateWithInfo <|
+  withTheReader Term.Context ({ · with ignoreTCFailures := true }) <|
+  Term.withoutErrToSorry k
+
+def elabProgPattern (progTy : Expr) (p : Term) : TermElabM (Array Expr × Sym.Pattern) := do
+  let expectedTy ← if (← inferType progTy).isArrow
+    then pure (mkApp progTy (← mkFreshTypeMVar)) else pure progTy
+  let e ← instantiateMVars (← Term.elabTerm p (some expectedTy))
+  let xs := (e.collectMVars {}).result.map Expr.mvar
+  return (xs, ← mkUntilPattern xs e)
+
+def elabUntilPattern (progTy : Expr) (p : Term) : TermElabM Sym.Pattern :=
+  withPatternElab <| withRef p do
+    return (← elabProgPattern progTy p).2
+
 @[tactic distillTac]
 def elabDistill : Tactic := fun stx => withMainContext do
   -- The `with` clause is a `grind` step, as for `vcgen`.
   let mut step? : Option (TSyntax `grind) := none
-  if stx[5].getNumArgs == 2 then
-    let w := stx[5][1]
+  if stx[6].getNumArgs == 2 then
+    let w := stx[6][1]
     if w.getKind == ``Lean.Parser.Tactic.vcgenDischargeGrind then step? := some ⟨w[0]⟩
     else throwErrorAt w "`distill … with` expects a `grind`-mode discharging step, not a general tactic"
   -- Hypotheses are internalized only for a `with` step that reads the E-graph, as for `vcgen`.
@@ -295,8 +353,12 @@ def elabDistill : Tactic := fun stx => withMainContext do
   let hole? ← unsealAbstractHole goal
   let holeDecl? ← hole?.mapM (·.getDecl)
   let (scope, coreScope) ← mkContext stx[2] goal
-  let invariantAlts? ← parseInvariantMap stx[3]
-  let simpArgs := if stx[4].isNone then #[] else stx[4][2].getSepArgs
+  let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
+    | throwError "distill: could not determine the program type of the goal"
+  let untilPat? ← if stx[3].isNone then pure none
+    else some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
+  let invariantAlts? ← parseInvariantMap stx[4]
+  let simpArgs := if stx[5].isNone then #[] else stx[5][2].getSepArgs
   let simpMethods ← if config.simp then
       let thms ← elabSimpTheorems simpArgs
       pure (some { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceControl
@@ -305,7 +367,7 @@ def elabDistill : Tactic := fun stx => withMainContext do
     else if simpArgs.isEmpty then
       pure none
     else
-      throwErrorAt stx[4] "`distill simp [...]` conflicts with the config option `simp := false`"
+      throwErrorAt stx[5] "`distill simp [...]` conflicts with the config option `simp := false`"
   let ctx : Lean.Elab.Tactic.VCGen.Context :=
     { backwardRules := ← mkBackwardRules, rintros := ← getDistillRIntros, simpMethods,
       simpConfig := { maxSteps := config.simpMaxSteps, maxDischargeDepth := config.simpMaxDischargeDepth },
@@ -316,7 +378,8 @@ def elabDistill : Tactic := fun stx => withMainContext do
       invariantAlts := invariantAlts?.getD {},
       -- The `invariants` alternatives take no part in incremental elaboration.
       termCtx := { ← readThe Term.Context with tacSnap? := none },
-      levelNames := ← Term.getLevelNames }
+      levelNames := ← Term.getLevelNames,
+      untilPat? }
   let params ← Grind.mkDefaultParams { clean := false }
   let (_, state) ← Grind.GrindTacticM.runAtGoal goal params (sym := true) do
     let g ← Lean.Elab.Tactic.Grind.getMainGoal

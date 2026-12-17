@@ -1,0 +1,38 @@
+import DistilleryTests.Setup.Blocks
+
+/-!
+# `distill … until p`
+
+`distill … until p` follows core `vcgen … until p`: the run stops at the first goal whose concrete
+program matches the pattern `p`, and returns that goal. A hole `_` in `p` matches any argument.
+-/
+
+open Std.WP Lean.Order Distillery Distillery.Blocks
+open Distillery.Concretization (ofStateRepr)
+
+namespace Distillery.Blocks.Until
+
+noncomputable def setA (v : BitVec 64) : BlockM (BitVec 64) Unit := modifyIf (fun _ => True) fun _ => v
+
+theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
+    {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
+    (fun s => Q () () ⟨v, s.zf⟩) ⊑ wrp (ofStateRepr view) (setC v) (setA v) Q E :=
+  wrp_setC v
+
+attribute [local distill] wrp_bind wrp_setC_setA
+
+/-! `until setC 8` stops before `setC 8`, after the steps of `wrp_bind` and `wrp_setC 7`. -/
+
+example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
+    (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  distill until setC 8
+  exact wrp_setC 8 _ trivial
+
+/-! `until setC _` stops before `setC 7`. A second run of `distill` proves the goal of `setC 7`. -/
+
+example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
+    (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  distill until setC _
+  distill
+
+end Distillery.Blocks.Until
