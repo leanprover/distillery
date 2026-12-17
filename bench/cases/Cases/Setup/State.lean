@@ -87,7 +87,7 @@ theorem wrp_set_EM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : ER σ} 
 theorem wrp_throw_bind_EM {α β : Type} (e : String) (k : α → EM σ β) {Q : β → β → σ → Prop}
     {E : ER σ} :
     (fun s => E.1 e e s) ⊑ wrp (γ σ) (throw e >>= k : EM σ β) (throw e : EM σ β) Q E :=
-  PartialOrder.rel_trans (Distillery.Spec.throw_ExceptT (γ := γ σ) e e) (wrp_le_wrp_of_eq (γ := γ σ) (a := (throw e : EM σ β))
+  PartialOrder.rel_trans (RelSpec.throw_ExceptT (γ := γ σ) e e) (wrp_le_wrp_of_eq (γ := γ σ) (a := (throw e : EM σ β))
     (rfl : (throw e >>= k : EM σ β) = throw e) Q E)
 
 theorem wrp_throwIf_EM (c b : Bool) (e : String) {Q : Unit → Unit → σ → Prop} {E : ER σ} :

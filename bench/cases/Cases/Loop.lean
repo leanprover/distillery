@@ -5,7 +5,7 @@ import Distillery.Refinement.Lockstep
 # `Loop`: one lockstep loop with a long body
 
 The concrete program is one `FixLoop` loop on the toy block machine, whose body runs `n` register
-writes `setC` and yields. The run applies `Spec.ofStateRepr.forIn_fixLoop_ExceptT`, whose invariant comes from the
+writes `setC` and yields. The run applies `RelSpec.ofStateRepr.forIn_fixLoop_ExceptT`, whose invariant comes from the
 `invariants` section of the invocation, and synthesizes the abstract body. The family stresses the
 loop rule, the invariant hole and a body of `n` steps under one invariant. No `vcgen` case
 corresponds to this family.

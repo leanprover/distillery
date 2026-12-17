@@ -26,14 +26,14 @@ forward simulation proof applies, one program construct at a time.
 Three kinds of rules drive a run of `distill`:
 
 * `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program.
-  A spec is such a rule for one concrete operation, in the namespace `Distillery.Spec`. Its name
-  follows `Std.WP`: `Spec.<op>_<Monad>` holds for every concretization, and
-  `Spec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers `Spec.bind` and
-  `Spec.kleisli`, and with low priority `Spec.pure`, `Spec.throw_ExceptT`, `Spec.tryCatch_ExceptT`,
-  `Spec.throw_Except` and `Spec.tryCatch_Except`. Where `Std.WP` is open, a name that
-  `Std.WP.Spec` also has takes the prefix `Distillery.`, as in `attribute [local distill]
-  Distillery.Spec.bind`. The other rules relate an arbitrary concrete program, such as the stutter
-  rule `wrp_stutter`, and the library registers none of them.
+  A spec is such a rule for one concrete operation, in the namespace `Distillery.RelSpec`. Its
+  name follows `Spec` of `Std.WP`: `RelSpec.<op>_<Monad>` holds for every concretization, and
+  `RelSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers
+  `RelSpec.bind` and `RelSpec.kleisli`, and with low priority `RelSpec.pure`,
+  `RelSpec.throw_ExceptT`, `RelSpec.tryCatch_ExceptT`, `RelSpec.throw_Except` and
+  `RelSpec.tryCatch_Except`. The laws of `wrp` hold for every concrete program and have the prefix
+  `wrp_`, such as `wrp_pure` and the stutter rule `wrp_stutter`. The library registers none of
+  them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
   the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
   `Triple` spec applies to the `vcgen` goals of the run.
@@ -60,14 +60,14 @@ translation and each patch, with a test for each.
   state abstractions `ofStateRepr` and `ofStateRel`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `Spec.pure`, `Spec.bind`,
-  `Spec.throw_ExceptT` and `Spec.tryCatch_ExceptT`.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RelSpec.pure`, `RelSpec.bind`,
+  `RelSpec.throw_ExceptT` and `RelSpec.tryCatch_ExceptT`.
 * `Distillery/Refinement.lean`: `Refinement`, its notation, the consequence lemmas
   `Refinement.le_wrp_of_pre`, `Refinement.le_wrp_of_post` and `Refinement.le_wrp_of_pre_post`, the
   triple forms of the specs, composition of refinements, and `Refinement.dropState` for a write-once program.
 * `Distillery/Spec/Loop.lean`, `Distillery/Spec/State.lean`: the lockstep spec
-  `Spec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
-  and `Spec.ofStateRel.get_StateT`.
+  `RelSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
+  and `RelSpec.ofStateRel.get_StateT`.
 * `Distillery/Refinement/WhileLoop.lean`: fixpoint induction over `FixLoop` loops, and the lockstep
   rule for `while'` loops in `StateT σ Demonic`.
 * `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/StateRepr.lean`: the lockstep specs
@@ -75,7 +75,7 @@ translation and each patch, with a test for each.
   rules of `ofStateRepr` and `ofStateRel`.
 * `Distillery/PureRefinement/Basic.lean`, `Distillery/PureRefinement.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and its triple form in
-  `Demonic`. `Spec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+  `Demonic`. `RelSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
   least fixed points.

@@ -10,7 +10,7 @@ contains this instance, and every application of the rule matches it against the
 instance of the goal.
 
 The goal below spells its abstract `WP` instance as `instWPOfMonadicWP`, as the premises of
-`Spec.bind` do. The orders of this instance are `CompleteLattice.toPartialOrder l`, where `l` is a
+`RelSpec.bind` do. The orders of this instance are `CompleteLattice.toPartialOrder l`, where `l` is a
 complete lattice argument of `wrp`. The test checks that `schematic` uses the same
 orders: with `?α` assigned to the abstract value type, the instance of the rule is the instance of
 the goal.

@@ -25,7 +25,7 @@ distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq ∧ 0 < v⦄
     (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [Spec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (v + 0)]
+  using [RelSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (v + 0)]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq ∧ PureRefinement (t.r - 1) (a - 1) True Eq ∧ 0 < a
   with finish

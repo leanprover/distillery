@@ -31,7 +31,7 @@ distill_def lp (p : BitVec 64) : BlockM (BitVec 64) Nat from
   ⦃fun t => PureRefinement t.r 0 True (Idx p)⦄
     (FixLoop.mk.forIn () fun _ _ => do setC (p + 1); pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [Spec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (0 : Nat)]
+  using [RelSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (0 : Nat)]
   invariants
   · fun _ t a => PureRefinement t.r a True (Idx p)
 

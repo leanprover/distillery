@@ -6,7 +6,7 @@ import DistilleryTests.Setup.Blocks
 In `prog`, the continuation of `decC` has the abstract program `?k z`, a hole applied to the
 variable `z` of the flag. The run fills `?k z` with a fresh hole before it applies a spec rule. The
 rule `wrp_clear_bind` has the highest priority and fails on the guard `fun _ => 1 = 1`. The run
-restores the state, so `Spec.bind` meets the hole `?k z` unfilled.
+restores the state, so `RelSpec.bind` meets the hole `?k z` unfilled.
 
 The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/

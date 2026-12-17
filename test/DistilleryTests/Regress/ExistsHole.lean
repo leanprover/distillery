@@ -9,7 +9,7 @@ the value solver assigns `?a := r` from the entry `t.r ≐ r` of the preconditio
 
 The concrete value `()` and the abstract value `r` have different types. The test registers
 `PureRefinement.trivial` as a `@[distill_pure]` rule, so the premise `PureRefinement () ?a ?P ?R`
-of `Spec.pure` leaves `?a` to the postcondition.
+of `RelSpec.pure` leaves `?a` to the postcondition.
 
 The test pins the deviation "existential witness" of `dev/vcgen-fork.md`.
 -/

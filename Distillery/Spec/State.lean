@@ -3,7 +3,7 @@ import Distillery.Refinement
 /-!
 # Specs of `get` under the state relations
 
-`Spec.ofStateRel.get_StateT` relates the concrete `get` of `StateT Cσ m` to the abstract `get` of
+`RelSpec.ofStateRel.get_StateT` relates the concrete `get` of `StateT Cσ m` to the abstract `get` of
 `StateT Aσ n` under `ofStateRel J`, for every pair of base monads whose assertions are `Prop`. The
 two results are the two states, and `J` relates them.
 -/
@@ -21,7 +21,7 @@ variable {m : Type → Type v} [Monad m] {CEPosts AEPosts : Type w'} {ERels : Ty
   {Cσ Aσ : Type} [EPostsConcretization (Cσ → Prop) (Aσ → Prop) CEPosts AEPosts ERels] {E : ERels}
   {n : Type → Type v} [Monad n] [MonadicWP n Prop AEPosts] [MonadicWP.IsDistrib n]
 
-theorem Spec.ofStateRel.get_StateT (J : Cσ → Aσ → Prop) :
+theorem RelSpec.ofStateRel.get_StateT (J : Cσ → Aσ → Prop) :
     (⊤ : Cσ → Prop) ⊑ wrp (ofStateRel J) (get : StateT Cσ m Cσ) (get : StateT Aσ n Aσ)
       (fun cs as s => s = cs ∧ J cs as) E := by
   refine wrp_intro fun Qa Ea s hs => ?_

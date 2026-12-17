@@ -5,7 +5,7 @@ import Cases.Setup.State
 
 The mirror of the `vcgen` case `ReaderState`, in `RM := ReaderT Nat (StateT Nat Demonic)`. Each
 step reads the reader value `r`, adds it to the state and subtracts it again. The rules bind the
-reader value and each read state to variables of the abstract program, and `Spec.bind` decomposes
+reader value and each read state to variables of the abstract program, and `RelSpec.bind` decomposes
 the binds of `step; loop n` nested to the left. The family stresses goals with two state arguments and the value solver with two
 kinds of entries.
 -/

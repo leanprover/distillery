@@ -54,7 +54,7 @@ sym_simp_def progS : Id UInt64 from prog using [prog]
 @[distill] theorem throw3 (ea : Nat) {Q : Nat → Nat → Prop} :
     ⦃(3 = ea : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id]
       (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; fun ec ea => ec = ea⦄ :=
-  ⟨Distillery.Spec.throw_Except 3 ea⟩
+  ⟨RelSpec.throw_Except 3 ea⟩
 
 synth_def thrower : Except Nat Nat from
   ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id] thrower

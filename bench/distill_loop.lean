@@ -18,7 +18,7 @@ def mk (n : Nat) : MetaM Problem := return {
 set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000
 
-#eval runTactic "Loop" mk [``body] `(tactic| distill [Spec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
+#eval runTactic "Loop" mk [``body] `(tactic| distill [RelSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
     invariants
     · fun _ t a => PureRefinement t.r a True Eq)
   `(tactic| grind) [240, 480, 720]
