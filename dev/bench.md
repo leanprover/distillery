@@ -102,7 +102,6 @@ below the outer `StateT`.
 | `Catch` | `distill_catch.lean` | `n` nested `tryCatch` around a `throw` | 250, 500, 750 | 1.07 s |
 | `Holes` | `distill_holes.lean` | `n` binds and the sum of the `n` bound values | 25, 50, 75 | 0.88 s |
 | `Entries` | `distill_entries.lean` | `n` register entries in the precondition, the sum read at the end | 30, 60, 90 | 0.97 s |
-| `Backtrack` | `distill_backtrack.lean` | `k` failing candidate specs before the rule that applies | 60, 120, 180 | 1.19 s |
 | `WordAbs` | `distill_word_abs.lean` | the guarded word chain, by a generated proof term | 120, 240, 360 | 1.37 s |
 | `WordAbsVal` | `distill_word_abs_val.lean` | the guarded word chain, by `@[distill_pure]` rules | 120, 240, 360 | 1.38 s |
 | `WordAbsValR` | `distill_word_abs_val.lean` | the right-nested guarded word chain | 120, 240, 360 | 1.43 s |

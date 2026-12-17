@@ -228,7 +228,7 @@ def getNat : SM (BitVec 8) Nat := do let s ← get; pure s.toNat
   exact ⟨s.toNat, h.1 s.toNat (PureRefinement.of_rel (BitVec.ofNat_toNat 8 s).symm)
     s.isLt, h.2⟩
 
-@[distill_pure] theorem absN_eq_lit {x : BitVec 8} {n k : Nat} {P : Prop}
+@[distill_pure high] theorem absN_eq_lit {x : BitVec 8} {n k : Nat} {P : Prop}
     (h : PureRefinement x n P WordNat) :
     PureRefinement (x = BitVec.ofNat 8 k) (n = k) (P ∧ n < 2 ^ 8 ∧ k < 2 ^ 8) Eq :=
   fun ⟨hp, hn, hk⟩ => by

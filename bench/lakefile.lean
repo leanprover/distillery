@@ -32,7 +32,7 @@ lean_lib CasesX64 where
 
 @[default_target]
 lean_lib Bench where
-  roots := #[`distill_adc_chain, `distill_dite_split, `distill_match_split, `distill_let_binding, `distill_ifs_jp, `distill_matches_jp, `distill_wide_jp, `distill_add_sub_cancel, `distill_add_sub_cancel_deep, `distill_add_sub_cancel_simp, `distill_backtrack, `distill_catch, `distill_entries, `distill_get_throw_set, `distill_holes, `distill_loop, `distill_match_iota, `distill_pure_precond, `distill_reader_state, `distill_reg_file, `distill_table, `distill_word_abs, `distill_word_abs_val]
+  roots := #[`distill_adc_chain, `distill_dite_split, `distill_match_split, `distill_let_binding, `distill_ifs_jp, `distill_matches_jp, `distill_wide_jp, `distill_add_sub_cancel, `distill_add_sub_cancel_deep, `distill_add_sub_cancel_simp, `distill_catch, `distill_entries, `distill_get_throw_set, `distill_holes, `distill_loop, `distill_match_iota, `distill_pure_precond, `distill_reader_state, `distill_reg_file, `distill_table, `distill_word_abs, `distill_word_abs_val]
 
 @[default_target]
 lean_lib BenchX64 where
