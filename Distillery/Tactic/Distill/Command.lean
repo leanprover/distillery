@@ -178,5 +178,5 @@ macro_rules
 
 end Distillery.Tactic.Distill
 
-attribute [distill low] Distillery.wrp_pure_val
+attribute [distill low] Distillery.Spec.pure
 attribute [distill_pure] Distillery.PureRefinement.punit

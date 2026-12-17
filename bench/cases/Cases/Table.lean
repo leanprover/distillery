@@ -14,7 +14,7 @@ open Std.WP Lean.Order Distillery DistillBench.Blocks
 
 namespace DistillBench.Table
 
-attribute [distill] wrp_bind wrp_pure
+attribute [distill] wrp_bind
 
 noncomputable def cell : BlockM CS Unit := do decC; jnzC 1; setC 5
 

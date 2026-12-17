@@ -538,7 +538,7 @@ theorem refines_L2L3_tail (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
       (loopL3 a_arr b_arr n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
   .bind (refines_L2L3 a b out n a_arr b_arr hd) fun _ _ =>
-    Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ rfl)
+    Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ rfl)
 
 /-- The locals lift (`refines_L1L2_tail`, `State ⇝ USize × Heap`) and the heap→array lift
 (`refines_L2L3_tail`, `USize × Heap ⇝ USize × Array`) chained by `Refinement.comp`. Relates the

@@ -7,6 +7,10 @@ The step relation `∃ a, ra = a ∧ t.r ≐ a` names the abstract result throug
 introduces the `∃` with a hole `?a`, assigns the abstract result `?r := ?a` from the equation, and
 the value solver assigns `?a := r` from the entry `t.r ≐ r` of the precondition.
 
+The concrete value `()` and the abstract value `r` have different types, and no
+`@[distill_pure]` rule relates them. So the test registers `Spec.pure_plain`, the spec of `pure`
+without the premise `PureRefinement () ?a ?P ?R`.
+
 The test pins the deviation "existential witness" of `dev/vcgen-fork.md`.
 -/
 
@@ -15,7 +19,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ExistsHole
 
-attribute [local distill] wrp_pure
+attribute [local distill] Spec.pure_plain
 
 distill_def readR (r : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r r True Eq⦄ (pure () : BlockM CS Unit) ⪯[ofStateRepr view] readR

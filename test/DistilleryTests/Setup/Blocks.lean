@@ -154,7 +154,7 @@ attribute [distill_rintro] Distillery.forall_mem_cons_intro Distillery.forall_me
     (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (Table.get atbl kc.1) ⦃fun _ _ => I; E⦄) :
     I ⊑ wrp (ofStateRepr view) (cells ctbl) (cellsAt atbl (ctbl.map Prod.fst)) (fun _ _ => I) E := by
   induction ctbl with
-  | nil => exact wrp_pure (Q := fun _ _ => I) () ()
+  | nil => exact Spec.pure_plain (Q := fun _ _ => I) () ()
   | cons kc rest ih =>
     simp only [cells, cellsAt, List.map_cons] at ih ⊢
     refine PartialOrder.rel_trans ?_ wrp_bind

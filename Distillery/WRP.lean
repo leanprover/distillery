@@ -1,4 +1,5 @@
 import Distillery.EPostsConcretization
+import Distillery.PureRefinement.Basic
 
 /-!
 # The weakest refinement precondition
@@ -16,8 +17,10 @@ them, then `c` establishes their concretization. The return relation
 `Q : CVal → AVal → CPred` relates returned values, and the exception relation `E` relates thrown
 values.
 
-The laws of `wrp` follow the laws of `wp`. `wrp_pure` consumes `Q`, and `wrp_bind` rebinds `Q`
-with the `wrp` of the continuations. `wrp_throw` consumes `E`, and `wrp_tryCatch` rebinds `E`
+The laws of `wrp` follow the laws of `wp`. `Spec.pure` consumes `Q`, and `wrp_bind` rebinds `Q`
+with the `wrp` of the continuations. The premise `PureRefinement cv av P R` of `Spec.pure` chooses
+the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a verification
+condition. `Spec.pure_plain cv av` is `Spec.pure` without the premise. `wrp_throw` consumes `E`, and `wrp_tryCatch` rebinds `E`
 with the `wrp` of the handlers.
 -/
 
@@ -111,7 +114,8 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
-theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
+theorem Spec.pure {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
+    (_h : PureRefinement cv av P R) (_hP : P) {Q : CV → AV → CPred} {E : ERels} :
     Q cv av ⊑ wrp γ (pure cv : CM CV) (pure av : AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
@@ -119,6 +123,10 @@ theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV
       (γ.pred_mono (PartialOrder.rel_of_eq (MonadicWP.wp_pure_eq (m := AM) av Qa Ea))))) ?_
   exact PartialOrder.rel_trans (le_iSup (fun av' => Q cv av' ⊓ γ.pred (Qa av')) av)
     (MonadicWP.le_wp_pure cv (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
+
+theorem Spec.pure_plain {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
+    Q cv av ⊑ wrp γ (Pure.pure cv : CM CV) (Pure.pure av : AM AV) Q E :=
+  Spec.pure (P := True) (R := fun _ _ => True) (fun _ => trivial) trivial
 
 theorem wrp_bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}

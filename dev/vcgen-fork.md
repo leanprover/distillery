@@ -376,7 +376,7 @@ takes up to 174 % more instructions.
 them, before it pops another goal. So the premise of a spec is solved before the goal of its
 continuation, and the continuation sees the abstract value and the precondition. The solver assigns
 its solution `av` to the abstract value of the goal if that is an unassigned metavariable. After
-`wrp_pure_val` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
+`Spec.pure` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
 `generalizeHoleArg?` (`D5`) turns into `?k y` (`Regress/PureVal`). Another abstract value `av'` of
 the goal meets `av` by `PureRefinement.of_val_eq`, with the verification condition `av = av'`
 (`Regress/ValEq`). The solver takes the environment `pureEnv` of the scope of the goal (section

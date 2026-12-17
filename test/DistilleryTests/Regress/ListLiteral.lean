@@ -17,7 +17,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ListLiteral
 
-attribute [local distill] wrp_bind wrp_pure
+attribute [local distill] wrp_bind
 
 noncomputable def c : BlockM CS Unit := setC 7
 

@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # The abstract value of `pure` reaches the continuation
 
-In `prog x`, the bind receives the value of `pure (x + 1)`. The library rule `wrp_pure_val` has the
+In `prog x`, the bind receives the value of `pure (x + 1)`. The library spec `Spec.pure` has the
 premise `PureRefinement (x + 1) ?a ?P ?R`, which the worklist solves at once, before the
 continuation. The solver assigns its solution `x + 1` to `?a`. The goal of the continuation then has the abstract program `?k (x + 1)`, and
 `generalizeHoleArg?` gives it a variable `y` with the entry `PureRefinement (x + 1) y True Eq`. Both

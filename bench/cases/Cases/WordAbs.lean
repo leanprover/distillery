@@ -59,13 +59,13 @@ no-overflow guard, the sum stays related. -/
 /-- A pure word value is abstracted by its integer image. -/
 theorem pureW_spec (cv : UInt64) {Q : UInt64 → Int → Prop} {E : EStack⟨⟩} :
     ⦃Q cv (wordVal cv)⦄ (pure cv : Id UInt64) ⪯[γw] (pure (wordVal cv) : Demonic Int) ⦃Q; E⦄ :=
-  ⟨wrp_pure _ _⟩
+  ⟨Spec.pure_plain _ _⟩
 
 /-- The fixed-relation form of `pureW_spec`: the seed of every chain. -/
 @[distill] theorem refines_pureW (cv : UInt64) {E : EStack⟨⟩} :
     ⦃(⊤ : Prop)⦄ (pure cv : Id UInt64) ⪯[γw] (pure (wordVal cv) : Demonic Int)
       ⦃(⌜wordVal · = ·⌝); E⦄ :=
-  Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ rfl)
+  Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ rfl)
 
 attribute [distill] wrp_bind
 

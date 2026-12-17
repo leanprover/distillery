@@ -26,7 +26,7 @@ section
 open Distillery.Blocks
 open Distillery.Concretization (ofStateRepr)
 
-attribute [local distill] wrp_bind wrp_pure
+attribute [local distill] wrp_bind
 
 distill_def sp (b : Bool) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (if b = true then setC 1 else setC 2) ⪯[ofStateRepr view] sp

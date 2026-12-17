@@ -128,7 +128,7 @@ variable {βc βa : Type} {Q : ForInStep βc → ForInStep βa → σc → Prop}
     (fun t => Q c a t) ⊑ wrp (ofStateRepr view)
       (pure c : ExceptT εc (StateT σc Demonic) (ForInStep βc))
       (pure a : ExceptT εa (StateT σa Demonic) (ForInStep βa)) Q E :=
-  wrp_pure (Q := Q) c a
+  Spec.pure_plain (Q := Q) c a
 
 end
 

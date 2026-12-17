@@ -4,7 +4,7 @@ import Distillery.Demonic
 /-!
 # Exceptions: the refinement meaning of `throw` and `tryCatch`
 
-`wrp_throw_Except` consumes the exception relation as `wrp_pure` consumes the return relation.
+`wrp_throw_Except` consumes the exception relation as `Spec.pure_plain` consumes the return relation.
 `wrp_tryCatch_Except` rebinds the exception relation with the `wrp` of the handlers as `wrp_bind`
 rebinds the return relation with the `wrp` of the continuations.
 -/

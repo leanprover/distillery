@@ -63,23 +63,23 @@ variable [LawfulMonad m] {AM : Type → Type v} [Monad AM] [MonadicWP AM (Aσ �
 theorem ofStateRepr.pure_StateT (f : Cσ → Aσ) (av : AV)
     (hE : ∀ Ea : AEPosts, E' ⊑ EPostsConcretization.ePosts (ofStateRepr (L := Prop) f) E Ea) :
     (fun s => wp c (fun v s' => f s' = f s ∧ Q v av s') E' s) ⊑
-      wrp (ofStateRepr f) c (pure av : AM AV) Q E := by
-  have h := ofStateRepr.bind_stutter_StateT (c₁ := c) (c₂ := pure) (a := (pure av : AM AV))
+      wrp (ofStateRepr f) c (Pure.pure av : AM AV) Q E := by
+  have h := ofStateRepr.bind_stutter_StateT (c₁ := c) (c₂ := Pure.pure) (a := (Pure.pure av : AM AV))
     (Q := Q) f hE
   rw [bind_pure] at h
   refine PartialOrder.rel_trans (fun s hs => WP.wp_mono_post (x := c) ?_ s hs) h
-  exact fun v s' ⟨hf, hq⟩ => ⟨hf, wrp_pure (CM := StateT Cσ m) (AM := AM) v av s' hq⟩
+  exact fun v s' ⟨hf, hq⟩ => ⟨hf, Spec.pure_plain (CM := StateT Cσ m) (AM := AM) v av s' hq⟩
 
 theorem ofStateRel.pure_StateT (J : Cσ → Aσ → Prop) (av : AV)
     (hE : ∀ Ea : AEPosts, E' ⊑ EPostsConcretization.ePosts (ofStateRel J) E Ea) :
     (⨅ as, (J · as) ⇨ wp c (fun v s' => J s' as ∧ Q v av s') E') ⊑
-      wrp (ofStateRel J) c (pure av : AM AV) Q E := by
-  have h := ofStateRel.bind_stutter_StateT (c₁ := c) (c₂ := pure) (a := (pure av : AM AV))
+      wrp (ofStateRel J) c (Pure.pure av : AM AV) Q E := by
+  have h := ofStateRel.bind_stutter_StateT (c₁ := c) (c₂ := Pure.pure) (a := (Pure.pure av : AM AV))
     (Q := Q) J hE
   rw [bind_pure] at h
   refine PartialOrder.rel_trans (iInf_mono fun as => himp_mono_right_of_le fun s hs =>
     WP.wp_mono_post (x := c) ?_ s hs) h
-  exact fun v s' ⟨hJ, hq⟩ => ⟨hJ, wrp_pure (CM := StateT Cσ m) (AM := AM) v av s' hq⟩
+  exact fun v s' ⟨hJ, hq⟩ => ⟨hJ, Spec.pure_plain (CM := StateT Cσ m) (AM := AM) v av s' hq⟩
 
 end
 
@@ -92,7 +92,7 @@ theorem ofStateRepr.get_StateT (f : Cσ → Aσ) :
   refine wrp_intro fun Qa Ea s hs => ?_
   simp only [top_meet, ofStateRepr_pred, MonadicWP.wp_get_MonadState_apply_eq,
     StateT.wp_apply_eq, MonadStateOf.get] at hs
-  rw [show StateT.get.run (f s) = (pure (f s, f s) : n _) from rfl, MonadicWP.wp_pure_eq] at hs
+  rw [show StateT.get.run (f s) = (Pure.pure (f s, f s) : n _) from rfl, MonadicWP.wp_pure_eq] at hs
   refine MonadicWP.le_wp_get_StateT_apply (m := m) _ _ s ?_
   simp only [Concretization.post_pi, ofStateRepr_pred, true_and]
   exact ⟨f s, rfl, hs⟩
@@ -104,7 +104,7 @@ theorem ofStateRel.get_StateT (J : Cσ → Aσ → Prop) :
   simp only [top_meet, ofStateRel_pred, MonadicWP.wp_get_MonadState_apply_eq,
     StateT.wp_apply_eq, MonadStateOf.get] at hs
   obtain ⟨as, hJ, h⟩ := hs
-  rw [show StateT.get.run as = (pure (as, as) : n _) from rfl, MonadicWP.wp_pure_eq] at h
+  rw [show StateT.get.run as = (Pure.pure (as, as) : n _) from rfl, MonadicWP.wp_pure_eq] at h
   refine MonadicWP.le_wp_get_StateT_apply (m := m) _ _ s ?_
   simp only [Concretization.post_pi, ofStateRel_pred, true_and]
   exact ⟨as, hJ, as, hJ, h⟩

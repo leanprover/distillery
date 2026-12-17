@@ -17,7 +17,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.Commands
 
-attribute [local distill] wrp_bind wrp_pure
+attribute [local distill] wrp_bind
 
 distill_def arr (a : Array Nat) (_unused : Nat) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (do setC (BitVec.ofNat 64 a.size); setC 0) ⪯[ofStateRepr view] arr

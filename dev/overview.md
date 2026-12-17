@@ -61,8 +61,10 @@ translation and each patch, with a test for each.
 * `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/Catch.lean`,
   `Distillery/Refinement/StateRepr.lean`: loops that refine step by step, the transport of a triple
   about a caught program, and the rules of the state abstraction `ofStateRepr`.
-* `Distillery/PureRefinement.lean`: `PureRefinement`, the refinement of a pure concrete value by an
-  abstract value under a guard.
+* `Distillery/PureRefinement/Basic.lean`, `Distillery/PureRefinement.lean`: `PureRefinement`, the
+  refinement of a pure concrete value by an abstract value under a guard, and its triple form in
+  `Demonic`. `Spec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+  `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
   least fixed points.
 * `Distillery/Table.lean`: tables of cells, finite maps from keys to programs that a run of

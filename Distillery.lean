@@ -1,5 +1,6 @@
 import Distillery.WPCont
 import Distillery.Demonic
+import Distillery.PureRefinement.Basic
 import Distillery.PureRefinement
 import Distillery.Demonic.Order
 import Distillery.FixLoop

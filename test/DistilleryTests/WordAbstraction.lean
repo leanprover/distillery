@@ -6,7 +6,7 @@ import Distillery.Refinement
 Machine-word values are abstracted to mathematical integers. The assertion lattice is
 unchanged, so the concretization is `Concretization.id`; the abstraction lives entirely in the
 return relation `⌜wordVal · = ·⌝`, supplied per triple. Each arithmetic refinement is an
-instance of `wrp_pure`. Its precondition is the value equation, which is the no-overflow
+instance of `Spec.pure_plain`. Its precondition is the value equation, which is the no-overflow
 side-condition, discharged by `omega`. A genuinely overflowing program admits no refinement.
 -/
 
@@ -24,7 +24,7 @@ def wordAbstraction : Concretization Prop Prop :=
 example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :
     ⦃(⊤ : Prop)⦄ (pure (a + b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a + wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
   show wordVal (a + b) = wordVal a + wordVal b
   simp only [wordVal, UInt64.toNat_add, Nat.mod_eq_of_lt h]
   omega
@@ -33,7 +33,7 @@ example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :
 example (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) :
     ⦃(⊤ : Prop)⦄ (pure (a * b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a * wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
   show wordVal (a * b) = wordVal a * wordVal b
   simp only [wordVal, UInt64.toNat_mul, Nat.mod_eq_of_lt h]
   rfl
@@ -42,13 +42,13 @@ example (a b : UInt64) (h : a.toNat * b.toNat < 2 ^ 64) :
 example (a b : UInt64) (h : b ≤ a) :
     ⦃(⊤ : Prop)⦄ (pure (a - b) : Id UInt64)
       ⪯[wordAbstraction] (pure (wordVal a - wordVal b) : Id Int) ⦃(⌜wordVal · = ·⌝)⦄ := by
-  refine Refinement.weaken (Refinement.intro (wrp_pure _ _)) (CompleteLattice.le_ofProp _ _ ?_)
+  refine Refinement.weaken (Refinement.intro (Spec.pure_plain _ _)) (CompleteLattice.le_ofProp _ _ ?_)
   show wordVal (a - b) = wordVal a - wordVal b
   have hle : b.toNat ≤ a.toNat := h
   simp only [wordVal, UInt64.toNat_sub_of_le _ _ h]
   omega
 
 /-- A genuinely overflowing addition has no word abstraction: the no-overflow equation that
-`wrp_pure` demands is false, since `2^63 + 2^63` wraps to `0`. -/
+`Spec.pure_plain` demands is false, since `2^63 + 2^63` wraps to `0`. -/
 example : wordVal (2 ^ 63) + wordVal (2 ^ 63) ≠ wordVal ((2 ^ 63) + (2 ^ 63) : UInt64) := by
   decide +kernel
