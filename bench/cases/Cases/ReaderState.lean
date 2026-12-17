@@ -55,10 +55,6 @@ theorem wp_set_RM (v : Nat) (Q : PUnit → Nat → Nat → Prop) (r s : Nat) :
   simp only [iSup_prop_eq_exists, meet_apply, meet_prop_eq_and, Concretization.id_pred]
   exact ⟨⟨⟩, hq, ha⟩
 
-@[distill] theorem wrp_pure_unit_RM {Q : Unit → Unit → Nat → Nat → Prop} :
-    Q () () ⊑ wrp γ (pure () : RM Unit) (pure () : RM Unit) Q E :=
-  wrp_pure () ()
-
 end
 
 attribute [distill] wrp_bind

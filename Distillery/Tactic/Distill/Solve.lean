@@ -1366,7 +1366,7 @@ def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
       | trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"; continue
     try
       let goals ← goals.flatMapM fun mv => do
-        if ← isPureRefinementGoal mv then solvePureRefinement mv else return [mv]
+        if ← isPureRefinementGoal mv then closeValEqs (← solvePureRefinement mv) else return [mv]
       return .goals scope goals
     catch ex =>
       trace[Elab.Tactic.Do.vcgen] "Premise of spec {thm.proof} for {info.prog} failed: {ex.toMessageData}"

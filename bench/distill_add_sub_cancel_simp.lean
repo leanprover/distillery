@@ -14,5 +14,5 @@ def mk (n : Nat) : MetaM Problem := return {
 set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000
 
-#eval runTactic "AddSubCancelSimp" mk [``loop, ``step] `(tactic| distill [wrp_get_SM, wrp_set_SM, wrp_pure_unit_SM])
+#eval runTactic "AddSubCancelSimp" mk [``loop, ``step] `(tactic| distill [wrp_get_SM, wrp_set_SM])
   `(tactic| grind) [30, 60, 90]

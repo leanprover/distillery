@@ -18,10 +18,6 @@ namespace DistillBench.Loop
 
 attribute [distill] wrp_bind
 
-@[distill] theorem wrp_pure_unit {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    Q () () ⊑ wrp (ofStateRepr view) (pure () : BlockM CS Unit) (pure () : BlockM (BitVec 64) Unit) Q E :=
-  wrp_pure () ()
-
 noncomputable def body : Nat → BlockM CS Unit
   | 0 => pure ()
   | n+1 => do setC (BitVec.ofNat 64 n); body n

@@ -13,7 +13,7 @@ open Std.WP Lean.Order Distillery DistillBench.State
 
 namespace DistillBench.MatchSplit
 
-attribute [distill] wrp_bind wrp_get_EM wrp_set_EM wrp_throw wrp_pure_unit_EM
+attribute [distill] wrp_bind wrp_get_EM wrp_set_EM wrp_throw
 attribute [distill_pure low] abs_refl
 
 def step : EM Nat Unit := do

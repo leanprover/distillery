@@ -64,15 +64,6 @@ theorem wrp_set_SM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : EStack�
   rw [Concretization.post_pi]
   exact ⟨⟨⟩, hq, ha⟩
 
-theorem wrp_pure_unit_SM {Q : Unit → Unit → σ → Prop} {E : EStack⟨⟩} :
-    Q () () ⊑ wrp (γ σ) (pure () : SM σ Unit) (pure () : SM σ Unit) Q E :=
-  wrp_pure () ()
-
-theorem wrp_pure_SM {α : Type} (c a : α) {Q : α → α → σ → Prop} {E : EStack⟨⟩} :
-    (fun s => PureRefinement c a True Eq ∧ Q c a s)
-      ⊑ wrp (γ σ) (pure c : SM σ α) (pure a : SM σ α) Q E :=
-  fun s h => wrp_pure (Q := Q) (E := E) c a s h.2
-
 theorem wrp_get_EM {Q : σ → σ → σ → Prop} {E : ER σ} :
     (fun s => ∀ x, PureRefinement s x True Eq → Q s x s)
       ⊑ wrp (γ σ) (get : EM σ σ) (get : EM σ σ) Q E := by
@@ -115,10 +106,6 @@ theorem wrp_throwIf_EM (c b : Bool) (e : String) {Q : Unit → Unit → σ → P
     show (Concretization.id (σ → Prop)).post E.1 Ea.1 e s
     rw [Concretization.post_pi]
     exact ⟨e, ht rfl, ha⟩
-
-theorem wrp_pure_unit_EM {Q : Unit → Unit → σ → Prop} {E : ER σ} :
-    Q () () ⊑ wrp (γ σ) (pure () : EM σ Unit) (pure () : EM σ Unit) Q E :=
-  wrp_pure () ()
 
 end
 

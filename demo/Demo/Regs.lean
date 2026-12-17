@@ -327,11 +327,6 @@ section
 variable {Q : Unit → BitVec 64 → MachineData → Prop} {Qu : Unit → Unit → MachineData → Prop}
   {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
 
-@[distill] theorem wrp_pure_unit :
-    Qu () () ⊑ wrp (ofStateRepr MachineData.dmem) (pure () : BlockM MachineData Unit)
-      (pure () : BlockM DataMem Unit) Qu E :=
-  wrp_pure () ()
-
 @[distill] theorem wrp_loadReg_load (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
     (e : BitVec 64 → MachineData → BitVec 64) (pa : BitVec 64) :
     (fun t => a t ≐ pa ∧
@@ -451,24 +446,6 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
   exact ⟨(), hq, hw⟩
 
 attribute [distill] wrp_throw
-
-@[distill] theorem wrp_pure_unit_post {γ : Type} {Q : PUnit → γ → σc → Prop} (c : PUnit) (b : γ) :
-    (fun t => Q c b t) ⊑ wrp (ofStateRepr view) (pure c : BlockM σc PUnit) (pure b : BlockM σa γ) Q E :=
-  wrp_pure (Q := Q) c b
-
-@[distill 50] theorem wrp_pure_post {γ δ : Type} {Q : γ → δ → σc → Prop} (c : γ) (b : δ) :
-    (fun t => Q c b t) ⊑ wrp (ofStateRepr view) (pure c : BlockM σc γ) (pure b : BlockM σa δ) Q E :=
-  wrp_pure (Q := Q) c b
-
-@[distill low] theorem wrp_pure_val {γ : Type} {Q : γ → γ → σc → Prop} (c b : γ) (P : Prop) :
-    (fun t => PureRefinement c b P Eq ∧ P ∧ ∀ z, c ≐ z → Q c z t)
-      ⊑ wrp (ofStateRepr view) (pure c : BlockM σc γ) (pure b : BlockM σa γ) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at ht ⊢
-  obtain ⟨⟨hb, hP, hq⟩, hqa⟩ := ht
-  rw [Concretization.post_pi]
-  exact ⟨b, hq b (PureRefinement.of_rel (hb hP)), hqa⟩
 
 end
 

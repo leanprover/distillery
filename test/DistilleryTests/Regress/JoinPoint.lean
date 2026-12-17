@@ -69,13 +69,6 @@ fun v => do
 #guard_msgs in
 #print stepsA
 
-theorem wrp_pure_SM {α : Type} (c a : α) {Q : α → α → Nat → Prop} {E : EStack⟨⟩} :
-    (fun s => PureRefinement c a True Eq ∧ Q c a s)
-      ⊑ wrp (γ Nat) (pure c : SM Nat α) (pure a : SM Nat α) Q E :=
-  fun s h => wrp_pure (Q := Q) (E := E) c a s h.2
-
-attribute [local distill] wrp_pure_SM
-
 @[local distill_pure] theorem abs_eq {α : Type} {a b x y : α} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
     PureRefinement (a = b) (x = y) (P₁ ∧ P₂) Eq :=

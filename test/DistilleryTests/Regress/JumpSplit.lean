@@ -52,10 +52,6 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
   PartialOrder.rel_trans (wrp_throw e e) (wrp_le_wrp_of_eq (γ := γ Nat) (a := (throw e : EM β))
     (rfl : (throw e >>= k : EM β) = throw e) Q E)
 
-@[local distill] theorem wrp_pure_unit_EM {Q : Unit → Unit → Nat → Prop} :
-    Q () () ⊑ wrp (γ Nat) (pure () : EM Unit) (pure () : EM Unit) Q E :=
-  wrp_pure () ()
-
 attribute [local distill] wrp_bind
 
 @[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)

@@ -11,6 +11,10 @@ an abstract value `x` contributes the hypothesis `PureRefinement c x True Q`.
 `Refinement.pure_rel` lifts `PureRefinement` to programs: the abstract program of `pure cv` is
 `do Demonic.assert P; pure av`, and the continuation receives `cv` as a variable `c` together with the
 hypothesis `PureRefinement c x True Q`.
+
+`wrp_pure_val` is the `distill` rule of `pure cv` over any pair of monads. Its premise
+`PureRefinement cv av P R` chooses the abstract value `av`, its premise `P` is a verification
+condition, and the continuation receives `cv` and `av`.
 -/
 
 open Std.WP Lean.Order
@@ -56,6 +60,9 @@ theorem PureRefinement.of_cv_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e : 
     PureRefinement cv av P Q :=
   e ▸ h
 
+theorem PureRefinement.punit : PureRefinement (PUnit.unit : PUnit.{u + 1}) PUnit.unit True Eq :=
+  PureRefinement.of_rel rfl
+
 theorem PureRefinement.funRel {f : CV → AV} : PureRefinement cv (f cv) True (FunRel f) :=
   PureRefinement.of_rel rfl
 
@@ -79,5 +86,24 @@ theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop E
       (wrp_pure cv av)⟩
   · rw [Demonic.assert_bind_of_neg hP]
     exact Refinement.fail _
+
+section
+universe w w' u
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
+  {ERels : Type u}
+  [Monad CM] [Monad AM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred}
+
+theorem wrp_pure_val {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
+    (_h : PureRefinement cv av P R) (_hP : P) {Q : CV → AV → CPred} {E : ERels} :
+    Q cv av ⊑ wrp γ (pure cv : CM CV) (pure av : AM AV) Q E :=
+  wrp_pure cv av
+
+end
 
 end Distillery

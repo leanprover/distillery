@@ -33,7 +33,7 @@ theorem flipp_spec (b : Bool) :
 @[distill] theorem flipp_false : ⦃fun s => s = false⦄ (flipp false) ⪯[γ Bool] (flipp false)
     ⦃fun _ _ s => s = true⦄ := flipp_spec false
 
-attribute [distill] wrp_bind wrp_pure_unit_SM
+attribute [distill] wrp_bind
 
 def step : SM Bool Unit := do
   flipp true

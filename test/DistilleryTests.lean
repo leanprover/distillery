@@ -57,5 +57,6 @@ import DistilleryTests.Regress.StateExceptionRelation
 import DistilleryTests.Regress.ConcreteOnlyExceptionRelation
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.ProjReduce
+import DistilleryTests.Regress.PureVal
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter

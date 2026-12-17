@@ -437,11 +437,14 @@ the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Intent.** A spec whose `PureRefinement` premise has no solution gives way to the next spec.
 
-**Change.** `applySpecs` solves the `PureRefinement` premises of an applied candidate at once. When
-the solver fails, it restores the state and tries the next candidate. When no candidate remains,
-it raises the error of the last failed premise.
+**Change.** `applySpecs` solves the `PureRefinement` premises of an applied candidate at once, and
+closes the value equation `av = ?a` of each solution at once (`closeValEqs`). So the continuation
+sees the abstract value: after `wrp_pure_val` for `pure (x + 1)`, the continuation hole is
+`?k (x + 1)`, which `generalizeHoleArg?` (`D5`) turns into `?k y`. When the solver fails, it
+restores the state and tries the next candidate. When no candidate remains, it raises the error of
+the last failed premise.
 
-**Acceptance.** Test: `Regress/SpecBacktrack`.
+**Acceptance.** Tests: `Regress/SpecBacktrack`, `Regress/PureVal`.
 
 ### Covered by core
 

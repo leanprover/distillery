@@ -177,3 +177,6 @@ macro_rules
     `(synth_def $name $binders* : $type from $c = $a by $tacs)
 
 end Distillery.Tactic.Distill
+
+attribute [distill low] Distillery.wrp_pure_val
+attribute [distill_pure] Distillery.PureRefinement.punit

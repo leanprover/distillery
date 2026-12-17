@@ -62,10 +62,6 @@ theorem wp_set_DM (v : Nat) (Q : PUnit → DPred) (Ea : DEPosts) (r : String) (s
     Concretization.id_pred]
   exact ⟨⟨⟩, hq, ha⟩
 
-@[distill] theorem wrp_pure_unit_DM {Q : Unit → Unit → DPred} :
-    Q () () ⊑ wrp γd (pure () : DM Unit) (pure () : DM Unit) Q E :=
-  wrp_pure () ()
-
 end
 
 attribute [distill] wrp_bind
