@@ -135,19 +135,29 @@ translated modules reach either copy.
 ## The frontend
 
 `Frontend.lean` is hand-written. It follows core's `VCGen/Frontend.lean`: the syntax of `vcgen`
-without `frames`, the configuration `Do.VCGen.Config` with its elaborator
-`Do.elabConfig`, the spec-first classification of the list (`mkContext`), the elaboration of a
-proof term (`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods
-`beta`, `reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
-`dischargeSimpSelf` after, and the fields of the context. The frontend calls core's
-`specEraseProofs`, `mkSimpContext` and the spec functions of `Do/Attr.lean` directly, and the
-translated `addSimpSpecs` of `SpecDB`.
-It copies the functions that core does not export: `elabProofArg`, `parseInvariantMap`,
-`warnIgnoredConfig`, `elabSimpTheorems`, `isMonadicWP` and the elaboration of the `until` pattern
-(`mkUntilPattern`, `withPatternElab`, `elabProgPattern`, `elabUntilPattern`). Its `inferProgType?`
-reads the concrete program type of a `wrp` goal, where core's reads the program type of a `wp`
-goal. The frontend passes it the goal type with its metavariables instantiated and its head
-beta-reduced, since `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. The differences and their reasons:
+without `frames`, the configuration `Do.VCGen.Config` with its elaborator `Do.elabConfig`, the
+spec-first classification of the list (`mkContext`), the elaboration of a proof term
+(`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods `beta`,
+`reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
+`dischargeSimpSelf` after, and the fields of the context. It has core's two entry points: the
+`grind` step `distill` (`evalSymDistill`, core's `evalSymVCGen`), and the tactic
+`distill … with g` (`elabDistill`, core's `elabVCGen`), which runs the `grind` step
+`distill … <;> g`.
+
+The frontend calls core's `specEraseProofs`, `mkSimpContext` and the spec functions of
+`Do/Attr.lean` directly, and the translated `addSimpSpecs` of `SpecDB`. It copies the functions
+that core does not export: `elabProofArg`, `parseInvariantMap`, `warnIgnoredConfig`,
+`elabSimpTheorems`, `isMonadicWP`, `runTacticM`, `ParsedArgs`, `parseArgs`, `elabVCGenDischarge`
+(as `elabDistillDischarge`) and the elaboration of the `until` pattern (`mkUntilPattern`,
+`withPatternElab`, `elabProgPattern`, `elabUntilPattern`). Its `inferProgType?` reads the concrete
+program type of a `wrp` goal, where core's reads the program type of a `wp` goal. The frontend
+passes it the goal type with its metavariables instantiated and its head beta-reduced, since
+`apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. Core infers the program type
+on every call, for the `until` pattern and for the frame procedures. `distill` has no frame
+procedures, and infers the program type only for an `until` clause: the instance search of
+`isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
+
+The differences and their reasons:
 
 - **Two scopes.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]` for the
   scope of the `wrp` goals, and `@[spec]` for the scope of the `wp` goals of `D1`. Each entry of the
@@ -163,14 +173,14 @@ beta-reduced, since `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[
 - **No `Std.Do` check and no warning about the experimental status.** The goal of `distill` is a
   `Refinement`.
 - **The hole.** Before the run, `unsealAbstractHole` makes the hole of the abstract program
-  assignable, and the frontend records the context of the hole for `D6`. After the run,
-  `checkHoleScope` checks that the program uses only the variables of that context, and
-  `closeTables` closes the tables of `D5`.
-- **The step of `with`.** `distill` runs the step on each verification condition in turn, as
-  `vcgen … <;> g` does, and adds the verification condition to the error of a failed step.
+  assignable, and the `grind` step `distill` records the context of the hole for `D6`. After the
+  `grind` step `distill … <;> g`, the tactic `distill` runs `checkHoleScope`, which checks that the
+  program uses only the variables of that context, and `closeTables`, which closes the tables of
+  `D5`. The step `g` can assign a hole through a verification condition, so the check follows `g`.
+  The `grind` step `distill` alone does not check the hole.
 
-The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `stepLimit`, `debug` and a core spec in the
-list.
+The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `with`, the
+`grind` step `distill`, `stepLimit`, `debug` and a core spec in the list.
 
 ## Deviations
 

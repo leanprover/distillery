@@ -16,8 +16,8 @@ options of `vcgen`, the list `[...]`, `until p`, `invariants`, the clause `simp 
 `Triple` or `pre ⊑ wp …` spec. Every other entry is a simp lemma of both scopes: a definition `f`
 unfolds, and an equation `h : l = r` rewrites the program `l` to `r`. `-foo` erases a spec, and `*`
 adds every local hypothesis. `until p` stops the run at the first goal whose concrete program
-matches `p`. `distill … with g` runs the `grind` step `g` on every verification condition, as
-`vcgen … with g` does.
+matches `p`. As for `vcgen`, the tactic `distill … with g` runs the `grind` step
+`distill … <;> g`, and `distill` is also a `grind` step of `sym => …` blocks.
 -/
 
 open Lean Meta Elab Tactic Sym
@@ -40,6 +40,16 @@ syntax (name := distillTac) "distill" optConfig
   (invariantAlts)?
   (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
   (&" with " vcgenDischarge)? : tactic
+
+namespace Grind
+
+syntax (name := distillTac) "distill" optConfig
+  (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  (&" until " term)?
+  (invariantAlts)?
+  (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")? : grind
+
+end Grind
 
 /-- Unseal the abstract program hole of a `Refinement` goal, so that rule application can assign
 it. Returns the hole. -/
@@ -116,6 +126,9 @@ def elabProofArg (term : Syntax) : TermElabM (Option (Array Name × Expr)) :=
     else
       return some (#[], e)
 
+def runTacticM (x : TacticM α) (goals : List MVarId := []) : TermElabM α :=
+  x.run { elaborator := `distill } |>.run' { goals }
+
 def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
     TermElabM (Scope × Scope) := do
   let mut specThms ← getDistillSpecTheorems
@@ -188,8 +201,8 @@ def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
     else
       throwUnsupportedSyntax
   let stx ← `(tactic| simp +unfoldPartialApp -zeta [$(Syntax.TSepArray.ofElems simpStuff),*])
-  let res ← (mkSimpContext stx.raw (eraseLocal := false) (simpTheorems := pure {})
-    (ignoreStarArg := ignoreStarArg)).run { elaborator := `distill } |>.run' { goals := [goal] }
+  let res ← runTacticM (goals := [goal]) <| mkSimpContext stx.raw (eraseLocal := false)
+    (simpTheorems := pure {}) (ignoreStarArg := ignoreStarArg)
   let mut simpThms := res.ctx.simpTheorems[0]?.getD {}
   for thm in simpTermThms do
     simpThms := simpThms.addSimpTheorem thm
@@ -336,27 +349,21 @@ def elabUntilPattern (progTy : Expr) (p : Term) : TermElabM Sym.Pattern :=
   withPatternElab <| withRef p do
     return (← elabProgPattern progTy p).2
 
-@[tactic distillTac]
-def elabDistill : Tactic := fun stx => withMainContext do
-  -- The `with` clause is a `grind` step, as for `vcgen`.
-  let mut step? : Option (TSyntax `grind) := none
-  if stx[6].getNumArgs == 2 then
-    let w := stx[6][1]
-    if w.getKind == ``Lean.Parser.Tactic.vcgenDischargeGrind then step? := some ⟨w[0]⟩
-    else throwErrorAt w "`distill … with` expects a `grind`-mode discharging step, not a general tactic"
-  -- Hypotheses are internalized only for a `with` step that reads the E-graph, as for `vcgen`.
-  let cfg ← if step?.isSome then pure stx[1]
-    else pure (appendConfig (← `(optConfig| -internalize)) stx[1]).raw
-  let config ← Do.elabConfig cfg
+structure ParsedArgs where
+  config : Do.VCGen.Config
+  ctx : Lean.Elab.Tactic.VCGen.Context
+  scope : Scope
+  coreScope : Scope
+  invariantAlts? : Option (Std.HashMap Nat Syntax)
+
+def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
+  let config ← runTacticM <| Do.elabConfig stx[1]
   warnIgnoredConfig config
-  let goal ← getMainGoal
-  let hole? ← unsealAbstractHole goal
-  let holeDecl? ← hole?.mapM (·.getDecl)
   let (scope, coreScope) ← mkContext stx[2] goal
-  let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
-    | throwError "distill: could not determine the program type of the goal"
-  let untilPat? ← if stx[3].isNone then pure none
-    else some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
+  let untilPat? ← if stx[3].isNone then pure none else
+    let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
+      | throwError "distill: could not determine the program type of the goal"
+    some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
   let invariantAlts? ← parseInvariantMap stx[4]
   let simpArgs := if stx[5].isNone then #[] else stx[5][2].getSepArgs
   let simpMethods ← if config.simp then
@@ -380,31 +387,64 @@ def elabDistill : Tactic := fun stx => withMainContext do
       termCtx := { ← readThe Term.Context with tacSnap? := none },
       levelNames := ← Term.getLevelNames,
       untilPat? }
+  return { config, ctx, scope, coreScope, invariantAlts? }
+
+@[grind_tactic Grind.distillTac]
+def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
+  Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do
+  let goal ← Lean.Elab.Tactic.Grind.getMainGoal
+  let hole? ← unsealAbstractHole goal.mvarId
+  let holeDecl? ← hole?.mapM (·.getDecl)
+  let args ← parseArgs stx goal.mvarId
+  let result ← Lean.Elab.Tactic.Grind.liftGrindM do
+    if let some decl := holeDecl? then
+      pureEnvExt.modifyState fun envs =>
+        { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
+    run goal args.ctx args.scope args.coreScope args.config.stepLimit
+  for (n, alt) in args.ctx.invariantAlts do
+    if n > result.invariants.size then
+      logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
+  let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
+  let newGoals ← Lean.Elab.Tactic.Grind.liftGrindM do
+    let invGoals ← invariants.toList.mapM Grind.mkGoalCore
+    return invGoals ++ result.vcs.toList
+  Lean.Elab.Tactic.Grind.replaceMainGoal newGoals
+
+def elabDistillDischarge (w? : Option (TSyntax `vcgenDischarge)) :
+    TacticM (Option (TSyntax `grind)) :=
+  match w? with
+  | none   => return none
+  | some w =>
+    if w.raw.getKind == ``Lean.Parser.Tactic.vcgenDischargeGrind then
+      return some ⟨w.raw[0]⟩
+    else
+      throwErrorAt w
+        m!"`distill … with` expects a `grind`-mode discharging step, not a general tactic"
+          ++ MessageData.hint' m!"Examples: `distill … with finish`, `distill … with intro`."
+
+@[tactic distillTac]
+def elabDistill : Tactic := fun stx => withMainContext do
+  let `(tactic| distill%$tk $cfg:optConfig $[[$lems,*]]? $[until $u:term]? $(invs)?
+        $[simp [$simpArgs,*]]? $[with $w:vcgenDischarge]?) := stx
+    | throwUnsupportedSyntax
+  let g? ← elabDistillDischarge w
+  let cfg ← match g? with
+    | some _ => pure cfg
+    | none   => do
+        let off ← `(optConfig| -internalize)
+        pure (Lean.Parser.Tactic.appendConfig off cfg)
+  let core ← `(grind| distill%$tk $cfg:optConfig $[[$lems,*]]? $[until $u:term]? $(invs)?
+        $[simp [$simpArgs,*]]?)
+  let step ← match g? with
+    | some g => `(grind| $core <;> $g)
+    | none   => pure core
+  let goal ← getMainGoal
+  let hole? ← unsealAbstractHole goal
+  let holeDecl? ← hole?.mapM (·.getDecl)
   let params ← Grind.mkDefaultParams { clean := false }
   let (_, state) ← Grind.GrindTacticM.runAtGoal goal params (sym := true) do
-    let g ← Lean.Elab.Tactic.Grind.getMainGoal
-    let result ← Lean.Elab.Tactic.Grind.liftGrindM do
-      if let some decl := holeDecl? then
-        pureEnvExt.modifyState fun envs =>
-          { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
-      run g ctx scope coreScope config.stepLimit
-    for (n, alt) in ctx.invariantAlts do
-      if n > result.invariants.size then
-        logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
-    let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
-    let invGoals ← Lean.Elab.Tactic.Grind.liftGrindM <| invariants.toList.mapM Grind.mkGoalCore
-    Lean.Elab.Tactic.Grind.replaceMainGoal (invGoals ++ result.vcs.toList)
-    -- The step runs on every verification condition, as `vcgen … <;> g` does.
-    if let some step := step? then
-      let mut rest := []
-      for vc in ← Lean.Elab.Tactic.Grind.getUnsolvedGoals do
-        Lean.Elab.Tactic.Grind.setGoals [vc]
-        try
-          Lean.Elab.Tactic.Grind.evalGrindTactic step
-        catch e =>
-          throwError "{e.toMessageData}\non the verification condition{vc.mvarId}"
-        rest := rest ++ (← Lean.Elab.Tactic.Grind.getUnsolvedGoals)
-      Lean.Elab.Tactic.Grind.setGoals rest
+    unless (← Grind.getUnsolvedGoals).isEmpty do
+      Grind.evalGrindTactic step
   if let (some hole, some decl) := (hole?, holeDecl?) then
     checkHoleScope hole decl
     closeTables hole

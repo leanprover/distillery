@@ -5,8 +5,8 @@ import DistilleryTests.ForkTracer
 # The arguments of `distill`
 
 The arguments of `distill` follow core `vcgen`: a configuration, a list `[...]` with `-foo` and `*`,
-and a clause `simp [...]`. The list gives a `Refinement` or `pre ⊑ wrp …` spec to the `wrp` goals,
-and a `Triple` or `pre ⊑ wp …` spec to the `wp` goals.
+a clause `simp [...]` and `with g`. The list gives a `Refinement` or `pre ⊑ wrp …` spec to the
+`wrp` goals, and a `Triple` or `pre ⊑ wp …` spec to the `wp` goals.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -73,6 +73,17 @@ synth_def simpClause : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (setC 7) ⪯[ofStateRepr view] simpClause
     ⦃fun _ _ s => s.r = seven; (fun l l' _ => l = l', estack⟨⟩)⦄
   by distill simp [seven]
+
+/-! `distill … with g` is the `grind` step `distill … <;> g`, as for `vcgen`. Both forms prove the
+verification condition `7 = x` from the hypothesis `h`. -/
+
+example (x : BitVec 64) (h : x = 7) : ⦃fun _ => True⦄ (setC 7) ⪯[ofStateRepr view] (setA 7)
+    ⦃fun _ _ s => s.r = x; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  distill with finish
+
+example (x : BitVec 64) (h : x = 7) : ⦃fun _ => True⦄ (setC 7) ⪯[ofStateRepr view] (setA 7)
+    ⦃fun _ _ s => s.r = x; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  sym => distill <;> finish
 
 /-! The core spec `setK_spec` in the list decomposes the `wp` goal of `setK`. -/
 
