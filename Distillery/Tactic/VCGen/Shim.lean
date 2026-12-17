@@ -12,7 +12,10 @@ The translation table substitutes each `vcgen` lemma by the lemma here with the 
 Each lemma takes the 17 arguments of `wrp` before `c`, then `a`, then the arguments that its `wp`
 counterpart takes after the program type prefix.
 
-The `@[distill]` attribute keys a spec `pre ⊑ wrp γ c a Q E` on its concrete program `c`.
+The `@[distill]` attribute keys a spec `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre ⊑ wrp γ c a Q E` on its
+concrete program `c`. `instantiateSpec` and `refinementToWrpProof?` are the counterparts of core's
+`SpecTheorem.instantiate` and `tripleToWpProof?`: when a rule is built from a spec, they bring a
+`Refinement` into the form `pre ⊑ wrp …` by its field `le_wrp`.
 -/
 
 open Lean Meta Sym Sym.Internal Std.WP Lean.Order Distillery
@@ -111,8 +114,10 @@ def tableCell (get : Expr) : VCGenM (Option (Option MetavarDecl × Expr)) := do
     tbl := rest
   return none
 
-/-- The concrete program of a spec conclusion `pre ⊑ wrp γ c a Q E`. -/
+/-- The concrete program of a spec conclusion `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre ⊑ wrp γ c a Q E`. -/
 def selectProg (type : Expr) : MetaM (Option Expr) := do
+  if type.getAppFn.isConstOf ``Distillery.Refinement then
+    return type.getAppArgs[13]?
   match_expr type with
   | PartialOrder.rel _α _inst _pre rhs =>
     if rhs.getAppFn.isConstOf ``Distillery.wrp then
@@ -120,42 +125,68 @@ def selectProg (type : Expr) : MetaM (Option Expr) := do
     return none
   | _ => return none
 
-/-- The spec theorem for the declaration `declName`, keyed on its concrete program. -/
-def mkSpecTheoremFromConst (declName : Name) (prio : Nat) : MetaM SpecTheorem := do
-  let info := (← getAsyncConstInfo declName).toConstantVal
-  let (pattern, _) ← Sym.mkPatternFromDeclWithKey declName fun type => do
-    let some prog ← selectProg (← whnfR type)
-      | throwError "@[distill]: the conclusion of {declName} is not `pre ⊑ wrp …`"
+def mkSpecPatternFromExpr (expr : Expr) (levelParams : List Name := []) : MetaM Sym.Pattern := do
+  let (pattern, _) ← Sym.mkPatternFromExprWithKey expr levelParams fun type => do
+    let some prog ← selectProg type
+      | throwError "unexpected kind of spec theorem; expected `Refinement` or `⊑ wrp`{indentExpr type}"
     return (prog, ())
-  let _ := info
-  return { pattern := eraseUnusedVarsFromPattern pattern, proof := .global declName,
-           kind := .triple, conjunctivePre := true, priority := prio }
+  return eraseUnusedVarsFromPattern pattern
 
-/-- The declaration that `@[distill]` registers for `declName`. A spec in `Refinement` form gets the
-auxiliary theorem `declName.le_wrp`, its `pre ⊑ wrp …` form, since the spec database reads only
-entailments. -/
-def wrpFormOf (declName : Name) : MetaM Name := do
-  let info ← getConstInfo declName
-  let isRefinement ← forallTelescope info.type fun _ body =>
-    return body.isAppOfArity ``Distillery.Refinement 23
-  unless isRefinement do return declName
-  let auxName := declName ++ `le_wrp
-  if (← getEnv).contains auxName then return auxName
-  let us := info.levelParams.map mkLevelParam
-  let (type, value) ← forallTelescope info.type fun xs _ => do
-    let prf ← mkAppM ``Distillery.Refinement.le_wrp #[mkAppN (mkConst declName us) xs]
-    return (← mkForallFVars xs (← inferType prf), ← mkLambdaFVars xs prf)
-  addDecl <| .thmDecl { name := auxName, levelParams := info.levelParams, type, value }
-  return auxName
+def mkSpecTheorem (type : Expr) (proof : SpecProof) (prio : Nat) : MetaM (Option SpecTheorem) := do
+  let (levelParams, expr) ← proof.getProof
+  let type ← instantiateMVars type
+  let (_, _, type) ← forallMetaTelescope type
+  let type ← whnfR type
+  let some _ ← selectProg type | return none
+  let pattern ← mkSpecPatternFromExpr expr levelParams
+  return some { pattern, proof, kind := .triple, priority := prio, conjunctivePre := true }
+
+def mkSpecTheoremFromConst (declName : Name) (prio : Nat := eval_prio default) :
+    MetaM (Option SpecTheorem) := do
+  let info := (← getAsyncConstInfo declName).toConstantVal
+  mkSpecTheorem info.type (.global declName) prio
+
+def mkSpecTheoremFromStx (ref : Syntax) (proof : Expr) (prio : Nat := eval_prio default) :
+    MetaM (Option SpecTheorem) := do
+  let type ← inferType proof
+  mkSpecTheorem type (.stx (← mkFreshId) ref proof) prio
+
+def refinementToWrpProof? (proof type : Expr) : MetaM (Option (Expr × Expr)) := do
+  let type ← whnfR type
+  if type.isAppOfArity ``Distillery.Refinement 23 then
+    let lvls := type.getAppFn.constLevels!
+    let proof := mkAppN (.const ``Distillery.Refinement.le_wrp lvls) (type.getAppArgs.push proof)
+    let type ← instantiateMVars (← inferType proof)
+    return some (proof, type)
+  else if type.isAppOfArity ``PartialOrder.rel 4 then
+    return some (proof, type)
+  else
+    return none
+
+def instantiateSpec (specThm : SpecTheorem) :
+    MetaM (Array Expr × Array BinderInfo × Expr × Expr) := do
+  let (xs, bs, prf, type) ← specThm.proof.instantiate
+  let .simp etaArgs := specThm.kind
+    | do
+      let some (prf, type) ← refinementToWrpProof? prf type
+        | throwError "expected `Refinement` or `⊑ wrp` specification, got{indentExpr type}"
+      return (xs, bs, prf, type)
+  if etaArgs == 0 then return (xs, bs, prf, type)
+  let_expr Eq eqα _lhs _rhs := type | return (xs, bs, prf, type)
+  let (extraXs, extraBs, _) ← withReducible <| forallMetaBoundedTelescope eqα etaArgs
+  let prf ← extraXs.foldlM (init := prf) Meta.mkCongrFun
+  let type ← inferType prf
+  return (xs ++ extraXs, bs ++ extraBs, prf, type)
 
 initialize distillSpecExt : SpecExtension ← registerSimpleScopedEnvExtension { mkSpecExt with name := `distillSpecMap }
 
 initialize registerBuiltinAttribute {
   name := `distill
-  descr := "a `pre ⊑ wrp …` spec for the distill fork of vcgen"
+  descr := "a `Refinement` or `pre ⊑ wrp …` spec for the distill fork of vcgen"
   add := fun declName stx kind => do
     let prio ← getAttrParamOptPrio stx[1]
-    let thm ← MetaM.run' do mkSpecTheoremFromConst (← wrpFormOf declName) prio
+    let some thm ← MetaM.run' do mkSpecTheoremFromConst declName prio
+      | throwError "invalid 'distill', expected `Refinement` or `⊑ wrp`"
     distillSpecExt.add thm kind
 }
 

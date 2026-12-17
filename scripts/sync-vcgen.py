@@ -53,7 +53,7 @@ RULES = [
     (r"``WP\.wp_mono_epost_le\b", "``Distillery.wrp_mono_erel_le"),
     (r"``WP\.wp_mono_bot_le\b", "``Distillery.wrp_mono_bot_le"),
     (r"``Std\.WP\.wp_le_wp_of_eq\b", "``Distillery.wrp_le_wrp_of_eq"),
-    (r"\btripleToWpProof\?", "refinementToWrpProof?"),
+    (r"\bspecThm\.instantiate\b", "instantiateSpec specThm"),
 ]
 
 # Imports of a translated sibling import the translated module as well as the original.

@@ -46,7 +46,7 @@ sym_simp_def progS : Id UInt64 from prog using [prog]
 #guard_msgs in
 #eval show Lean.Elab.Command.CommandElabM (List Bool) from do
   let specs := (Distillery.Tactic.VCGen.distillSpecExt.getState (← Lean.getEnv)).specs.values
-  return [`SynthDef.chainA3.synth_spec.le_wrp, `SynthDef.progS.synth_spec.le_wrp].map fun n =>
+  return [`SynthDef.chainA3.synth_spec, `SynthDef.progS.synth_spec].map fun n =>
     specs.any fun s => match s.proof with | .global m => m == n | _ => false
 
 -- The `distill` run leaves the verification condition `∀ ec ea, ec = ea → ec ≤ ea` of `throw3`,

@@ -93,7 +93,13 @@ map as follows:
 | `WP.wp_mono_epost_le` | `Distillery.wrp_mono_erel_le` |
 | `WP.wp_mono_bot_le` | `Distillery.wrp_mono_bot_le` |
 | `Std.WP.wp_le_wp_of_eq` | `Distillery.wrp_le_wrp_of_eq` |
-| `tripleToWpProof?` | `refinementToWrpProof?` |
+| `specThm.instantiate` | `instantiateSpec specThm` |
+
+Core's `SpecTheorem.instantiate` brings a spec into the form `pre ⊑ wp …` by `tripleToWpProof?`.
+Its counterpart `instantiateSpec` of `Shim.lean` is the same function with `refinementToWrpProof?`,
+which brings a `Refinement` spec into the form `pre ⊑ wrp …` by the field `Refinement.le_wrp`, built
+from the arguments of the spec's type. So `@[distill]` and `distill [h]` register a `Refinement`
+spec as it is, as `@[spec]` and `vcgen [h]` register a `Triple` spec.
 
 The translated modules are `WPApp`, the phase 4 steps of `Solve` (`wpLet?`, `wpSimpStateArgs?`,
 `wpMatch?`, `wpFVarZeta?`, `wpHeadReduce?`, `applySpec`, `applySpecs`), `SpecDB`, the spec rule
