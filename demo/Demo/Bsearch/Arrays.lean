@@ -13,6 +13,7 @@ result register holds, and the program returns it.
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
 open Distillery.Concretization (ofStateRepr)
+open scoped Distillery.Kraken.WordNat
 
 namespace Distillery.Kraken
 
