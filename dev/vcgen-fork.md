@@ -1,3 +1,5 @@
+This file is AI-generated.
+
 # The distill fork of vcgen
 
 `distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen`). `vcgen` decomposes goals
@@ -458,7 +460,7 @@ On a toolchain update:
 2. If a patch fails to apply, rewrite the patch from its intent in this document. Record
    whether the hunks applied exactly, applied with an offset, or needed a rewrite.
 3. If a deviation is now in `vcgen`, delete its patch and its entry.
-4. Build the four targets of `CLAUDE.md` (library, tests, demo, bench), and run
+4. Build the four targets of `AGENTS.md` (library, tests, demo, bench), and run
    `scripts/sync-vcgen.py --check`. Record the bench with `scripts/bench-record.py` and compare it
    with the last recorded commit. The bench must not regress.
 

@@ -10,7 +10,7 @@ gives the abstract program a join point, and the jump closes its goal with the s
 point, which states the postcondition of the `if`. So the split of the `if` keeps its
 postcondition, which contains the continuation, and the run does not weaken it to a hypothesis.
 
-The test pins the deviation "synthesis holes in their context" of `docs/vcgen-fork.md`.
+The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest

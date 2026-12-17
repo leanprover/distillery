@@ -8,7 +8,7 @@ import DistilleryTests.Setup.Blocks
 
 Each section runs `distill` on a concrete program that branches with an `if`, a dependent `if` or
 a `match`, and pins the abstract program that the run synthesizes. The file pins the deviation
-"two-sided split" of `docs/vcgen-fork.md`.
+"two-sided split" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery

@@ -2,7 +2,7 @@
 """Regenerate `Distillery/Tactic/VCGen/` from the `vcgen` sources of the pinned toolchain.
 
 Each translated module is copied from the toolchain, rewritten by the translation table `RULES`
-(T1 to T4 of `docs/vcgen-fork.md`), and then patched by `patches/vcgen/series`.
+(T1 to T4 of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`.
 
 Usage: `scripts/sync-vcgen.py` writes the tree. `scripts/sync-vcgen.py --check` fails if the
 committed tree differs from the regenerated one. `scripts/sync-vcgen.py --raw <dir>` writes the

@@ -9,7 +9,7 @@ run introduces `v` and continues on the goal of `innerC v` with the abstract pro
 applied to the bound `v`. The spec `inner.synth_spec` of the callee, which `distill_def` registers,
 fills the hole by pattern unification: `?a := fun x => inner x`.
 
-The test guards the deviation "synthesis holes in their context" of `docs/vcgen-fork.md`.
+The test guards the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

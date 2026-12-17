@@ -11,7 +11,7 @@ abstract program has its own `have`, and both branches jump to the abstract join
 `progTwo` runs `progIf` twice, and `progIf` has no join point: both branches of the first `if`
 reach the second `progIf`, and the run proves the second `progIf` once, under the weakened
 postcondition of the first `if`. The test pins the deviation "synthesis holes" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest

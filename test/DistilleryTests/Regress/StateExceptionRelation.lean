@@ -9,7 +9,7 @@ from `wrp_jmpC` weakens it to the relation of the goal with the VC
 `∀ ec ea s, ec = ea → ec = ea`, which binds both labels before the state. A premise that binds one
 label applies the relation to the label and the state, and the kernel rejects the proof.
 
-The test pins the deviation "rule construction for `wrp` specs" of `docs/vcgen-fork.md`.
+The test pins the deviation "rule construction for `wrp` specs" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

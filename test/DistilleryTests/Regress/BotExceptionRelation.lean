@@ -10,7 +10,7 @@ its exception relation is `⊥`. The rule built from `flipp_true` weakens `⊥` 
 goal by `wrp_mono_bot_le`, applied to the prefix of the goal. The kernel checks the instance
 arguments of `wrp_mono_bot_le` against that prefix.
 
-The test pins the deviation "rule construction for `wrp` specs" of `docs/vcgen-fork.md`.
+The test pins the deviation "rule construction for `wrp` specs" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery

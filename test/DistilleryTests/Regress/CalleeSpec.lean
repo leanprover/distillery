@@ -9,7 +9,7 @@ callee `inner` is a `distill_def`, so its spec `inner.synth_spec` has the attrib
 the spec assigns `?a := inner`. No other rule applies to `innerC`.
 
 The spec keeps its abstract program schematic, the deviation "schematic abstract program" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

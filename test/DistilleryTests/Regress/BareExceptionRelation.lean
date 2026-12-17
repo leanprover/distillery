@@ -9,7 +9,7 @@ refinement between two `Except Nat` programs is the bare `Nat → Nat → Prop`.
 that relation to `fun ec ea => ec = ea`, and the goal asks for `fun ec ea => ec ≤ ea`. The rule
 built from `throw3` weakens the spec's relation to the goal's with the VC `∀ ec ea, ec = ea → ec ≤ ea`,
 which binds both exceptions. The test pins the deviation "rule construction for `wrp` specs" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery

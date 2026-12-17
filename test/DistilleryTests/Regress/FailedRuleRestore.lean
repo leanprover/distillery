@@ -8,7 +8,7 @@ variable `z` of the flag. The run fills `?k z` with a fresh hole before it appli
 rule `wrp_clear_bind` has the highest priority and fails on the guard `fun _ => 1 = 1`. The run
 restores the state, so `wrp_bind` meets the hole `?k z` unfilled.
 
-The test pins the deviation "synthesis holes in their context" of `docs/vcgen-fork.md`.
+The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

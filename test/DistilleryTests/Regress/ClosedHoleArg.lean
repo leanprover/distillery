@@ -8,7 +8,7 @@ the goal of the continuation has the abstract program `?k 5`: a hole applied to 
 type with more than one value. The run assigns the constant function `fun _ => ?b` to `?k`, and `?b`
 takes the abstraction of `setC 5`.
 
-The test pins the deviation "synthesis holes in their context" of `docs/vcgen-fork.md`.
+The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

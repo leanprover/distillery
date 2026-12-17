@@ -1,12 +1,17 @@
+This file is AI-generated.
+
 # Benchmarks for the `distill` tactic
 
 Each case states a `Refinement` with a `?_` hole for the abstract program. A solver fills the hole
 and proves the triple. The driver `lib/Driver.lean` measures each phase of the run separately.
 
+The commands of the sections "Running" and "Calibration" run in `bench/`. The paths `lib/`,
+`ffi/`, `cases/`, `casesx64/` and `results.csv` are in `bench/`.
+
 ## Running
 
 `lake build` runs every family. To run one family, use `lake lean <file>`, for example
-`lake lean distill_add_sub_cancel.lean`. Run each command in the capped scope of `CLAUDE.md`:
+`lake lean distill_add_sub_cancel.lean`. Run each command in the capped scope of `AGENTS.md`:
 
 ```
 systemd-run --user --scope -p MemorySwapMax=0 -p CPUWeight=50 --quiet timeout 120 lake lean distill_add_sub_cancel.lean

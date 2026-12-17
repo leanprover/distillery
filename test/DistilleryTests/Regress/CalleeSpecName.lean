@@ -13,7 +13,7 @@ The spec `inner_spec` is keyed on `body "f"`. Its parameter `w` occurs in the ab
 `w := v`, and the hole becomes `fun v => incA v`. The premise `hf` of the spec is a verification
 condition, and the hypothesis `hf` of the caller closes it. A call of the demo finds the spec of its
 callee in the same way, by the name of the callee. The test guards the deviation "synthesis holes in
-their context" of `docs/vcgen-fork.md`.
+their context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

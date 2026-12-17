@@ -8,7 +8,7 @@ In `progThrow`, the first part of the bind is `throw "e" : EM String`, so the co
 `?x >>= ?k` with a fresh abstract result type `?AV` for `?x`. The rule `wrp_throw` assigns
 `?x := throw "e"`, and no live goal fixes `?AV`. Before the run distills the dead continuation, it
 assigns `?AV` the concrete result type `String`. The test pins this default of the deviation "one
-worklist" of `docs/vcgen-fork.md`.
+worklist" of `dev/vcgen-fork.md`.
 
 In `progThrowBool`, the goal fixes the abstract result type to `Bool`, and the concrete result type
 is `Nat`. No continuation is dead, and the abstract program keeps the type of the goal.

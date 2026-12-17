@@ -1,3 +1,5 @@
+This file is AI-generated.
+
 # Tests
 
 Run the suite with
@@ -15,7 +17,7 @@ Every test states its purpose in its module doc: the behaviour it pins, and the 
 deviation of `patches/vcgen/series` that it guards. A test uses the smallest setup that shows the
 behaviour and imports no kraken. Every fixed bug of the `distill` engine or of the refinement
 framework gets such a test in `DistilleryTests/Regress`. Every deviation has at least one test,
-which `docs/vcgen-fork.md` names.
+which `dev/vcgen-fork.md` names.
 
 ## Commands
 

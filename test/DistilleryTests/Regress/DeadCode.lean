@@ -15,7 +15,7 @@ The program `progClosed` runs under the precondition `s = 0`, so the state is th
 first block reads `0` into the abstract variable `x`, whose scope ends with the block. The later
 `set 0` abstracts the closed term `0` by a rule: a closed term gives no entry, so the run does not
 reuse `x` out of its scope. The test pins the deviations "one worklist" and "pure refinements" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest

@@ -15,7 +15,7 @@ continuation of `pick x` is the postcondition of the split of `pick x`, and the 
 hypothesis `?H r r' s` that each of the three results establishes. So the run proves the
 continuation once, for a result `r` with the abstract value `r'`, and the abstract program has one
 jump after `pick x`. The test pins the deviation "synthesis holes" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest

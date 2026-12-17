@@ -9,7 +9,7 @@ concrete exception only. The spec `wrp_throwC` fixes that relation to `fun ec =>
 goal has the relation `fun ec => ec < 5`. The rule built from `wrp_throwC` weakens the relation of
 the spec to the relation of the goal with the VC `∀ ec, ec = 3 → ec < 5`, which binds one exception.
 
-The test pins the deviation "rule construction for `wrp` specs" of `docs/vcgen-fork.md`.
+The test pins the deviation "rule construction for `wrp` specs" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery

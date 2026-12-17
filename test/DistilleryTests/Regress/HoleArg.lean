@@ -11,7 +11,7 @@ The continuation abstracts `set (x + 1)` to `set y`.
 
 In `catchN 2 x`, the inner handler throws `x + 1`, and the goal of the outer handler has the
 abstract program `?h (x + 1)` in the same way. The test pins the deviation "synthesis holes" of
-`docs/vcgen-fork.md`.
+`dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest
