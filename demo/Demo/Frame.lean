@@ -12,11 +12,13 @@ For a function with the stack pointer `r₀` at entry, `k` reserved words below 
 `n` words of stack arguments above it, the frame is the single block `Fr r₀ k n` from `r₀ - 8k` to
 `r₀ + 8 + 8n`. It holds the reserved words, the return slot at `r₀` and the stack arguments.
 
-The abstract program accesses one of the two memories with `zoom`. An address computed from the
-stack pointer goes to `frame` with the verification condition that the access lies inside `bs`, and
-every other address goes to `dmem` with the condition that the access is apart from `bs`. The
-hypothesis `rsp ≐ₛ x` marks the value `rsp` as a stack address, and the `@[distill_pure]` rules of
-`StackAddr` propagate the mark through offsets.
+The abstract program accesses one of the two memories with `zoom`. The relation `Addr` relates a
+concrete address to a pair of a region and an abstract address. The hypothesis `rsp ≐ₛ x` relates
+the stack pointer `rsp` to `(Region.frame, x)`. The `@[distill_pure]` rules `addr_add` and
+`addr_sub` keep the region of the base address through offsets, and `addr_dmem` puts every other
+base address in `dmem`. An access goes to the region of its address. An access to `frame` has the
+verification condition that it lies inside `bs`, and an access to `dmem` has the condition that it
+is apart from `bs`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -192,18 +194,26 @@ theorem wp_zoom {α : Type} (r : Region) (x : BlockM DataMem α) (Q : α → FSt
 
 /-! ## Addresses -/
 
-/-- The value is an address computed from the stack pointer. -/
-def StackAddr (a x : BitVec 64) : Prop := a = x
+/-- The concrete address `a` is the abstract address `p.2` in the region `p.1`. -/
+def Addr (a : BitVec 64) (p : Region × BitVec 64) : Prop := a = p.2
 
-@[grind =] theorem stackAddr_eq {a x : BitVec 64} : StackAddr a x = (a = x) := rfl
+@[grind =] theorem addr_eq {a : BitVec 64} {p : Region × BitVec 64} : Addr a p = (a = p.2) := rfl
 
-/-- `a ≐ₛ x`: the concrete stack address `a` is the abstract value `x`. -/
-scoped notation:50 c:51 " ≐ₛ " x:51 => PureRefinement c x True StackAddr
+/-- `a ≐ₛ x`: the concrete stack address `a` is the abstract address `x` in `frame`. -/
+scoped notation:50 c:51 " ≐ₛ " x:51 => PureRefinement c (Region.frame, x) True Addr
 
 /-- The access of `n` bytes at `a` is inside the frame if it goes to `frame`. -/
 def FrameOk (bs : List (BitVec 64 × Nat)) (a : BitVec 64) (n : Nat) : Region → Prop
   | .frame => Mem.Blocks.Inside a n bs
   | .dmem => True
+
+@[simp, grind =] theorem frameOk_frame {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {n : Nat} :
+    FrameOk bs a n .frame = Mem.Blocks.Inside a n bs := rfl
+
+@[simp, grind =] theorem frameOk_dmem {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {n : Nat} :
+    FrameOk bs a n .dmem = True := rfl
+
+attribute [distill_simp] frameOk_frame frameOk_dmem
 
 /-- The access of `n` bytes at `a` is apart from the frame if it goes to `dmem`. -/
 def DmemOk (bs : List (BitVec 64 × Nat)) (a : BitVec 64) (n : Nat) : Region → Prop
@@ -257,21 +267,21 @@ theorem wp_assert_bind {σ α : Type} (g : σ → Prop) (x : BlockM σ α) (Q : 
 section
 variable {a b x y : BitVec 64} {P₁ P₂ : Prop} {bs : List (BitVec 64 × Nat)} {n : Nat}
 
-@[distill_pure] theorem stack_add (h₁ : PureRefinement a x P₁ StackAddr) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂) StackAddr := fun ⟨hp₁, hp₂⟩ => by
-  rw [StackAddr, h₁ hp₁, h₂ hp₂]
+@[distill_pure] theorem addr_add {r : Region} (h₁ : PureRefinement a (r, x) P₁ Addr)
+    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (r, x + y) (P₁ ∧ P₂) Addr :=
+  fun ⟨hp₁, hp₂⟩ => show _ + _ = _ + _ from (h₁ hp₁) ▸ (h₂ hp₂) ▸ rfl
 
-@[distill_pure] theorem stack_sub (h₁ : PureRefinement a x P₁ StackAddr) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a - b) (x - y) (P₁ ∧ P₂) StackAddr := fun ⟨hp₁, hp₂⟩ => by
-  rw [StackAddr, h₁ hp₁, h₂ hp₂]
+@[distill_pure] theorem addr_sub {r : Region} (h₁ : PureRefinement a (r, x) P₁ Addr)
+    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a - b) (r, x - y) (P₁ ∧ P₂) Addr :=
+  fun ⟨hp₁, hp₂⟩ => show _ - _ = _ - _ from (h₁ hp₁) ▸ (h₂ hp₂) ▸ rfl
 
-@[distill_pure] theorem loc_frame (h : PureRefinement a x P₁ StackAddr) :
-    PureRefinement a (Region.frame, x) (P₁ ∧ Mem.Blocks.Inside a n bs) (Located bs n) :=
-  fun ⟨hp, hi⟩ => ⟨h hp, hi⟩
+@[distill_pure low] theorem addr_dmem (h : PureRefinement a x P₁ Eq) :
+    PureRefinement a (Region.dmem, x) P₁ Addr :=
+  h
 
-@[distill_pure low] theorem loc_dmem (h : PureRefinement a x P₁ Eq) :
-    PureRefinement a (Region.dmem, x) P₁ (Located bs n) :=
-  fun hp => ⟨h hp, trivial⟩
+@[distill_pure] theorem loc {r : Region} (h : PureRefinement a (r, x) P₁ Addr) :
+    PureRefinement a (r, x) (P₁ ∧ FrameOk bs a n r) (Located bs n) :=
+  fun ⟨hp, hf⟩ => ⟨h hp, hf⟩
 
 end
 
