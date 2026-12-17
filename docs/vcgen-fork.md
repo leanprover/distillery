@@ -107,6 +107,42 @@ construction of `RuleConstruction` (`mkSpecBackwardProof`, `tryMkBackwardRuleFro
 `mkBackwardRuleForSplit`), `RuleCache`, `Driver`, `Frontend`, and the spec attribute of
 `Do/Attr.lean`.
 
+## The frontend
+
+`Frontend.lean` is hand-written. It follows core's `VCGen/Frontend.lean`: the syntax of `vcgen`
+without `until` and `frames`, the configuration `Do.VCGen.Config` with its elaborator
+`Do.elabConfig`, the spec-first classification of the list (`mkContext`), the elaboration of a
+proof term (`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods
+`beta`, `reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
+`dischargeSimpSelf` after, and the fields of the context. The frontend calls core's
+`specEraseProofs`, `mkSimpContext`, `addSimpSpecs` and the spec functions of `Do/Attr.lean` directly.
+It copies the functions that core does not export: `elabProofArg`, `parseInvariantMap`,
+`warnIgnoredConfig` and `elabSimpTheorems`. The differences and their reasons:
+
+- **Two scopes.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]` for the
+  scope of the `wrp` goals, and `@[spec]` for the scope of the `wp` goals of `D1`. Each entry of the
+  list is elaborated once. A `Refinement` or `pre ⊑ wrp …` spec (`mkSpecTheoremFromConst`,
+  `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Shim.lean`) goes to the first scope, a
+  `Triple` or `pre ⊑ wp …` spec (core's functions) to the second, and every other entry is a simp
+  lemma of both. `-foo` erases `foo` from both databases.
+- **No `until` and no `frames`.** `D2` removes the frame rules. No test and no program of the demo
+  needs `until`.
+- **`distill.maxExponent`.** `evalGround` evaluates a power `a ^ n` of literals only for `n` up to
+  this option, default `16`, where core uses `255`. The simp normal form of a value or a guard
+  becomes text of the synthesized abstract program, and `2 ^ 64` is the readable form of the
+  bound of a 64-bit word. `PureRefinement.lean` in the tests pins it.
+- **No `Std.Do` check and no warning about the experimental status.** The goal of `distill` is a
+  `Refinement`.
+- **The hole.** Before the run, `unsealAbstractHole` makes the hole of the abstract program
+  assignable, and the frontend records the context of the hole for `D6`. After the run,
+  `checkHoleScope` checks that the program uses only the variables of that context, and
+  `closeTables` closes the tables of `D5`.
+- **The step of `with`.** `distill` runs the step on each verification condition in turn, as
+  `vcgen … <;> g` does, and adds the verification condition to the error of a failed step.
+
+The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `stepLimit`, `debug` and a core spec in the
+list.
+
 ## Deviations
 
 The series applies `D1` to `D9`, in this order, to the sources of the toolchain in

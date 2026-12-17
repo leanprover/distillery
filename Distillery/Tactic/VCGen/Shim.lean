@@ -146,6 +146,11 @@ def mkSpecTheoremFromConst (declName : Name) (prio : Nat := eval_prio default) :
   let info := (← getAsyncConstInfo declName).toConstantVal
   mkSpecTheorem info.type (.global declName) prio
 
+def mkSpecTheoremFromLocal (fvar : FVarId) (prio : Nat := eval_prio default) :
+    MetaM (Option SpecTheorem) := do
+  let some decl ← fvar.findDecl? | throwError "invalid 'distill', local declaration {fvar.name} not found"
+  mkSpecTheorem decl.type (.local fvar) prio
+
 def mkSpecTheoremFromStx (ref : Syntax) (proof : Expr) (prio : Nat := eval_prio default) :
     MetaM (Option SpecTheorem) := do
   let type ← inferType proof

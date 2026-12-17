@@ -66,8 +66,6 @@ def synth (m : Nat) : { a : StateT Nat Demonic Nat //
       ⦃fun cv av => ⌜cv = av⌝⦄ } := by
   apply Subtype.mk
   distill
-  simp
-  rfl
 
 example (m : Nat) : (synth m).1 = pure m := rfl
 
@@ -76,7 +74,6 @@ example (m : Nat) :
     ⦃(⊤ : St → Prop)⦄ (setL "n" m >>= fun _ => getL "n") ⪯[ofStateRepr St.heap]
       (pure m : StateT Nat Demonic Nat) ⦃fun cv av => ⌜cv = av⌝⦄ := by
   distill
-  simp
 
 /-- Reads the heap of the concrete state. -/
 def getH : M Nat := fun s => pure (s.heap, s)

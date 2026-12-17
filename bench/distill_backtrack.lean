@@ -13,7 +13,8 @@ def mk (_ : Nat) : MetaM Problem := return {
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄) }
 
 def solve (k : Nat) (goal : MVarId) : MetaM (List MVarId) := do
-  let specs ← (List.range k).toArray.mapM fun p => `(wrp_setC_idx $(quote p))
+  let specs ← (List.range k).toArray.mapM fun p =>
+    `(Lean.Parser.Tactic.simpLemma| wrp_setC_idx $(quote p))
   solveUsingTactic goal (← `(tactic| distill [$specs,*]))
 
 set_option maxRecDepth 100000

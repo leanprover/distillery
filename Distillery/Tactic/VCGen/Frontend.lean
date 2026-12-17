@@ -7,17 +7,23 @@ import Distillery.Tactic.VCGen.SetsInit
 
 `distill` runs the forked worklist on a goal `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. The `wrp` goals use the
 `@[distill]` database, and the `wp` goals use the `@[spec]` database. A natural metavariable in
-`a` is a synthesis hole. `distill [f, g]` unfolds the definitions `f` and `g` in both kinds of goals,
-rewrites with an equation `h : l = r`, and takes any other term as a spec of the invocation.
-`distill … with g` runs the `grind` step `g` on every verification condition, as `vcgen … with g`
-does.
+`a` is a synthesis hole.
+
+The arguments follow core `vcgen`: the configuration `(stepLimit := n)`, `+debug` and the other
+options of `vcgen`, the list `[...]`, `invariants`, the clause `simp [...]` and `with g`. The list
+gives each scope its specs as `vcgen [...]` does. An entry is a spec of the `wrp` goals if it is a
+`Refinement` or `pre ⊑ wrp …` spec, and a spec of the `wp` goals if it is a `Triple` or `pre ⊑ wp …`
+spec. Every other entry is a simp lemma of both scopes: a definition `f` unfolds, and an equation
+`h : l = r` rewrites the program `l` to `r`. `-foo` erases a spec, and `*` adds every local
+hypothesis. `distill … with g` runs the `grind` step `g` on every verification condition, as
+`vcgen … with g` does.
 -/
 
 open Lean Meta Elab Tactic Sym
 
 namespace Distillery.Tactic.VCGen
 
-open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen
+open Lean.Elab.Tactic Lean.Elab.Tactic.VCGen Lean.Parser.Tactic
 
 open Lean.Elab.Tactic.VCGen.SpecAttr
 
@@ -27,8 +33,11 @@ register_option distill.maxExponent : Nat := {
     of literals"
 }
 
-syntax (name := distillTac) "distill" (" [" term,* "]")? (ppSpace Lean.Parser.Tactic.invariantAlts)?
-  (" with " vcgenDischarge)? : tactic
+syntax (name := distillTac) "distill" optConfig
+  (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  (invariantAlts)?
+  (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
+  (&" with " vcgenDischarge)? : tactic
 
 /-- Unseal the abstract program hole of a `Refinement` goal, so that rule application can assign
 it. Returns the hole. -/
@@ -91,33 +100,154 @@ def closeTables (hole : MVarId) : MetaM Unit := do
     else if ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``Prod 2 then
       mv.assign (mkApp (mkConst ``List.nil [0]) ty.appArg!)
 
-/-- A spec passed at the invocation, `distill [t]`: the proof `t` with its metavariables abstracted,
-at the priority of core's explicit specs, above the unfold equations. For an equation
-`t : ∀ xs, l = r`, the result is the simp lemmas of `t`, and `addSimpSpecs` turns them into a spec
-that rewrites the program `l` to `r`, as for `vcgen [t]`. -/
-def mkSpecTheoremFromTerm (term : Syntax) : TacticM (SpecTheorem ⊕ Array SimpTheorem) := withRef term do
-  let e ← Tactic.elabTerm term none (mayPostpone := true)
-  Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
-  let r ← abstractMVars (← instantiateMVars e)
-  if let some thm ← mkSpecTheoremFromStx term r.expr explicitSpecPrio then
-    return .inl thm
-  let isEq ← forallTelescope (← inferType r.expr) fun _ body => return (← whnfR body).isEq
-  unless isEq do
-    throwError "distill: the conclusion of {term} is neither `Refinement`, `pre ⊑ wrp …` nor an \
-      equation:{indentExpr (← inferType r.expr)}"
-  return .inr (← mkSimpTheoremFromExpr (.stx (← mkFreshId) term) r.paramNames r.expr)
+def elabProofArg (term : Syntax) : TermElabM (Option (Array Name × Expr)) :=
+  Term.withoutModifyingElabMetaStateWithInfo <| withRef term do
+    let e ← Term.elabTerm term .none
+    Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
+    let e ← instantiateMVars e
+    if e.hasSyntheticSorry then
+      return none
+    let e := e.eta
+    if e.hasMVar then
+      let r ← abstractMVars e
+      return some (r.paramNames, r.expr)
+    else
+      return some (#[], e)
 
-/-- The unfold equations of the definitions `declNames`, added to the spec database `specs`. -/
-def addUnfoldSpecs (specs : SpecTheorems) (declNames : Array Name) : MetaM SpecTheorems := do
-  let mut simpThms : SimpTheorems := {}
-  for declName in declNames do
-    simpThms ← simpThms.addDeclToUnfold declName
-  addSimpSpecs specs simpThms
+def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
+    TermElabM (Scope × Scope) := do
+  let mut specThms ← getDistillSpecTheorems
+  let mut coreSpecThms ← getSpecTheorems
+  let mut simpStuff := #[]
+  let mut simpTermThms : Array SimpTheorem := #[]
+  let mut starArg := false
+  for arg in lemmas[1].getSepArgs do
+    if arg.getKind == ``simpErase then
+      let mut erased := false
+      try
+        if let some fvar ← Term.isLocalIdent? arg[1] then
+          if let some specThm ← mkSpecTheoremFromLocal fvar.fvarId! then
+            specThms := specThms.erase specThm.proof
+            erased := true
+          else if let some specThm ← SpecAttr.mkSpecTheoremFromLocal fvar.fvarId! then
+            coreSpecThms := coreSpecThms.erase specThm.proof
+            erased := true
+        else
+          let id := arg[1]
+          let .ok declName ← observing (realizeGlobalConstNoOverloadWithInfo id)
+            | withRef id <| throwUnknownConstant id.getId.eraseMacroScopes
+          for proof in (← specEraseProofs declName) do
+            specThms := specThms.erase proof
+            coreSpecThms := coreSpecThms.erase proof
+            erased := true
+      catch _ => pure ()
+      unless erased do
+        simpStuff := simpStuff.push ⟨arg⟩
+    else if arg.getKind == ``simpLemma then
+      unless arg[0].isNone && arg[1].isNone do
+        simpStuff := simpStuff.push ⟨arg⟩
+        continue
+      let term := arg[2]
+      match ← Term.withoutCheckDeprecated (Term.resolveId? term (withInfo := true)) <|>
+          Term.elabCDotFunctionAlias? ⟨term⟩ with
+      | some (.const declName _) =>
+        try
+          if let some thm ← mkSpecTheoremFromConst declName explicitSpecPrio then
+            specThms := specThms.insert thm
+          else if let some thm ← SpecAttr.mkSpecTheoremFromConst declName explicitSpecPrio then
+            coreSpecThms := coreSpecThms.insert thm
+          else
+            throwError "not a spec theorem"
+          withRef term <| Term.checkDeprecatedCore declName
+        catch _ =>
+          simpStuff := simpStuff.push ⟨arg⟩
+      | some (.fvar fvar) =>
+        try
+          if let some thm ← mkSpecTheoremFromLocal fvar explicitSpecPrio then
+            specThms := specThms.insert thm
+          else if let some thm ← SpecAttr.mkSpecTheoremFromLocal fvar explicitSpecPrio then
+            coreSpecThms := coreSpecThms.insert thm
+          else
+            throwError "not a spec theorem"
+        catch _ =>
+          simpStuff := simpStuff.push ⟨arg⟩
+      | _ =>
+        if let some (levelParams, proof) ← elabProofArg term then
+          if let some thm ← mkSpecTheoremFromStx term proof explicitSpecPrio then
+            specThms := specThms.insert thm
+          else if let some thm ← SpecAttr.mkSpecTheoremFromStx term proof explicitSpecPrio then
+            coreSpecThms := coreSpecThms.insert thm
+          else
+            let thms ← mkSimpTheoremFromExpr (.stx (← mkFreshId) arg) levelParams proof
+            simpTermThms := simpTermThms ++ thms
+    else if arg.getKind == ``simpStar then
+      starArg := true
+      simpStuff := simpStuff.push ⟨arg⟩
+    else
+      throwUnsupportedSyntax
+  let stx ← `(tactic| simp +unfoldPartialApp -zeta [$(Syntax.TSepArray.ofElems simpStuff),*])
+  let res ← (mkSimpContext stx.raw (eraseLocal := false) (simpTheorems := pure {})
+    (ignoreStarArg := ignoreStarArg)).run { elaborator := `distill } |>.run' { goals := [goal] }
+  let mut simpThms := res.ctx.simpTheorems[0]?.getD {}
+  for thm in simpTermThms do
+    simpThms := simpThms.addSimpTheorem thm
+  if starArg && !ignoreStarArg then
+    let fvars ← getPropHyps
+    for fvar in fvars do
+      unless specThms.isErased (.local fvar) || coreSpecThms.isErased (.local fvar) do
+        try
+          if let some thm ← mkSpecTheoremFromLocal fvar starSpecPrio then
+            specThms := specThms.insert thm
+          else if let some thm ← SpecAttr.mkSpecTheoremFromLocal fvar starSpecPrio then
+            coreSpecThms := coreSpecThms.insert thm
+        catch _ => continue
+  return ({ specs := ← addSimpSpecs specThms simpThms },
+    { specs := ← addSimpSpecs coreSpecThms simpThms })
+
+def warnIgnoredConfig (config : Do.VCGen.Config) : MetaM Unit := do
+  let default : Do.VCGen.Config := {}
+  if config.leave != default.leave then
+    logWarning "distill: the `leave` config option is currently ignored."
+  if config.trivial != default.trivial then
+    logWarning "distill: the `trivial` config option is currently ignored."
+
+def elabSimpTheorems (args : Array Syntax) : TermElabM Sym.Simp.Theorems := do
+  let mut thms ← distillSimpExt.getTheorems
+  for arg in args do
+    if arg.getKind == ``simpErase then
+      throwErrorAt arg "`distill simp [...]` cannot erase a theorem"
+    else if arg.getKind == ``simpStar then
+      for fvar in ← getPropHyps do
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr (mkFVar fvar))
+    else if arg.getKind == ``simpLemma then
+      unless arg[0].isNone && arg[1].isNone do
+        throwErrorAt arg "`distill simp [...]` takes no `←`, `↑` or `↓` modifier"
+      let term := arg[2]
+      match ← Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩ with
+      | some (.const declName _) =>
+        for thm in ← Sym.Simp.mkTheoremsFromDecl declName do
+          thms := thms.insert thm
+      | some (.fvar fvar) =>
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr (mkFVar fvar))
+      | _ =>
+        let some (levelParams, proof) ← elabProofArg term | continue
+        unless levelParams.isEmpty do
+          throwErrorAt term "`distill simp [...]` takes no universe-polymorphic proof term"
+        thms := thms.insert (← Sym.Simp.mkTheoremFromExpr proof)
+    else
+      throwUnsupportedSyntax
+  return thms
 
 open Lean.Parser.Tactic in
 def parseInvariantMap (stx : Syntax) :
     TermElabM (Option (Std.HashMap Nat Syntax)) := do
   let some altsStx := stx.getOptional? | return none
+  match altsStx with
+  | `(invariantAlts| invariants? $_*) =>
+    logWarningAt altsStx[0] "Invariant suggestions have not been ported from `mvcgen` and the \
+      feature is slated for removal. If you found the old feature useful, send Sebastian Graf a \
+      message."
+  | _ => pure ()
   let stx' : TSyntax ``invariantAlts := ⟨altsStx⟩
   match stx' with
   | `(invariantAlts| $_invariantsKW $alts*) =>
@@ -150,47 +280,43 @@ def parseInvariantMap (stx : Syntax) :
 
 @[tactic distillTac]
 def elabDistill : Tactic := fun stx => withMainContext do
-  -- An identifier of a definition is unfolded; any other term is a spec of this invocation.
-  let mut declNames := #[]
-  let mut termSpecs := #[]
-  for arg in stx[1][1].getSepArgs do
-    if arg.isIdent then
-      if let some declName ← observing? (realizeGlobalConstNoOverloadWithInfo arg) then
-        if let some (.defnInfo _) := (← getEnv).find? declName then
-          declNames := declNames.push declName
-          continue
-    termSpecs := termSpecs.push arg
-  let goal ← getMainGoal
-  let hole? ← unsealAbstractHole goal
-  let holeDecl? ← hole?.mapM (·.getDecl)
-  let thms ← distillSimpExt.getTheorems
-  let simpMethods : Sym.Simp.Methods :=
-    { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceMatcher
-      post := Sym.Simp.evalGround { maxExponent := distill.maxExponent.get (← getOptions) } >>
-        thms.rewrite }
   -- The `with` clause is a `grind` step, as for `vcgen`.
   let mut step? : Option (TSyntax `grind) := none
-  let invariantAlts? ← parseInvariantMap stx[2]
-  if stx[3].getNumArgs == 2 then
-    let w := stx[3][1]
+  if stx[5].getNumArgs == 2 then
+    let w := stx[5][1]
     if w.getKind == ``Lean.Parser.Tactic.vcgenDischargeGrind then step? := some ⟨w[0]⟩
     else throwErrorAt w "`distill … with` expects a `grind`-mode discharging step, not a general tactic"
   -- Hypotheses are internalized only for a `with` step that reads the E-graph, as for `vcgen`.
+  let cfg ← if step?.isSome then pure stx[1]
+    else pure (appendConfig (← `(optConfig| -internalize)) stx[1]).raw
+  let config ← Do.elabConfig cfg
+  warnIgnoredConfig config
+  let goal ← getMainGoal
+  let hole? ← unsealAbstractHole goal
+  let holeDecl? ← hole?.mapM (·.getDecl)
+  let (scope, coreScope) ← mkContext stx[2] goal
+  let invariantAlts? ← parseInvariantMap stx[3]
+  let simpArgs := if stx[4].isNone then #[] else stx[4][2].getSepArgs
+  let simpMethods ← if config.simp then
+      let thms ← elabSimpTheorems simpArgs
+      pure (some { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceControl
+                   post := Sym.Simp.evalGround { maxExponent := distill.maxExponent.get (← getOptions) } >>
+                     thms.rewrite Sym.Simp.dischargeSimpSelf })
+    else if simpArgs.isEmpty then
+      pure none
+    else
+      throwErrorAt stx[4] "`distill simp [...]` conflicts with the config option `simp := false`"
   let ctx : Lean.Elab.Tactic.VCGen.Context :=
-    { backwardRules := ← mkBackwardRules, rintros := ← getDistillRIntros, simpMethods, internalize := step?.isSome,
+    { backwardRules := ← mkBackwardRules, rintros := ← getDistillRIntros, simpMethods,
+      simpConfig := { maxSteps := config.simpMaxSteps, maxDischargeDepth := config.simpMaxDischargeDepth },
+      useJP := config.jp,
+      errorOnMissingSpec := config.errorOnMissingSpec,
+      debug := config.debug,
+      internalize := config.internalize,
       invariantAlts := invariantAlts?.getD {},
       -- The `invariants` alternatives take no part in incremental elaboration.
       termCtx := { ← readThe Term.Context with tacSnap? := none },
       levelNames := ← Term.getLevelNames }
-  let mut specs ← addUnfoldSpecs (← getDistillSpecTheorems) declNames
-  let mut eqns : SimpTheorems := {}
-  for term in termSpecs do
-    match ← mkSpecTheoremFromTerm term with
-    | .inl thm => specs := specs.insert thm
-    | .inr thms => eqns := thms.foldl (·.addSimpTheorem ·) eqns
-  let scope : Scope := { specs := ← addSimpSpecs specs eqns }
-  let coreScope : Scope :=
-    { specs := ← addSimpSpecs (← addUnfoldSpecs (← getSpecTheorems) declNames) eqns }
   let params ← Grind.mkDefaultParams { clean := false }
   let (_, state) ← Grind.GrindTacticM.runAtGoal goal params (sym := true) do
     let g ← Lean.Elab.Tactic.Grind.getMainGoal
@@ -198,7 +324,7 @@ def elabDistill : Tactic := fun stx => withMainContext do
       if let some decl := holeDecl? then
         pureEnvExt.modifyState fun envs =>
           { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
-      run g ctx scope coreScope
+      run g ctx scope coreScope config.stepLimit
     for (n, alt) in ctx.invariantAlts do
       if n > result.invariants.size then
         logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."

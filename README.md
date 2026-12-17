@@ -59,7 +59,9 @@ so a property of `progN` holds of `prog` only on the runs without overflow.
 Three kinds of rules drive a run:
 
 * `@[distill]` rules are `Refinement` theorems keyed by the concrete program, such as `wrp_bind`.
-  The list of a run names definitions to unfold, such as `prog` above, and further rules.
+  The list of a run names definitions to unfold, such as `prog` above, and further rules. It takes
+  the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
+  `Triple` spec applies to the `vcgen` goals of the run.
   `distill_def` registers its theorem `a.synth_spec` with `@[distill]`, so that a later run uses it
   as a rule, for example the refinement of a callee at its call.
 * `@[distill_pure]` rules are `PureRefinement` theorems, which relate a concrete value to an

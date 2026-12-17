@@ -13,6 +13,7 @@ import DistilleryTests.WordAbsEngine
 import DistilleryTests.Corpus.ZipL1L2
 import DistilleryTests.DistillUnfold
 import DistilleryTests.SynthDef
+import DistilleryTests.DistillArgs
 import DistilleryTests.PureRefinement
 import DistilleryTests.FixLoopDelab
 import DistilleryTests.Setup.Blocks

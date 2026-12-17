@@ -28,7 +28,8 @@ Two macros expand to `synth_def`:
 * `distill_def a xs : T from stmt using [specs] invariants … with g` is
   `synth_def a xs : T from stmt by distill [specs] invariants … with g`, followed by
   `distill_synth_spec% a`, which adds the attribute `distill` to `a.synth_spec` if `synth_def`
-  declared it. The clauses `using`, `invariants` and `with` are optional.
+  declared it. The list `[specs]` is the list of `distill`. The clauses `using`, `invariants` and
+  `with` are optional.
 * `sym_simp_def a xs : T from c using v [ts]` is
   `synth_def a xs : T from c = a by sym_simp_synth v [ts]`. The clause `using`, the variant `v` and
   the list `[ts]` are optional.
@@ -126,7 +127,9 @@ elab_rules : command
     addDeclarationRangesFromSyntax (declName ++ `synth_spec) (← getRef) name
 
 syntax (name := distillDefCmd)
-  "distill_def " ident bracketedBinder* " : " term " from " term (" using " "[" term,* "]")?
+  "distill_def " ident bracketedBinder* " : " term " from " term
+    (" using " "[" withoutPosition((Lean.Parser.Tactic.simpStar <|> Lean.Parser.Tactic.simpErase <|>
+      Lean.Parser.Tactic.simpLemma),*,?) "]")?
     (ppSpace Lean.Parser.Tactic.invariantAlts)? (" with " vcgenDischarge)? : command
 
 syntax (name := distillSynthSpecCmd) "distill_synth_spec% " ident : command
@@ -145,7 +148,7 @@ elab_rules : command
 macro_rules
   | `(distill_def $name $binders* : $type from $stmt $[using [$specs?,*]]?
       $[$invs?:invariantAlts]? $[with $g?]?) => do
-    let specs := (specs?.map (·.getElems)).getD #[]
+    let specs := specs?.getD ⟨#[]⟩
     let tac ← match invs?, g? with
       | some invs, some g => `(tactic| distill [$specs,*] $invs:invariantAlts with $g)
       | some invs, none => `(tactic| distill [$specs,*] $invs:invariantAlts)
