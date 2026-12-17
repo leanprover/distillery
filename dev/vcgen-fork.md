@@ -43,7 +43,7 @@ unification.
 |---|---|
 | `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
 | `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
-| `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, and the `@[distill]` attribute |
+| `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, the `@[distill]` attribute, and `Scope` |
 | `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill` (section "The frontend") |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
@@ -58,19 +58,38 @@ source and the committed tree shows exactly the translation and the deviations.
 ## Imported unchanged
 
 `distill` runs in core's `VCGenM`, with core's `Context` and `State`. The value solver of `D6`
-keeps its state in the `SymM` extensions `pureEnvExt` and `pureSolutionsExt`. The translated
-modules import these core modules and call their functions:
+keeps its solutions in the `SymM` extension `pureSolutionsExt`. The translated modules import these
+core modules and call their functions:
 
 - `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`: phases 1
   to 3 of `solve`, `introsExcessArgs`, `simpGoalTelescope`, `cleanupVC`.
 - The spec database of `Do/Attr.lean`: the types `SpecTheorem`, `SpecTheorems` and `SpecProof`,
   `SpecProof.instantiate`, `mkSpecExt`, the `@[spec]` attribute. The types are core's because core's
-  `Scope` holds the spec database, and both scopes of `D1` are core `Scope`s in core's `VCGenM`.
+  `Scope` holds the spec database, and the `Scope` of `distill` extends core's `Scope`.
 - `SpecDB`: `Pattern.shareCommon`.
 - `Do/VCGen/Split`: `SplitInfo` of the split rules.
 - `SpecDB`, `Solve`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Driver`: the `vcgen` goals of the
   worklist (`D1`). A translated module imports its core original as well.
 - The `@[spec_invariant_type]` attribute: invariant holes of loop specs.
+
+## The scope
+
+`Shim.lean` defines `Scope`, which extends core's `Scope` by two fields. Each translated module
+imports `Shim.lean`, and a name in the namespace `Distillery.Tactic.Distill` takes precedence over
+the same name in an opened namespace, so the name `Scope` of the translated text means this
+structure. The inherited fields keep their meaning: `specs` is the spec database of the `wrp`
+goals, and `nextDeclIdx`, `lastLiftedPre?`, `joinPoints` and `splitEqs` serve the `wrp` goals as in
+core. The field `core` is the core `Scope` of the `wp` goals of `D1`, and the field `pureEnv` is the
+environment of the value solver of `D6`. A work item carries one `Scope`.
+
+The translated `solve` calls `scope.collectLocalSpecs goal` at core's place, and the call reaches
+`Scope.collectLocalSpecs` of `Shim.lean`. As core's function, it walks the local context from
+`nextDeclIdx`, and it extends two fields. A hypothesis `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or
+`pre ⊑ wrp γ c a Q E` becomes a spec at the priority `low`, as core makes a local `Triple` a spec.
+The `PureRefinement` hypotheses of a declaration become entries of `pureEnv`. So a branch sees
+only the local specs and the entries of its own local context. Core's `solve` collects the local `Triple`
+and `pre ⊑ wp …` specs of the `wp` goals in the field `core`. The test `Regress/LocalSpec` pins a
+local spec.
 
 ## Translation table
 
@@ -161,12 +180,13 @@ procedures, and infers the program type only for an `until` clause: the instance
 
 The differences and their reasons:
 
-- **Two scopes.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]` for the
-  scope of the `wrp` goals, and `@[spec]` for the scope of the `wp` goals of `D1`. Each entry of the
-  list is elaborated once. A `Refinement` or `pre ⊑ wrp …` spec (`mkSpecTheoremFromConst`,
-  `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Shim.lean`) goes to the first scope, a
-  `Triple` or `pre ⊑ wp …` spec (core's functions) to the second, and every other entry is a simp
-  lemma of both. `-foo` erases `foo` from both databases.
+- **Two spec databases.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]`
+  for the field `specs` of the scope, which serves the `wrp` goals, and `@[spec]` for the field
+  `core`, which serves the `wp` goals of `D1`. Each entry of the list is elaborated once. A
+  `Refinement` or `pre ⊑ wrp …` spec (`mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and
+  `mkSpecTheoremFromStx` of `Shim.lean`) goes to the first database, a `Triple` or `pre ⊑ wp …`
+  spec (core's functions) to the second, and every other entry is a simp lemma of both. `-foo`
+  erases `foo` from both databases.
 - **No `frames`.** `D2` removes the frame rules.
 - **`distill.maxExponent`.** `evalGround` evaluates a power `a ^ n` of literals only for `n` up to
   this option, default `16`, where core uses `255`. The simp normal form of a value or a guard
@@ -198,10 +218,11 @@ names the deviation.
 **Intent.** A concrete step without an abstract counterpart is decomposed by `vcgen`'s own rules
 and `@[spec]` database.
 
-**Change.** `work` sends a goal `pre ⊑ wp …` to `vcgen`'s `solve` with the core scope, which every
-work item carries next to the `distill` scope. `run` takes both scopes. A backward rule that
-assigns a metavariable of the goal, such as the hole of the abstract program, also returns the
-arguments that its unification leaves open, such as the abstract continuation `?a₂` of `wrp_bind`.
+**Change.** `work` sends a goal `pre ⊑ wp …` to `vcgen`'s `solve` with the field `core` of the
+scope of the work item, and stores the core scope that `solve` returns in that field. A backward
+rule that assigns a metavariable of the goal, such as the hole of the abstract program, also
+returns the arguments that its unification leaves open, such as the abstract continuation `?a₂` of
+`wrp_bind`.
 `work` skips a goal whose type is no proposition: the goals of the other premises assign it.
 
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
@@ -217,10 +238,9 @@ A candidate also records the abstract and the concrete result types of the progr
 `?x : EM ?AV`, and `wrp_throw` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
-**Acceptance.** The frontend passes both scopes to `run`, and the call of core's `emitVC` needs the
-import of core's `Driver`. Tests: `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`,
-`Regress/ThrowResultType` for the default of the abstract result type, and
-`Regress/FailedRuleRestore` for the goals without a proposition.
+**Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
+`ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`, `Regress/ThrowResultType` for the default of the
+abstract result type, and `Regress/FailedRuleRestore` for the goals without a proposition.
 
 ### D2. No frame rules
 
@@ -359,10 +379,13 @@ its solution `av` to the abstract value of the goal if that is an unassigned met
 `wrp_pure_val` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
 `generalizeHoleArg?` (`D5`) turns into `?k y` (`Regress/PureVal`). Another abstract value `av'` of
 the goal meets `av` by `PureRefinement.of_val_eq`, with the verification condition `av = av'`
-(`Regress/ValEq`). A verification condition that an entry of the solver's environment states is
-closed by that entry. A hypothesis about a closed term, such as the state that a precondition fixes
-to a literal, gives no entry: the rules abstract the term, and the variable of the entry can be out
-of the scope of a later hole.
+(`Regress/ValEq`). The solver takes the environment `pureEnv` of the scope of the goal (section
+"The scope"). `emitVC` closes a verification condition `R c x` by `PureRefinement.rel` of an entry
+`PureRefinement c x True R` of that environment. So a run without a `with` step closes the
+condition `x = x'` under the entry `PureRefinement x x' True Eq` (`Regress/IdentityEntry`,
+`Regress/OuterKeys`, `PureRefinement`, `WordAbsEngine`). A hypothesis about a closed term, such as
+the state that a precondition fixes to a literal, gives no entry: the rules abstract the term, and
+the variable of the entry can be out of the scope of a later hole.
 
 The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 
@@ -370,7 +393,10 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   hypothesis inside a conjunction (`pureEntries`). Core introduces a conjunction as one hypothesis,
   and the run meets entries in conjunctions: the postcondition
   `PureRefinement cv av True ?R ∧ ?H cv av ss` of `wpWeakenPost?` (`D5`), and the preconditions of
-  callee specs and of `distill_def` statements (`Regress/MixedHole`, `Regress/JoinPoint`).
+  callee specs and of `distill_def` statements (`Regress/MixedHole`, `Regress/JoinPoint`). The
+  entries are read from the type of the hypothesis in the `simp` normal form of the run. `solve`
+  lifts a precondition into a hypothesis without `simp`, and the demo states its register entries
+  by the precondition `RegsRel [(.rdi, rdi), …]`, which only `simp` unfolds (`Regress/SimpEntry`).
 - **Entries before rules.** The candidates are the entries that match `c`, the most recent first,
   then the `@[distill_pure]` rules by priority. The variable `x` of an entry is already bound in the
   abstract program, and a rule would compute a second abstraction of `c` without the link to `x`.
@@ -382,15 +408,15 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   depth first. A failed premise is a failure of the goal, as a failed premise of a spec is a
   failure of a `vcgen` run. The solver restores the state after a rule that does not unify, so the
   next candidate meets the holes of the goal unassigned (`Regress/RuleBacktrack`).
-- **Scope.** The abstract program uses only the variables of the hole's context. `outer` holds these
-  variables. `keys` holds the concrete variable `c` of each entry, and for a compound `c` its
-  variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
+- **Scope.** The abstract program uses only the variables of the hole's context. `outer` of the
+  environment holds these variables. `keys` holds the concrete variable `c` of each entry, and for
+  a compound `c` its variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
   abstract value mentions a variable of `keys`: that value is a concrete variable, and the entry of
   that variable gives its abstract value (`Regress/OuterKeys`, `Regress/IdentityEntry`). An entry
   is exempt, since its abstract value is in scope.
 
 **Acceptance.** `D5` uses the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
-`Regress/RuleBacktrack`, `Regress/PureVal`, `Regress/ValEq`.
+`Regress/RuleBacktrack`, `Regress/PureVal`, `Regress/ValEq`, `Regress/SimpEntry`.
 
 ### D7. Two-sided split
 

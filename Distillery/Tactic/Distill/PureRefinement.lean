@@ -8,14 +8,14 @@ import Distillery.PureRefinement
 # The `PureRefinement` solver
 
 `@[distill_pure]` registers a rule whose conclusion is `PureRefinement cv av P Q`, keyed on `cv`.
-Each environment entry `hx : PureRefinement c x True Q` contributes two backward rules: `hx`
-itself, keyed on `c`, and `PureRefinement.rel hx : Q c x`, keyed on its type. The entries are the
-hypotheses of the local context in the `simp` normal form of the run, and the conjuncts of such
-hypotheses. `Refinement.pure_rel` introduces an entry at each bind, with a variable `c`. An entry
-with a compound `c`, such as the register read `t.regs.get64 .rsi` of a state `t`, abstracts that
-term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the solver
-applies the most recent one. Each local context has its own environment, so a branch sees only the
-entries of that branch.
+The environment `PureEnv` of the solver holds the rules of the entries. An entry is a hypothesis
+`hx : PureRefinement c x True Q` of the local context, or a conjunct of such a hypothesis. It
+contributes two backward rules: `hx` itself, keyed on `c`, and `PureRefinement.rel hx : Q c x`,
+keyed on its type. `Refinement.pure_rel` introduces an entry at each bind, with a variable `c`. An
+entry with a compound `c`, such as the register read `t.regs.get64 .rsi` of a state `t`, abstracts
+that term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the
+solver applies the most recent one. The scope of a work item carries the environment of its local
+context (`Scope.pureEnv` in `Shim.lean`), so a branch sees only the entries of that branch.
 
 The solver closes a goal `PureRefinement cv ?av ?P Q` by recursion over `cv`, at the `simp`
 normal form of each `cv`, and also under a `⊤ ⊑` precondition. It applies the first rule that
@@ -25,10 +25,9 @@ premise is a failure of the goal. An `@[distill_pure]` rule without premises app
 abstract value mentions no free variable of the `c` of an environment entry.
 
 The solver solves the goal at a fresh precondition `?P₀` and simplifies `?P₀` to `P` with the
-`simp` methods of the run. A goal whose guard is a hole gets `P`; a goal with a guard `P_goal`
+`simp` methods of the run. A goal whose guard is a hole gets `P`. A goal with a guard `P_goal`
 gets `P` by the consequence rule `PureRefinement.weaken_pre`, with the verification condition
-`P_goal → P`. A verification condition `Q c x` closes by the rule
-`PureRefinement.rel hx`.
+`P_goal → P`. A verification condition `Q c x` closes by the rule `PureRefinement.rel hx`.
 -/
 
 open Lean Meta Sym Sym.Internal
@@ -80,27 +79,17 @@ initialize registerBuiltinAttribute {
     distillPureExt.add (← MetaM.run' (mkPureRule declName prio)) kind
 }
 
-/-- The rules of the environment entries of a local context. `outer` holds the variables in scope of
-the abstract program. `keys` holds the concrete variable `c` of every entry, and for an entry with a
-compound `c`, the variables of `c` outside `outer`. `hyps` holds the hypotheses of the entries. -/
+/-- The environment of the value solver: the rules of the entries of a local context. `outer` holds
+the variables in scope of the abstract program. `keys` holds the concrete variable `c` of every
+entry, and for an entry with a compound `c`, the variables of `c` outside `outer`. -/
 structure PureEnv where
   outer : Std.HashSet FVarId := {}
   keys : Std.HashSet FVarId := {}
-  hyps : Array FVarId := #[]
-  /-- The rule `hx`, keyed on `c`. -/
+  /-- The rule `hx` of each entry `hx : PureRefinement c x True Q`, keyed on `c`. -/
   entries : DiscrTree PureRule := DiscrTree.empty
   /-- The rule `PureRefinement.rel hx`, keyed on `Q c x`. -/
   rels : DiscrTree PureRule := DiscrTree.empty
   deriving Inhabited
-
-/-- The environments of the run: `base`, the environment of the empty context, and for each local
-declaration `d` that a scan reached, the environment of the context that ends in `d`. -/
-structure PureEnvs where
-  base : PureEnv := {}
-  byLast : Std.HashMap FVarId PureEnv := {}
-  deriving Inhabited
-
-initialize pureEnvExt : SymExtension PureEnvs ← registerSymExtension (pure {})
 
 /-- The solutions of the value solver without a guard: for an abstract value `t`, the proof of
 `PureRefinement c t True R` and its type. `fillAbstractHole` gives a hole applied to `t` the entry
@@ -128,59 +117,39 @@ partial def pureEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
   let hb ← mkAppNS (← mkConstS ``And.right []) #[a, b, h]
   return (← pureEntries a ha) ++ (← pureEntries b hb)
 
-/-- The environment of the current local context. It extends the environment of the longest prefix
-of the context that a scan reached by the rules of the later declarations, so the environment of a
-branch holds only the entries of that branch. An environment whose hypotheses the context lost,
-such as by a `subst`, does not count as a prefix. The entries of a hypothesis are read from its type
-in the `simp` normal form of the run. -/
-def updatePureEnv : VCGenM PureEnv := do
-  let lctx ← getLCtx
-  let envs ← pureEnvExt.getState
-  let mut i := lctx.decls.size
-  let mut env := envs.base
-  let mut todo := #[]
-  while i > 0 do
-    i := i - 1
-    let some decl := lctx.decls[i]! | continue
-    if let some e := envs.byLast[decl.fvarId]? then
-      if e.hyps.all lctx.contains then
-        env := e
-        break
-    todo := todo.push decl
-  if todo.isEmpty then return env
-  for decl in todo.reverse do
-    if decl.isImplementationDetail then continue
-    let type ← instantiateMVarsS decl.type
-    unless (← Sym.inferType type).isProp do continue
-    let h ← mkFVarS decl.fvarId
-    let (type', e?) ← simpTerm type
-    let h ← match e? with
-      | some e => mkAppNS (← mkConstS ``Eq.mp [0]) #[type, type', e, h]
-      | none => pure h
-    for (type, h) in ← pureEntries type' h do
-      let c := type.getArg! 2
-      -- The rules abstract a closed term, such as a state that a precondition fixes to a literal,
-      -- and the variable of its entry can be out of the scope of a later hole.
-      unless c.hasFVar do continue
-      -- The pattern builders infer the type of `hx`, and the declared type can mention assigned
-      -- metavariables, so `hx` is stated at its instantiated type.
-      let hx ← mkAppNS (← mkConstS ``id [0]) #[type, h]
-      let (key, _) ← Sym.mkPatternFromExprWithKey hx [] selectCV
-      let entry : PureRule :=
-        { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index := decl.index }
-      let args := type.getAppArgs
-      let rel ← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel type.getAppFn.constLevels!)
-        #[args[0]!, args[1]!, args[2]!, args[3]!, args[5]!, hx]
-      let relRule ← (← mkBackwardRuleFromExpr rel).shareCommon
-      env := { env with
-        keys := if c.isFVar then env.keys.insert c.fvarId! else
-          (collectFVars {} c).fvarIds.foldl (fun ks x => if env.outer.contains x then ks else ks.insert x)
-            env.keys
-        hyps := env.hyps.push decl.fvarId
-        entries := Sym.insertPattern env.entries entry.key entry
-        rels := Sym.insertPattern env.rels relRule.pattern { key := relRule.pattern, rule := relRule } }
-  let last := todo[0]!.fvarId
-  pureEnvExt.modifyState fun envs => { envs with byLast := envs.byLast.insert last env }
+/-- Add the entries of the local declaration `decl` to `env`. The entries are read from the type of
+`decl` in the `simp` normal form of the run: a precondition that `solve` lifts into a hypothesis,
+such as `RegsRel [(.rsp, rsp)] t` of the demo, states its entries only after `simp` unfolds it. -/
+def PureEnv.insertLocal (env : PureEnv) (decl : LocalDecl) : VCGenM PureEnv := do
+  let type ← instantiateMVarsS decl.type
+  unless (← Sym.inferType type).isProp do return env
+  let h ← mkFVarS decl.fvarId
+  let (type', e?) ← simpTerm type
+  let h ← match e? with
+    | some e => mkAppNS (← mkConstS ``Eq.mp [0]) #[type, type', e, h]
+    | none => pure h
+  let mut env := env
+  for (type, h) in ← pureEntries type' h do
+    let c := type.getArg! 2
+    -- The rules abstract a closed term, such as a state that a precondition fixes to a literal,
+    -- and the variable of its entry can be out of the scope of a later hole.
+    unless c.hasFVar do continue
+    -- The pattern builders infer the type of `hx`, and the declared type can mention assigned
+    -- metavariables, so `hx` is stated at its instantiated type.
+    let hx ← mkAppNS (← mkConstS ``id [0]) #[type, h]
+    let (key, _) ← Sym.mkPatternFromExprWithKey hx [] selectCV
+    let entry : PureRule :=
+      { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index := decl.index }
+    let args := type.getAppArgs
+    let rel ← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel type.getAppFn.constLevels!)
+      #[args[0]!, args[1]!, args[2]!, args[3]!, args[5]!, hx]
+    let relRule ← (← mkBackwardRuleFromExpr rel).shareCommon
+    env := { env with
+      keys := if c.isFVar then env.keys.insert c.fvarId! else
+        (collectFVars {} c).fvarIds.foldl (fun ks x => if env.outer.contains x then ks else ks.insert x)
+          env.keys
+      entries := Sym.insertPattern env.entries entry.key entry
+      rels := Sym.insertPattern env.rels relRule.pattern { key := relRule.pattern, rule := relRule } }
   return env
 
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
@@ -247,7 +216,7 @@ the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the 
 metavariable, the solver assigns `av` to it. Otherwise the solution meets `av'` by
 `PureRefinement.of_val_eq`, with the new goal `av = av'`.
 Throws if no rule abstracts a subterm of `cv`. -/
-def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
+def solvePureRefinement (env : PureEnv) (goal : MVarId) : VCGenM (List MVarId) := do
   let goal ← elimTopPre goal
   goal.withContext do
     let type ← instantiateMVarsS (← goal.getType)
@@ -256,7 +225,7 @@ def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
     let av₀ ← shareCommon (← mkFreshExprMVar args[1]!)
     let P₀ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
     let aux ← shareCommon (← mkFreshExprMVar (← mkAppNS head ((args.set! 3 av₀).set! 4 P₀)))
-    if let some t ← solveCore (distillPureExt.getState (← getEnv)) (← updatePureEnv) aux.mvarId! then
+    if let some t ← solveCore (distillPureExt.getState (← getEnv)) env aux.mvarId! then
       throwError "distill: no `@[distill_pure]` rule abstracts{indentExpr t}"
     let av₀ ← instantiateMVarsS av₀
     let P₀ ← instantiateMVarsS P₀
@@ -291,10 +260,9 @@ def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
       #[args[0]!, args[1]!, args[2]!, av', P, Pgoal, args[5]!, prf, hpre])
     return hpre.mvarId! :: newGoals
 
-/-- Close a verification condition `Q c x` with the rule `PureRefinement.rel hx` of an environment
-entry `hx`. -/
-def closeByEntry (goal : MVarId) : VCGenM Bool := goal.withContext do
-  let env ← updatePureEnv
+/-- Close a verification condition `Q c x` with the rule `PureRefinement.rel hx` of an entry `hx` of
+`env`. -/
+def closeByEntry (env : PureEnv) (goal : MVarId) : VCGenM Bool := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   for r in Sym.getMatch (← getMCtx) env.rels type do
     if let .goals gs ← r.rule.apply goal then

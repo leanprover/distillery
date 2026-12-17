@@ -11,13 +11,13 @@ import Distillery.Tactic.Distill.SetsInit
 
 The arguments follow core `vcgen`: the configuration `(stepLimit := n)`, `+debug` and the other
 options of `vcgen`, the list `[...]`, `until p`, `invariants`, the clause `simp [...]` and
-`with g`. The list gives each scope its specs as `vcgen [...]` does. An entry is a spec of the
-`wrp` goals if it is a `Refinement` or `pre ⊑ wrp …` spec, and a spec of the `wp` goals if it is a
-`Triple` or `pre ⊑ wp …` spec. Every other entry is a simp lemma of both scopes: a definition `f`
-unfolds, and an equation `h : l = r` rewrites the program `l` to `r`. `-foo` erases a spec, and `*`
-adds every local hypothesis. `until p` stops the run at the first goal whose concrete program
-matches `p`. As for `vcgen`, the tactic `distill … with g` runs the `grind` step
-`distill … <;> g`, and `distill` is also a `grind` step of `sym => …` blocks.
+`with g`. The list gives each spec database of the scope its specs as `vcgen [...]` does. An entry
+is a spec of the `wrp` goals if it is a `Refinement` or `pre ⊑ wrp …` spec, and a spec of the `wp`
+goals if it is a `Triple` or `pre ⊑ wp …` spec. Every other entry is a simp lemma of both spec
+databases: a definition `f` unfolds, and an equation `h : l = r` rewrites the program `l` to `r`.
+`-foo` erases a spec, and `*` adds every local hypothesis. `until p` stops the run at the first goal
+whose concrete program matches `p`. As for `vcgen`, the tactic `distill … with g` runs the `grind`
+step `distill … <;> g`, and `distill` is also a `grind` step of `sym => …` blocks.
 -/
 
 open Lean Meta Elab Tactic Sym
@@ -130,7 +130,7 @@ def runTacticM (x : TacticM α) (goals : List MVarId := []) : TermElabM α :=
   x.run { elaborator := `distill } |>.run' { goals }
 
 def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
-    TermElabM (Scope × Scope) := do
+    TermElabM Scope := do
   let mut specThms ← getDistillSpecTheorems
   let mut coreSpecThms ← getSpecTheorems
   let mut simpStuff := #[]
@@ -216,8 +216,8 @@ def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
           else if let some thm ← SpecAttr.mkSpecTheoremFromLocal fvar starSpecPrio then
             coreSpecThms := coreSpecThms.insert thm
         catch _ => continue
-  return ({ specs := ← addSimpSpecs specThms simpThms },
-    { specs := ← addSimpSpecs coreSpecThms simpThms })
+  return { specs := ← addSimpSpecs specThms simpThms,
+           core := { specs := ← addSimpSpecs coreSpecThms simpThms } }
 
 def warnIgnoredConfig (config : Do.VCGen.Config) : MetaM Unit := do
   let default : Do.VCGen.Config := {}
@@ -353,13 +353,12 @@ structure ParsedArgs where
   config : Do.VCGen.Config
   ctx : Lean.Elab.Tactic.VCGen.Context
   scope : Scope
-  coreScope : Scope
   invariantAlts? : Option (Std.HashMap Nat Syntax)
 
 def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
   let config ← runTacticM <| Do.elabConfig stx[1]
   warnIgnoredConfig config
-  let (scope, coreScope) ← mkContext stx[2] goal
+  let scope ← mkContext stx[2] goal
   let untilPat? ← if stx[3].isNone then pure none else
     let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
       | throwError "distill: could not determine the program type of the goal"
@@ -387,7 +386,7 @@ def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.with
       termCtx := { ← readThe Term.Context with tacSnap? := none },
       levelNames := ← Term.getLevelNames,
       untilPat? }
-  return { config, ctx, scope, coreScope, invariantAlts? }
+  return { config, ctx, scope, invariantAlts? }
 
 @[grind_tactic Grind.distillTac]
 def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
@@ -397,10 +396,10 @@ def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
   let holeDecl? ← hole?.mapM (·.getDecl)
   let args ← parseArgs stx goal.mvarId
   let result ← Lean.Elab.Tactic.Grind.liftGrindM do
-    if let some decl := holeDecl? then
-      pureEnvExt.modifyState fun envs =>
-        { envs with base.outer := decl.lctx.foldl (fun xs d => xs.insert d.fvarId) {} }
-    run goal args.ctx args.scope args.coreScope args.config.stepLimit
+    let scope := match holeDecl? with
+      | some decl => { args.scope with pureEnv.outer := decl.lctx.foldl (·.insert ·.fvarId) {} }
+      | none => args.scope
+    run goal args.ctx scope args.config.stepLimit
   for (n, alt) in args.ctx.invariantAlts do
     if n > result.invariants.size then
       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."

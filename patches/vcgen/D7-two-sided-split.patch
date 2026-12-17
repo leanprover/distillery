@@ -1,5 +1,6 @@
---- a/Distillery/Tactic/Distill/RuleConstruction.lean
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean
+diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 13:50:57.128126311 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 13:50:57.270124404 +0000
 @@ -427,6 +427,169 @@
  
  /-! ## Split rules -/
@@ -265,9 +266,10 @@
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
---- a/Distillery/Tactic/Distill/Solve.lean
-+++ b/Distillery/Tactic/Distill/Solve.lean
-@@ -1212,7 +1212,9 @@
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.227124981 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.279145559 +0000
+@@ -1215,7 +1215,9 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
    let (goal, filled) ← fillAbstractHole goal info
@@ -278,7 +280,7 @@
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
  def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
-@@ -1393,6 +1395,7 @@
+@@ -1396,6 +1398,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? goal rhs then return .goals scope [g]
@@ -286,14 +288,14 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1410,14 +1413,29 @@
+@@ -1413,14 +1416,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]
 +    if let some (scope, gs) ← wpJoinPoint? scope goal info then
 +      burnOne
 +      return .goals scope gs
-+    if let some gs ← wpHaveAbs? goal info then
++    if let some gs ← wpHaveAbs? scope goal info then
 +      burnOne
 +      return .goals scope gs
      if let some (scope, gs) ← wpLet? scope goal info then
@@ -303,14 +305,14 @@
        return .goals scope gs
 +    if let some g ← wpMatchChain? goal info then
 +      return .goals scope [g]
-+    if let some gs ← wpAbstractCond? goal info then
++    if let some gs ← wpAbstractCond? scope goal info then
 +      return .goals scope gs
 +    if let some gs ← wpWeakenPost? goal info then
 +      return .goals scope gs
      if let some gs ← wpMatch? scope goal info then
        burnOne
        return .goals scope gs
-+    if let some gs ← wpAbsJump? goal info then
++    if let some gs ← wpAbsJump? scope goal info then
 +      burnOne
 +      return .goals scope gs
      if let some gs ← wpJump? scope goal info then

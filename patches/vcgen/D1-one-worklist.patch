@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-16 12:21:29.710199367 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-16 12:21:29.720324564 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:56.962330071 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:56.972128405 +0000
 @@ -516,6 +516,42 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
@@ -60,8 +60,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-16 12:21:29.710966638 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-16 12:21:29.717767154 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:56.964251490 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:56.976148698 +0000
 @@ -11,6 +11,7 @@
  import Distillery.Tactic.Distill.Solve
  import Lean.Meta.Sym.Grind
@@ -84,7 +84,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -95,31 +98,65 @@
+@@ -95,31 +98,63 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -97,19 +97,15 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    scope : Scope
 +  /-- A goal for dead code (`DeadCandidate`): it emits no verification conditions. -/
 +  dead : Bool := false
-+  /-- The `@[spec]` scope for the `wp` goals of the worklist. -/
-+  coreScope : Scope
 +
 +/-- `true` iff the target of `goal` is `pre ⊑ wp …`, which `vcgen`'s own `solve` decomposes. -/
 +def isWPGoal (goal : MVarId) : MetaM Bool := do
 +  let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
 +  return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
  
--def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
-+def work (scope coreScope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
+ def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
    let mvarId ← preprocessMVar goal.mvarId
--  let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
-+  let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope, coreScope }]
+   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
 +  repeat
    while let some s := worklist.back? do
      worklist := worklist.pop
@@ -120,12 +116,12 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      let goal ← processHypotheses { s.goal with mvarId := ← finalizeJoinPoint s.goal.mvarId }
      if goal.inconsistent then continue
 +    if ← isWPGoal goal.mvarId then
-+      match ← Lean.Elab.Tactic.VCGen.solve s.coreScope goal.mvarId with
++      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
 +      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
-+      | .goals coreScope subgoals =>
++      | .goals core subgoals =>
 +        let subgoals ← handleInvariantSubgoals subgoals
 +        worklist := worklist ++ subgoals.reverse.map (fun mv =>
-+          { goal := { goal with mvarId := mv }, scope := s.scope, coreScope, dead := s.dead })
++          { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
 +      continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -138,7 +134,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
 -        { goal := { goal with mvarId := mv }, scope })
-+        { goal := { goal with mvarId := mv }, scope, coreScope := s.coreScope, dead := s.dead })
++        { goal := { goal with mvarId := mv }, scope, dead := s.dead })
 +  -- The dead-code goals whose holes no live goal assigned. No live goal fixes an open abstract
 +  -- result type of the program that dropped the postcondition, so it defaults to the concrete one.
 +  let cands ← deadCandidatesExt.getState
@@ -148,27 +144,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +    if ← c.holes.anyM fun h => return !(← h.isAssigned) then
 +      let aValue ← instantiateMVarsS c.aValue
 +      if aValue.isMVar then discard <| isDefEqS aValue c.value
-+      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, coreScope, dead := true }
++      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 +      found := true
 +  unless found do break
  
  structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
-@@ -139,7 +176,7 @@
- 
- `stepLimit?`, when `some n`, seeds the fuel counter to `n`; when `none`, fuel is unlimited.
- -/
--partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scope : Scope)
-+partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scope coreScope : Scope)
-     (stepLimit? : Option Nat := none) (frameDB : FrameDB := {}) :
-     Grind.GrindM Result := do
-   let initState : Lean.Elab.Tactic.VCGen.State :=
-@@ -147,7 +184,7 @@
-   -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
-   -- exposes kernel projections in intermediate terms and restores the invariant in its
-   -- final result, so the `shareCommon` kernel-projection check is disabled.
--  let ((), state) ← Sym.withoutFoldProjsCheck <| StateRefT'.run (ReaderT.run (work scope goal) ctx) initState
-+  let ((), state) ← Sym.withoutFoldProjsCheck <| StateRefT'.run (ReaderT.run (work scope coreScope goal) ctx) initState
-   _ ← state.invariants.mapIdxM fun idx mv => do
-     mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
-   _ ← state.vcs.mapIdxM fun idx g => do

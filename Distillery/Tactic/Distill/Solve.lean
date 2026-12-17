@@ -735,7 +735,8 @@ value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?
 solver closes `PureRefinement x ?e' True ?R` for the local definition `x := e`, and the run
 continues on `b` and `?k x'` with the entry `PureRefinement x x' True R`. The guards of the solution
 are verification conditions. A value that no rule abstracts is an error. -/
-def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) := do
+def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+    VCGenM (Option (List MVarId)) := do
   let .letE name type val body nondep := info.prog | return none
   if isDuplicable (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
   let abs ← instantiateMVarsIfMVarAppS info.abs
@@ -772,7 +773,7 @@ def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
         mkForallFVarsS #[x', hx] rel
     let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
     goal.assign (mkApp2 cont e' hpr)
-    let vcs ← solvePureRefinement hpr.mvarId!
+    let vcs ← solvePureRefinement scope.pureEnv hpr.mvarId!
     let .goal _ g ← Sym.introN cont.mvarId! 2
       | throwError "distill: failed to introduce the abstract value of the `have` {name}"
     trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
@@ -1026,7 +1027,8 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
 /-- Close the goal `⊤ ⊑ wrp γ (jp vs) A Q E ss` of a jump to an abstract join point with the spec
 `spec vs ss v₁' h₁ … vₙ' hₙ ?pf`. The value solver abstracts each argument `vᵢ` to `vᵢ'`, and the abstract
 program `A` becomes `jp' vs'`. `finalizeJoinPoint` assigns `?pf : ?H vs ss`. -/
-def wpAbsJump? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) := do
+def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+    VCGenM (Option (List MVarId)) := do
   let some fv := info.prog.getAppFn.fvarId? | return none
   let some ajp := (← absJoinPointsExt.getState)[fv]? | return none
   let jp := ajp.jp
@@ -1047,7 +1049,7 @@ def wpAbsJump? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
       let a' ← shareCommon (← mkFreshExprMVar τ)
       let T ← Sym.inferType a
       let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-      vcs := vcs ++ (← solvePureRefinement h.mvarId!)
+      vcs := vcs ++ (← solvePureRefinement scope.pureEnv h.mvarId!)
       let a' ← instantiateMVarsS a'
       absArgs := absArgs.push a'
       bs := bs.push a' |>.push h
@@ -1127,7 +1129,8 @@ the relation `Eq`, and the concrete program is rewritten to split on `ad`, so th
 `wpMatch?` gives the abstract program a condition in the hole's context. The guards of the
 solution are verification conditions. A matcher whose motive depends on its discriminants, or
 that names an equation of a discriminant, stays as it is. -/
-def wpAbstractCond? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :=
+def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+    VCGenM (Option (List MVarId)) :=
     goal.withContext do
   let prog := info.prog
   let isIte := prog.isAppOfArity ``ite 5
@@ -1157,7 +1160,7 @@ def wpAbstractCond? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarI
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let vcs ← solvePureRefinement g.mvarId!
+  let vcs ← solvePureRefinement scope.pureEnv g.mvarId!
   let ad ← instantiateMVarsS ad
   if outside ad || ad.hasExprMVar then return none
   -- `hc : d = ad`
@@ -1417,7 +1420,7 @@ def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withConte
     if let some (scope, gs) ← wpJoinPoint? scope goal info then
       burnOne
       return .goals scope gs
-    if let some gs ← wpHaveAbs? goal info then
+    if let some gs ← wpHaveAbs? scope goal info then
       burnOne
       return .goals scope gs
     if let some (scope, gs) ← wpLet? scope goal info then
@@ -1427,14 +1430,14 @@ def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withConte
       return .goals scope gs
     if let some g ← wpMatchChain? goal info then
       return .goals scope [g]
-    if let some gs ← wpAbstractCond? goal info then
+    if let some gs ← wpAbstractCond? scope goal info then
       return .goals scope gs
     if let some gs ← wpWeakenPost? goal info then
       return .goals scope gs
     if let some gs ← wpMatch? scope goal info then
       burnOne
       return .goals scope gs
-    if let some gs ← wpAbsJump? goal info then
+    if let some gs ← wpAbsJump? scope goal info then
       burnOne
       return .goals scope gs
     if let some gs ← wpJump? scope goal info then

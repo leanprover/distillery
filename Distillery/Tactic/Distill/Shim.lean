@@ -4,6 +4,7 @@ import Lean.Meta.Sym.AlphaShareBuilder
 import Lean.Meta.Sym.InstantiateS
 import Distillery.Refinement
 import Distillery.Tactic.Distill.WRPApp
+import Distillery.Tactic.Distill.PureRefinement
 
 /-!
 # The `wrp` counterparts of the `vcgen` lemmas and helpers
@@ -16,6 +17,12 @@ The `@[distill]` attribute keys a spec `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre 
 concrete program `c`. `refinementToWrpProof?` is the counterpart of core's `tripleToWpProof?`: the
 translated `SpecTheorem.instantiate` calls it to bring a `Refinement` into the form `pre ⊑ wrp …`
 by its field `le_wrp`.
+
+`Scope` extends core's `Scope` and replaces it in the translated modules. A work item carries one
+`Scope`: its `specs` serve the `wrp` goals, its field `core` is the scope of the `wp` goals for
+core's `solve`, and its field `pureEnv` is the environment of the value solver. At the place where
+core's `solve` collects local specs, `Scope.collectLocalSpecs` turns a local `Refinement` or
+`pre ⊑ wrp …` hypothesis into a spec, and the `PureRefinement` hypotheses into entries.
 -/
 
 open Lean Meta Sym Sym.Internal Std.WP Lean.Order Distillery
@@ -183,5 +190,32 @@ initialize registerBuiltinAttribute {
 /-- The `@[distill]` database in scope. -/
 def getDistillSpecTheorems : CoreM SpecTheorems :=
   return distillSpecExt.getState (← getEnv)
+
+/-- The scope of a work item. The fields of core's `Scope` serve the `wrp` goals, and `specs` holds
+the `@[distill]` specs and the local `Refinement` and `pre ⊑ wrp …` specs. -/
+structure Scope extends Lean.Elab.Tactic.VCGen.Scope where
+  /-- The scope of the `wp` goals, for core's `solve`. -/
+  core : Lean.Elab.Tactic.VCGen.Scope
+  /-- The environment of the value solver. -/
+  pureEnv : PureEnv := {}
+  deriving Inhabited
+
+/-- Walk `goal`'s local context from `scope.nextDeclIdx` onward, as core's
+`Scope.collectLocalSpecs`. A `Refinement` or `pre ⊑ wrp …` hypothesis becomes a local spec at the
+priority `low`, and the `PureRefinement` entries of a hypothesis go to `scope.pureEnv`. Advances
+`nextDeclIdx` to the current context size so siblings share work. -/
+def Scope.collectLocalSpecs (scope : Scope) (goal : MVarId) : VCGenM Scope :=
+  goal.withContext do
+    let lctx ← getLCtx
+    if scope.nextDeclIdx == lctx.decls.size then return scope
+    let scope ← lctx.foldlM (init := scope) (start := scope.nextDeclIdx) fun scope decl => do
+      if decl.isImplementationDetail then return scope
+      let scope := { scope with pureEnv := ← scope.pureEnv.insertLocal decl }
+      try
+        if let some thm ← mkSpecTheoremFromLocal decl.fvarId (eval_prio low) then
+          return { scope with specs := scope.specs.insert thm }
+      catch _ => pure ()
+      return scope
+    return { scope with nextDeclIdx := lctx.decls.size }
 
 end Distillery.Tactic.Distill
