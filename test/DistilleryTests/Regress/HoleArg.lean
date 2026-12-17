@@ -26,7 +26,7 @@ namespace HoleArgTest
 @[local distill] theorem wrp_pure_SM {α : Type} (c a : α) {Q : α → α → Nat → Prop} {E : EStack⟨⟩} :
     (fun s => PureRefinement c a True Eq ∧ Q c a s)
       ⊑ wrp (γ Nat) (pure c : SM Nat α) (pure a : SM Nat α) Q E :=
-  fun s h => Spec.pure_plain (Q := Q) (E := E) c a s h.2
+  fun s h => wrp_pure (Q := Q) (E := E) c a s h.2
 
 def progPure (x : Nat) : SM Nat Unit := do
   let y ← (pure (x + 1) : SM Nat Nat)

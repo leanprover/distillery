@@ -163,7 +163,7 @@ theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
 
 theorem Refinement.pure_pure {CV AV : Type w} {P : CPred} {Q : CV → AV → CPred} {E : ERels}
     {cv : CV} {av : AV} (h : P ⊑ Q cv av) : ⦃P⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
-  ⟨PartialOrder.rel_trans h (Spec.pure_plain cv av)⟩
+  ⟨PartialOrder.rel_trans h (wrp_pure cv av)⟩
 
 end
 

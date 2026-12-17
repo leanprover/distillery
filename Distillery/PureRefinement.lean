@@ -28,7 +28,7 @@ theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop E
   by_cases hP : P
   · rw [Demonic.assert_bind_of_pos hP]
     exact ⟨PartialOrder.rel_trans (fun hpre => hpre cv av rfl (PureRefinement.of_rel (h hP)))
-      (Spec.pure_plain cv av)⟩
+      (wrp_pure cv av)⟩
   · rw [Demonic.assert_bind_of_neg hP]
     exact Refinement.fail _
 

@@ -24,7 +24,7 @@ example (a b c : UInt64) (h1 : a.toNat + b.toNat < 2 ^ 64) :
           (do Demonic.assert (r * wordVal c < 2 ^ 64); pure (r * wordVal c)) : Demonic Int)
       ⦃(⌜wordVal · = ·⌝)⦄ := by
   refine .bind_eq (f := wordVal)
-    (⟨Refinement.le_wrp_of_pre ⟨Spec.pure_plain _ _⟩ (CompleteLattice.le_ofProp _ _ ?_)⟩)
+    (⟨Refinement.le_wrp_of_pre ⟨wrp_pure _ _⟩ (CompleteLattice.le_ofProp _ _ ?_)⟩)
     fun cv => ?_
   · show wordVal (a + b) = wordVal a + wordVal b
     simp only [wordVal, UInt64.toNat_add, Nat.mod_eq_of_lt h1]

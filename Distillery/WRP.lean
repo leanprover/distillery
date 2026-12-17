@@ -22,7 +22,8 @@ and `Spec.bind` rebinds `Q` with the `wrp` of the continuations. `Spec.throw_Exc
 and `Spec.tryCatch_ExceptT` rebinds `E` with the `wrp` of the handlers. `Spec.throw_Except` and
 `Spec.tryCatch_Except` are the same specs for `Except`. The premise `PureRefinement cv av P R` of
 `Spec.pure` chooses the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a
-verification condition. `Spec.pure_plain cv av` is `Spec.pure` without the premise.
+verification condition. `wrp_pure cv av` is the same law without the premise, for hand proofs.
+`distill` registers only `Spec.pure`.
 
 The rules `wrp_intro`, `wrp_transport`, `wrp_mono_post`, `wrp_mono_epost` and `wrp_bind_assoc`
 hold for every concrete program.
@@ -123,7 +124,7 @@ theorem Spec.pure {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV → AV
   exact PartialOrder.rel_trans (le_iSup (fun av' => Q cv av' ⊓ γ.pred (Qa av')) av)
     (MonadicWP.le_wp_pure cv (γ.post Q Qa) (EPostsConcretization.ePosts γ E Ea))
 
-theorem Spec.pure_plain {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
+theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
     Q cv av ⊑ wrp γ (Pure.pure cv : CM CV) (Pure.pure av : AM AV) Q E :=
   Spec.pure (P := True) (R := fun _ _ => True) (fun _ => trivial) trivial
 

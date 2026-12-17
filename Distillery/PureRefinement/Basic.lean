@@ -51,6 +51,9 @@ theorem PureRefinement.of_cv_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e : 
 theorem PureRefinement.punit : PureRefinement (PUnit.unit : PUnit.{u + 1}) PUnit.unit True Eq :=
   PureRefinement.of_rel rfl
 
+theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
+  fun _ => True.intro
+
 theorem PureRefinement.funRel {f : CV → AV} : PureRefinement cv (f cv) True (FunRel f) :=
   PureRefinement.of_rel rfl
 
