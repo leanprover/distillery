@@ -39,7 +39,7 @@ Three kinds of rules drive a run of `distill`:
 The verification conditions that remain go to the `with` step, a `grind` discharger.
 
 `distill` is a fork of `vcgen`. A script translates the `vcgen` sources of the pinned toolchain,
-and a series of nine patches adds the steps of synthesis. `dev/vcgen-fork.md` describes the
+and a series of eight patches adds the steps of synthesis. `dev/vcgen-fork.md` describes the
 translation and each patch, with a test for each.
 
 ## Modules

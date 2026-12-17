@@ -13,15 +13,16 @@ itself, keyed on `c`, and `PureRefinement.rel hx : Q c x`, keyed on its type. Th
 hypotheses of the local context in the `simp` normal form of the run, and the conjuncts of such
 hypotheses. `Refinement.pure_rel` introduces an entry at each bind, with a variable `c`. An entry
 with a compound `c`, such as the register read `t.regs.get64 .rsi` of a state `t`, abstracts that
-term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the solver tries the most recent one first. Each local context
-has its own environment, so a branch sees only the entries of that branch.
+term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the solver
+applies the most recent one. Each local context has its own environment, so a branch sees only the
+entries of that branch.
 
 The solver closes a goal `PureRefinement cv ?av ?P Q` by recursion over `cv`, at the `simp`
-normal form of each `cv`, and also under a `⊤ ⊑` precondition. It applies the
-environment rules for `cv` and then the `@[distill_pure]` rules by priority, solves the premises in
-order, and backtracks to the next rule when a premise fails. An `@[distill_pure]` rule without
-premises applies only if its abstract value mentions no free variable of the `c` of an environment
-entry.
+normal form of each `cv`, and also under a `⊤ ⊑` precondition. It applies the first rule that
+unifies with the goal, in this order: the environment rules for `cv`, and then the
+`@[distill_pure]` rules by priority. It then solves the premises of that rule in order. A failed
+premise is a failure of the goal. An `@[distill_pure]` rule without premises applies only if its
+abstract value mentions no free variable of the `c` of an environment entry.
 
 The solver solves the goal at a fresh precondition `?P₀` and simplifies `?P₀` to `P` with the
 `simp` methods of the run. A goal whose guard is a hole gets `P`; a goal with a guard `P_goal`
@@ -210,7 +211,6 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       goal.assign g
       return ← solveCore rules env g.mvarId!
   let candidates := entries ++ (Sym.getMatch mctx rules cv).qsort (·.priority > ·.priority)
-  let mut failure := cv
   trace[Elab.Tactic.Do.vcgen] "pure goal {type}: {entries.size} entries, {candidates.size} candidates"
   for h : i in [0:candidates.size] do
     let r := candidates[i]
@@ -219,22 +219,19 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       | trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} does not apply"
         (saved.restore : MetaM Unit)
         continue
-    trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} applies with {premises.length} premises"
     if entries.size ≤ i && premises.isEmpty &&
         (← instantiateMVarsS (type.getArg! 3)).hasAnyFVar env.keys.contains then
+      trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} abstracts to a variable of an entry"
       (saved.restore : MetaM Unit)
       continue
-    let mut inner := none
+    trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} applies with {premises.length} premises"
     for p in premises do
       -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and
       -- an argument that a solved premise assigns is skipped.
       if (← p.isAssigned) || !(← Meta.isProp (← p.getType)) then continue
-      inner ← solveCore rules env p
-      if inner.isSome then break
-    let some t := inner | return none
-    failure := t
-    (saved.restore : MetaM Unit)
-  return some failure
+      if let some t ← solveCore rules env p then return some t
+    return none
+  return some cv
 
 /-- `true` iff `goal` is a `PureRefinement` goal, or a `PureRefinement` goal under `⊤ ⊑`. -/
 def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
@@ -247,9 +244,9 @@ def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
 /-- Close the goal `PureRefinement cv ?av P_goal Q`. The precondition and the abstract value are
 simplified with the `simp` methods of the run. The solution's precondition `P` meets `P_goal` by
 the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the premise
-`hpre : P_goal → P` is a new goal. The solution meets the abstract value `av'` of the goal by
-`PureRefinement.of_val_eq`, with the new goal `av = av'`. `cleanupVC` closes that goal by `rfl`
-and assigns a hole in `av'`.
+`hpre : P_goal → P` is a new goal. If the abstract value `av'` of the goal is an unassigned
+metavariable, the solver assigns `av` to it. Otherwise the solution meets `av'` by
+`PureRefinement.of_val_eq`, with the new goal `av = av'`.
 Throws if no rule abstracts a subterm of `cv`. -/
 def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
   let goal ← elimTopPre goal
@@ -278,11 +275,13 @@ def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
       let ty ← mkAppNS head (((args.set! 3 av).set! 4 P))
       pureSolutionsExt.modifyState (·.insert av (ty, prf))
     let av' ← instantiateMVarsS args[3]!
-    let eqType ← mkAppNS (← mkConstS ``Eq [.succ us[1]!]) #[args[1]!, av, av']
-    let hval ← shareCommon (← mkFreshExprSyntheticOpaqueMVar eqType (tag := `hval))
-    prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_val_eq us)
-      #[args[0]!, args[1]!, args[2]!, av, P, args[5]!, av', prf, hval]
-    let newGoals := [hval.mvarId!]
+    let mut newGoals := []
+    unless av'.isMVar && (← isDefEqS av' av) do
+      let eqType ← mkAppNS (← mkConstS ``Eq [.succ us[1]!]) #[args[1]!, av, av']
+      let hval ← shareCommon (← mkFreshExprSyntheticOpaqueMVar eqType (tag := `hval))
+      prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_val_eq us)
+        #[args[0]!, args[1]!, args[2]!, av, P, args[5]!, av', prf, hval]
+      newGoals := [hval.mvarId!]
     if ← isDefEqS args[4]! P then
       goal.assign prf
       return newGoals

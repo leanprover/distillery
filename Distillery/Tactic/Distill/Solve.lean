@@ -734,7 +734,7 @@ def outsideHole? (info : WRPApp) : VCGenM (Option (Expr → Bool)) := do
 value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?e'; ?k x'`, the value
 solver closes `PureRefinement x ?e' True ?R` for the local definition `x := e`, and the run
 continues on `b` and `?k x'` with the entry `PureRefinement x x' True R`. The guards of the solution
-are verification conditions. A value that no rule abstracts falls through to `wpLet?`. -/
+are verification conditions. A value that no rule abstracts is an error. -/
 def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) := do
   let .letE name type val body nondep := info.prog | return none
   if isDuplicable (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
@@ -772,21 +772,11 @@ def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
         mkForallFVarsS #[x', hx] rel
     let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
     goal.assign (mkApp2 cont e' hpr)
-    let some solved ← (try some <$> solvePureRefinement hpr.mvarId! catch _ => pure none)
-      | return none
-    let mut vcs := #[]
-    for vc in solved do
-      let ty ← instantiateMVarsS (← vc.getType)
-      if let some (T, lhs, rhs) := ty.eq? then
-        if (← instantiateMVarsS rhs).isMVar then
-          if ← isDefEqS rhs lhs then
-            vc.assign (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel T]) T lhs)
-            continue
-      vcs := vcs.push vc
+    let vcs ← solvePureRefinement hpr.mvarId!
     let .goal _ g ← Sym.introN cont.mvarId! 2
       | throwError "distill: failed to introduce the abstract value of the `have` {name}"
     trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
-    return some (g :: vcs.toList)
+    return some (g :: vcs)
     | (saved.restore : MetaM Unit); return none
   return some gs
 
@@ -808,20 +798,6 @@ def mkEntryType (T τ c c' R : Expr) : VCGenM Expr := do
   let u := (← Sym.getLevel T).dec.getD .zero
   let v := (← Sym.getLevel τ).dec.getD .zero
   mkAppNS (← mkConstS ``Distillery.PureRefinement [u, v]) #[T, τ, c, c', ← mkConstS ``True, R]
-
-/-- Close the equations `av = ?av'` among the verification conditions `vcs` of the value solver by
-`rfl`, and return the others. -/
-def closeValEqs (vcs : List MVarId) : VCGenM (List MVarId) := do
-  let mut rest := #[]
-  for vc in vcs do
-    let ty ← instantiateMVarsS (← vc.getType)
-    if let some (T, lhs, rhs) := ty.eq? then
-      if (← instantiateMVarsS rhs).isMVar then
-        if ← isDefEqS rhs lhs then
-          vc.assign (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel T]) T lhs)
-          continue
-    rest := rest.push vc
-  return rest.toList
 
 /-- The rule of consequence for the postcondition: `pre ⊑ wrp γ x a post' E ss` from
 `post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
@@ -1071,9 +1047,7 @@ def wpAbsJump? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :
       let a' ← shareCommon (← mkFreshExprMVar τ)
       let T ← Sym.inferType a
       let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-      let some solved ← (try some <$> solvePureRefinement h.mvarId! catch _ => pure none)
-        | return none
-      vcs := vcs ++ (← closeValEqs solved)
+      vcs := vcs ++ (← solvePureRefinement h.mvarId!)
       let a' ← instantiateMVarsS a'
       absArgs := absArgs.push a'
       bs := bs.push a' |>.push h
@@ -1183,7 +1157,7 @@ def wpAbstractCond? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarI
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let vcs ← closeValEqs (← solvePureRefinement g.mvarId!)
+  let vcs ← solvePureRefinement g.mvarId!
   let ad ← instantiateMVarsS ad
   if outside ad || ad.hasExprMVar then return none
   -- `hc : d = ad`
@@ -1348,31 +1322,19 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
 
 /--
 Handle a spec-ready program `info.prog`: apply the highest-priority `@[spec]` theorem whose backward
-rule applies to the goal and whose `PureRefinement` premises have a solution.
+rule applies to the goal.
 
 A candidate is passed over when no rule fits the goal's monad or when the rule does not apply, so a
 spec guarded by an instance the call site does not provide gives way to a less general one, as does a
-spurious candidate of the over-approximating discrimination tree. The `PureRefinement` premises of
-an applied candidate are solved at once: a candidate with a premise that no rule abstracts gives way
-to the next candidate, and the error of the last such premise is raised when no candidate remains.
+spurious candidate of the over-approximating discrimination tree.
 -/
 def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM SolveResult := goal.withContext do
   let candidates ← SpecTheorems.findSpecs scope.specs info.prog
-  let mut premiseFailure? : Option Exception := none
   for thm in candidates do
-    let saved ← (saveState : MetaM Meta.SavedState)
-    let some (.goals scope goals) ← applySpec scope goal info thm
-      | trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"; continue
-    try
-      let goals ← goals.flatMapM fun mv => do
-        if ← isPureRefinementGoal mv then closeValEqs (← solvePureRefinement mv) else return [mv]
-      return .goals scope goals
-    catch ex =>
-      trace[Elab.Tactic.Do.vcgen] "Premise of spec {thm.proof} for {info.prog} failed: {ex.toMessageData}"
-      premiseFailure? := some ex
-      (saved.restore : MetaM Unit)
-  if let some ex := premiseFailure? then throw ex
+    if let some res ← applySpec scope goal info thm then
+      return res
+    trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"
   stopOrErrorOnMissingSpec info.prog info.M candidates
 
 /--

@@ -42,7 +42,6 @@ import DistilleryTests.Regress.Invariants
 import DistilleryTests.Regress.ValEq
 import DistilleryTests.Regress.RuleBacktrack
 import DistilleryTests.Regress.WeakenPreValEq
-import DistilleryTests.Regress.SpecBacktrack
 import DistilleryTests.Regress.BareExceptionRelation
 import DistilleryTests.Regress.CalleeSpec
 import DistilleryTests.Regress.CalleeSpecBinder

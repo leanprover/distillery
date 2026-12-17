@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/Distill/RuleConstruction.lean
 +++ b/Distillery/Tactic/Distill/RuleConstruction.lean
-@@ -426,6 +426,169 @@
+@@ -427,6 +427,169 @@
  
  /-! ## Split rules -/
  
@@ -170,7 +170,7 @@
  /-- The goal of a split rule as a function of the split term `t`. A `wp` split uses the goal
  `pre ⊑ wp t post eposts s₁ … sₙ` with the parameters `s₁ … sₙ, post, eposts, pre`. A precondition
  split uses the goal `t s₁ … sₙ ⊑ rhs` with the parameters `s₁ … sₙ, rhs`, and a right-hand side
-@@ -486,27 +649,82 @@
+@@ -487,27 +650,82 @@
    mkBackwardRuleFromExpr res.expr res.paramNames.toList
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
@@ -267,7 +267,7 @@
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 --- a/Distillery/Tactic/Distill/Solve.lean
 +++ b/Distillery/Tactic/Distill/Solve.lean
-@@ -1238,7 +1238,9 @@
+@@ -1212,7 +1212,9 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
    let (goal, filled) ← fillAbstractHole goal info
@@ -278,7 +278,7 @@
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
  def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
-@@ -1418,6 +1420,7 @@
+@@ -1393,6 +1395,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? goal rhs then return .goals scope [g]
@@ -286,7 +286,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1435,14 +1438,29 @@
+@@ -1410,14 +1413,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

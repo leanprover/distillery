@@ -4,16 +4,16 @@ import DistilleryTests.Setup.Blocks
 # The abstract value of `pure` reaches the continuation
 
 In `prog x`, the bind receives the value of `pure (x + 1)`. The library rule `wrp_pure_val` has the
-premise `PureRefinement (x + 1) ?a ?P ?R`, which `applySpecs` solves at once with the solution
-`?a := x + 1`. The goal of the continuation then has the abstract program `?k (x + 1)`, and
+premise `PureRefinement (x + 1) ?a ?P ?R`, which the worklist solves at once, before the
+continuation. The solver assigns its solution `x + 1` to `?a`. The goal of the continuation then has the abstract program `?k (x + 1)`, and
 `generalizeHoleArg?` gives it a variable `y` with the entry `PureRefinement (x + 1) y True Eq`. Both
 later uses of the value abstract through the entry: `setV (x + 1)` to `fun _ => y`, and
 `setV (x + 1 + 1)` to `fun _ => y + 1`.
 
-The bug: `applySpecs` left the value equation `x + 1 = ?a` of the solution to the end of the run.
+The bug: the value equation `x + 1 = ?a` of the solution stayed open to the end of the run.
 The continuation met the hole `?k ?a`, which no hole fill covers, and `wrp_bind` failed on the
-continuation. The test pins the deviations "spec backtracking on pure premises" and "synthesis
-holes in their context" of `dev/vcgen-fork.md`.
+continuation. The test pins the deviations "pure refinements" and "synthesis holes in their
+context" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

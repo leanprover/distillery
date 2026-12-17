@@ -186,7 +186,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D9`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D8`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation or of the frontend does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -306,8 +306,8 @@ A `let` or `have` of a pure value distills into a `let` or `have` of the abstrac
 definition `x := e`, and the run continues on `b` and `?k x'` with the entry
 `PureRefinement x x' True R`. The abstract type of `x'` and the relation `R` come from the rule that
 abstracts `e`. For `let offset := v + 1; set (s + offset)`, the abstract program is
-`have offset' := v + 1; set (x + offset')`. If no rule abstracts `e`, `wpLet?` introduces `x` alone,
-and the solver abstracts each use of `x` through its value.
+`have offset' := v + 1; set (x + offset')`. If no rule abstracts `e`, the run fails with the error
+of the value solver.
 
 A join point `have jp := fun xs => k xs; body` of the do-elaborator distills into an abstract join
 point (`wpJoinPoint?`). The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
@@ -352,11 +352,17 @@ takes up to 174 % more instructions.
 **Intent.** A value of the concrete program is refined to an abstract value by the
 `PureRefinement` solver of `Distillery/Tactic/Distill/PureRefinement.lean`.
 
-**Change.** The worklist solves a `PureRefinement` subgoal at once, so that the continuation sees
-the abstract value and the precondition. A verification condition that an entry of the solver's
-environment states is closed by that entry. A hypothesis about a closed term, such as the state
-that a precondition fixes to a literal, gives no entry: the rules abstract the term, and the
-variable of the entry can be out of the scope of a later hole.
+**Change.** The worklist solves the `PureRefinement` subgoals of a rule as soon as the rule returns
+them, before it pops another goal. So the premise of a spec is solved before the goal of its
+continuation, and the continuation sees the abstract value and the precondition. The solver assigns
+its solution `av` to the abstract value of the goal if that is an unassigned metavariable. After
+`wrp_pure_val` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
+`generalizeHoleArg?` (`D5`) turns into `?k y` (`Regress/PureVal`). Another abstract value `av'` of
+the goal meets `av` by `PureRefinement.of_val_eq`, with the verification condition `av = av'`
+(`Regress/ValEq`). A verification condition that an entry of the solver's environment states is
+closed by that entry. A hypothesis about a closed term, such as the state that a precondition fixes
+to a literal, gives no entry: the rules abstract the term, and the variable of the entry can be out
+of the scope of a later hole.
 
 The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 
@@ -371,12 +377,11 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   A later read of the state rebinds `c`, so the most recent entry is the current one. Core puts the
   local specs below the global ones, at `eval_prio low`: a local spec of `vcgen` states a fact about a
   program, and chooses no term.
-- **Search with backtracking.** The solver applies a candidate and solves its premises at once,
-  depth first. When a premise fails, it restores the state and tries the next candidate
-  (`Regress/RuleBacktrack`). Core emits the premises of a rule as goals of the worklist and never
-  returns to the choice of a rule, since `vcgen` chooses no term. The solver chooses an abstract
-  term among overlapping candidates, such as an entry, the guarded rule `abs_add` and `abs_refl`,
-  and a choice can fail only in a premise.
+- **First applicable candidate.** The solver applies the first candidate whose rule unifies with
+  the goal and passes the scope check below, and then solves the premises of that rule in order,
+  depth first. A failed premise is a failure of the goal, as a failed premise of a spec is a
+  failure of a `vcgen` run. The solver restores the state after a rule that does not unify, so the
+  next candidate meets the holes of the goal unassigned (`Regress/RuleBacktrack`).
 - **Scope.** The abstract program uses only the variables of the hole's context. `outer` holds these
   variables. `keys` holds the concrete variable `c` of each entry, and for a compound `c` its
   variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
@@ -384,8 +389,8 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   that variable gives its abstract value (`Regress/OuterKeys`, `Regress/IdentityEntry`). An entry
   is exempt, since its abstract value is in scope.
 
-**Acceptance.** `D5` and `D9` use the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
-`Regress/RuleBacktrack`, `Regress/SpecBacktrack`.
+**Acceptance.** `D5` uses the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
+`Regress/RuleBacktrack`, `Regress/PureVal`, `Regress/ValEq`.
 
 ### D7. Two-sided split
 
@@ -432,19 +437,6 @@ fresh hole in the goal's context (`Distillery.Tactic.Distill.le_exists_of_le`). 
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Acceptance.** Tests: `Regress/ExistsHole`, `Regress/Lockstep`, `Regress/MixedHole`.
-
-### D9. Spec backtracking on pure premises
-
-**Intent.** A spec whose `PureRefinement` premise has no solution gives way to the next spec.
-
-**Change.** `applySpecs` solves the `PureRefinement` premises of an applied candidate at once, and
-closes the value equation `av = ?a` of each solution at once (`closeValEqs`). So the continuation
-sees the abstract value: after `wrp_pure_val` for `pure (x + 1)`, the continuation hole is
-`?k (x + 1)`, which `generalizeHoleArg?` (`D5`) turns into `?k y`. When the solver fails, it
-restores the state and tries the next candidate. When no candidate remains, it raises the error of
-the last failed premise.
-
-**Acceptance.** Tests: `Regress/SpecBacktrack`, `Regress/PureVal`.
 
 ### Covered by core
 

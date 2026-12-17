@@ -1,6 +1,6 @@
 --- a/Distillery/Tactic/Distill/Solve.lean
 +++ b/Distillery/Tactic/Distill/Solve.lean
-@@ -491,6 +491,738 @@
+@@ -491,6 +491,712 @@
      | .noProgress => return none
    | _ => return none
  
@@ -246,7 +246,7 @@
 +value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?e'; ?k x'`, the value
 +solver closes `PureRefinement x ?e' True ?R` for the local definition `x := e`, and the run
 +continues on `b` and `?k x'` with the entry `PureRefinement x x' True R`. The guards of the solution
-+are verification conditions. A value that no rule abstracts falls through to `wpLet?`. -/
++are verification conditions. A value that no rule abstracts is an error. -/
 +def wpHaveAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) := do
 +  let .letE name type val body nondep := info.prog | return none
 +  if isDuplicable (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
@@ -284,21 +284,11 @@
 +        mkForallFVarsS #[x', hx] rel
 +    let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
 +    goal.assign (mkApp2 cont e' hpr)
-+    let some solved ← (try some <$> solvePureRefinement hpr.mvarId! catch _ => pure none)
-+      | return none
-+    let mut vcs := #[]
-+    for vc in solved do
-+      let ty ← instantiateMVarsS (← vc.getType)
-+      if let some (T, lhs, rhs) := ty.eq? then
-+        if (← instantiateMVarsS rhs).isMVar then
-+          if ← isDefEqS rhs lhs then
-+            vc.assign (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel T]) T lhs)
-+            continue
-+      vcs := vcs.push vc
++    let vcs ← solvePureRefinement hpr.mvarId!
 +    let .goal _ g ← Sym.introN cont.mvarId! 2
 +      | throwError "distill: failed to introduce the abstract value of the `have` {name}"
 +    trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
-+    return some (g :: vcs.toList)
++    return some (g :: vcs)
 +    | (saved.restore : MetaM Unit); return none
 +  return some gs
 +
@@ -320,20 +310,6 @@
 +  let u := (← Sym.getLevel T).dec.getD .zero
 +  let v := (← Sym.getLevel τ).dec.getD .zero
 +  mkAppNS (← mkConstS ``Distillery.PureRefinement [u, v]) #[T, τ, c, c', ← mkConstS ``True, R]
-+
-+/-- Close the equations `av = ?av'` among the verification conditions `vcs` of the value solver by
-+`rfl`, and return the others. -/
-+def closeValEqs (vcs : List MVarId) : VCGenM (List MVarId) := do
-+  let mut rest := #[]
-+  for vc in vcs do
-+    let ty ← instantiateMVarsS (← vc.getType)
-+    if let some (T, lhs, rhs) := ty.eq? then
-+      if (← instantiateMVarsS rhs).isMVar then
-+        if ← isDefEqS rhs lhs then
-+          vc.assign (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel T]) T lhs)
-+          continue
-+    rest := rest.push vc
-+  return rest.toList
 +
 +/-- The rule of consequence for the postcondition: `pre ⊑ wrp γ x a post' E ss` from
 +`post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
@@ -583,9 +559,7 @@
 +      let a' ← shareCommon (← mkFreshExprMVar τ)
 +      let T ← Sym.inferType a
 +      let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-+      let some solved ← (try some <$> solvePureRefinement h.mvarId! catch _ => pure none)
-+        | return none
-+      vcs := vcs ++ (← closeValEqs solved)
++      vcs := vcs ++ (← solvePureRefinement h.mvarId!)
 +      let a' ← instantiateMVarsS a'
 +      absArgs := absArgs.push a'
 +      bs := bs.push a' |>.push h
@@ -695,7 +669,7 @@
 +  let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
 +    #[T, T, d, ad, ← mkConstS ``True, eqT]
 +  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-+  let vcs ← closeValEqs (← solvePureRefinement g.mvarId!)
++  let vcs ← solvePureRefinement g.mvarId!
 +  let ad ← instantiateMVarsS ad
 +  if outside ad || ad.hasExprMVar then return none
 +  -- `hc : d = ad`
@@ -739,7 +713,7 @@
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -504,6 +1236,7 @@
+@@ -504,6 +1210,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -747,7 +721,7 @@
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -579,8 +1312,8 @@
+@@ -584,8 +1291,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -758,7 +732,7 @@
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -593,8 +1326,11 @@
+@@ -598,8 +1305,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
