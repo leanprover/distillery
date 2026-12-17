@@ -108,13 +108,12 @@ of a variable `y := t` from it. -/
 initialize pureSolutionsExt : SymExtension (Std.HashMap Expr (Expr × Expr)) ←
   registerSymExtension (pure {})
 
-/-- Simplify `e` with the `simp` methods of the run. Returns the result and a proof of
-`e = result`, or `none` if `simp` makes no progress. -/
-def simpRun (e : Expr) : VCGenM (Expr × Option Expr) := do
+/-- The `simp` normal form `e'` of `e` with a proof of `e = e'`, or `e` with `none` if the run has
+no `simp` methods or `simp` makes no progress. The solver builds terms over `e'` with the `SymM`
+builders, so `e'` and the proof are shared. -/
+def simpTerm (e : Expr) : VCGenM (Expr × Option Expr) := do
   let some methods := (← read).simpMethods | return (e, none)
-  let (result, simpState') ← Sym.Simp.SimpM.run (Sym.Simp.simp e) methods {} (← get).simpState
-  modify fun s => { s with simpState := simpState' }
-  match result with
+  match ← runSimp methods (Sym.Simp.simp e) with
   | .rfl .. => return (e, none)
   | .step e' proof .. => return (← shareCommon e', some (← shareCommon proof))
 
@@ -154,7 +153,7 @@ def updatePureEnv : VCGenM PureEnv := do
     let type ← instantiateMVarsS decl.type
     unless (← Sym.inferType type).isProp do continue
     let h ← mkFVarS decl.fvarId
-    let (type', e?) ← simpRun type
+    let (type', e?) ← simpTerm type
     let h ← match e? with
       | some e => mkAppNS (← mkConstS ``Eq.mp [0]) #[type, type', e, h]
       | none => pure h
@@ -190,7 +189,7 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
     VCGenM (Option Expr) := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   let some cv₀ := pureRefinementCV? type | return some type
-  let (cv, e?) ← simpRun cv₀
+  let (cv, e?) ← simpTerm cv₀
   let (goal, type) ← match e? with
     | none => pure (goal, type)
     | some e =>
@@ -261,8 +260,8 @@ def solvePureRefinement (goal : MVarId) : VCGenM (List MVarId) := do
       throwError "distill: no `@[distill_pure]` rule abstracts{indentExpr t}"
     let av₀ ← instantiateMVarsS av₀
     let P₀ ← instantiateMVarsS P₀
-    let (av, eav?) ← simpRun av₀
-    let (P, eP?) ← simpRun P₀
+    let (av, eav?) ← simpTerm av₀
+    let (P, eP?) ← simpTerm P₀
     let us := head.constLevels!
     let mut prf := aux
     if let some eP := eP? then
