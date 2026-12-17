@@ -24,7 +24,7 @@ abbrev DM := ExceptT String <| ReaderT String <| ExceptT Nat <| StateT Nat <| Ex
 
 abbrev DPred := String → Nat → Unit → Prop
 
-abbrev γd : Concretization DPred DPred := Concretization.id DPred
+abbrev γd : Concretization DPred DPred := Concretization.id
 
 abbrev DER := (String → String → DPred) × (Nat → Nat → Nat → Unit → Prop) ×
   (Unit → Unit → Unit → Prop) × EStack⟨⟩

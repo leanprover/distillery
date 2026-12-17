@@ -19,7 +19,7 @@ namespace InnerExceptionTest
 
 abbrev M := ReaderT String (ExceptT Nat (StateT Nat Demonic))
 
-abbrev γ : Concretization (String → Nat → Prop) (String → Nat → Prop) := Concretization.id _
+abbrev γ : Concretization (String → Nat → Prop) (String → Nat → Prop) := Concretization.id
 
 abbrev ER := (Nat → Nat → Nat → Prop) × EStack⟨⟩
 
@@ -32,7 +32,7 @@ theorem wp_throwThe_M {α : Type} (e : Nat) (Q : α → String → Nat → Prop)
   refine wrp_intro fun Qa Ea => ?_
   intro r s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throwThe_M] at h ⊢
-  show (Concretization.id (Nat → Prop)).post E.1 Ea.1 e s
+  show Concretization.id.post E.1 Ea.1 e s
   rw [Concretization.post_pi]
   exact ⟨e, h.1, h.2⟩
 

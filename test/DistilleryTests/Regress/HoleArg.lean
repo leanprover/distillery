@@ -46,7 +46,7 @@ fun x => do
 #guard_msgs in
 #print progPureA
 
-abbrev γe : Concretization Prop Prop := Concretization.id Prop
+abbrev γe : Concretization Prop Prop := Concretization.id
 
 @[local distill] theorem wrp_throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     (PureRefinement ec ea True Eq ∧ E ec ea) ⊑

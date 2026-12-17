@@ -129,12 +129,12 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
   rfl
 
 /-- The identity concretization. -/
-def id (Pred : Type w) [CompleteLattice Pred] : Concretization Pred Pred where
+def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
   pred := _root_.id
   pred_mono h := h
 
-@[simp, grind norm] theorem id_pred (Pred : Type w) [CompleteLattice Pred] (X : Pred) :
-    (Concretization.id Pred).pred X = X := rfl
+@[simp, grind norm] theorem id_pred {Pred : Type w} [CompleteLattice Pred] (X : Pred) :
+    (Concretization.id (Pred := Pred)).pred X = X := rfl
 
 end Concretization
 

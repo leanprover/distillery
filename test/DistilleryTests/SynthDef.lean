@@ -52,12 +52,12 @@ sym_simp_def progS : Id UInt64 from prog using [prog]
 -- The `distill` run leaves the verification condition `∀ ec ea, ec = ea → ec ≤ ea` of `throw3`,
 -- and the second tactic closes it.
 @[distill] theorem throw3 (ea : Nat) {Q : Nat → Nat → Prop} :
-    ⦃(3 = ea : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop]
+    ⦃(3 = ea : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id]
       (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; fun ec ea => ec = ea⦄ :=
   ⟨wrp_throw_Except 3 ea⟩
 
 synth_def thrower : Except Nat Nat from
-  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop] thrower
+  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id] thrower
     ⦃(⌜· = ·⌝); fun ec ea => ec ≤ ea⦄
   by distill []
      all_goals grind
@@ -72,7 +72,7 @@ cv✝ av✝ : Nat
 -/
 #guard_msgs in
 synth_def throwerOpen : Except Nat Nat from
-  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop] throwerOpen
+  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id] throwerOpen
     ⦃(⌜· = ·⌝); fun ec ea => ec ≤ ea⦄
   by distill []
 
@@ -84,7 +84,7 @@ cv✝ av✝ : Nat
 -/
 #guard_msgs in
 distill_def throwerOpen' : Except Nat Nat from
-  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id Prop] throwerOpen'
+  ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id] throwerOpen'
     ⦃(⌜· = ·⌝); fun ec ea => ec ≤ ea⦄
 
 /-- error: synth_def: the tactic block does not assign `unassigned` -/

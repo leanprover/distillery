@@ -17,7 +17,7 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 
 /-- The word-abstraction concretization on pure computations: identity on assertions. -/
 def wordAbstraction : Concretization Prop Prop :=
-  Concretization.id Prop
+  Concretization.id
 
 
 /-- Addition abstracts to integer addition when it does not overflow. -/

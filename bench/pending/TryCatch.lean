@@ -14,7 +14,7 @@ open Std.WP Lean.Order Distillery DistillBench
 
 /-- The identity concretization over `Except Nat`, aligning the single exception layer. -/
 noncomputable def γe : Concretization Prop Prop :=
-  Concretization.id Prop
+  Concretization.id
 
 -- A `pure` leaf under the identity concretization, related by equality.
 attribute [local distill] Distillery.wrp_pure

@@ -179,11 +179,11 @@ instance {α : Type} (x : Demonic α) : WP.IsConjunctive x := x.2
 
 theorem Distillery.Refinement.assert_pure {AV CV : Type} {g : Prop} {P : Prop}
     {Q : CV → AV → Prop} (c : CV) (a : AV) (h : g → P ⊑ Q c a) :
-    ⦃P⦄ (Pure.pure c : Id CV) ⪯[Concretization.id Prop] (Demonic.assert g >>= fun _ => Pure.pure a) ⦃Q⦄ := by
+    ⦃P⦄ (Pure.pure c : Id CV) ⪯[Concretization.id] (Demonic.assert g >>= fun _ => Pure.pure a) ⦃Q⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   by_cases hg : g
   · rw [Demonic.assert_bind_of_pos hg, Demonic.wp_pure_eq]
-    show P ⊓ Qa a ⊑ (Concretization.id Prop).post Q Qa c
+    show P ⊓ Qa a ⊑ Concretization.id.post Q Qa c
     refine le_iSup_of_le a ?_
     exact le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (h hg)) (meet_le_right _ _)
   · rw [Demonic.assert_bind_of_neg hg, Demonic.wp_fail_eq]

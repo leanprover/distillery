@@ -25,7 +25,7 @@ theorem wp_flipp (b : Bool) (Q : Unit → Bool → Prop) (E : EStack⟨⟩) (s :
     wp (flipp b) Q E s = Q () (!s) := rfl
 
 @[distill] theorem flipp_true :
-    ⦃fun s => s = true⦄ (flipp true) ⪯[Concretization.id (Bool → Prop)] (flipp true)
+    ⦃fun s => s = true⦄ (flipp true) ⪯[Concretization.id] (flipp true)
       ⦃fun _ _ s => s = false⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
@@ -34,7 +34,7 @@ theorem wp_flipp (b : Bool) (Q : Unit → Bool → Prop) (E : EStack⟨⟩) (s :
   exact ⟨(), by rw [h.1]; rfl, h.2⟩
 
 distill_def flipA : SM Unit from
-  ⦃fun s => s = true⦄ (flipp true) ⪯[Concretization.id (Bool → Prop)] flipA ⦃fun _ _ _ => True⦄
+  ⦃fun s => s = true⦄ (flipp true) ⪯[Concretization.id] flipA ⦃fun _ _ _ => True⦄
   with finish
 
 example : flipA = flipp true := rfl

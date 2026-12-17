@@ -19,7 +19,7 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 
 @[grind =] theorem wordVal_eq (w : UInt64) : wordVal w = (w.toNat : Int) := rfl
 
-abbrev γw : Concretization Prop Prop := Concretization.id Prop
+abbrev γw : Concretization Prop Prop := Concretization.id
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :

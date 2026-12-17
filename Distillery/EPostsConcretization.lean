@@ -64,7 +64,7 @@ instance {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred] 
 instance (priority := low) {CPred APred : Type w} {P : Type w₁} [CompleteLattice CPred]
     [CompleteLattice APred]
     [CompleteLattice P] : LayerConcretization CPred APred P P where
-  layer _ := Concretization.id P
+  layer _ := Concretization.id
 
 namespace EPostsConcretization
 
@@ -131,7 +131,7 @@ instance (priority := low) {εc : Type u} {P : Type w₁} {C : Type v₁} {A : T
 
 @[simp, grind norm] theorem layer_id {P : Type w₁} [CompleteLattice P]
     (γ : Concretization CPred APred) :
-    LayerConcretization.layer (P := P) (P' := P) γ = Concretization.id P := rfl
+    LayerConcretization.layer (P := P) (P' := P) γ = Concretization.id := rfl
 
 @[simp, grind norm] theorem ePosts_cons_fill {εc : Type u} {P : Type w₁} {C : Type v₁} {A : Type v₂}
     {ERels : Type v₃} [CompleteLattice P] [CompleteLattice C] [CompleteLattice ERels]

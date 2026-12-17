@@ -16,7 +16,7 @@ namespace DistillBench.ReaderState
 
 abbrev RM := ReaderT Nat (StateT Nat Demonic)
 
-abbrev γ : Concretization (Nat → Nat → Prop) (Nat → Nat → Prop) := Concretization.id _
+abbrev γ : Concretization (Nat → Nat → Prop) (Nat → Nat → Prop) := Concretization.id
 
 section
 variable {E : EStack⟨⟩}

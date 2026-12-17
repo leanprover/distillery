@@ -15,7 +15,7 @@ open Std.WP Lean.Order Distillery
 
 namespace DistillBench.Holes
 
-abbrev γp : Concretization Prop Prop := Concretization.id Prop
+abbrev γp : Concretization Prop Prop := Concretization.id
 
 attribute [distill] wrp_bind Refinement.pure_rel
 

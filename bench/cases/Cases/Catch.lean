@@ -17,7 +17,7 @@ open Std.WP Lean.Order Distillery
 
 namespace DistillBench.Catch
 
-abbrev γe : Concretization Prop Prop := Concretization.id Prop
+abbrev γe : Concretization Prop Prop := Concretization.id
 
 theorem wrp_throw_same (e : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     E e e ⊑ wrp γe (MonadExceptOf.throw e : Except Nat Nat) (MonadExceptOf.throw e : Except Nat Nat) Q E :=

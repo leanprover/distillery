@@ -16,7 +16,7 @@ namespace WordAbsEngine
 def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 
 /-- Word abstraction: propositional assertions on both sides. -/
-abbrev γw : Concretization Prop Prop := Concretization.id Prop
+abbrev γw : Concretization Prop Prop := Concretization.id
 
 attribute [distill] wrp_bind Refinement.pure_rel
 

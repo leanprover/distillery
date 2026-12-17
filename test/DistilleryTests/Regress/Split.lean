@@ -50,7 +50,7 @@ alternative for each concrete alternative.
 
 abbrev SM (σ : Type) := StateT σ Demonic
 
-abbrev γ (σ : Type) : Concretization (σ → Prop) (σ → Prop) := Concretization.id (σ → Prop)
+abbrev γ (σ : Type) : Concretization (σ → Prop) (σ → Prop) := Concretization.id
 
 section
 variable {σ : Type}

@@ -23,7 +23,7 @@ namespace DistillBench
 def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 
 /-- The word-abstraction phase: propositional assertions on both sides. -/
-def γw : Concretization Prop Prop := Concretization.id Prop
+def γw : Concretization Prop Prop := Concretization.id
 
 /-- Adding a word to a related value is abstracted by the guarded integer sum. Registry form:
 Q-generalized, so the spec applies to any return relation by unification. The precondition

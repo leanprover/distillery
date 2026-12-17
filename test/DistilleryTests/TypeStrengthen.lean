@@ -18,9 +18,9 @@ abbrev TS (σ : Type) := ExceptT Unit (StateT σ Id)
 /-- A total state computation abstracts its lift into the failure monad: the never-fails
 obligation is the default exception relation `⊥`. -/
 theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
-    ⦃P⦄ (MonadLift.monadLift x : TS σ α) ⪯[Concretization.id (σ → Prop)] x ⦃(⌜· = ·⌝)⦄ := by
+    ⦃P⦄ (MonadLift.monadLift x : TS σ α) ⪯[Concretization.id] x ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  have hQ : (Concretization.id (σ → Prop)).post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
+  have hQ : Concretization.id.post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
     funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
@@ -39,7 +39,7 @@ def concInc : TS Nat Nat := do
   pure x
 
 /-- The total failure-monad program abstracts to the pure state program. -/
-example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id (Nat → Prop)] absInc ⦃(⌜· = ·⌝)⦄ := by
+example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc concInc
   refine .bind_eq (refines_lift _ _) fun x => ?_
   refine .bind_eq (refines_lift _ _) fun _ => ?_
@@ -47,16 +47,16 @@ example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id (Nat → Prop
 
 /-- A program that throws refines no program in the state monad. -/
 example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
-    ⪯[Concretization.id (Nat → Prop)] (pure 0 : StateT Nat Id Nat) ⦃(⌜· = ·⌝)⦄ := by
+    ⪯[Concretization.id] (pure 0 : StateT Nat Id Nat) ⦃(⌜· = ·⌝)⦄ := by
   intro hsim
   have H := wrp_transport hsim.le_wrp (fun _ _ => True) estack⟨⟩
   have hthrow : wp (throw () : TS Nat Nat)
-      ((Concretization.id (Nat → Prop)).post (fun cv av => ⌜cv = av⌝) (fun _ _ => True))
+      (Concretization.id.post (fun cv av => ⌜cv = av⌝) (fun _ _ => True))
       (EPostsConcretization.ePosts (CEPosts := EStack⟨Unit → Nat → Prop⟩)
-        (Concretization.id (Nat → Prop)) ⊥ estack⟨⟩) = (⊥ : Nat → Prop) := by
+        (Concretization.id (Pred := Nat → Prop)) ⊥ estack⟨⟩) = (⊥ : Nat → Prop) := by
     simp [EPostsConcretization.ePosts_cons_fill, ExceptT.wp_apply_eq,
       MonadicWP.wp_pure_eq]
-  have hpure : (Concretization.id (Nat → Prop)).pred
+  have hpure : Concretization.id.pred
       (wp (pure 0 : StateT Nat Id Nat) (fun _ _ => True) estack⟨⟩) = (fun _ => True) := by
     simp [MonadicWP.wp_pure_eq]
   rw [hthrow, hpure] at H
@@ -72,9 +72,9 @@ abbrev OptS (σ : Type) := OptionT (StateT σ Id)
 
 /-- A total state computation abstracts its lift into the option monad. -/
 theorem refines_liftOption {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
-    ⦃P⦄ (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id (σ → Prop)] x ⦃(⌜· = ·⌝)⦄ := by
+    ⦃P⦄ (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id] x ⦃(⌜· = ·⌝)⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  have hQ : (Concretization.id (σ → Prop)).post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
+  have hQ : Concretization.id.post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
     funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
   rw [hQ]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
@@ -86,7 +86,7 @@ def concIncOpt : OptS Nat Nat := do
   MonadLift.monadLift (set (x + 1) : StateT Nat Id PUnit)
   pure x
 
-example : ⦃(⊤ : Nat → Prop)⦄ concIncOpt ⪯[Concretization.id (Nat → Prop)] absInc ⦃(⌜· = ·⌝)⦄ := by
+example : ⦃(⊤ : Nat → Prop)⦄ concIncOpt ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc concIncOpt
   refine .bind_eq (refines_liftOption _ _) fun x => ?_
   refine .bind_eq (refines_liftOption _ _) fun _ => ?_

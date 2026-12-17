@@ -17,7 +17,7 @@ namespace ThrowCatch
 abbrev EE := Nat → Prop
 
 /-- The identity concretization over the exception layer. -/
-abbrev exc : Concretization Prop Prop := Concretization.id Prop
+abbrev exc : Concretization Prop Prop := Concretization.id
 
 /-- `throw` abstracts `throw` at equal codes: the diagonal exception relation is consumed. -/
 example {AV CV : Type} (e : Nat) (Q : CV → AV → Prop) :
@@ -69,7 +69,7 @@ open Distillery
 exception relation. -/
 example (Q : Int → Int → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
-      ⪯[Concretization.id Prop] (MonadExceptOf.throw true : Except Bool Int)
+      ⪯[Concretization.id] (MonadExceptOf.throw true : Except Bool Int)
       ⦃Q; fun ec ea => ⌜ea = decide (0 < ec)⌝⦄ :=
   Refinement.weaken (Refinement.intro (wrp_throw_Except 3 true))
     (CompleteLattice.le_ofProp _ _ (by decide))
@@ -78,14 +78,14 @@ example (Q : Int → Int → Prop) :
 permits every concrete throw. -/
 example (Q : Int → Int → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
-      ⪯[Concretization.id Prop] (pure 0 : Id Int) ⦃Q; fun _ => ⊤⦄ := by
+      ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q; fun _ => ⊤⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill]
   exact le_top (α := Prop) _
 
 /-- The default exception relation `⊥` forbids every concrete throw. -/
 example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
-    ⪯[Concretization.id Prop] (pure 0 : Id Int) ⦃(⌜· = ·⌝)⦄ := by
+    ⪯[Concretization.id] (pure 0 : Id Int) ⦃(⌜· = ·⌝)⦄ := by
   intro h
   have h2 := wrp_transport h.le_wrp (fun _ => True) estack⟨⟩
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill,

@@ -21,7 +21,7 @@ namespace DistillBench.State
 abbrev SM (σ : Type) := StateT σ Demonic
 abbrev EM (σ : Type) := ExceptT String (StateT σ Demonic)
 
-abbrev γ (σ : Type) : Concretization (σ → Prop) (σ → Prop) := Concretization.id (σ → Prop)
+abbrev γ (σ : Type) : Concretization (σ → Prop) (σ → Prop) := Concretization.id
 
 /-- The exception relations of `EM σ`. -/
 abbrev ER (σ : Type) := (String → String → σ → Prop) × EStack⟨⟩
@@ -103,7 +103,7 @@ theorem wrp_throwIf_EM (c b : Bool) (e : String) {Q : Unit → Unit → σ → P
     rw [Concretization.post_pi]
     exact ⟨(), hf rfl, ha⟩
   · simp only [↓reduceIte] at ha ⊢
-    show (Concretization.id (σ → Prop)).post E.1 Ea.1 e s
+    show Concretization.id.post E.1 Ea.1 e s
     rw [Concretization.post_pi]
     exact ⟨e, ht rfl, ha⟩
 
