@@ -278,9 +278,6 @@ theorem WordNat.cmp_be_eq {x y : BitVec 64} {i j : Nat} (hx : WordNat x i) (hy :
 
 grind_pattern WordNat.cmp_be_eq => WordNat x i, WordNat y j, CondCode.be.cmp x y
 
-@[distill_pure high] theorem absEq_ofWordNat {x : BitVec 64} {n : Nat} (h : PureRefinement x n P₁ WordNat) :
-    PureRefinement x (BitVec.ofNat 64 n) P₁ Eq := h
-
 def encodeIdx : Option Nat → BitVec 64
   | none => 18446744073709551615#64
   | some j => BitVec.ofNat 64 j

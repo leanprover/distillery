@@ -265,10 +265,6 @@ variable {a b x y : BitVec 64} {P₁ P₂ : Prop} {bs : List (BitVec 64 × Nat)}
     PureRefinement (a - b) (x - y) (P₁ ∧ P₂) StackAddr := fun ⟨hp₁, hp₂⟩ => by
   rw [StackAddr, h₁ hp₁, h₂ hp₂]
 
-@[distill_pure] theorem abs_stackAddr (h : PureRefinement a x P₁ StackAddr) :
-    PureRefinement a x P₁ Eq :=
-  h
-
 @[distill_pure] theorem loc_frame (h : PureRefinement a x P₁ StackAddr) :
     PureRefinement a (Region.frame, x) (P₁ ∧ Mem.Blocks.Inside a n bs) (Located bs n) :=
   fun ⟨hp, hi⟩ => ⟨h hp, hi⟩
