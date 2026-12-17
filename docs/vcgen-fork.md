@@ -39,16 +39,16 @@ unification.
 
 | Path | Content |
 |---|---|
-| `Distillery/Tactic/VCGen/` | the translated modules `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
+| `Distillery/Tactic/VCGen/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
 | `Distillery/Tactic/VCGen/WRPApp.lean` | the goal metadata that `T3` substitutes |
-| `Distillery/Tactic/VCGen/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, and the `@[distill]` attribute |
+| `Distillery/Tactic/VCGen/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, and the `@[distill]` attribute |
 | `Distillery/Tactic/VCGen/Frontend.lean` | the tactic `distill` (section "The frontend") |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
 | `scripts/refresh-patch.py` | rewrites one patch of the series from the committed tree |
 
-`scripts/sync-vcgen.py` copies the five source files from the pinned toolchain, applies `T1` to
+`scripts/sync-vcgen.py` copies the six source files from the pinned toolchain, applies `T1` to
 `T4`, and then applies the patches in `series`. With `--check`, it fails if its output differs from
 the committed translated modules. Every commit passes this check. So `diff` between the toolchain
 source and the committed tree shows exactly the translation and the deviations.
@@ -61,10 +61,12 @@ modules import these core modules and call their functions:
 
 - `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`: phases 1
   to 3 of `solve`, `introsExcessArgs`, `simpGoalTelescope`, `cleanupVC`.
-- `SpecDB` and the spec database of `Do/Attr.lean`: `SpecTheorem`, `SpecProof.instantiate`,
-  `addSimpSpecs`, `findSpecs`.
+- The spec database of `Do/Attr.lean`: the types `SpecTheorem`, `SpecTheorems` and `SpecProof`,
+  `SpecProof.instantiate`, `mkSpecExt`, the `@[spec]` attribute. The types are core's because core's
+  `Scope` holds the spec database, and both scopes of `D1` are core `Scope`s in core's `VCGenM`.
+- `SpecDB`: `Pattern.shareCommon`.
 - `Do/VCGen/Split`: `SplitInfo` of the split rules.
-- `Solve`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Driver`: the `vcgen` goals of the
+- `SpecDB`, `Solve`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Driver`: the `vcgen` goals of the
   worklist (`D1`). A translated module imports its core original as well.
 - The `@[spec_invariant_type]` attribute: invariant holes of loop specs.
 
@@ -72,7 +74,8 @@ modules import these core modules and call their functions:
 
 `scripts/sync-vcgen.py` applies these rules as regular expressions, in this order.
 
-`T1`. Namespaces and names. The namespace `Lean.Elab.Tactic.VCGen` becomes
+`T1`. Namespaces and names. A public declaration in `_root_`, such as `Pattern.shareCommon` of
+`SpecDB`, is core's, and the translation drops it. The namespace `Lean.Elab.Tactic.VCGen` becomes
 `Distillery.Tactic.VCGen`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
 qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, and
 the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
@@ -112,13 +115,22 @@ lemmas and `unfoldRefinement` are in `Shim.lean`:
 | `WP.wp_mono_epost_le` | `Distillery.wrp_mono_erel_le` |
 | `WP.wp_mono_bot_le` | `Distillery.wrp_mono_bot_le` |
 | `Std.WP.wp_le_wp_of_eq` | `Distillery.wrp_le_wrp_of_eq` |
-| `specThm.instantiate` | `instantiateSpec specThm` |
+| `tripleToWpProof?` | `refinementToWrpProof?` |
+| `` `Triple` or `⊑ wp` `` (in an error) | `` `Refinement` or `⊑ wrp` `` |
+| `specThm.instantiate` | `SpecAttr.SpecTheorem.instantiate specThm` |
 
 Core's `SpecTheorem.instantiate` brings a spec into the form `pre ⊑ wp …` by `tripleToWpProof?`.
-Its counterpart `instantiateSpec` of `Shim.lean` is the same function with `refinementToWrpProof?`,
-which brings a `Refinement` spec into the form `pre ⊑ wrp …` by the field `Refinement.le_wrp`, built
-from the arguments of the spec's type. So `@[distill]` and `distill [h]` register a `Refinement`
-spec as it is, as `@[spec]` and `vcgen [h]` register a `Triple` spec.
+The translated `SpecTheorem.instantiate` of `SpecDB` calls `refinementToWrpProof?` of `Shim.lean`
+instead, which brings a `Refinement` spec into the form `pre ⊑ wrp …` by the field
+`Refinement.le_wrp`, built from the arguments of the spec's type. So `@[distill]` and `distill [h]`
+register a `Refinement` spec as it is, as `@[spec]` and `vcgen [h]` register a `Triple` spec.
+
+The call `specThm.instantiate` names the translated function explicitly. Dot notation resolves
+`specThm.instantiate` in the namespace of the type of `specThm`, and that type is core's
+`SpecTheorem`, so dot notation reaches core's function. The name `SpecAttr.SpecTheorem.instantiate`
+resolves in the current namespace `Distillery.Tactic.VCGen` first, so it reaches the translated
+function. The other functions of `SpecDB` are core's functions with their core bodies, and the
+translated modules reach either copy.
 
 ## The frontend
 
@@ -128,7 +140,8 @@ without `until` and `frames`, the configuration `Do.VCGen.Config` with its elabo
 proof term (`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods
 `beta`, `reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
 `dischargeSimpSelf` after, and the fields of the context. The frontend calls core's
-`specEraseProofs`, `mkSimpContext`, `addSimpSpecs` and the spec functions of `Do/Attr.lean` directly.
+`specEraseProofs`, `mkSimpContext` and the spec functions of `Do/Attr.lean` directly, and the
+translated `addSimpSpecs` of `SpecDB`.
 It copies the functions that core does not export: `elabProofArg`, `parseInvariantMap`,
 `warnIgnoredConfig` and `elabSimpTheorems`. The differences and their reasons:
 

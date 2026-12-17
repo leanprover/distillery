@@ -9,6 +9,7 @@ import Lean.Elab.Tactic.Do.VCGen.Split
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Reduce
 import Lean.Elab.Tactic.VCGen.SpecDB
+import Distillery.Tactic.VCGen.SpecDB
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Elab.Tactic.VCGen.ExcessArgsFrame
 import Lean.Meta.Sym.Apply
@@ -381,7 +382,7 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   -- parameters.
   let info ← info.schematic
   -- Instantiate the spec theorem, creating metavars for all universally quantified params
-  let (_xs, _bs, specProof, specType) ← instantiateSpec specThm
+  let (_xs, _bs, specProof, specType) ← SpecAttr.SpecTheorem.instantiate specThm
   -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
   -- any ordinary `⊑ wp` spec.
   let (specProof, specType) ←

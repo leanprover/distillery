@@ -13,9 +13,9 @@ Each lemma takes the 17 arguments of `wrp` before `c`, then `a`, then the argume
 counterpart takes after the program type prefix.
 
 The `@[distill]` attribute keys a spec `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre ⊑ wrp γ c a Q E` on its
-concrete program `c`. `instantiateSpec` and `refinementToWrpProof?` are the counterparts of core's
-`SpecTheorem.instantiate` and `tripleToWpProof?`: when a rule is built from a spec, they bring a
-`Refinement` into the form `pre ⊑ wrp …` by its field `le_wrp`.
+concrete program `c`. `refinementToWrpProof?` is the counterpart of core's `tripleToWpProof?`: the
+translated `SpecTheorem.instantiate` calls it to bring a `Refinement` into the form `pre ⊑ wrp …`
+by its field `le_wrp`.
 -/
 
 open Lean Meta Sym Sym.Internal Std.WP Lean.Order Distillery
@@ -167,21 +167,6 @@ def refinementToWrpProof? (proof type : Expr) : MetaM (Option (Expr × Expr)) :=
     return some (proof, type)
   else
     return none
-
-def instantiateSpec (specThm : SpecTheorem) :
-    MetaM (Array Expr × Array BinderInfo × Expr × Expr) := do
-  let (xs, bs, prf, type) ← specThm.proof.instantiate
-  let .simp etaArgs := specThm.kind
-    | do
-      let some (prf, type) ← refinementToWrpProof? prf type
-        | throwError "expected `Refinement` or `⊑ wrp` specification, got{indentExpr type}"
-      return (xs, bs, prf, type)
-  if etaArgs == 0 then return (xs, bs, prf, type)
-  let_expr Eq eqα _lhs _rhs := type | return (xs, bs, prf, type)
-  let (extraXs, extraBs, _) ← withReducible <| forallMetaBoundedTelescope eqα etaArgs
-  let prf ← extraXs.foldlM (init := prf) Meta.mkCongrFun
-  let type ← inferType prf
-  return (xs ++ extraXs, bs ++ extraBs, prf, type)
 
 initialize distillSpecExt : SpecExtension ← registerSimpleScopedEnvExtension { mkSpecExt with name := `distillSpecMap }
 

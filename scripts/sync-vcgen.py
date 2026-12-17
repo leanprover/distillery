@@ -21,10 +21,11 @@ OUT = ROOT / "Distillery" / "Tactic" / "VCGen"
 PATCHES = ROOT / "patches" / "vcgen"
 
 # Translated modules, in import order.
-MODULES = ["RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver"]
+MODULES = ["SpecDB", "RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver"]
 
 RULES = [
-    # T1. Names.
+    # T1. Names. A public declaration in `_root_` is core's, and the translation drops it.
+    (r"(?s)^/--(?:(?!-/).)*?-/\npublic def _root_\..*?\n\n", ""),
     (r"^namespace Lean\.Elab\.Tactic\.VCGen$",
      "namespace Distillery.Tactic.VCGen\n\nopen Lean.Elab.Tactic.VCGen"),
     (r"^end Lean\.Elab\.Tactic\.VCGen$", "end Distillery.Tactic.VCGen"),
@@ -53,7 +54,9 @@ RULES = [
     (r"``WP\.wp_mono_epost_le\b", "``Distillery.wrp_mono_erel_le"),
     (r"``WP\.wp_mono_bot_le\b", "``Distillery.wrp_mono_bot_le"),
     (r"``Std\.WP\.wp_le_wp_of_eq\b", "``Distillery.wrp_le_wrp_of_eq"),
-    (r"\bspecThm\.instantiate\b", "instantiateSpec specThm"),
+    (r"\btripleToWpProof\?", "refinementToWrpProof?"),
+    (r"`Triple` or `⊑ wp`", "`Refinement` or `⊑ wrp`"),
+    (r"\bspecThm\.instantiate\b", "SpecAttr.SpecTheorem.instantiate specThm"),
 ]
 
 # Imports of a translated sibling import the translated module as well as the original.

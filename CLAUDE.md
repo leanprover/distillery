@@ -50,7 +50,8 @@ translated and in the hand-written modules. A mechanism that differs states its 
 
 `Distillery/Tactic/VCGen/` has two kinds of modules:
 
-- **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`):
+- **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`,
+  `SpecDB`):
   `scripts/sync-vcgen.py` derives them from the `vcgen` sources of the toolchain by the translation
   table of `docs/vcgen-fork.md`, then applies `patches/vcgen/series`. Every other change in these
   modules is a deviation.
