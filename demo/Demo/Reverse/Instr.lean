@@ -102,6 +102,6 @@ distill_def reverseInstr [Host] [FunDecls] [Embeds reverse] [Embeds swap]
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ reverse ⪯[ofStateRepr abs] reverseInstr
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
   using [refines_cfg (p := reverse) (habs := abs_regs)]
-    with call_finish hs
+    with finish
 
 end Distillery.Kraken

@@ -160,12 +160,4 @@ end
 
 attribute [kraken_sym_simp_pre] tryCatch_callA_bind
 
-/-! The callee spec `swapInstr.synth_spec` has the premise `FunDecls.at (label "_swap") = some
-⟨swap⟩`, and every call site of `_swap` gets a verification condition for it. The caller has that
-premise as the hypothesis `hs`. The grind step `call_finish hs` closes a verification condition by
-`hs` at reducible transparency, and runs `finish` on the others. -/
-
-macro "call_finish " h:term:max : grind =>
-  `(grind| first (tactic => with_reducible exact $h) (finish))
-
 end Distillery.Kraken

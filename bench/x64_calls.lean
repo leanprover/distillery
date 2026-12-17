@@ -4,9 +4,14 @@ import CasesX64.Calls
 /-! # `X64Calls`, engine measurements
 
 The size `n` is the number of calls. The `sym_simp_synth` step uses the rewrite rules of the
-straight-line stack frame tests of the demo. The discharge closes the verification condition of the
-premise `FunDecls.at (label "_swap") = some ⟨swap⟩` of the callee spec by the hypothesis `hs`, as
-the grind step `call_finish hs` of the demo does, and the other verification conditions by `grind`. -/
+straight-line stack frame tests of the demo.
+
+Kraken's model takes the meaning of a call from the instance `FunDecls`, not from the host program.
+So the callee spec `swapInstr.synth_spec` has the premise `FunDecls.at (label "_swap") = some
+⟨swap⟩`, and every call site gets a verification condition for it. `grind` closes each one at about
+30 M instructions, and that cost measures kraken's model, not the engine. The bench binds the
+premise as the hypothesis `hs` and closes each such verification condition by `exact hs`, which
+costs as much as `sorry`. `grind` closes the other verification conditions. -/
 
 open Lean Meta Elab Std.WP Lean.Order Distillery DistillBench Distillery.Kraken Distillery.Kraken.AInstr
 open DistillBench.X64Calls
