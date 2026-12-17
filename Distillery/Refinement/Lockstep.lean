@@ -66,7 +66,7 @@ theorem wrp_forIn_lockstep {βc βa : Type} (R : LockstepInvariant βc σc βa) 
   have key := FixLoop.forIn_induct (fun _ a => fa a)
     (fun g => ∀ c a t, R c t a → wp (g a) Qa Ea (view t) →
       wp (FixLoop.mk.forIn c fc) ((ofStateRepr view).post Q Qa)
-        (EPostsConcretization.ePosts (ofStateRepr view) E Ea) t)
+        (EPostsConcretization.ePosts (ofStateRepr (L := Prop) view) E Ea) t)
     (admissible_pi _ fun _ => admissible_pi _ fun a => admissible_pi _ fun t =>
       admissible_pi _ fun _ =>
         admissible_apply (fun _ u => wp u Qa Ea (view t) → _) a

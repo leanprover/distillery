@@ -61,3 +61,4 @@ import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
+import DistilleryTests.SpecCorollaries

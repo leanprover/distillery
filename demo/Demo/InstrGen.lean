@@ -237,7 +237,7 @@ elab "derive_rel_rules " ids:ident+ : command => do
       forallTelescope info.type fun xs body => do
         let γ ← mkAppM ``Distillery.Concretization.ofStateRel #[mkApp (mkConst ``Distillery.Kraken.JRel) M]
         let body' := body.replace fun e =>
-          if e.isAppOfArity ``Distillery.Concretization.ofStateRepr 3 && e.appArg!.isConstOf ``Distillery.Kraken.abs
+          if e.isAppOfArity ``Distillery.Concretization.ofStateRepr 5 && e.appArg!.isConstOf ``Distillery.Kraken.abs
           then some γ else none
         let w := body.appArg!
         let x := w.getArg! (w.getAppNumArgs - 3)

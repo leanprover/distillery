@@ -15,4 +15,7 @@ import Distillery.Refinement.Catch
 import Distillery.Refinement.WhileLoop
 import Distillery.Refinement.StateRepr
 import Distillery.Refinement.Lockstep
+import Distillery.Spec.Basic
+import Distillery.Spec.State
+import Distillery.Spec.Loop
 import Distillery.Tactic.Distill.Command

@@ -70,12 +70,13 @@ theorem post_mono (r : Concretization CPred APred) {CVal AVal : Type _} {Q Q' : 
     meet_prop_eq_and]
 
 /-- The concretization of a state representation `st : Cσ → Aσ`: `pred P cs = P (st cs)`. -/
-def ofStateRepr {Cσ Aσ : Type w} (st : Cσ → Aσ) : Concretization (Cσ → Prop) (Aσ → Prop) where
+def ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
+    Concretization (Cσ → L) (Aσ → L) where
   pred P := fun cs => P (st cs)
   pred_mono h := fun cs => h (st cs)
 
-@[simp, grind norm] theorem ofStateRepr_pred {Cσ Aσ : Type w} (st : Cσ → Aσ) (P : Aσ → Prop) :
-    (ofStateRepr st).pred P = fun cs => P (st cs) := rfl
+@[simp, grind norm] theorem ofStateRepr_pred {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
+    (st : Cσ → Aσ) (P : Aσ → L) : (ofStateRepr st).pred P = fun cs => P (st cs) := rfl
 
 /-- The concretization of a state relation `J : Cσ → Aσ → Prop`:
 `pred P cs = ∃ as, J cs as ∧ P as`. -/

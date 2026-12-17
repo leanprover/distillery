@@ -499,7 +499,7 @@ theorem ofStateRepr_eq_ofStateRel {Cσ Aσ : Type} (f : Cσ → Aσ) :
     funext P t
     simp only [Concretization.ofStateRepr_pred, Concretization.ofStateRel_pred]
     exact propext ⟨fun h => ⟨f t, rfl, h⟩, fun ⟨_, ha, h⟩ => ha ▸ h⟩
-  cases h' : Concretization.ofStateRepr f
+  cases h' : Concretization.ofStateRepr (L := Prop) f
   cases h'' : Concretization.ofStateRel fun t a => a = f t
   simp only [h', h''] at h
   subst h
