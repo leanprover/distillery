@@ -715,34 +715,34 @@ theorem wp_zipL4 (a_arr b_arr : Array I) (n : USize) (Q : USize → Array I → 
 
 /-- **Dropping the state monad.** Under no precondition, `zipL4` (a state computation over the output
 buffer) is abstracted by the pure `zipL5`, which returns the output array as a value. The terminal
-`Refinement.purify` reads the final state into the result. -/
-theorem refines_purifyL4 (a_arr b_arr : Array I) (n : USize) :
-    ⦃(⊤ : Array I → Prop)⦄ (zipL4 a_arr b_arr n) ⪯[purify (Array I)] (zipL5 a_arr b_arr n)
-      ⦃purifyRel⦄ := by
-  apply Refinement.purify (zipL4 a_arr b_arr n) n (Array.zipWith (· + ·) a_arr b_arr)
+`Refinement.dropState` reads the final state into the result. -/
+theorem refines_dropStateL4 (a_arr b_arr : Array I) (n : USize) :
+    ⦃(⊤ : Array I → Prop)⦄ (zipL4 a_arr b_arr n) ⪯[Concretization.dropState] (zipL5 a_arr b_arr n)
+      ⦃dropStateRel⦄ := by
+  apply Refinement.dropState (zipL4 a_arr b_arr n) n (Array.zipWith (· + ·) a_arr b_arr)
   intro Q E
   apply le_of_forall_le
   intro s
   rw [wp_zipL4]
 
-/-- The composite (`purify` over `ofStateRepr`) return relation reads the final out-region into
+/-- The composite (`Concretization.dropState` over `ofStateRepr`) return relation reads the final out-region into
 the second component of the abstract pair: a postcondition on the pure result `(cv, arr)` becomes one
 on the concrete return `cv` and the out-region `slice out m s'.heap`. -/
 theorem zip5_post (out : Addr) (m : USize) (Q : USize × Array I → Prop) :
     ((Concretization.ofStateRepr (fun s : State => slice out m.toNat s.heap)).comp
-        (purify (Array I))).post
+        Concretization.dropState).post
       (fun cv av s' => av = (cv, slice out m.toNat s'.heap)) Q
     = fun cv s' => Q (cv, slice out m.toNat s'.heap) := by
   funext cv s'
   simp only [Concretization.post_pi, Concretization.comp_pred, Concretization.ofStateRepr_pred,
-    purify_pred]
+    Concretization.dropState_pred]
   apply propext
   constructor
   · rintro ⟨i, rfl, h⟩; exact h
   · intro h; exact ⟨(cv, slice out m.toNat s'.heap), rfl, h⟩
 
 /-- **End to end, in `Id`: `zipL1` is `Array.zipWith` as a returned value.** Composing
-`refines_purifyL4` over `refines_zip`, the C denotation `zipL1` is abstracted by the pure `zipL5`,
+`refines_dropStateL4` over `refines_zip`, the C denotation `zipL1` is abstracted by the pure `zipL5`,
 whose return value carries the output array. The state monad is gone entirely. -/
 theorem refines_zip5 (a b out : Addr) (la lb : USize) (a_arr b_arr : Array I)
     (ha : a_arr.size = (min la lb).toNat)
@@ -753,18 +753,18 @@ theorem refines_zip5 (a b out : Addr) (la lb : USize) (a_arr b_arr : Array I)
         AllValid a b out (min la lb).toNat s.heap⦄
       zipL1
       ⪯[(Concretization.ofStateRepr fun s : State => slice out (min la lb).toNat s.heap).comp
-          (purify (Array I))] (zipL5 a_arr b_arr (min la lb))
+          Concretization.dropState] (zipL5 a_arr b_arr (min la lb))
       ⦃fun cv av s' => av = (cv, slice out (min la lb).toNat s'.heap)⦄ := by
   refine ⟨wrp_intro fun Q E => ?_⟩
   have hRHS : (Concretization.ofStateRepr fun s : State => slice out (min la lb).toNat s.heap).post
-        (fun cv av => ⌜cv = av⌝) ((purify (Array I)).post purifyRel Q)
+        (fun cv av => ⌜cv = av⌝) ((Concretization.dropState (σ := Array I)).post dropStateRel Q)
       = fun cv s' => Q (cv, slice out (min la lb).toNat s'.heap) := by
-    simp only [purify_post, Concretization.post_eq, Concretization.ofStateRepr_pred]
+    simp only [Concretization.dropState_post, Concretization.post_eq, Concretization.ofStateRepr_pred]
   rw [zip5_post out (min la lb) Q]
-  have hb' := wrp_transport (refines_purifyL4 a_arr b_arr (min la lb)).le_wrp Q E
+  have hb' := wrp_transport (refines_dropStateL4 a_arr b_arr (min la lb)).le_wrp Q E
   rw [Lean.Order.top_meet] at hb'
   have hc' := wrp_transport (refines_zip a b out la lb a_arr b_arr ha hb hd).le_wrp
-    ((purify (Array I)).post purifyRel Q) (EPostsConcretization.ePosts (purify (Array I)) .mk E)
+    ((Concretization.dropState (σ := Array I)).post dropStateRel Q) (EPostsConcretization.ePosts (Concretization.dropState (σ := Array I)) .mk E)
   rw [hRHS] at hc'
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
     (PartialOrder.rel_trans (meet_le_right _ _)
@@ -803,7 +803,7 @@ theorem zipL1_spec (a b out : Addr) (la lb : USize) (a_arr b_arr : Array I)
   rw [zip5_post out (min la lb) φ] at key
   refine key s ?_
   simp only [meet_apply, meet_prop_eq_and, Concretization.comp, Function.comp,
-    Concretization.ofStateRepr_pred, purify]
+    Concretization.ofStateRepr_pred, Concretization.dropState]
   refine ⟨⟨hentry, trivial, trivial, hav⟩, ?_⟩
   show φ (min la lb, Array.zipWith (· + ·) (slice a (min la lb).toNat s.heap)
     (slice b (min la lb).toNat s.heap))

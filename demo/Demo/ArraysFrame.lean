@@ -235,7 +235,7 @@ end
 `b`-bit vectors, through the frame of `k` words at `r₀`. -/
 noncomputable abbrev memToArray (w b : Nat) (r₀ O : BitVec 64) (k n : Nat) :=
   ((ofStateRepr MachineData.dmem).comp ((ofStateRepr (FState.split (Fr r₀ k 0))).comp
-    (ofStateRepr fun s : FState => outView w b O n s.dmem))).comp (purify (Array (BitVec b)))
+    (ofStateRepr fun s : FState => outView w b O n s.dmem))).comp (Concretization.dropState (σ := Array (BitVec b)))
 
 /-- `memToArray` from the abstract machine state. -/
 noncomputable abbrev machineToArray (w b : Nat) (r₀ O : BitVec 64) (k n : Nat) :=

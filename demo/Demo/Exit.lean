@@ -13,9 +13,9 @@ about `catchExit e b` and a refinement of the concrete program to `b` give a tri
 concrete program, whose exception postcondition at `e` is the return postcondition of the caught
 program.
 
-The last layer of a chain relates a block program `c` to a pure value under `purify σ`.
-`wrp_purify_throw` applies when `c` leaves through the exception `l` with the final state `v`: `c`
-refines `pure v`. `wrp_purify_ret` applies when `c` returns the value `r`: `c` refines `pure r`.
+The last layer of a chain relates a block program `c` to a pure value under `Concretization.dropState`.
+`wrp_dropState_throw` applies when `c` leaves through the exception `l` with the final state `v`: `c`
+refines `pure v`. `wrp_dropState_ret` applies when `c` returns the value `r`: `c` refines `pure r`.
 -/
 
 open Std.WP Lean.Order
@@ -59,11 +59,11 @@ theorem transport_catchExit {e : κ} {γ : Concretization CPred (σ → Prop)}
 
 end
 
-theorem wrp_purify_throw {CProg σ ε CV : Type}
+theorem wrp_dropState_throw {CProg σ ε CV : Type}
     [WP CProg CV (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop} {v : σ}
     {l : ε} {Q : CV → σ → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
     (h : Triple c P (fun _ _ => False) (fun l' o => l' = l ∧ o = v, estack⟨⟩)) :
-    (fun o => P o ∧ E.1 l v) ⊑ wrp (Distillery.purify σ) c (Pure.pure v : Id σ) Q E := by
+    (fun o => P o ∧ E.1 l v) ⊑ wrp (Concretization.dropState) c (Pure.pure v : Id σ) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro o ho
   simp only [meet_apply, meet_prop_eq_and] at ho
@@ -75,11 +75,11 @@ theorem wrp_purify_throw {CProg σ ε CV : Type}
     rintro l' o' ⟨rfl, rfl⟩
     exact hE
 
-theorem wrp_purify_ret {CProg σ ε α : Type}
+theorem wrp_dropState_ret {CProg σ ε α : Type}
     [WP CProg α (σ → Prop) ((ε → σ → Prop) × EStack⟨⟩)] {c : CProg} {P : σ → Prop}
     {r : α} {Q : α → α → σ → Prop} {E : (ε → σ → Prop) × EStack⟨⟩}
     (h : Triple c P (fun v _ => v = r) (fun _ _ => False, estack⟨⟩)) :
-    (fun o => P o ∧ ∀ o', Q r r o') ⊑ wrp (Distillery.purify σ) c (Pure.pure r : Id α) Q E := by
+    (fun o => P o ∧ ∀ o', Q r r o') ⊑ wrp (Concretization.dropState) c (Pure.pure r : Id α) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro o ho
   simp only [meet_apply, meet_prop_eq_and] at ho

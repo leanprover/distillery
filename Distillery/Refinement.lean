@@ -240,12 +240,12 @@ end Comp
 
 /-! ## Purification -/
 
-theorem Refinement.purify {CProg σ α : Type} [WP CProg α (σ → Prop) EStack⟨⟩]
+theorem Refinement.dropState {CProg σ α : Type} [WP CProg α (σ → Prop) EStack⟨⟩]
     (c : CProg) (v : α) (w : σ)
     (hc : ∀ (Q : α → σ → Prop) (E : EStack⟨⟩), (fun _ => Q v w) ⊑ wp c Q E) :
-    ⦃(⊤ : σ → Prop)⦄ c ⪯[Distillery.purify σ] (Pure.pure (v, w) : Id (α × σ)) ⦃purifyRel⦄ := by
+    ⦃(⊤ : σ → Prop)⦄ c ⪯[Concretization.dropState] (Pure.pure (v, w) : Id (α × σ)) ⦃dropStateRel⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  rw [purify_post]
+  rw [Concretization.dropState_post]
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   refine PartialOrder.rel_trans ?_ (hc (fun cv s => Qa (cv, s)) _)
   exact le_of_forall_le fun s => PartialOrder.rel_refl

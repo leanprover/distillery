@@ -138,34 +138,35 @@ def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
 
 end Concretization
 
-/-! ## Purification
+/-! ## Dropping the state
 
 A program in `StateT σ Id` whose result and final state do not depend on the initial state
-refines `pure (v, w) : Id (α × σ)`. The return relation `purifyRel cv av s` holds when
-`av = (cv, s)`: the final state becomes the second component of the abstract result. -/
+refines `pure (v, w) : Id (α × σ)` under `dropState`. The return relation `dropStateRel cv av s` holds
+when `av = (cv, s)`: the final state becomes the second component of the abstract result. -/
 
-section Purify
+section DropState
 
 /-- The concretization from `Prop` to `σ → Prop`: `pred φ = fun _ => φ`. -/
-noncomputable def purify (σ : Type) : Concretization (σ → Prop) Prop where
+noncomputable def Concretization.dropState {σ : Type} : Concretization (σ → Prop) Prop where
   pred φ := fun _ => φ
   pred_mono h := fun _ => h
 
-@[simp, grind norm] theorem purify_pred (σ : Type) (φ : Prop) : (purify σ).pred φ = fun _ => φ := rfl
+@[simp, grind norm] theorem Concretization.dropState_pred (σ : Type) (φ : Prop) :
+    (Concretization.dropState (σ := σ)).pred φ = fun _ => φ := rfl
 
 /-- The return relation that reads the final state into the abstract result. -/
-def purifyRel {σ α : Type} : α → (α × σ) → (σ → Prop) :=
+def dropStateRel {σ α : Type} : α → (α × σ) → (σ → Prop) :=
   fun cv av s => av = (cv, s)
 
-@[simp] theorem purify_post {σ α : Type} (Q : (α × σ) → Prop) :
-    (purify σ).post purifyRel Q = fun cv s => Q (cv, s) := by
+@[simp] theorem Concretization.dropState_post {σ α : Type} (Q : (α × σ) → Prop) :
+    (Concretization.dropState (σ := σ)).post dropStateRel Q = fun cv s => Q (cv, s) := by
   funext cv s
-  simp only [Concretization.post_pi, purify_pred, purifyRel]
+  simp only [Concretization.post_pi, Concretization.dropState_pred, dropStateRel]
   apply propext
   constructor
   · rintro ⟨i, rfl, h⟩; exact h
   · intro h; exact ⟨(cv, s), rfl, h⟩
 
-end Purify
+end DropState
 
 end Distillery

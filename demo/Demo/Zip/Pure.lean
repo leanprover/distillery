@@ -8,7 +8,7 @@ import Demo.Zip.Arrays
 with the output array `Array.zipWith (· + ·) a b`. `vcgen` proves it with the loop invariant
 "the first `i` cells hold the sums" and the measure `n - i`, and `finish` closes the verification
 conditions. `distill_def` synthesizes the pure program `zipWithAddPure` from this result through
-`wrp_purify_throw`.
+`wrp_dropState_throw`.
 
 `Refinement.comp_le` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
 x64 text to `zipWithAddPure` on the input arrays. `grind` closes the side conditions of each
@@ -77,9 +77,9 @@ theorem zipWithAddArrays_spec {ra : Int64} {n : Nat} {a b : Array (BitVec 64)} (
 
 distill_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
     (hb : b.size = n) : Id (Array (BitVec 64)) from
-  ⦃(·.size = n)⦄ (zipWithAddArrays ra n a b) ⪯[purify (Array (BitVec 64))] zipWithAddPure
+  ⦃(·.size = n)⦄ (zipWithAddArrays ra n a b) ⪯[Concretization.dropState] zipWithAddPure
     ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run zipWithAddPure, estack⟨⟩)⦄
-  using [wrp_purify_throw (zipWithAddArrays_spec ha hb)] with finish
+  using [wrp_dropState_throw (zipWithAddArrays_spec ha hb)] with finish
 
 /-! ## The chain of refinements -/
 

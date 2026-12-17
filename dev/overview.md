@@ -57,14 +57,14 @@ translation and each patch, with a test for each.
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
   and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
-  state abstractions `ofStateRepr` and `ofStateRel`, purification, identity and composition.
+  state abstractions `ofStateRepr` and `ofStateRel`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `Spec.pure`, `Spec.bind`,
   `Spec.throw_ExceptT` and `Spec.tryCatch_ExceptT`.
 * `Distillery/Refinement.lean`: `Refinement`, its notation, the consequence lemmas
   `Refinement.le_wrp_of_pre`, `Refinement.le_wrp_of_post` and `Refinement.le_wrp_of_pre_post`, the
-  triple forms of the specs, composition of refinements, and purification of a write-once program.
+  triple forms of the specs, composition of refinements, and `Refinement.dropState` for a write-once program.
 * `Distillery/Spec/Loop.lean`, `Distillery/Spec/State.lean`: the lockstep spec
   `Spec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
   and `Spec.ofStateRel.get_StateT`.

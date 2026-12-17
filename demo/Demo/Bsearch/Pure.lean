@@ -102,9 +102,9 @@ theorem bsearchArrays_spec (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
 
 distill_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     Id (Option Nat) from
-  ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[purify Unit] bsearchPure
+  ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[Concretization.dropState] bsearchPure
     ⦃fun v o _ => v = o; (fun _ _ => False, estack⟨⟩)⦄
-  using [wrp_purify_ret (bsearchArrays_spec key n a)] with finish
+  using [wrp_dropState_ret (bsearchArrays_spec key n a)] with finish
 
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Id (Option Nat) :=

@@ -271,7 +271,7 @@ fun ra n a b =>
 /-! ## 7. The pure program
 
 `vcgen` proves that the array program exits with `Array.zipWith (· + ·)` of its inputs, from a loop
-invariant and a measure. `distill_def` takes this result as the premise of `wrp_purify_throw` and
+invariant and a measure. `distill_def` takes this result as the premise of `wrp_dropState_throw` and
 synthesizes the pure program: -/
 
 /--

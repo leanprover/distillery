@@ -40,9 +40,9 @@ theorem memmoveArrays_spec {ra : Int64} {n : Nat} {a : Array (BitVec 8)} (back :
 
 distill_def memmovePure (ra : Int64) (n : Nat) (a : Array (BitVec 8)) (back : Bool) (ha : a.size = n) :
     Id (Array (BitVec 8)) from
-  ⦃(·.size = n)⦄ (memmoveArrays ra n a back) ⪯[purify (Array (BitVec 8))] memmovePure
+  ⦃(·.size = n)⦄ (memmoveArrays ra n a back) ⪯[Concretization.dropState] memmovePure
     ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run memmovePure, estack⟨⟩)⦄
-  using [wrp_purify_throw (memmoveArrays_spec back ha)] with finish
+  using [wrp_dropState_throw (memmoveArrays_spec back ha)] with finish
 
 /-! ## The chain of refinements -/
 
