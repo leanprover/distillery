@@ -4,12 +4,12 @@ import Demo.Swap.Instr
 /-!
 # A call at the instruction layer
 
-`caller` calls `_swap` and returns. The call becomes `callInstr` of the abstract callee `k`. The
-hypothesis `hk` is the spec of the body of `_swap` for `k`, and the refinement of `swap` has the
-form of `hk`. The precondition of the call rule `wrp_call` is the `wrp` of that body and
-`k (rsp - 8) v` for every return address `v`, and the run proves it with `hk`. Two calls in sequence
-are defined: a call pushes an unknown word into the return slot, so the slot stays mapped for the
-next call.
+`caller` calls `_swap` and returns. The hypothesis `hs` declares the function `_swap` with the
+text `swap`. The precondition of the call rule `wrp_call` is the `wrp` of the body
+`FunDecls.body "_swap"` and the hole `?k sp v`, for the stack pointer `sp` of the callee and every
+return address `v`. The spec `swapInstr.synth_spec` of the callee is keyed on that body, and it fills
+the hole with `swapInstr sp v`. Two calls in sequence are defined: a call pushes an unknown word
+into the return slot, so the slot stays mapped for the next call.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -32,36 +32,25 @@ def caller : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] caller
 
-distill_def callerA [Host] [FunDecls] [Embeds caller] (g : Fragment) (hg : FunDecls.at (label "_swap") = some g)
-    (k : BitVec 64 → Int64 → BlockM MachineData Unit)
-    (hk : ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
-        ⦃fun _ _ => ⊤; AddrRel r ra⦄)
-    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
+distill_def callerA [Host] [FunDecls] [Embeds caller] [Embeds swap]
+    (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ caller ⪯[ofStateRepr abs] callerA
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := caller) (habs := abs_regs), wrp_call hg, hk] with finish
+  using [refines_cfg (p := caller) (habs := abs_regs)] with finish
 
 /--
-info: def Distillery.Kraken.Tests.Call.callerA : [Host] →
-  (BitVec 64 → Int64 → BlockM MachineData Unit) → BitVec 64 → Int64 → BlockM MachineData Unit :=
-fun [Host] k r₀ ra =>
+info: def Distillery.Kraken.Tests.Call.callerA : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
+fun [Host] r₀ ra =>
   Program.loop caller r₀
     (Table.get
       [(none, pure PUnit.unit),
         (some "_caller", do
-          callInstr k
+          callInstr fun x x_1 => swapInstr x x_1
           exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
 -/
 #guard_msgs in
 #print callerA
-
--- The refinement of `swap` has the form of `hk` for the callee `swapInstr`.
-example [Host] [FunDecls] [Embeds swap] :
-    ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ (⟨swap⟩ : Fragment).prog
-        ⪯[ofStateRepr abs] (swapInstr r ra) ⦃fun _ _ => ⊤; AddrRel r ra⦄ :=
-  fun r ra => swapInstr.synth_spec r ra
 
 /-! ## Two calls in sequence
 

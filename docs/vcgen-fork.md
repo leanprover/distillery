@@ -244,8 +244,9 @@ the new goal says no more than `G[t]`. The continuation then abstracts `set (x +
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/MixedHole`,
 `Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
-`Regress/CalleeSpecBinder`, `Regress/JoinPoint`, `Regress/JumpSplit`, `Regress/Split`. Bench: without the cache of the rule of
-consequence, `solve` of `MatchSplit` takes up to 174 % more instructions.
+`Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
+`Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
+takes up to 174 % more instructions.
 
 ### D6. Pure refinements
 

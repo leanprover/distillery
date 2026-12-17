@@ -1,16 +1,17 @@
 import Demo.CfgRewrite
 import Demo.InstrCall
+import Demo.Swap.Instr
 import Distillery.Tactic.VCGen.Command
 
 /-!
 # `X64Calls`: calls to one callee
 
 The concrete program `calls n` is one block of `n` instructions `callq _swap` followed by `retq`.
-The callee is abstract: the run takes the declaration `hg` of `_swap` and the refinement `hk` of its
-body to an abstract program `k`. The rule `wrp_call` turns each call into `callInstr k`, and `hk`
-proves the `wrp` of the callee in the precondition of the rule. The family stresses the call rule,
-which the run applies `n` times with the same hypotheses. No
-`vcgen` case corresponds to this family.
+The hypothesis `hs` declares the function `_swap` with the text `swap`. The rule `wrp_call` turns
+each call into `callInstr` of `swapInstr`, whose spec `swapInstr.synth_spec` is keyed on the body
+`FunDecls.body "_swap"` and proves the `wrp` of the callee in the precondition of the rule. The
+family stresses the call rule, which the run applies `n` times with the same callee spec. No `vcgen`
+case corresponds to this family.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr

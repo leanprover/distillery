@@ -114,7 +114,7 @@ abstract machine by `refines_cfg`. Then the driver runs the `sym_simp_synth` ste
 | Family | File | Program | Sizes | Time |
 |---|---|---|---|---|
 | `X64Straight` | `x64_straight.lean` | `n` pairs of `addq` and `movq` | 35, 70, 105 | 1.19 s |
-| `X64Calls` | `x64_calls.lean` | `n` calls to `_swap` | 150, 300, 450 | 1.65 s |
+| `X64Calls` | `x64_calls.lean` | `n` calls to `_swap` | 150, 300, 450 | 10.0 s |
 | `X64Frame` | `x64_frame.lean` | `n` pushes, then `n` pops | 15, 30, 45 | 0.99 s |
 | `X64Array` | `x64_array.lean` | `n` loads and `n` stores at distinct indices | 15, 30, 45 | 0.93 s |
 

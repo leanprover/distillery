@@ -16,12 +16,8 @@ set_option experimental.vcgen true
 def mk (n : Nat) : MetaM Problem := return {
   binders := #[← `(bracketedBinder| [Host]), ← `(bracketedBinder| [FunDecls]),
     ← `(bracketedBinder| [Embeds (calls $(quote n))]),
-    ← `(bracketedBinder| (g : Fragment)),
-    ← `(bracketedBinder| (hg : FunDecls.at (label "_swap") = some g)),
-    ← `(bracketedBinder| (k : BitVec 64 → Int64 → BlockM MachineData Unit)),
-    ← `(bracketedBinder| (hk : ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
-        ⦃fun _ _ => ⊤; AddrRel r ra⦄)),
+    ← `(bracketedBinder| [Embeds swap]),
+    ← `(bracketedBinder| (hs : FunDecls.at (label "_swap") = some ⟨swap⟩)),
     ← `(bracketedBinder| (r₀ : BitVec 64)), ← `(bracketedBinder| (ra : Int64))]
   stmt := ← `(⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ (calls $(quote n))
     ⪯[ofStateRepr abs] (?_ : BlockM MachineData Unit) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄) }
@@ -35,7 +31,7 @@ def loopsPost : List Name := [``calls, ``Program.loop, ``Program.entryNext,
   ``AInstr.exitIf_bind, ``bind_pure_unit, ``pure_bind]
 
 def solve (n : Nat) (goal : MVarId) : MetaM (List MVarId) := do
-  solveUsingTactic goal (← `(tactic| distill [refines_cfg (p := calls $(quote n)) (habs := abs_regs), wrp_call hg, hk]))
+  solveUsingTactic goal (← `(tactic| distill [refines_cfg (p := calls $(quote n)) (habs := abs_regs)]))
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 10000000

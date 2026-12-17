@@ -15,9 +15,9 @@ void reverse_(long *a, unsigned long n) {
 }
 ```
 
-with `-O1 -fno-vectorize -fno-unroll-loops -fno-builtin -fomit-frame-pointer`. The call of `_swap`
-becomes `callInstr` of the abstract callee `k`, given by its refinement for every frame and return
-address.
+with `-O1 -fno-vectorize -fno-unroll-loops -fno-builtin -fomit-frame-pointer`. The hypothesis `hs`
+declares the function `_swap` with the text `swap`. The call of `_swap` becomes `callInstr` of
+`swapInstr`, whose spec is keyed on the body `FunDecls.body "_swap"`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -96,16 +96,12 @@ def reverse : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] reverse
 
-distill_def reverseInstr [Host] [FunDecls] [Embeds reverse] (g : Fragment)
-    (hg : FunDecls.at (label "_swap") = some g)
-    (k : BitVec 64 → Int64 → BlockM MachineData Unit)
-    (hk : ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
-        ⦃fun _ _ => ⊤; AddrRel r ra⦄)
-    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
+distill_def reverseInstr [Host] [FunDecls] [Embeds reverse] [Embeds swap]
+    (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from
   ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ reverse ⪯[ofStateRepr abs] reverseInstr
     ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := reverse) (habs := abs_regs), wrp_call hg, hk]
+  using [refines_cfg (p := reverse) (habs := abs_regs)]
     with finish
 
 end Distillery.Kraken

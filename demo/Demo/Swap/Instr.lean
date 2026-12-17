@@ -11,7 +11,11 @@ __attribute__((noinline)) void swap(long *p, long *q) { long t = *p; *p = *q; *q
 ```
 
 with `-O1 -fno-vectorize -fno-unroll-loops -fno-builtin -fomit-frame-pointer`, and its refinement to
-the abstract machine. The text starts with the label `_swap` that its callers jump to.
+the abstract machine. The text starts with the label `_swap` that its callers jump to. The hypothesis
+`hs` declares the function `_swap` with the text `swap`, and `swapInstr` refines the body
+`FunDecls.body "_swap"`, as a spec of kraken's `funspec` does. The run rewrites that body to `swap`
+by `FunDecls.body_eq hs`. The spec `swapInstr.synth_spec` is keyed on the body, so a caller finds it
+by the name `_swap`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -40,9 +44,10 @@ def swap : Program := [
 
 attribute [local distill_simp, local kraken_sym_simp] swap
 
-distill_def swapInstr [Host] [FunDecls] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
-    BlockM MachineData Unit from
-  ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ swap ⪯[ofStateRepr abs] swapInstr ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
-  using [refines_cfg (p := swap) (habs := abs_regs)] with finish
+distill_def swapInstr [Host] [FunDecls] [Embeds swap] (hs : FunDecls.at (label "_swap") = some ⟨swap⟩)
+    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
+  ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ (FunDecls.body "_swap") ⪯[ofStateRepr abs] swapInstr
+    ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄
+  using [FunDecls.body_eq hs, refines_cfg (p := swap) (habs := abs_regs)] with finish
 
 end Distillery.Kraken

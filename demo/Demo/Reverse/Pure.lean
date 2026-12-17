@@ -95,7 +95,7 @@ theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64
         (BitVec.ofNat 64 n ≐ₙ n ∧ ArrayLayout 8 64 [] rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem ∧
           Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧
           Mem.Mapped (Fr rsp 6 0) (FState.split (Fr rsp 6 0) t.dmem).frame))⦄
-      (reverseLoops (fun r ra => swapLoops r ra) rsp ra)
+      (reverseLoops rsp ra)
       ⪯[(ofStateRepr MachineData.dmem).comp ((ofStateRepr (FState.split (Fr rsp 6 0))).comp
         (ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem))]
       (reverseArrays ra n)
@@ -112,7 +112,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
           Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧
           Mem.Mapped (Fr rsp 6 0) (FState.split (Fr rsp 6 0) t.dmem).frame))) ∧
       outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = a⦄
-      (reverseLoops (fun r ra => swapLoops r ra) rsp ra)
+      (reverseLoops rsp ra)
       ⪯[memToArray 8 64 rsp rdi 6 n]
       (reversePure a)
       ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
@@ -144,8 +144,7 @@ theorem reverse_refines_Pure (hg : FunDecls.at (label "_swap") = some ⟨swap⟩
       (rbp := (s.push64 ra).regs.get64 .rbp) (r12 := (s.push64 ra).regs.get64 .r12)
       (r13 := (s.push64 ra).regs.get64 .r13) (r14 := (s.push64 ra).regs.get64 .r14)
       (r15 := (s.push64 ra).regs.get64 .r15) (size_words_toArray _ _ _))
-    ((reverseLoops.refines ⟨swap⟩ hg (fun r ra => swapLoops r ra) (fun r ra => swapLoops.refines r ra)
-      ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
+    ((reverseLoops.refines hg ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
 omit [Host] [FunDecls] [Embeds swap] [Embeds reverse] in

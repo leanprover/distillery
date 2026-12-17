@@ -31,7 +31,7 @@ theorem swapL_spec (p q : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (m : DataMe
 section
 variable [Host] [FunDecls] [Embeds swap] (s : MachineData) (ra : Int64)
 
-theorem swap_refines_L {p q : BitVec 64}
+theorem swap_refines_L (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q : BitVec 64}
     (hrdi : (s.push64 ra).regs.get64 .rdi = p) (hrsi : (s.push64 ra).regs.get64 .rsi = q) :
     ⦃(· = s.push64 ra)⦄ swap ⪯[(ofStateRepr abs).comp (ofStateRepr MachineData.dmem)]
       (swapRegs p q ((s.push64 ra).regs.get64 .rsp) ra)
@@ -42,10 +42,10 @@ theorem swap_refines_L {p q : BitVec 64}
     (swapRegs.refines p q (s.regs.get64 .rbx) (s.regs.get64 .rbp)
       (s.regs.get64 .r12) (s.regs.get64 .r13) (s.regs.get64 .r14) (s.regs.get64 .r15)
       ((s.push64 ra).regs.get64 .rsp) ra)
-    ((swapLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
+    ((swapLoops.refines hs ((s.push64 ra).regs.get64 .rsp) ra).weaken fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
-theorem swap_correct {p q : BitVec 64}
+theorem swap_correct (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q : BitVec 64}
     (hrdi : (s.push64 ra).regs.get64 .rdi = p) (hrsi : (s.push64 ra).regs.get64 .rsi = q)
     (hp : Mem.Mapped [(p, 8)] (s.push64 ra).dmem) (hq : Mem.Mapped [(q, 8)] (s.push64 ra).dmem)
     (hpr : Mem.Blocks.Disjoint [((s.push64 ra).regs.get64 .rsp, 8)] [(p, 8)])
@@ -61,7 +61,7 @@ theorem swap_correct {p q : BitVec 64}
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  have h := (swap_refines_L s ra hrdi hrsi).transport
+  have h := (swap_refines_L s ra hs hrdi hrsi).transport
     (swapL_spec p q ((s.push64 ra).regs.get64 .rsp) ra (s.push64 ra).dmem hp hq hr hpr hqr)
   refine ⟨fun t ht => WP.wp_mono (x := swap) (fun _ _ h => by grind) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
@@ -116,7 +116,7 @@ theorem swap_call (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) (asz osz 
       ⦃Q; E⦄ :=
   Spec.call_of_correct hs asz osz fun s ra hpre => by
     obtain ⟨hr, hp, hq, hpr, hqr⟩ := hpre
-    have h := swap_correct s ra (p := s.regs.get64 .rdi) (q := s.regs.get64 .rsi) (by grind) (by grind)
+    have h := swap_correct s ra hs (p := s.regs.get64 .rdi) (q := s.regs.get64 .rsi) (by grind) (by grind)
       (by grind) (by grind) (by grind) (by grind)
     exact ⟨fun t ht => WP.wp_mono (x := swap) (fun _ _ h => h) (fun a t' h => ⟨h.1, h.2.1, h.2.2.1, ra, h.2.2.2⟩) t
       (h.le_wp t ht)⟩

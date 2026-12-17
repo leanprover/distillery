@@ -12,10 +12,10 @@ part of `Kraken.StateCfg`, under kraken's names. The host program, its embedding
 declarations are structures and classes, because the demo builds them. `List.IsInfixAt`,
 `Host.exe`, `Host.addrOf`, `While`, `Program.InternalTarget`, `Embedding.startAddr`,
 `Embedding.endAddr`, `Executable.StepIn`, `Executable.StepOver`, `BitVec.SerialLt`,
-`MachineData.StackBelow`, `MachineData.StackAtOrBelow`, `Program.ContinueOnInternalExit` and
-`MachineData.push64` are kraken's definitions. `Program.wp` and the other operations are opaque,
-and the axioms state kraken's theorems about them. The `WP` instances of texts and directives are
-kraken's instances, built from `Program.wp`.
+`MachineData.StackBelow`, `MachineData.StackAtOrBelow`, `Program.ContinueOnInternalExit`,
+`MachineData.push64` and `FunDecls.body` are kraken's definitions. `Program.wp` and the other
+operations are opaque, and the axioms state kraken's theorems about them. The `WP` instances of
+texts and directives are kraken's instances, built from `Program.wp`.
 
 These axioms are not theorems of kraken:
 
@@ -259,6 +259,9 @@ axiom Program.wp_eq {p : Program} {done exit : MachineState → Prop} {s : Machi
         «continue» (p.ContinueOnInternalExit s «continue» exit))
       done ⟨s, h.embedding.startAddr⟩
 
+axiom Program.wp_nil_elim {done exit : MachineState → Prop} {s : MachineData}
+    (h : Program.wp [] done exit s) (e : Embedding []) : done ⟨s, e.startAddr⟩
+
 axiom Program.wp_mono {p : Program} {done₁ done₂ exit₁ exit₂ : MachineState → Prop}
     (hd : ∀ u, done₁ u → done₂ u) (he : ∀ u, exit₁ u → exit₂ u) {s : MachineData}
     (h : p.wp done₁ exit₁ s) : p.wp done₂ exit₂ s
@@ -334,10 +337,11 @@ namespace Program.WP
 
 variable [Host] [FunDecls]
 
-opaque _root_.FunDecls.body (f : Label) : Program
+def _root_.FunDecls.body (f : Label) : Program := ((FunDecls.at (label f)).map Fragment.prog).getD []
 
-axiom _root_.FunDecls.body_eq {f : Label} {g : Fragment} (hg : FunDecls.at (label f) = some g) :
-    FunDecls.body f = g.prog
+theorem _root_.FunDecls.body_eq {f : Label} {g : Fragment} (hg : FunDecls.at (label f) = some g) :
+    FunDecls.body f = g.prog := by
+  simp [FunDecls.body, hg]
 
 open Classical in
 axiom wp_call_iff {f : Label} {g : Fragment} (hg : FunDecls.at (label f) = some g) {asz osz : Width}

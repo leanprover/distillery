@@ -1,11 +1,13 @@
 import Demo.CfgRewrite
 import Demo.Reverse.Instr
+import Demo.Swap.Loops
 
 /-!
 # The structured program of `reverse_`
 
-`reverseLoops` is the block loop `reverseInstr` rewritten by the equations of `Demo.CfgRewrite`. The call
-`callInstr k` never throws, so the handlers of the block loop pass it.
+`reverseLoops` is the block loop `reverseInstr` rewritten by the equations of `Demo.CfgRewrite`, and
+the callee `swapInstr` rewritten to `swapLoops`. The call `callInstr swapLoops` never throws, so the
+handlers of the block loop pass it.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken.AInstr
@@ -38,9 +40,9 @@ theorem reverse.label_ne_6 [Host] [Embeds reverse] :
     (label "LBB1_4" = label "LBB1_2") = False :=
   Program.label_eq_false (p := reverse) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-sym_simp_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → BlockM MachineData Unit)
-    (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from reverseInstr k r₀ ra
-  using kraken [BlockLoop.tryCatch_forIn_bind_header, BlockLoop.tryCatch_map_forIn_header, BlockLoop.tryCatch_forIn_header,
+sym_simp_def reverseLoops [Host] [Embeds reverse] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
+    BlockM MachineData Unit from reverseInstr r₀ ra
+  using kraken [swapLoops.eq_fun, BlockLoop.tryCatch_forIn_bind_header, BlockLoop.tryCatch_map_forIn_header, BlockLoop.tryCatch_forIn_header,
     reverseInstr, reverse, ThrowsOnly.callInstr, reverse.label_ne_1, reverse.label_ne_2,
     reverse.label_ne_3, reverse.label_ne_4, reverse.label_ne_5, reverse.label_ne_6, Program.loop,
     Program.entryNext, Table.get_cons, Program.table, List.filterMap_cons, List.filterMap_nil,
@@ -58,20 +60,15 @@ sym_simp_def reverseLoops [Host] [Embeds reverse] (k : BitVec 64 → Int64 → B
     forIn_bind5_exitIf, forIn_bind6_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc,
     condState_true, condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true]
 
-theorem reverseLoops.refines [Host] [FunDecls] [Embeds reverse] (g : Fragment)
-    (hg : FunDecls.at (label "_swap") = some g) (k : BitVec 64 → Int64 → BlockM MachineData Unit)
-    (hk : ∀ (r : BitVec 64) (ra : Int64),
-      ⦃fun s => s.regs.get64 .rsp = r ∧ s.retAddr = some ra⦄ g.prog ⪯[ofStateRepr abs] (k r ra)
-        ⦃fun _ _ => ⊤; AddrRel r ra⦄)
-    (r₀ : BitVec 64) (ra : Int64) :
+theorem reverseLoops.refines [Host] [FunDecls] [Embeds reverse] [Embeds swap]
+    (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ reverse ⪯[ofStateRepr abs]
-      (reverseLoops k r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  reverseLoops.synth_spec k r₀ ra ▸ reverseInstr.synth_spec g hg k hk r₀ ra
+      (reverseLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
+  reverseLoops.synth_spec r₀ ra ▸ reverseInstr.synth_spec hs r₀ ra
 
 /--
-info: def Distillery.Kraken.reverseLoops : (BitVec 64 → Int64 → BlockM MachineData Unit) →
-  BitVec 64 → Int64 → BlockM MachineData Unit :=
-fun k r₀ ra => do
+info: def Distillery.Kraken.reverseLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
+fun r₀ ra => do
   modifyIf (fun s => stayIn r₀ s = true) id
   let z ← peek fun st => (st.regs.rsi.toBitVec, 2#64)
   condState (fun x => CondCode.c.cmp z.fst z.snd)
@@ -105,7 +102,7 @@ fun k r₀ ra => do
       { }.forIn PUnit.unit fun x x_1 => do
           modifyIf (fun x => True) (setReg64 Reg64.rdi fun st => st.regs.r14.toBitVec)
           modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.r15.toBitVec)
-          callInstr k
+          callInstr swapLoops
           let _ ← peek fun st => st.regs.rbx.toBitVec - 1#64 == 0#64
           modifyIf (fun x => True) (setReg64 Reg64.rbx fun st => st.regs.rbx.toBitVec - 1#64)
           modifyIf (fun x => True) (setReg64 Reg64.r15 fun st => st.regs.r15.toBitVec + 18446744073709551608#64)

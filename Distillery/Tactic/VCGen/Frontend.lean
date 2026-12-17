@@ -8,8 +8,9 @@ import Distillery.Tactic.VCGen.SetsInit
 `distill` runs the forked worklist on a goal `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. The `wrp` goals use the
 `@[distill]` database, and the `wp` goals use the `@[spec]` database. A natural metavariable in
 `a` is a synthesis hole. `distill [f, g]` unfolds the definitions `f` and `g` in both kinds of goals,
-and takes any other term as a spec of the invocation. `distill … with g` runs the `grind` step `g`
-on every verification condition, as `vcgen … with g` does.
+rewrites with an equation `h : l = r`, and takes any other term as a spec of the invocation.
+`distill … with g` runs the `grind` step `g` on every verification condition, as `vcgen … with g`
+does.
 -/
 
 open Lean Meta Elab Tactic Sym
@@ -91,11 +92,17 @@ def closeTables (hole : MVarId) : MetaM Unit := do
       mv.assign (mkApp (mkConst ``List.nil [0]) ty.appArg!)
 
 /-- A spec passed at the invocation, `distill [t]`: the proof `t` with its metavariables abstracted,
-in `pre ⊑ wrp …` form, at the priority of core's explicit specs, above the unfold equations. -/
-def mkSpecTheoremFromTerm (term : Syntax) : TacticM SpecTheorem := withRef term do
+in `pre ⊑ wrp …` form, at the priority of core's explicit specs, above the unfold equations. For an
+equation `t : ∀ xs, l = r`, the result is the simp lemmas of `t`, and `addSimpSpecs` turns them into
+a spec that rewrites the program `l` to `r`, as for `vcgen [t]`. -/
+def mkSpecTheoremFromTerm (term : Syntax) : TacticM (SpecTheorem ⊕ Array SimpTheorem) := withRef term do
   let e ← Tactic.elabTerm term none (mayPostpone := true)
   Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
   let e ← instantiateMVars e
+  let isEq ← forallTelescope (← inferType e) fun _ body => return (← whnfR body).isEq
+  if isEq then
+    let r ← abstractMVars e
+    return .inr (← mkSimpTheoremFromExpr (.stx (← mkFreshId) term) r.paramNames r.expr)
   let isRefinement ← forallTelescope (← inferType e) fun _ body => do
     return (← whnfR body).isAppOf ``Distillery.Refinement
   let e ← if isRefinement then
@@ -108,11 +115,11 @@ def mkSpecTheoremFromTerm (term : Syntax) : TacticM SpecTheorem := withRef term 
       | throwError "distill: the conclusion of {term} is not `pre ⊑ wrp …`:{indentExpr type}"
     return (prog, ())
   let id ← mkFreshId
-  return { pattern := eraseUnusedVarsFromPattern pattern
-           proof := .stx id term r.expr
-           kind := .triple
-           conjunctivePre := true
-           priority := explicitSpecPrio }
+  return .inl { pattern := eraseUnusedVarsFromPattern pattern
+                proof := .stx id term r.expr
+                kind := .triple
+                conjunctivePre := true
+                priority := explicitSpecPrio }
 
 /-- The unfold equations of the definitions `declNames`, added to the spec database `specs`. -/
 def addUnfoldSpecs (specs : SpecTheorems) (declNames : Array Name) : MetaM SpecTheorems := do
@@ -190,10 +197,14 @@ def elabDistill : Tactic := fun stx => withMainContext do
       termCtx := { ← readThe Term.Context with tacSnap? := none },
       levelNames := ← Term.getLevelNames }
   let mut specs ← addUnfoldSpecs (← getDistillSpecTheorems) declNames
+  let mut eqns : SimpTheorems := {}
   for term in termSpecs do
-    specs := specs.insert (← mkSpecTheoremFromTerm term)
-  let scope : Scope := { specs }
-  let coreScope : Scope := { specs := ← addUnfoldSpecs (← getSpecTheorems) declNames }
+    match ← mkSpecTheoremFromTerm term with
+    | .inl thm => specs := specs.insert thm
+    | .inr thms => eqns := thms.foldl (·.addSimpTheorem ·) eqns
+  let scope : Scope := { specs := ← addSimpSpecs specs eqns }
+  let coreScope : Scope :=
+    { specs := ← addSimpSpecs (← addUnfoldSpecs (← getSpecTheorems) declNames) eqns }
   let params ← Grind.mkDefaultParams { clean := false }
   let (_, state) ← Grind.GrindTacticM.runAtGoal goal params (sym := true) do
     let g ← Lean.Elab.Tactic.Grind.getMainGoal

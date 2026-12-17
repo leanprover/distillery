@@ -44,6 +44,8 @@ import DistilleryTests.Regress.SpecBacktrack
 import DistilleryTests.Regress.BareExceptionRelation
 import DistilleryTests.Regress.CalleeSpec
 import DistilleryTests.Regress.CalleeSpecBinder
+import DistilleryTests.Regress.CalleeSpecName
+import DistilleryTests.Regress.EquationRule
 import DistilleryTests.Regress.CalleeSpecConcretization
 import DistilleryTests.Regress.ClosedHoleArg
 import DistilleryTests.Regress.FailedRuleRestore
