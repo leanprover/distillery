@@ -15,8 +15,8 @@ For a function with the stack pointer `r₀` at entry, `k` reserved words below 
 The abstract program accesses one of the two memories with `zoom`. The relation `Addr` relates a
 concrete address to a pair of a region and an abstract address. The hypothesis `rsp ≐ₛ x` relates
 the stack pointer `rsp` to `(Region.frame, x)`. The `@[distill_pure]` rules `addr_add` and
-`addr_sub` keep the region of the base address through offsets, and `addr_dmem` puts every other
-base address in `dmem`. An access goes to the region of its address. An access to `frame` has the
+`addr_sub` keep the region of the base address through offsets, and `addr_dmem` puts an address
+without an `Addr` hypothesis in `dmem`. An access goes to the region of its address. An access to `frame` has the
 verification condition that it lies inside `bs`, and an access to `dmem` has the condition that it
 is apart from `bs`.
 -/
