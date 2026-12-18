@@ -7,7 +7,7 @@ The mirror of the `vcgen` case `AddSubCancel`. The concrete program `loop n` run
 `SM Nat`, and each step adds a value to the state and subtracts it again. The abstract program is
 the same loop under `Concretization.id`. Each `get` binds an abstract variable of the abstract
 program, and each `set` asks the value solver for the abstract value of the written state. The
-family stresses `RelSpec.bind`, the continuation holes and the value solver on a long chain of binds.
+family stresses `RefSpec.bind`, the continuation holes and the value solver on a long chain of binds.
 -/
 
 open Std.WP Lean.Order Distillery DistillBench.State

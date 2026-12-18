@@ -49,7 +49,7 @@ distill_def star (h : ∀ (Q : Unit → Unit → CS → Prop) (E : (Lbl → Lbl 
 
 example : star = bodyA := rfl
 
-/-! `(stepLimit := 2)` stops the run after the steps of `RelSpec.bind` and `wrp_setC 7`. The goal of
+/-! `(stepLimit := 2)` stops the run after the steps of `RefSpec.bind` and `wrp_setC 7`. The goal of
 `setC 8` remains. `+debug` runs the checks of core `vcgen` on every rule application. -/
 
 section

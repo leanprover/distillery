@@ -18,7 +18,7 @@ distill_def bsearchFrame₀ (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) : 
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (bsearchRegs₀ rdi rsi rdx rax rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] bsearchFrame₀
   ⦃fun v v' _ => v ≐ v'; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [bsearchRegs₀, RelSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT _ _ _ (_, _, _)]
+  using [bsearchRegs₀, RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT _ _ _ (_, _, _)]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64) m (v' : BitVec 64 × BitVec 64 × BitVec 64) => match v, v' with
     | (c, d, r), (c', d', r') => c ≐ c' ∧ d ≐ d' ∧ r ≐ r' ∧ retAddrAt m rsp = some ra

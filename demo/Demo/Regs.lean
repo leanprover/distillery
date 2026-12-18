@@ -424,7 +424,7 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     MonadicWP.wp_pure_eq] at ht
-  have h := wrp_transport (RelSpec.ofStateRepr.forIn_fixLoop_ExceptT R cinit ainit (fa := fa)
+  have h := wrp_transport (RefSpec.ofStateRepr.forIn_fixLoop_ExceptT R cinit ainit (fa := fa)
     (Q := fun _ _ t => Q () () t) fun c i => PartialOrder.rel_trans (hbody c i)
       (wrp_mono_post fun rc ra t h => by cases rc <;> exact h))
     (fun _ => Qa ()) Ea t
@@ -473,7 +473,7 @@ theorem wrp_forIn_lockstep_unit {βa : Type} (R : LockstepInvariant PUnit Machin
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     MonadicWP.wp_pure_eq] at ht
   have h := wrp_transport
-    (RelSpec.ofStateRepr.forIn_fixLoop_ExceptT R PUnit.unit ab (fa := fa)
+    (RefSpec.ofStateRepr.forIn_fixLoop_ExceptT R PUnit.unit ab (fa := fa)
       (Q := fun u _ t => Q u () t) fun _ v => PartialOrder.rel_trans (hbody v)
         (wrp_mono_post fun rc ra t h => by cases rc <;> exact h))
       (fun _ => Qa ()) Ea t

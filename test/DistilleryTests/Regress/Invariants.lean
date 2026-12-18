@@ -4,7 +4,7 @@ import Distillery.Refinement.Lockstep
 /-!
 # Loop invariants in an `invariants` section
 
-The step relation `R` of `RelSpec.ofStateRepr.forIn_fixLoop_ExceptT` has the invariant type `LockstepInvariant`. The
+The step relation `R` of `RefSpec.ofStateRepr.forIn_fixLoop_ExceptT` has the invariant type `LockstepInvariant`. The
 `invariants` section of `synth_def` supplies it, one alternative per loop in program order.
 -/
 
@@ -18,7 +18,7 @@ distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
     (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [RelSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
+  using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq
 

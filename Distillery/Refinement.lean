@@ -159,7 +159,7 @@ theorem Refinement.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
     (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h₁.le_wrp
-    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) RelSpec.bind)⟩
+    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) RefSpec.bind)⟩
 
 theorem Refinement.pure_pure {CV AV : Type w} {P : CPred} {Q : CV → AV → CPred} {E : ERels}
     {cv : CV} {av : AV} (h : P ⊑ Q cv av) : ⦃P⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=

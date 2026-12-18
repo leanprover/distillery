@@ -26,12 +26,12 @@ forward simulation proof applies, one program construct at a time.
 Three kinds of rules drive a run of `distill`:
 
 * `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program.
-  A spec is such a rule for one concrete operation, in the namespace `Distillery.RelSpec`. Its
-  name follows `Spec` of `Std.WP`: `RelSpec.<op>_<Monad>` holds for every concretization, and
-  `RelSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers
-  `RelSpec.bind` and `RelSpec.kleisli`, and with low priority `RelSpec.pure`,
-  `RelSpec.throw_ExceptT`, `RelSpec.tryCatch_ExceptT`, `RelSpec.throw_Except` and
-  `RelSpec.tryCatch_Except`. The laws of `wrp` hold for every concrete program and have the prefix
+  A spec is such a rule for one concrete operation, in the namespace `Distillery.RefSpec`. Its
+  name follows `Spec` of `Std.WP`: `RefSpec.<op>_<Monad>` holds for every concretization, and
+  `RefSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers
+  `RefSpec.bind` and `RefSpec.kleisli`, and with low priority `RefSpec.pure`,
+  `RefSpec.throw_ExceptT`, `RefSpec.tryCatch_ExceptT`, `RefSpec.throw_Except` and
+  `RefSpec.tryCatch_Except`. The laws of `wrp` hold for every concrete program and have the prefix
   `wrp_`, such as `wrp_pure` and the stutter rule `wrp_stutter`. The library registers none of
   them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
@@ -60,14 +60,14 @@ translation and each patch, with a test for each.
   state abstractions `ofStateRepr` and `ofStateRel`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RelSpec.pure`, `RelSpec.bind`,
-  `RelSpec.throw_ExceptT` and `RelSpec.tryCatch_ExceptT`.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`, `RefSpec.bind`,
+  `RefSpec.throw_ExceptT` and `RefSpec.tryCatch_ExceptT`.
 * `Distillery/Refinement.lean`: `Refinement`, its notation, the consequence lemmas
   `Refinement.le_wrp_of_pre`, `Refinement.le_wrp_of_post` and `Refinement.le_wrp_of_pre_post`, the
   triple forms of the specs, composition of refinements, and `Refinement.dropState` for a write-once program.
 * `Distillery/Spec/Loop.lean`, `Distillery/Spec/State.lean`: the lockstep spec
-  `RelSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
-  and `RelSpec.ofStateRel.get_StateT`.
+  `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
+  and `RefSpec.ofStateRel.get_StateT`.
 * `Distillery/Refinement/WhileLoop.lean`: fixpoint induction over `FixLoop` loops, and the lockstep
   rule for `while'` loops in `StateT σ Demonic`.
 * `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/StateRepr.lean`: the lockstep specs
@@ -75,7 +75,7 @@ translation and each patch, with a test for each.
   rules of `ofStateRepr` and `ofStateRel`.
 * `Distillery/PureRefinement/Basic.lean`, `Distillery/PureRefinement.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and its triple form in
-  `Demonic`. `RelSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+  `Demonic`. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
   least fixed points.

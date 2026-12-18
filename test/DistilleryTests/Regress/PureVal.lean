@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # The abstract value of `pure` reaches the continuation
 
-In `prog x`, the bind receives the value of `pure (x + 1)`. The library spec `RelSpec.pure` has the
+In `prog x`, the bind receives the value of `pure (x + 1)`. The library spec `RefSpec.pure` has the
 premise `PureRefinement (x + 1) ?a ?P ?R`, which the worklist solves at once, before the
 continuation. The solver assigns its solution `x + 1` to `?a`. The goal of the continuation then has the abstract program `?k (x + 1)`, and
 `generalizeHoleArg?` gives it a variable `y` with the entry `PureRefinement (x + 1) y True Eq`. Both
@@ -11,7 +11,7 @@ later uses of the value abstract through the entry: `setV (x + 1)` to `fun _ => 
 `setV (x + 1 + 1)` to `fun _ => y + 1`.
 
 The bug: the value equation `x + 1 = ?a` of the solution stayed open to the end of the run.
-The continuation met the hole `?k ?a`, which no hole fill covers, and `RelSpec.bind` failed on the
+The continuation met the hole `?k ?a`, which no hole fill covers, and `RefSpec.bind` failed on the
 continuation. The test pins the deviations "pure refinements" and "synthesis holes in their
 context" of `dev/vcgen-fork.md`.
 -/

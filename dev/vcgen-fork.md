@@ -222,7 +222,7 @@ and `@[spec]` database.
 scope of the work item, and stores the core scope that `solve` returns in that field. A backward
 rule that assigns a metavariable of the goal, such as the hole of the abstract program, also
 returns the arguments that its unification leaves open, such as the abstract continuation `?a₂` of
-`RelSpec.bind`.
+`RefSpec.bind`.
 `work` skips a goal whose type is no proposition: the goals of the other premises assign it.
 
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
@@ -234,8 +234,8 @@ repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` c
 verification conditions, which assigns the holes of their equations, without recording them.
 
 A candidate also records the abstract and the concrete result types of the program that dropped
-`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `RelSpec.bind` gives the abstract part
-`?x : EM ?AV`, and `RelSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
+`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `RefSpec.bind` gives the abstract part
+`?x : EM ?AV`, and `RefSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
@@ -272,7 +272,7 @@ abstract `WP` instance, and the abstract program. The rule cache keeps core's ke
 the concrete `WP` instance and the number of state arguments, so a rule serves every goal with the
 same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
 type differs between goals of the same concrete program, and it is open when a hole such as the
-continuation `?a₂ : EM ?AV` of `RelSpec.bind` is the abstract program. The abstract `WP` instance
+continuation `?a₂ : EM ?AV` of `RefSpec.bind` is the abstract program. The abstract `WP` instance
 `instWPOfMonadicWP m APred AEPosts po epo inst ?α` takes the abstract value type as its last
 argument, so it is rebuilt over `?α`. Its orders `po` and `epo` are `CompleteLattice.toPartialOrder`
 of the goal's complete lattices, so that the instance of the rule is the goal's instance
@@ -376,7 +376,7 @@ takes up to 174 % more instructions.
 them, before it pops another goal. So the premise of a spec is solved before the goal of its
 continuation, and the continuation sees the abstract value and the precondition. The solver assigns
 its solution `av` to the abstract value of the goal if that is an unassigned metavariable. After
-`RelSpec.pure` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
+`RefSpec.pure` for `pure (x + 1)`, the continuation hole is `?k (x + 1)`, which
 `generalizeHoleArg?` (`D5`) turns into `?k y` (`Regress/PureVal`). Another abstract value `av'` of
 the goal meets `av` by `PureRefinement.of_val_eq`, with the verification condition `av = av'`
 (`Regress/ValEq`). The solver takes the environment `pureEnv` of the scope of the goal (section

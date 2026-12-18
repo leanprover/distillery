@@ -4,7 +4,7 @@ import Distillery.Refinement
 /-!
 # Lockstep spec of `FixLoop` loops
 
-`RelSpec.forIn_fixLoop_lockstep` relates a concrete `FixLoop` loop to an abstract `FixLoop` loop
+`RefSpec.forIn_fixLoop_lockstep` relates a concrete `FixLoop` loop to an abstract `FixLoop` loop
 under every concretization `γ` that preserves suprema. The relation `R bc ba` between the concrete
 loop value `bc` and the abstract loop value `ba` holds at the start. One iteration of the two
 bodies keeps `R`, and both bodies continue or both stop. At the stop, the bodies establish the
@@ -26,7 +26,7 @@ theorem Concretization.ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) 
   simp only [ofStateRepr_pred, iSup_apply, iSup_prop_eq_exists] at h ⊢
   exact h
 
-namespace RelSpec
+namespace RefSpec
 
 universe u v w w'
 
@@ -62,6 +62,6 @@ theorem forIn_fixLoop_lockstep [Heyting CPred] {βc βa : Type w} [Nonempty βa]
   · exact ⟨bot_le _⟩
   · exact ih _ _
 
-end RelSpec
+end RefSpec
 
 end Distillery

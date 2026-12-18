@@ -15,8 +15,8 @@ preserves suprema.
 
 `Refinement.whileLoop_lockstep` refines `while' cond (← get) do body` in `StateT σ Demonic` by
 another such loop under `Concretization.ofStateRel J`: the conditions agree on `J`-related states,
-and the bodies refine each other. Its proof is `RelSpec.forIn_fixLoop_lockstep` with
-`RelSpec.ofStateRel.get_StateT` for the two reads of the state.
+and the bodies refine each other. Its proof is `RefSpec.forIn_fixLoop_lockstep` with
+`RefSpec.ofStateRel.get_StateT` for the two reads of the state.
 -/
 
 open Std.WP Lean.Order
@@ -55,9 +55,9 @@ theorem Refinement.whileLoop_lockstep {Aσ Cσ : Type} (J : Cσ → Aσ → Prop
       ⪯[Concretization.ofStateRel J] (do while' acond (← get) do abody : StateT Aσ Demonic Unit)
       ⦃fun _ _ => ⊤⦄ := by
   refine Refinement.bind ⟨?_⟩ fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
-  refine RelSpec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup J X)
+  refine RefSpec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup J X)
     (fun _ _ => ⊤) fun _ _ => ?_
-  refine (Refinement.bind ⟨RelSpec.ofStateRel.get_StateT (m := Demonic) (n := Demonic) J⟩
+  refine (Refinement.bind ⟨RefSpec.ofStateRel.get_StateT (m := Demonic) (n := Demonic) J⟩
     fun cs as => ?_).le_wrp
   refine ⟨Refinement.le_wrp_of_pre (Refinement.of_prop (p := J cs as) fun hJ => ?_) fun _ h => by
     simpa only [CompleteLattice.ofProp_apply, CompleteLattice.ofProp_prop_eq] using h.2⟩

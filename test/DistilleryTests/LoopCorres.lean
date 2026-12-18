@@ -3,7 +3,7 @@ import Distillery.Refinement.WhileLoop
 /-!
 # While-loop refinement: a worked example
 
-A sanity check for `RelSpec.forIn_fixLoop_lockstep` and `Refinement.whileLoop_lockstep`
+A sanity check for `RefSpec.forIn_fixLoop_lockstep` and `Refinement.whileLoop_lockstep`
 (`Distillery.Refinement.WhileLoop`). A countdown loop with the `Prop` condition `0 < (← get)`
 refines itself, and so does the countdown with a `Bool` condition. A loop over a counter value
 refines itself under the relation `Eq` on loop values. `Refinement.transport` then moves the
@@ -50,7 +50,7 @@ example (n : Nat) : ⦃(⌜0 = 0⌝ : Nat → Prop)⦄
     (forIn FixLoop.mk 0 fun _ i =>
       if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
     ⦃fun bc ba => ⌜bc = ba⌝⦄ := by
-  refine ⟨RelSpec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup _ X)
+  refine ⟨RefSpec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup _ X)
     (fun bc ba => ⌜bc = ba⌝) fun bc ba => ?_⟩
   refine (Refinement.of_prop fun h => ?_).le_wrp
   subst h

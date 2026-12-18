@@ -17,13 +17,13 @@ them, then `c` establishes their concretization. The return relation
 `Q : CVal → AVal → CPred` relates returned values, and the exception relation `E` relates thrown
 values.
 
-The specs of `wrp` follow the laws of `wp`, one spec for each operation. `RelSpec.pure` consumes `Q`,
-and `RelSpec.bind` rebinds `Q` with the `wrp` of the continuations. `RelSpec.throw_ExceptT` consumes `E`,
-and `RelSpec.tryCatch_ExceptT` rebinds `E` with the `wrp` of the handlers. `RelSpec.throw_Except` and
-`RelSpec.tryCatch_Except` are the same specs for `Except`. The premise `PureRefinement cv av P R` of
-`RelSpec.pure` chooses the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a
+The specs of `wrp` follow the laws of `wp`, one spec for each operation. `RefSpec.pure` consumes `Q`,
+and `RefSpec.bind` rebinds `Q` with the `wrp` of the continuations. `RefSpec.throw_ExceptT` consumes `E`,
+and `RefSpec.tryCatch_ExceptT` rebinds `E` with the `wrp` of the handlers. `RefSpec.throw_Except` and
+`RefSpec.tryCatch_Except` are the same specs for `Except`. The premise `PureRefinement cv av P R` of
+`RefSpec.pure` chooses the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a
 verification condition. `wrp_pure cv av` is the same law without the premise, for hand proofs.
-`distill` registers only `RelSpec.pure`.
+`distill` registers only `RefSpec.pure`.
 
 The rules `wrp_intro`, `wrp_transport`, `wrp_mono_post`, `wrp_mono_epost` and `wrp_bind_assoc`
 hold for every concrete program.
@@ -114,7 +114,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
-theorem RelSpec.pure {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
+theorem RefSpec.pure {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
     (_h : PureRefinement cv av P R) (_hP : P) {Q : CV → AV → CPred} {E : ERels} :
     Q cv av ⊑ wrp γ (pure cv : CM CV) (pure av : AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
@@ -126,9 +126,9 @@ theorem RelSpec.pure {CV AV : Type w} {cv : CV} {av : AV} {P : Prop} {R : CV →
 
 theorem wrp_pure {CV AV : Type w} {Q : CV → AV → CPred} {E : ERels} (cv : CV) (av : AV) :
     Q cv av ⊑ wrp γ (Pure.pure cv : CM CV) (Pure.pure av : AM AV) Q E :=
-  RelSpec.pure (P := True) (R := fun _ _ => True) (fun _ => trivial) trivial
+  RefSpec.pure (P := True) (R := fun _ _ => True) (fun _ => trivial) trivial
 
-theorem RelSpec.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
+theorem RefSpec.bind [Heyting CPred] {CV AV CV₂ AV₂ : Type w}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
     {Q : CV₂ → AV₂ → CPred} {E : ERels} :
     wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E) E ⊑
@@ -158,12 +158,12 @@ theorem wrp_bind_assoc [LawfulMonad CM] {CV CV₂ CV₃ AV : Type w} {c₁ : CM 
   have h : (c₁ >>= c₂) >>= c₃ = c₁ >>= (c₂ >=> c₃) := bind_assoc c₁ c₂ c₃
   rw [h]
 
-theorem RelSpec.kleisli [Heyting CPred] {CV AV CV₂ AV₂ CV₃ : Type w}
+theorem RefSpec.kleisli [Heyting CPred] {CV AV CV₂ AV₂ CV₃ : Type w}
     {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃} {x : CV} {a₁ : AM AV} {a₂ : AV → AM AV₂}
     {Q : CV₃ → AV₂ → CPred} {E : ERels} :
     wrp γ (c₂ x) a₁ (fun cv av => wrp γ (c₃ cv) (a₂ av) Q E) E ⊑
       wrp γ ((c₂ >=> c₃) x) (a₁ >>= a₂) Q E :=
-  RelSpec.bind
+  RefSpec.bind
 
 end
 
@@ -181,7 +181,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   {γ : Concretization CPred APred} {εc εa CV AV : Type w}
   {Q : CV → AV → CPred} {E : (εc → εa → CPred) × ERels}
 
-theorem RelSpec.throw_ExceptT (ec : εc) (ea : εa) :
+theorem RefSpec.throw_ExceptT (ec : εc) (ea : εa) :
     E.1 ec ea ⊑ wrp γ (throw ec : ExceptT εc CM CV) (throw ea : ExceptT εa AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   have ha : wp (throw ea : ExceptT εa AM AV) Qa Ea ⊑ Ea.1 ea :=
@@ -191,7 +191,7 @@ theorem RelSpec.throw_ExceptT (ec : εc) (ea : εa) :
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
       (eposts := EPostsConcretization.ePosts γ E Ea) ec)
 
-theorem RelSpec.tryCatch_ExceptT [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
+theorem RefSpec.tryCatch_ExceptT [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
     {ch : εc → ExceptT εc CM CV} {ah : εa → ExceptT εa AM AV} :
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E, E.2) ⊑
       wrp γ (tryCatch cx ch) (tryCatch ax ah) Q E := by
@@ -223,7 +223,7 @@ section
 variable {εc εa CV AV : Type}
   {γ : Concretization Prop Prop}
 
-theorem RelSpec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
+theorem RefSpec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
     E ec ea ⊑
       wrp γ (MonadExceptOf.throw ec : Except εc CV)
         (MonadExceptOf.throw ea : Except εa AV) Q E := by
@@ -231,7 +231,7 @@ theorem RelSpec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
 
-theorem RelSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
+theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}
     {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
     wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E) ⊑

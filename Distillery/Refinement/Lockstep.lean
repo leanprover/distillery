@@ -7,7 +7,7 @@ import Distillery.Tactic.Distill.Command
 /-!
 # Lockstep loops over `ExceptT ε (StateT σ Demonic)`
 
-`RelSpec.ofStateRepr.forIn_fixLoop_ExceptT` refines a `FixLoop` loop to a `FixLoop` loop of the abstract program under a
+`RefSpec.ofStateRepr.forIn_fixLoop_ExceptT` refines a `FixLoop` loop to a `FixLoop` loop of the abstract program under a
 state representation `view`: the relation `R c t a` between the concrete loop value `c`, the
 concrete state `t` and the abstract loop value `a` holds at the start, and one iteration of the two
 bodies keeps it, both continue or both stop. The post of a body matches on the concrete step only
@@ -15,10 +15,10 @@ and names the abstract step through `∃`: a concrete `.yield c` is related to a
 `.yield a` with `R c t a`, a concrete `.done c` to an abstract `.done a` with `Q c a t`. The relation comes before the equation of the steps, so `a` is solved before the abstract step is assigned. An applied
 post reduces on the concrete constructor, and the abstract step is a witness, which `distill`
 synthesizes. `stepRel_iff` states the post as a `match` on both steps, the form of
-`RelSpec.forIn_fixLoop_lockstep`, which proves the spec.
+`RefSpec.forIn_fixLoop_lockstep`, which proves the spec.
 
 Abstract values come from witnesses and value rules: the loop leaves `pure (.yield c)` and
-`pure (.done c)` refine `pure ra` for any abstract step `ra` (`RelSpec.ofStateRepr.pure_forInStep_ExceptT`).
+`pure (.done c)` refine `pure ra` for any abstract step `ra` (`RefSpec.ofStateRepr.pure_forInStep_ExceptT`).
 -/
 
 open Std.WP Lean.Order Distillery
@@ -50,7 +50,7 @@ theorem stepRel_iff {βc βa σ : Type} (R : βc → σ → βa → Prop) (Q : �
 section
 variable {εc εa σc σa : Type} {view : σc → σa} {E : (εc → εa → σc → Prop) × EStack⟨⟩}
 
-theorem RelSpec.ofStateRepr.forIn_fixLoop_ExceptT {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc) (ainit : βa)
+theorem RefSpec.ofStateRepr.forIn_fixLoop_ExceptT {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc) (ainit : βa)
     {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : βa → ExceptT εa (StateT σa Demonic) (ForInStep βa)}
     {Q : βc → βa → σc → Prop}
@@ -61,13 +61,13 @@ theorem RelSpec.ofStateRepr.forIn_fixLoop_ExceptT {βc βa : Type} (R : Lockstep
     (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn cinit fc)
       (FixLoop.mk.forIn ainit fun _ a => fa a) Q E := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine RelSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
+  refine RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
     (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
     fun c a => PartialOrder.rel_trans (hbody c a) (wrp_mono_post fun rc ra t h => ?_)
   have h := (stepRel_iff R Q rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 
-theorem RelSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT {βc βa γc γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
+theorem RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT {βc βa γc γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : βa → ExceptT εa (StateT σa Demonic) (ForInStep βa)} {kc : βc → ExceptT εc (StateT σc Demonic) γc}
     {ka : βa → ExceptT εa (StateT σa Demonic) γa} {Q : γc → γa → σc → Prop}
@@ -78,10 +78,10 @@ theorem RelSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT {βc βa γc γa : Type} 
     (hk : ∀ c a, (fun t => D c t a) ⊑ wrp (ofStateRepr view) (kc c) (ka a) Q E) :
     (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn cinit fc >>= kc)
       ((FixLoop.mk.forIn ainit fun _ a => fa a) >>= ka) Q E := by
-  have h := RelSpec.ofStateRepr.forIn_fixLoop_ExceptT (view := view) (Q := fun c a t => D c t a) R cinit ainit hbody
-  exact PartialOrder.rel_trans (PartialOrder.rel_trans h (wrp_mono_post (fun c a => hk c a))) RelSpec.bind
+  have h := RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (view := view) (Q := fun c a t => D c t a) R cinit ainit hbody
+  exact PartialOrder.rel_trans (PartialOrder.rel_trans h (wrp_mono_post (fun c a => hk c a))) RefSpec.bind
 
-theorem RelSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT {βc βa γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
+theorem RefSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT {βc βa γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : βa → ExceptT εa (StateT σa Demonic) (ForInStep βa)} {ka : βa → ExceptT εa (StateT σa Demonic) γa}
     {Q : βc → γa → σc → Prop}
@@ -93,11 +93,11 @@ theorem RelSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT {βc βa γa : Type} (R D
       wrp (ofStateRepr view) (Pure.pure c : ExceptT εc (StateT σc Demonic) βc) (ka a) Q E) :
     (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn cinit fc)
       ((FixLoop.mk.forIn ainit fun _ a => fa a) >>= ka) Q E := by
-  simpa only [bind_pure] using RelSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT (kc := Pure.pure) R D cinit ainit hbody hk
+  simpa only [bind_pure] using RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT (kc := Pure.pure) R D cinit ainit hbody hk
 
 variable {βc βa : Type} {Q : ForInStep βc → ForInStep βa → σc → Prop}
 
-@[distill] theorem RelSpec.ofStateRepr.pure_forInStep_ExceptT (c : ForInStep βc) (a : ForInStep βa) :
+@[distill] theorem RefSpec.ofStateRepr.pure_forInStep_ExceptT (c : ForInStep βc) (a : ForInStep βa) :
     (fun t => Q c a t) ⊑ wrp (ofStateRepr view)
       (Pure.pure c : ExceptT εc (StateT σc Demonic) (ForInStep βc))
       (Pure.pure a : ExceptT εa (StateT σa Demonic) (ForInStep βa)) Q E :=

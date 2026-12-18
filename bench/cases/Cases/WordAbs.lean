@@ -13,7 +13,7 @@ miniature, built from `bind`/`pure`/leaf rules only.
 
 The engine uses the fixed-relation specs `refines_addW` and `refines_pureW`: after each step the
 engine introduces the related values as free variables, and the continuation hole of each bind
-is applied to the abstract one. `RelSpec.bind` is the bind rule.
+is applied to the abstract one. `RefSpec.bind` is the bind rule.
 -/
 
 open Std.WP Lean.Order Distillery

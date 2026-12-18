@@ -27,7 +27,7 @@ distill_def progN : Demonic Nat from
   using [prog]
 ```
 
-The run unfolds `prog`, applies the spec `RelSpec.bind` at each `>>=` and the rule
+The run unfolds `prog`, applies the spec `RefSpec.bind` at each `>>=` and the rule
 `Refinement.pure_rel` at each `pure`. At each `pure`, it asks for an abstract value of the concrete
 value. For `a + 7`, the rule `abs_add` abstracts the sum to `x + 7`, where `x` is the abstract value
 of `a`, under the guard `x + 7 < 2 ^ 64`. The result is

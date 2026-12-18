@@ -178,8 +178,8 @@ macro_rules
 
 end Distillery.Tactic.Distill
 
-attribute [distill low] Distillery.RelSpec.pure
+attribute [distill low] Distillery.RefSpec.pure
 attribute [distill_pure] Distillery.PureRefinement.punit
-attribute [distill] Distillery.RelSpec.bind Distillery.RelSpec.kleisli
-attribute [distill low] Distillery.RelSpec.throw_ExceptT Distillery.RelSpec.tryCatch_ExceptT
-  Distillery.RelSpec.throw_Except Distillery.RelSpec.tryCatch_Except
+attribute [distill] Distillery.RefSpec.bind Distillery.RefSpec.kleisli
+attribute [distill low] Distillery.RefSpec.throw_ExceptT Distillery.RefSpec.tryCatch_ExceptT
+  Distillery.RefSpec.throw_Except Distillery.RefSpec.tryCatch_Except

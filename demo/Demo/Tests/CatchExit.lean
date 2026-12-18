@@ -7,7 +7,7 @@ import Demo.Exit
 abstract program into a triple about the concrete program, whose exception postcondition at `e` is
 the return postcondition of the caught program.
 
-Here the concrete program `throw 0` refines the abstract program `throw 0` by `RelSpec.throw_ExceptT`
+Here the concrete program `throw 0` refines the abstract program `throw 0` by `RefSpec.throw_ExceptT`
 under `ofStateRepr id`. The caught program `catchExit 0 (throw 0)` returns in the initial state
 (`wp_catchExit`), so the concrete program leaves through `0` in its initial state.
 -/
@@ -23,7 +23,7 @@ abbrev M := ExceptT Nat (StateT Nat Demonic)
 
 theorem throw_refines : ⦃fun _ => True⦄ (throw 0 : M Unit) ⪯[ofStateRepr (L := Prop) id]
     (throw 0 : M Unit) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  ⟨Refinement.le_wrp_of_pre ⟨RelSpec.throw_ExceptT 0 0⟩ fun _ _ => rfl⟩
+  ⟨Refinement.le_wrp_of_pre ⟨RefSpec.throw_ExceptT 0 0⟩ fun _ _ => rfl⟩
 
 theorem throw_caught (n : Nat) : Triple (catchExit 0 (throw 0 : M Unit)) (· = n) (fun _ t => t = n)
     (fun _ _ => False, estack⟨⟩) :=
