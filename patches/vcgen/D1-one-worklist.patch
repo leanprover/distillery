@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:56.962330071 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:56.972128405 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-18 11:02:19.033386854 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-18 11:02:19.042988518 +0000
 @@ -516,6 +516,42 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
@@ -44,7 +44,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -680,8 +716,14 @@
+@@ -680,8 +716,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -52,16 +52,19 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
      | return none
 +  -- A hole of the postcondition that no new goal mentions belongs to dead code.
-+  let dropped ← postHoles.filterM fun h => do
-+    if ← h.isAssigned then return false
-+    goals.allM fun g => do return !(← instantiateMVarsS (← g.getType)).hasAnyMVar (· == h)
++  let dropped ← if postHoles.isEmpty then pure #[] else do
++    let mut mentioned : CollectMVars.State := {}
++    for g in goals do
++      mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
++    postHoles.filterM fun h => do
++      return !(← h.isAssigned) && !mentioned.result.contains h
 +  unless dropped.isEmpty do recordDeadPost info dropped
    return some (.goals scope goals)
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:56.964251490 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:56.976148698 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-18 11:02:19.034435201 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-18 11:02:19.040155760 +0000
 @@ -11,6 +11,7 @@
  import Distillery.Tactic.Distill.Solve
  import Lean.Meta.Sym.Grind

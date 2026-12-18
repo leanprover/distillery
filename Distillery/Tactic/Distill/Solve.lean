@@ -1317,9 +1317,12 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
     | (saved.restore : MetaM Unit); return none
   restoreHoleScope filled
   -- A hole of the postcondition that no new goal mentions belongs to dead code.
-  let dropped ← postHoles.filterM fun h => do
-    if ← h.isAssigned then return false
-    goals.allM fun g => do return !(← instantiateMVarsS (← g.getType)).hasAnyMVar (· == h)
+  let dropped ← if postHoles.isEmpty then pure #[] else do
+    let mut mentioned : CollectMVars.State := {}
+    for g in goals do
+      mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
+    postHoles.filterM fun h => do
+      return !(← h.isAssigned) && !mentioned.result.contains h
   unless dropped.isEmpty do recordDeadPost info dropped
   return some (.goals scope goals)
 
