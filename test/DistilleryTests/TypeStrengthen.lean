@@ -84,16 +84,6 @@ The same phase for `OptionT`, the failure monad of AutoCorres. -/
 /-- Concrete option failure monad. -/
 abbrev OptS (σ : Type) := OptionT (StateT σ Id)
 
-/-- A total state computation abstracts its lift into the option monad. -/
-theorem refines_liftOption {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
-    ⦃P⦄ (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id] x ⦃(⌜· = ·⌝)⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  have hQ : Concretization.id.post (fun cv av => ⌜cv = av⌝) Qa = Qa := by
-    funext cv; simp only [Concretization.post_eq, Concretization.id_pred]
-  rw [hQ]
-  refine PartialOrder.rel_trans (meet_le_right _ _) ?_
-  exact MonadicWP.le_wp_monadLift_OptionT_apply x
-
 theorem wrp_liftOption {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
     {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
     (fun s => wp x (fun a s' => Q a a s') ⊥ s)
