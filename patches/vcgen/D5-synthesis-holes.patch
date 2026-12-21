@@ -1,7 +1,15 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 10:52:26.884900493 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 10:52:26.891551060 +0000
-@@ -491,6 +491,721 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:00:37.758991588 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:00:37.780951110 +0000
+@@ -59,6 +59,7 @@
+   | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
+   | .mdata _ e | .proj _ _ e => isDuplicable e
+   | .lam .. | .forallE .. | .letE .. => false
++  | .app (.app (.app (.app (.const ``Prod.mk _) _) _) a) b => isDuplicable a && isDuplicable b
+   | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
+     || (Sym.getCharValue? e).run.isSome
+ 
+@@ -491,6 +492,721 @@
      | .noProgress => return none
    | _ => return none
  
@@ -723,7 +731,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -504,6 +1219,7 @@
+@@ -504,6 +1220,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -731,7 +739,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -584,8 +1300,8 @@
+@@ -584,8 +1301,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -742,7 +750,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -598,8 +1314,11 @@
+@@ -598,8 +1315,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!

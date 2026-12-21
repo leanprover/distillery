@@ -341,7 +341,9 @@ definition `x := e`, and the run continues on `b` and `?k x'` with the entry
 `PureRefinement x x' True R`. The abstract type of `x'` and the relation `R` come from the rule that
 abstracts `e`. For `let offset := v + 1; set (s + offset)`, the abstract program is
 `have offset' := v + 1; set (x + offset')`. If no rule abstracts `e`, the run fails with the error
-of the value solver.
+of the value solver. A value that core's `isDuplicable` accepts is substituted, as in core. A pair
+of such values is duplicable as well, so the read `have __s := (b, c)` of two loop variables leaves
+no binding in the abstract program (`Regress/PairRead`).
 
 A join point `have jp := fun xs => k xs; body` of the do-elaborator distills into an abstract join
 point (`wpJoinPoint?`). The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
@@ -376,8 +378,8 @@ G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entr
 the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/LoopValueScope`,
-`Regress/PairHoleCond`, `Regress/MixedHole`, `Regress/ClosedHoleArg`, `Regress/HoleArg`,
-`Regress/FailedRuleRestore`, `Regress/Have`,
+`Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
+`Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.
