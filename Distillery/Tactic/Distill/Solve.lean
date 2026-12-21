@@ -1172,31 +1172,6 @@ def wpMatchChain? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := go
   trace[Elab.Tactic.Do.vcgen] "match chain: {prog'}"
   return some (← rewriteProg goal info prog' hprog)
 
--- The pairs `(c, a)` of subterms at which `d` and `ad` differ, below the applications that they
--- share. For `d := 1 < s` and `ad := 1 < x`, the pairs are `#[(s, x)]`.
-partial def condDiffs (d ad : Expr) (acc : Array (Expr × Expr)) : Array (Expr × Expr) :=
-  if d == ad then acc
-  else if d.isApp && ad.isApp && d.getAppFn == ad.getAppFn &&
-      d.getAppNumArgs == ad.getAppNumArgs then
-    (d.getAppArgs.zip ad.getAppArgs).foldl (fun acc (c, a) => condDiffs c a acc) acc
-  else acc.push (d, ad)
-
--- The instance of `Decidable ad` that the abstract program decides `ad` by. It is the instance
--- `inst : Decidable d` of the concrete condition, with each pair `(c, a)` of `condDiffs d ad` of
--- the same type replaced. For `Nat.decLt 1 s : Decidable (1 < s)` and `ad := 1 < x`, it is
--- `Nat.decLt 1 x`. If that term mentions a variable outside of the hole or has another type, the
--- instance is `Classical.propDecidable ad`.
-def abstractCondInst (outside : Expr → Bool) (d ad inst : Expr) : VCGenM Expr := do
-  let diffs := condDiffs d ad #[]
-  let sameType (c a : Expr) : VCGenM Bool := do
-    return (← instantiateMVarsS (← Sym.inferType c)) == (← instantiateMVarsS (← Sym.inferType a))
-  if ← diffs.allM fun (c, a) => sameType c a then
-    let inst' ← shareCommon (inst.replace fun e => (diffs.find? (·.1 == e)).map (·.2))
-    unless outside inst' do
-      if ← isDefEqS (← Sym.inferType inst') (← mkAppNS (← mkConstS ``Decidable) #[ad]) then
-        return inst'
-  mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
-
 /-- Strategy 11a: abstract the condition of an `ite`, `dite` or `cond`, or a discriminant of a
 matcher, that mentions a variable outside the context of the abstract hole, such as a value that the
 run read from the concrete state. The value solver gives the abstract value `ad` with `d = ad` under
@@ -1251,7 +1226,7 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       pure (prog', mkApp6 (mkConst ``congrArg [l, ← Sym.getLevel progTy]) T progTy d ad motive hc)
     else do
       let α := args[0]!
-      let inst ← abstractCondInst outside d ad args[2]!
+      let inst ← mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
       if isIte then
         let prog' ← mkAppNS fn #[α, ad, inst, args[3]!, args[4]!]
         let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α args[3]!)

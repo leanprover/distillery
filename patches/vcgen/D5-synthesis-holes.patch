@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:44:43.482880176 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:44:43.491873908 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.303767989 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.313089888 +0000
 @@ -60,6 +60,7 @@
    | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
    | .mdata _ e | .proj _ _ e => isDuplicable e
@@ -9,7 +9,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
      || (Sym.getCharValue? e).run.isSome
  
-@@ -532,6 +533,746 @@
+@@ -492,6 +493,721 @@
      | .noProgress => return none
    | _ => return none
  
@@ -649,31 +649,6 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  trace[Elab.Tactic.Do.vcgen] "match chain: {prog'}"
 +  return some (← rewriteProg goal info prog' hprog)
 +
-+-- The pairs `(c, a)` of subterms at which `d` and `ad` differ, below the applications that they
-+-- share. For `d := 1 < s` and `ad := 1 < x`, the pairs are `#[(s, x)]`.
-+partial def condDiffs (d ad : Expr) (acc : Array (Expr × Expr)) : Array (Expr × Expr) :=
-+  if d == ad then acc
-+  else if d.isApp && ad.isApp && d.getAppFn == ad.getAppFn &&
-+      d.getAppNumArgs == ad.getAppNumArgs then
-+    (d.getAppArgs.zip ad.getAppArgs).foldl (fun acc (c, a) => condDiffs c a acc) acc
-+  else acc.push (d, ad)
-+
-+-- The instance of `Decidable ad` that the abstract program decides `ad` by. It is the instance
-+-- `inst : Decidable d` of the concrete condition, with each pair `(c, a)` of `condDiffs d ad` of
-+-- the same type replaced. For `Nat.decLt 1 s : Decidable (1 < s)` and `ad := 1 < x`, it is
-+-- `Nat.decLt 1 x`. If that term mentions a variable outside of the hole or has another type, the
-+-- instance is `Classical.propDecidable ad`.
-+def abstractCondInst (outside : Expr → Bool) (d ad inst : Expr) : VCGenM Expr := do
-+  let diffs := condDiffs d ad #[]
-+  let sameType (c a : Expr) : VCGenM Bool := do
-+    return (← instantiateMVarsS (← Sym.inferType c)) == (← instantiateMVarsS (← Sym.inferType a))
-+  if ← diffs.allM fun (c, a) => sameType c a then
-+    let inst' ← shareCommon (inst.replace fun e => (diffs.find? (·.1 == e)).map (·.2))
-+    unless outside inst' do
-+      if ← isDefEqS (← Sym.inferType inst') (← mkAppNS (← mkConstS ``Decidable) #[ad]) then
-+        return inst'
-+  mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
-+
 +/-- Strategy 11a: abstract the condition of an `ite`, `dite` or `cond`, or a discriminant of a
 +matcher, that mentions a variable outside the context of the abstract hole, such as a value that the
 +run read from the concrete state. The value solver gives the abstract value `ad` with `d = ad` under
@@ -728,7 +703,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      pure (prog', mkApp6 (mkConst ``congrArg [l, ← Sym.getLevel progTy]) T progTy d ad motive hc)
 +    else do
 +      let α := args[0]!
-+      let inst ← abstractCondInst outside d ad args[2]!
++      let inst ← mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
 +      if isIte then
 +        let prog' ← mkAppNS fn #[α, ad, inst, args[3]!, args[4]!]
 +        let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α args[3]!)
@@ -756,7 +731,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -545,6 +1286,7 @@
+@@ -505,6 +1221,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -764,7 +739,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -607,8 +1349,8 @@
+@@ -585,8 +1302,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -775,7 +750,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -621,8 +1363,11 @@
+@@ -599,8 +1316,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
@@ -789,8 +764,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:44:43.482976249 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:44:43.492143549 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.303893225 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.313448231 +0000
 @@ -415,6 +415,67 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
