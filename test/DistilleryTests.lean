@@ -15,6 +15,7 @@ import DistilleryTests.Corpus.ZipL1L2
 import DistilleryTests.DistillUnfold
 import DistilleryTests.SynthDef
 import DistilleryTests.DistillArgs
+import DistilleryTests.DistillDoc
 import DistilleryTests.Until
 import DistilleryTests.PureRefinement
 import DistilleryTests.FixLoopDelab

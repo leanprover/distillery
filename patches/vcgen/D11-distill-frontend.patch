@@ -1,15 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:20:32.495938137 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:20:32.497910931 +0000
-@@ -6,6 +6,7 @@
- -/
- 
- import Distillery.Tactic.Distill.Shim
-+import Lean.Elab.Tactic.VCGen.Frontend
- import Lean.Elab.Tactic.Do.VCGen
- import Lean.Elab.Tactic.VCGen.Context
- import Lean.Elab.Tactic.VCGen.Driver
-@@ -21,20 +22,37 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:48:33.217998150 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:48:33.219730716 +0000
+@@ -21,20 +21,37 @@
  import Lean.Elab.Tactic.Grind.Basic
  import Lean.Meta.Sym.ProofInstInfo
  
@@ -52,7 +44,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
-@@ -55,12 +73,6 @@
+@@ -55,12 +72,6 @@
  
  end Grind
  
@@ -65,7 +57,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  /-- A local helper for running config elaborators in TermElabM. -/
  def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=
    x.run { elaborator := `distill } |>.run' { goals }
-@@ -205,23 +217,23 @@
+@@ -205,23 +216,23 @@
    try return (← synthInstanceOpt? ``Std.WP.MonadicWP #[some m]).isSome
    catch _ => return false
  
@@ -100,7 +92,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      let some progTy := progTy? | return none
      let progTy ← whnf progTy
      if progTy.isApp then
-@@ -373,10 +385,6 @@
+@@ -373,10 +384,6 @@
  
  /-- Parse `vcgen` arguments. -/
  def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
@@ -111,7 +103,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let config ← runTacticM <| elabConfig stx[1]
    warnIgnoredConfig config
    -- `elimLets` defaults to `false` in `vcgen` (vs. `true` in upstream `mvcgen`):
-@@ -385,18 +393,17 @@
+@@ -385,18 +392,17 @@
    -- explicit `(elimLets := true)` at the syntax level (upstream `Config` can't
    -- distinguish "default true" from "user-set true"); not yet wired.
    let (ctx, scope) ← mkContext stx[2] goal
@@ -122,7 +114,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 -  let untilPat? ← if stx[3].isNone then pure none
 -    else some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
 +  let untilPat? ← if stx[3].isNone then pure none else
-+    let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
++    let some progTy ← inferProgType? (← goal.getType)
 +      | throwError "distill: could not determine the program type of the goal"
 +    some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
    let invariantAlts? ← parseInvariantMap stx[4]

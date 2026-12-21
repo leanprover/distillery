@@ -37,4 +37,13 @@ example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
   distill until setC _
   distill
 
+/-! After `apply Subtype.mk`, the goal is the application `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) ?val`.
+`until` reads the program type from the weak head normal form of the goal. -/
+
+noncomputable example : { a : BlockM (BitVec 64) Unit // ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8)
+    ⪯[ofStateRepr view] a ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ } := by
+  apply Subtype.mk
+  distill until setC 8
+  distill
+
 end Distillery.Blocks.Until

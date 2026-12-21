@@ -6,7 +6,6 @@ Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 
 import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.VCGen.Frontend
 import Lean.Elab.Tactic.Do.VCGen
 import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Driver
@@ -394,7 +393,7 @@ def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.with
   -- distinguish "default true" from "user-set true"); not yet wired.
   let (ctx, scope) ← mkContext stx[2] goal
   let untilPat? ← if stx[3].isNone then pure none else
-    let some progTy ← inferProgType? (← instantiateMVars (← goal.getType)).headBeta
+    let some progTy ← inferProgType? (← goal.getType)
       | throwError "distill: could not determine the program type of the goal"
     some <$> elabUntilPattern progTy ⟨stx[3][1]⟩
   let invariantAlts? ← parseInvariantMap stx[4]

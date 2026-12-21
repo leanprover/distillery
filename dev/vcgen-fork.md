@@ -577,17 +577,13 @@ documentation.
 - The syntax of the tactic `distill` has no attribute `tactic_alt`, so the documentation of `vcgen`
   is not the documentation of `distill`.
 - `inferProgType?` reads the concrete program type of a `Refinement` goal, where core reads the
-  program type of a `Triple`. `parseArgs` infers the program type only for an `until` clause, from
-  the goal type with its metavariables instantiated and its head beta-reduced, since
-  `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. The instance search of
-  `isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
-- `Frontend` imports core's frontend `Lean.Elab.Tactic.VCGen.Frontend`.
+  program type of a `Triple`. `parseArgs` infers the program type only for an `until` clause. The
+  instance search of `isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
 - The module doc of `Frontend` describes the goal and the arguments of `distill`.
 
 **Acceptance.** Tests: `PureRefinement` for `distill.maxExponent`, `PureRefinement` and `SynthDef`
-for the warning, `Until` for the program type of a `Refinement` goal. No test pins the attribute
-`tactic_alt`, the head beta reduction of the goal type for `until`, or the import of core's
-frontend.
+for the warning, `Until` for the program type of a `Refinement` goal, and `DistillDoc` for the
+attribute `tactic_alt`.
 
 ### Covered by core
 
