@@ -13,6 +13,7 @@ import Distillery.Tactic.Distill.PureRefinement
 import Lean.Elab.Tactic.VCGen.Entails
 import Lean.Elab.Tactic.VCGen.JoinPoint
 import Distillery.Tactic.Distill.JoinPoint
+import Distillery.Tactic.Distill.Vendor.SymUnify
 import Lean.Elab.Tactic.VCGen.BinderName
 import Lean.Meta.Sym.InstantiateS
 import Lean.Meta.Sym.Simp.App
@@ -1323,7 +1324,8 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
   let saved ← (saveState : MetaM Meta.SavedState)
   let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
   let mark ← (Profile.start : BaseIO _)
-  let res ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
+  let res ← SymUnify.BackwardRule.applyChecked specRule goal
+      m!"spec rule for{indentExpr info.prog}"
   Profile.stop mark fun _ =>
     s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
   let .goals goals := res

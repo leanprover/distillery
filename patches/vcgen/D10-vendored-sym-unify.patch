@@ -1,0 +1,21 @@
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 14:30:03.436939475 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 14:29:58.704003671 +0000
+@@ -13,6 +13,7 @@
+ import Lean.Elab.Tactic.VCGen.Entails
+ import Lean.Elab.Tactic.VCGen.JoinPoint
+ import Distillery.Tactic.Distill.JoinPoint
++import Distillery.Tactic.Distill.Vendor.SymUnify
+ import Lean.Elab.Tactic.VCGen.BinderName
+ import Lean.Meta.Sym.InstantiateS
+ import Lean.Meta.Sym.Simp.App
+@@ -1323,7 +1324,8 @@
+   let saved ← (saveState : MetaM Meta.SavedState)
+   let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
+   let mark ← (Profile.start : BaseIO _)
+-  let res ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
++  let res ← SymUnify.BackwardRule.applyChecked specRule goal
++      m!"spec rule for{indentExpr info.prog}"
+   Profile.stop mark fun _ =>
+     s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
+   let .goals goals := res

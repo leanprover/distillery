@@ -79,11 +79,13 @@ an `IO.Ref` for each step.
 | `rule construction: pattern` | the type hint and the pattern of the rule |
 | `apply <spec>`, `apply failed <spec>` | `BackwardRule.apply` of the rule of `<spec>`: the unification of the pattern, the instance arguments and the proof term |
 | `apply split` | `BackwardRule.apply` of a split rule |
+| `unify: distinct instance pair` | `isDefEqI` of the unifier of a spec rule on an instance pair of two distinct terms |
 | `fill hole` | `fillAbstractHole` before a spec rule |
 | `restore hole scope` | `restoreHoleScope` after a spec rule |
 | `dead-code check` | the search for holes of the postcondition that no new goal mentions |
 
-`BackwardRule.apply` is core code, so the counters give its cost as one number.
+`apply <spec>` includes `unify: distinct instance pair`, the instance checks of the unifier of the
+spec rules on two distinct terms (`dev/vcgen-fork.md`, `D10`).
 
 ## Families
 

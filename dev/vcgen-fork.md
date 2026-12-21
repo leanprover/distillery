@@ -45,6 +45,7 @@ unification.
 | `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
 | `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, the `@[distill]` attribute, and `Scope` |
 | `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill` (section "The frontend") |
+| `Distillery/Tactic/Distill/Vendor/SymUnify.lean` | the copy of the `Sym` unifier of `D10` |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
@@ -206,7 +207,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D9`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D10`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation or of the frontend does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -494,6 +495,25 @@ mark is a call of `Profile.measure`, or of `Profile.start` and `Profile.stop`, o
 module `Profile`.
 
 **Acceptance.** Test: `Profile`.
+
+### D10. Vendored unifier for spec rules
+
+**Intent.** The instance check of a spec rule compares the instances of the rule and of the goal
+after the assignments of the unification.
+
+**Change.** `Distillery/Tactic/Distill/Vendor/SymUnify.lean` is a copy of the `Sym` unifier
+(`Lean/Meta/Sym/Pattern.lean`), of `BackwardRule.apply` (`Lean/Meta/Sym/Apply.lean`) and of
+`BackwardRule.applyChecked` (`Lean/Elab/Tactic/VCGen/Util.lean`) of the toolchain. `applySpec`
+applies the spec rule through the copy. The copy changes `processPendingInst`: it instantiates the
+assigned metavariables of the goal side `s` by `instantiateMVarsS` before `isDefEqI t s`. Example:
+the rule `wrp_setC` has the closed instance `t := instWPOfMonadicWP … Unit`, and the goal has
+`s := instWPOfMonadicWP … ?AV` with `?AV := Unit` from the first phase of the unification. After the
+instantiation, `t` and `s` are the same pointer. Under `distill.profile`, the counter
+`unify: distinct instance pair` counts the calls of `isDefEqI` on two distinct pointers.
+`scripts/sync-vcgen.py --check` skips the directory `Vendor`.
+
+**Acceptance.** Test: `Regress/InstancePair`. Bench: with `distill.profile` on `Loop` at `n = 240`,
+`apply wrp_setC` takes 237 K instructions per call instead of 398 K.
 
 ### Covered by core
 

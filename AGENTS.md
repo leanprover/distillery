@@ -56,7 +56,7 @@ spec, a rule or an entry, and restores the state on failure needs one of two con
 has the same loop, or the maintainer approves that loop explicitly. Resolve an overlap of specs or
 rules by priorities or by narrower keys.
 
-`Distillery/Tactic/Distill/` has two kinds of modules:
+`Distillery/Tactic/Distill/` has three kinds of modules:
 
 - **Translated modules** (`Driver`, `JoinPoint`, `RuleCache`, `RuleConstruction`, `Solve`,
   `SpecDB`):
@@ -65,6 +65,8 @@ rules by priorities or by narrower keys.
   modules is a deviation.
 - **Hand-written modules** (`Command`, `Congr`, `Frontend`, `Profile`, `PureRefinement`, `Sets`,
   `SetsInit`, `Shim`, `SymSimpVariant`, `WRPApp`): ordinary code, outside the series.
+- **Vendored module** (`Vendor/SymUnify`): a copy of core's `Sym` unifier with the change of `D10`
+  in `dev/vcgen-fork.md`. `scripts/sync-vcgen.py --check` skips it.
 
 To change a translated module:
 

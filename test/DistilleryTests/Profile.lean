@@ -38,6 +38,7 @@ rule construction: proof: 3
 rule construction: pattern: 3
 rule construction: 3
 fill hole: 4
+unify: distinct instance pair: 1
 apply Distillery.Blocks.ProfileTest.prog.eq_1: 1
 restore hole scope: 4
 apply Distillery.RefSpec.bind: 1
