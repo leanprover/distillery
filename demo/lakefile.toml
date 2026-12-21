@@ -1,4 +1,5 @@
 name = "distillery-demo"
+license = "Apache-2.0"
 defaultTargets = ["Demo"]
 
 [[require]]

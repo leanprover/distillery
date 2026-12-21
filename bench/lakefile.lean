@@ -1,7 +1,8 @@
 import Lake
 open Lake DSL System
 
-package «distillery-bench»
+package «distillery-bench» where
+  license := "Apache-2.0"
 
 require distillery from ".."
 require «distillery-demo» from "../demo"
