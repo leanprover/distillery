@@ -1,4 +1,5 @@
 import Distillery.Refinement.WhileLoop
+import Distillery.Tactic.Distill.Command
 
 /-!
 # While-loop refinement: a worked example
@@ -50,12 +51,8 @@ example (n : Nat) : ⦃(⌜0 = 0⌝ : Nat → Prop)⦄
     (forIn FixLoop.mk 0 fun _ i =>
       if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
     ⦃fun bc ba => ⌜bc = ba⌝⦄ := by
-  refine ⟨RefSpec.forIn_fixLoop_lockstep (fun _ X => Concretization.ofStateRel_pred_iSup _ X)
-    (fun bc ba => ⌜bc = ba⌝) fun bc ba => ?_⟩
-  refine (Refinement.of_prop fun h => ?_).le_wrp
-  subst h
-  exact Refinement.ite (Refinement.pure_pure (CompleteLattice.le_ofProp _ _ rfl))
-    (Refinement.pure_pure (CompleteLattice.le_ofProp _ _ rfl))
+  distill [RefSpec.forIn_fixLoop_lockstep (CM := StateT Nat Demonic) (AM := StateT Nat Demonic)
+    (fun _ X => Concretization.ofStateRel_pred_iSup _ X) (fun bc ba => ⌜bc = ba⌝)]
 
 theorem countdown_spec : Triple countdown (⊤ : Nat → Prop) (fun _ n => n = 0) ⊥ := by
   refine ⟨fun n _ => ?_⟩
