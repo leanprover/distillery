@@ -7,11 +7,11 @@ This file is AI-generated.
 synthesis hole of the abstract program. The fork consists of four parts:
 
 1. modules of `vcgen` that `distill` imports and calls unchanged,
-2. modules that a fixed translation table derives from `vcgen` (`T1` to `T4` below),
+2. modules that a fixed translation table (`T1` to `T6` below) derives from the toolchain: the
+   modules of `vcgen`, its frontend, and the `Sym` unifier,
 3. a list of deviations, one patch each, in the order of `patches/vcgen/series`,
 4. hand-written modules: the goal metadata `WRPApp`, the counterparts `Shim` of the `vcgen` lemmas,
-   the frontend, the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and
-   `sym_simp_synth`.
+   the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and `sym_simp_synth`.
 
 Every change to `vcgen` code that is not in the translation table is a deviation, and this
 document lists it with its intent, the place it changes, and its acceptance test.
@@ -41,20 +41,20 @@ unification.
 
 | Path | Content |
 |---|---|
-| `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve` and `Driver`, one file for each `vcgen` file it derives from, and the hand-written modules |
+| `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve`, `Driver` and `Frontend`, one file for each `vcgen` file it derives from, and the hand-written modules |
 | `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
 | `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, the `@[distill]` attribute, and `Scope` |
-| `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill` (section "The frontend") |
-| `Distillery/Tactic/Distill/Vendor/SymUnify.lean` | the copy of the `Sym` unifier of `D10` |
+| `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill`, from `Lean/Elab/Tactic/VCGen/Frontend.lean` and the syntax of `Std/WP/Tactic.lean` (section "The frontend") |
+| `Distillery/Tactic/Distill/Vendor/SymUnify.lean` | the unifier of `D10`, from `Lean/Meta/Sym/Pattern.lean`, `Lean/Meta/Sym/Apply.lean` and `Lean/Elab/Tactic/VCGen/Util.lean` (`T6`) |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
 | `scripts/refresh-patch.py` | rewrites one patch of the series from the committed tree |
 
-`scripts/sync-vcgen.py` copies the six source files from the pinned toolchain, applies `T1` to
-`T4`, and then applies the patches in `series`. With `--check`, it fails if its output differs from
-the committed translated modules. Every commit passes this check. So `diff` between the toolchain
-source and the committed tree shows exactly the translation and the deviations.
+`scripts/sync-vcgen.py` copies the source files of the translated modules from the pinned toolchain,
+applies `T1` to `T6`, and then applies the patches in `series`. With `--check`, it fails if its
+output differs from a committed translated module. Every commit passes this check. So `diff` between
+the toolchain source and the committed tree shows exactly the translation and the deviations.
 
 ## Imported unchanged
 
@@ -94,7 +94,9 @@ local spec.
 
 ## Translation table
 
-`scripts/sync-vcgen.py` applies these rules as regular expressions, in this order.
+`scripts/sync-vcgen.py` applies these rules as regular expressions, in this order. `T1` to `T4`
+apply to the modules of `vcgen`, `T5` applies to `Frontend` after `T1` to `T4`, and `T2` and `T6`
+apply to `Vendor/SymUnify`.
 
 `T1`. Namespaces and names. A public declaration in `_root_`, such as `Pattern.shareCommon` of
 `SpecDB`, is core's, and the translation drops it. The namespace `Lean.Elab.Tactic.VCGen` becomes
@@ -154,62 +156,72 @@ resolves in the current namespace `Distillery.Tactic.Distill` first, so it reach
 function. The other functions of `SpecDB` are core's functions with their core bodies, and the
 translated modules reach either copy.
 
+`T5`. The frontend. `Frontend` receives the two `vcgen` syntax declarations of
+`Std/WP/Tactic.lean`, the tactic and the `grind` step, after its line
+`open Lean.Elab.Tactic.VCGen`. Their syntax kinds become `distillTac` and `Grind.distillTac` in the
+namespace `Distillery.Tactic.Distill`. The other declarations of `Std/WP/Tactic.lean`, such as the
+category `vcgenDischarge` and the syntax `invariantAlts`, stay core's, and `distill` uses them. The
+attributes `builtin_tactic` and `builtin_grind_tactic` become `tactic distillTac` and
+`grind_tactic Grind.distillTac`, and `register_builtin_option` becomes `register_option`. The word
+`vcgen` becomes `distill` in the string literals, in the syntax declarations and their docstrings,
+in the quotations `vcgen%$tk`, and in the names `evalSymVCGen`, `elabVCGen` and
+`elabVCGenDischarge`. The other docstrings and comments keep the word `vcgen`, as in the other
+translated modules. The elaborator name `mvcgen` of `runTacticM` becomes `distill`. Three names
+become their counterparts: `vcgenSimpExt` becomes `distillSimpExt`, `getRIntros` becomes
+`getDistillRIntros`, and `getSpecTheorems` becomes `getDistillSpecTheorems`. The import of
+`VCGen/SimpAttr` also imports `SetsInit`. The type `Context` becomes
+`Lean.Elab.Tactic.VCGen.Context`, since `Lean.Elab.Tactic.Context` is in scope as well.
+
+`T6`. The unifier. `Vendor/SymUnify` holds the declarations that `UNIFIER_SOURCES` of
+`scripts/sync-vcgen.py` names, with their docstrings, in the order of the toolchain:
+
+- of `Lean/Meta/Sym/Pattern.lean`, the unifier from `uvarPrefix` to `Pattern.unify?`. The types
+  `Pattern` and `MatchUnifyResult`, the functions `mkPattern…`, `Pattern.match?` and the structural
+  definitional equality `isDefEqMainImpl` with its helpers stay core's. The copy calls the compiled
+  `isDefEqMain` of core through its symbol `lean_sym_def_eq`.
+- of `Lean/Meta/Sym/Apply.lean`, `mkValue`, `getNewGoal?`, `collectNewGoals` and
+  `BackwardRule.apply`.
+- of `Lean/Elab/Tactic/VCGen/Util.lean`, `BackwardRule.applyChecked`.
+
+The module keeps the header, the imports, the module doc and the namespace of `Pattern.lean`. It
+imports the three source files and the imports of the other two. A change of the toolchain outside
+the named declarations does not change the module. If the toolchain has no declaration of the
+list, the script fails. The namespace `Lean.Meta.Sym` becomes `Distillery.Tactic.Distill.SymUnify`,
+which opens `Lean Meta Sym`. Core resolves some names through its namespace or by dot notation, and
+the copy names its own function or the function of `Sym` instead: `isOffset?` and `inferType`
+become `Sym.isOffset?` and `Sym.inferType`, `pattern.isInstance` becomes
+`Pattern.isInstance pattern`, `rule.pattern.unify?` becomes `Pattern.unify? rule.pattern`, and
+`rule.apply g` becomes `BackwardRule.apply g rule`. `Lean.Meta.Sym.BackwardRule.applyChecked`
+becomes `BackwardRule.applyChecked` under `open Lean.Elab.Tactic.VCGen in`.
+
 ## The frontend
 
-`Frontend.lean` is hand-written. It follows core's `VCGen/Frontend.lean`: the syntax of `vcgen`
-without `frames`, the configuration `Do.VCGen.Config` with its elaborator `Do.elabConfig`, the
-spec-first classification of the list (`mkContext`), the elaboration of a proof term
-(`elabProofArg`), the clause `simp [...]` (`elabSimpTheorems`), the `Sym.simp` methods `beta`,
-`reduceProj` and `reduceControl` before and `evalGround` and the rewrite with the discharger
-`dischargeSimpSelf` after, and the fields of the context. It has core's two entry points: the
-`grind` step `distill` (`evalSymDistill`, core's `evalSymVCGen`), and the tactic
-`distill … with g` (`elabDistill`, core's `elabVCGen`), which runs the `grind` step
-`distill … <;> g`.
+`Frontend` is the translation of core's `VCGen/Frontend.lean` together with the `vcgen` syntax of
+`Std/WP/Tactic.lean` (`T5`). So the positions `stx[i]` of `parseArgs` and the quotation patterns
+of `elabDistill` follow the syntax of the toolchain. The frontend has core's two entry points: the
+`grind` step `distill` (`evalSymDistill`, core's `evalSymVCGen`), and the tactic `distill … with g`
+(`elabDistill`, core's `elabVCGen`), which runs the `grind` step `distill … <;> g`.
 
-The frontend calls core's `specEraseProofs`, `mkSimpContext` and the spec functions of
-`Do/Attr.lean` directly, and the translated `addSimpSpecs` of `SpecDB`. It copies the functions
-that core does not export: `elabProofArg`, `parseInvariantMap`, `warnIgnoredConfig`,
-`elabSimpTheorems`, `isMonadicWP`, `runTacticM`, `ParsedArgs`, `parseArgs`, `elabVCGenDischarge`
-(as `elabDistillDischarge`) and the elaboration of the `until` pattern (`mkUntilPattern`,
-`withPatternElab`, `elabProgPattern`, `elabUntilPattern`). Its `inferProgType?` reads the concrete
-program type of a `wrp` goal, where core's reads the program type of a `wp` goal. The frontend
-passes it the goal type with its metavariables instantiated and its head beta-reduced, since
-`apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. Core infers the program type
-on every call, for the `until` pattern and for the frame procedures. `distill` has no frame
-procedures, and infers the program type only for an `until` clause: the instance search of
-`isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
+Six deviations change the frontend:
 
-The differences and their reasons:
-
-- **Two spec databases.** `mkContext` is core's `mkContext` over two spec databases: `@[distill]`
-  for the field `specs` of the scope, which serves the `wrp` goals, and `@[spec]` for the field
-  `core`, which serves the `wp` goals of `D1`. Each entry of the list is elaborated once. A
-  `Refinement` or `pre ⊑ wrp …` spec (`mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and
-  `mkSpecTheoremFromStx` of `Shim.lean`) goes to the first database, a `Triple` or `pre ⊑ wp …`
-  spec (core's functions) to the second, and every other entry is a simp lemma of both. `-foo`
-  erases `foo` from both databases.
-- **No `frames`.** `D2` removes the frame rules.
-- **`distill.maxExponent`.** `evalGround` evaluates a power `a ^ n` of literals only for `n` up to
-  this option, default `16`, where core uses `255`. The simp normal form of a value or a guard
-  becomes text of the synthesized abstract program, and `2 ^ 64` is the readable form of the
-  bound of a 64-bit word. `PureRefinement.lean` in the tests pins it.
-- **No `Std.Do` check and no warning about the experimental status.** The goal of `distill` is a
-  `Refinement`.
-- **The hole.** Before the run, `unsealAbstractHole` makes the hole of the abstract program
-  assignable, and the `grind` step `distill` records the context of the hole for `D6`. After the
-  `grind` step `distill … <;> g`, the tactic `distill` runs `checkHoleScope`, which checks that the
-  program uses only the variables of that context, and `closeTables`, which closes the tables of
-  `D5`. The step `g` can assign a hole through a verification condition, so the check follows `g`.
-  The `grind` step `distill` alone does not check the hole.
+- `D1`: `mkContext` fills two spec databases, `@[distill]` for the `wrp` goals and `@[spec]` for
+  the `wp` goals.
+- `D2`: no clause `frames`, no frame procedures, and no `Std.Do` check.
+- `D5`: the tactic unseals the hole of the abstract program before the run, and checks its scope
+  and closes its tables after the run.
+- `D6`: the `grind` step records the context of the hole for the value solver.
+- `D9`: the run counts its steps under `distill.profile`.
+- `D11`: the option `distill.maxExponent`, no warning about the experimental status, no
+  `tactic_alt` attribute, and the program type of a `Refinement` goal.
 
 The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [...]`, `with`, the
 `grind` step `distill`, `stepLimit`, `debug` and a core spec in the list.
 
 ## Deviations
 
-The series applies `D1` to `D10`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D11`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
-the code of a later deviation or of the frontend does not compile without it, or because the bench
+the code of a later deviation does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
 dependency, the bench case, or a test that fails without the deviation. The module doc of the test
 names the deviation.
@@ -226,6 +238,13 @@ returns the arguments that its unification leaves open, such as the abstract con
 `RefSpec.bind`.
 `work` skips a goal whose type is no proposition: the goals of the other premises assign it.
 
+The frontend fills the two spec databases of the scope. `mkContext` reads `@[distill]` for the
+field `specs`, which serves the `wrp` goals, and `@[spec]` for the field `core`, which serves the
+`wp` goals. Each entry of the list is elaborated once. A `Refinement` or `pre ⊑ wrp …` spec
+(`mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Shim.lean`) goes
+to the first database, a `Triple` or `pre ⊑ wp …` spec (core's functions) to the second, and every
+other entry is a simp lemma of both. `-foo` erases `foo` from both databases.
+
 The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
 for `throw` proves its goal without the postcondition, so no rule assigns the hole of the abstract
 continuation of `pure 2`. `applySpec` records a candidate, the goal `∀ cv av ss, Q cv av ss` of the
@@ -240,19 +259,23 @@ A candidate also records the abstract and the concrete result types of the progr
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
-`ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`, `Regress/ThrowResultType` for the default of the
-abstract result type, and `Regress/FailedRuleRestore` for the goals without a proposition.
+`DistillArgs` for a core spec in the list, `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`,
+`Regress/ThrowResultType` for the default of the abstract result type, and
+`Regress/FailedRuleRestore` for the goals without a proposition.
 
 ### D2. No frame rules
 
-**Intent.** A `distill` goal has no frame operator, so the forked modules carry no frame
-machinery.
+**Intent.** A `distill` goal is a `Refinement`. It has no frame operator and is no goal of
+`Std.Do`, so the forked modules carry no frame machinery and the frontend has no `Std.Do` check.
 
 **Change.** `RuleConstruction`, `RuleCache` and `Solve` lose `mkFrameBackwardRule`, its cache, the
 frame alternatives of `applySpecs`, the conjunctivity check of `applySpec`, and the `let` binders of
-the frame callbacks.
+the frame callbacks. `Frontend` loses the clause `frames` of both syntax declarations,
+`elabFrameDB`, the frame procedures and the frame database of the context, the error for an
+unmatched `frames` alternative, and `checkStdWPGoal`.
 
-**Acceptance.** The frame code does not type-check against `WRPApp`.
+**Acceptance.** The frame code does not type-check against `WRPApp`. The clause `frames` of the
+frontend has no frame rules to apply.
 
 ### D3. Rule construction for `wrp` specs
 
@@ -379,7 +402,15 @@ such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRe
 G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
 the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/LoopValueScope`,
+In the frontend, the tactic `distill` and the `grind` step `distill` make the hole of the abstract
+program assignable before the run (`unsealAbstractHole`). After the `grind` step
+`distill … <;> g`, the tactic `distill` runs `checkHoleScope`, which checks that the program uses
+only the variables of the context of the hole, and `closeTables`, which closes each table of
+`Table.get` cells with `[]`. The step `g` can assign a hole through a verification condition, so
+the check follows `g`. The `grind` step `distill` alone does not check the hole.
+
+**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/RuleTieOrder` and `PureRefinement` for
+the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
@@ -433,6 +464,9 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   abstract value mentions a variable of `keys`: that value is a concrete variable, and the entry of
   that variable gives its abstract value (`Regress/OuterKeys`, `Regress/IdentityEntry`). An entry
   is exempt, since its abstract value is in scope.
+
+The `grind` step `distill` of the frontend sets `outer` of `pureEnv` to the variables of the
+context of the hole.
 
 **Acceptance.** `D5` uses the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
 `Regress/RuleBacktrack`, `Regress/PureVal`, `Regress/ValEq`, `Regress/SimpEntry`.
@@ -490,9 +524,9 @@ the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Change.** `Driver` marks the three solvers, `RuleCache` the construction of a spec rule,
 `RuleConstruction` the parts of the construction, and `Solve` the application of a spec rule or a
-split rule, the filling of the hole, the restoration of the hole scope and the dead-code check. A
-mark is a call of `Profile.measure`, or of `Profile.start` and `Profile.stop`, of the hand-written
-module `Profile`.
+split rule, the filling of the hole, the restoration of the hole scope and the dead-code check. The
+`grind` step `distill` of the frontend runs under `Profile.withProfile`. A mark is a call of
+`Profile.measure`, or of `Profile.start` and `Profile.stop`, of the hand-written module `Profile`.
 
 **Acceptance.** Test: `Profile`.
 
@@ -501,22 +535,45 @@ module `Profile`.
 **Intent.** The instance check of a spec rule compares the instances of the rule and of the goal
 after the assignments of the unification.
 
-**Change.** `Distillery/Tactic/Distill/Vendor/SymUnify.lean` is a copy of the `Sym` unifier
-(`Lean/Meta/Sym/Pattern.lean`), of `BackwardRule.apply` (`Lean/Meta/Sym/Apply.lean`) and of
-`BackwardRule.applyChecked` (`Lean/Elab/Tactic/VCGen/Util.lean`) of the toolchain. `applySpec`
-applies the spec rule through the copy. The copy changes two functions. `processPending` checks
-the pending expression pairs before the pending instance pairs. `processPendingInst` instantiates
-the assigned metavariables of the goal side `s` by `instantiateMVarsS` before `isDefEqI t s`.
-Example: the rule `wrp_get_EM` has the abstract value type `Nat` and the closed instance
-`t := instWPOfMonadicWP … Nat`. The goal has `?AV` and `s := instWPOfMonadicWP … ?AV`. The pending
-expression pair `Nat =?= ?AV` assigns `?AV := Nat`. After the instantiation, `t` and `s` are the
-same pointer. Under `distill.profile`, the counter
-`unify: distinct instance pair` counts the calls of `isDefEqI` on two distinct pointers.
-`scripts/sync-vcgen.py --check` skips the directory `Vendor`.
+**Change.** `applySpec` applies the spec rule through the unifier `Vendor/SymUnify` (`T6`), and
+the patch changes two functions of it. `processPending` checks the pending expression pairs before
+the pending instance pairs. `processPendingInst` instantiates the assigned metavariables of the
+goal side `s` by `instantiateMVarsS` before `isDefEqI t s`. Example: the rule `wrp_get_EM` has the
+abstract value type `Nat` and the closed instance `t := instWPOfMonadicWP … Nat`. The goal has
+`?AV` and `s := instWPOfMonadicWP … ?AV`. The pending expression pair `Nat =?= ?AV` assigns
+`?AV := Nat`. After the instantiation, `t` and `s` are the same pointer. Under `distill.profile`,
+the counter `unify: distinct instance pair` counts the calls of `isDefEqI` on two distinct
+pointers.
 
 **Acceptance.** Test: `Regress/InstancePair`. Bench, with `distill.profile`: on `MatchIota` at
 `n = 60`, `apply wrp_get_EM` takes 172 K instructions per call instead of 354 K, and on `Loop` at
 `n = 240`, `apply wrp_setC` takes 237 K instead of 398 K.
+
+### D11. The frontend of `distill`
+
+**Intent.** `distill` is a tactic of its own on `Refinement` goals, with its own options and its own
+documentation.
+
+**Change.** In `Frontend`:
+
+- The option `distill.maxExponent` takes the place of core's option `experimental.vcgen`, and
+  `parseArgs` gives no warning about the experimental status. `evalGround` evaluates a power
+  `a ^ n` of literals only for `n` up to `distill.maxExponent`, default `16`, where core uses
+  `255`. The simp normal form of a value or a guard becomes text of the synthesized abstract
+  program, and `2 ^ 64` is the readable form of the bound of a 64-bit word.
+- The syntax of the tactic `distill` has no attribute `tactic_alt`, so the documentation of `vcgen`
+  is not the documentation of `distill`.
+- `inferProgType?` reads the concrete program type of a `Refinement` goal, where core reads the
+  program type of a `Triple`. `parseArgs` infers the program type only for an `until` clause, from
+  the goal type with its metavariables instantiated and its head beta-reduced, since
+  `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. The instance search of
+  `isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
+- `Frontend` imports core's frontend `Lean.Elab.Tactic.VCGen.Frontend`.
+
+**Acceptance.** Tests: `PureRefinement` for `distill.maxExponent`, `PureRefinement` and `SynthDef`
+for the warning, `Until` for the program type of a `Refinement` goal. No test pins the attribute
+`tactic_alt`, the head beta reduction of the goal type for `until`, or the import of core's
+frontend.
 
 ### Covered by core
 
@@ -534,6 +591,8 @@ On a toolchain update:
 1. Update `lean-toolchain` and run `scripts/sync-vcgen.py`.
 2. If a patch fails to apply, rewrite the patch from its intent in this document. Record
    whether the hunks applied exactly, applied with an offset, or needed a rewrite.
+   If the script names a declaration that the toolchain does not have, update the list
+   `UNIFIER_SOURCES` of `T6` from the toolchain sources.
 3. If a deviation is now in `vcgen`, delete its patch and its entry.
 4. Build the four targets of `AGENTS.md` (library, tests, demo, bench), and run
    `scripts/sync-vcgen.py --check`. Record the bench with `scripts/bench-record.py` and compare it

@@ -5,6 +5,8 @@ import DistilleryTests.Setup.Blocks
 
 `distill … until p` follows core `vcgen … until p`: the run stops at the first goal whose concrete
 program matches the pattern `p`, and returns that goal. A hole `_` in `p` matches any argument.
+
+The test pins the deviation "the frontend of `distill`" (`D11`) of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
