@@ -27,11 +27,15 @@ A copy of the `Sym` unifier and of `BackwardRule.apply`, from the toolchain
 * `Lean/Meta/Sym/Apply.lean`: `mkValue`, `getNewGoal?`, `collectNewGoals`, `BackwardRule.apply`.
 * `Lean/Elab/Tactic/VCGen/Util.lean`: `BackwardRule.applyChecked`.
 
-The copy is verbatim, with two changes in `processPendingInst`. First, it instantiates the
-assigned metavariables of the goal side `s` before the call `isDefEqI t s`. So `t` and `s` are the
-same pointer when they are equal after instantiation, and `isDefEqI` compares two identical terms.
-Second, under `distill.profile`, the counter `unify: distinct instance pair` counts the calls of
-`isDefEqI` on two distinct pointers.
+The copy is verbatim, with three changes:
+
+* `processPending` checks the pending expression pairs before the pending instance pairs. So a
+  pair such as `Bool =?= ?AV` assigns the metavariable `?AV` of the goal before the instance check.
+* `processPendingInst` instantiates the assigned metavariables of the goal side `s` before the call
+  `isDefEqI t s`. So `t` and `s` are the same pointer when they are equal after instantiation, and
+  `isDefEqI` compares two identical terms.
+* Under `distill.profile`, the counter `unify: distinct instance pair` counts the calls of
+  `isDefEqI` on two distinct pointers.
 -/
 
 namespace Distillery.Tactic.Distill.SymUnify
@@ -790,7 +794,7 @@ def processPending (mvarsToCheckType : Array MVarId) : UnifyM Bool := do
   if (← noPending) then
     return true
   else
-    processPendingLevel <&&> processPendingInst <&&> processPendingExpr mvarsToCheckType
+    processPendingLevel <&&> processPendingExpr mvarsToCheckType <&&> processPendingInst
 
 abbrev UnifyM.run (pattern : Pattern) (unify : Bool) (zetaDelta : Bool) (k : UnifyM α) : SymM α := do
   let eAssignment := pattern.varTypes.map fun _ => none

@@ -504,16 +504,19 @@ after the assignments of the unification.
 **Change.** `Distillery/Tactic/Distill/Vendor/SymUnify.lean` is a copy of the `Sym` unifier
 (`Lean/Meta/Sym/Pattern.lean`), of `BackwardRule.apply` (`Lean/Meta/Sym/Apply.lean`) and of
 `BackwardRule.applyChecked` (`Lean/Elab/Tactic/VCGen/Util.lean`) of the toolchain. `applySpec`
-applies the spec rule through the copy. The copy changes `processPendingInst`: it instantiates the
-assigned metavariables of the goal side `s` by `instantiateMVarsS` before `isDefEqI t s`. Example:
-the rule `wrp_setC` has the closed instance `t := instWPOfMonadicWP … Unit`, and the goal has
-`s := instWPOfMonadicWP … ?AV` with `?AV := Unit` from the first phase of the unification. After the
-instantiation, `t` and `s` are the same pointer. Under `distill.profile`, the counter
+applies the spec rule through the copy. The copy changes two functions. `processPending` checks
+the pending expression pairs before the pending instance pairs. `processPendingInst` instantiates
+the assigned metavariables of the goal side `s` by `instantiateMVarsS` before `isDefEqI t s`.
+Example: the rule `wrp_get_EM` has the abstract value type `Nat` and the closed instance
+`t := instWPOfMonadicWP … Nat`. The goal has `?AV` and `s := instWPOfMonadicWP … ?AV`. The pending
+expression pair `Nat =?= ?AV` assigns `?AV := Nat`. After the instantiation, `t` and `s` are the
+same pointer. Under `distill.profile`, the counter
 `unify: distinct instance pair` counts the calls of `isDefEqI` on two distinct pointers.
 `scripts/sync-vcgen.py --check` skips the directory `Vendor`.
 
-**Acceptance.** Test: `Regress/InstancePair`. Bench: with `distill.profile` on `Loop` at `n = 240`,
-`apply wrp_setC` takes 237 K instructions per call instead of 398 K.
+**Acceptance.** Test: `Regress/InstancePair`. Bench, with `distill.profile`: on `MatchIota` at
+`n = 60`, `apply wrp_get_EM` takes 172 K instructions per call instead of 354 K, and on `Loop` at
+`n = 240`, `apply wrp_setC` takes 237 K instead of 398 K.
 
 ### Covered by core
 
