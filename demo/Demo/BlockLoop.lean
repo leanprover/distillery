@@ -28,11 +28,11 @@ rule for each program form, and the rule for a loop asks the effect of the loop 
 `fun l' => if l' = h then y else throw l'` crosses a loop whose effect excludes `h`
 (`tryCatch_forIn_bind`).
 
-The `tryCatch` laws of this module and of its clients follow from seven laws and the monad laws.
+The `tryCatch` laws of this module and of its clients follow from six laws and the monad laws.
 Five of them hold in `ExceptT κ m` for a lawful monad `m`: `ExceptT.tryCatch_throw`,
 `ExceptT.tryCatch_pure`, `ExceptT.tryCatch_tryCatch`, `ExceptT.throw_bind` and
-`ExceptT.tryCatch_lift_bind` of `Distillery.ExceptT`. The other two are
-`tryCatch_bind_of_throwsOnly` and `tryCatch_forIn_return`. The set `@[block_loop_sym_simp]` holds
+`ExceptT.tryCatch_lift_bind` of `Distillery.ExceptT`. The sixth is `tryCatch_bind_of_throwsOnly`.
+The set `@[block_loop_sym_simp]` holds
 the laws in the form that a structuring step rewrites with.
 -/
 
@@ -531,58 +531,6 @@ theorem BlockLoop.tryCatch_forIn_header {β : Type} {h : κ} {c : σ → Bool} {
     tryCatch (FixLoop.mk.forIn i f) (fun l' => if l' = h then condState c y (throw l') else throw l')
       = FixLoop.mk.forIn i f := by
   simpa only [id_map] using tryCatch_map_forIn_header (g := id) (y := y) hf
-
-theorem BlockLoop.tryCatch_forIn_return {β : Type} {e : κ} {i r : β}
-    {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)} :
-    tryCatch (FixLoop.mk.forIn i f) (fun l => if l = e then pure r else throw l)
-      = FixLoop.mk.forIn i (fun u v =>
-          tryCatch (f u v) (fun l => if l = e then pure (ForInStep.done r) else throw l)) := by
-  haveI : Nonempty β := ⟨i⟩
-  let f' : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β) := fun u v =>
-    tryCatch (f u v) (fun l => if l = e then pure (ForInStep.done r) else throw l)
-  apply ext_wp
-  · intro Q E s hw
-    rw [wp_tryCatch] at hw
-    have := FixLoop.forIn_induct (m := ExceptT κ (StateT σ Demonic)) f
-      (fun g => ∀ v t, wp (g v) Q (fun l => wp (if l = e then pure r else throw l : ExceptT κ (StateT σ Demonic) β) Q E, E.2) t →
-        wp (FixLoop.mk.forIn v f') Q E t)
-      (admissible_pi _ fun v => admissible_pi _ fun t =>
-        admissible_apply (fun _ u => wp u Q _ t → _) v (admissible_wp_imp _ _ t _))
-    refine this ?_ i s hw
-    intro g ih v t hv
-    rw [FixLoop.wp_step_eq] at hv
-    rw [FixLoop.wp_forIn_eq, wp_tryCatch]
-    refine WP.wp_mono (x := f () v) (fun x t' hx => ?_) ?_ t hv
-    · cases x with
-      | done v' => exact hx
-      | yield v' => exact ih v' t' hx
-    · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
-      by_cases he : l = e
-      · simp only [he, ↓reduceIte, MonadicWP.wp_pure_eq] at hl ⊢
-        exact hl
-      · simp only [he, ↓reduceIte, wp_throw] at hl ⊢
-        exact hl
-  · intro Q E s hw
-    rw [wp_tryCatch]
-    have := FixLoop.forIn_induct (m := ExceptT κ (StateT σ Demonic)) f'
-      (fun g => ∀ v t, wp (g v) Q E t →
-        wp (FixLoop.mk.forIn v f) Q (fun l => wp (if l = e then pure r else throw l : ExceptT κ (StateT σ Demonic) β) Q E, E.2) t)
-      (admissible_pi _ fun v => admissible_pi _ fun t =>
-        admissible_apply (fun _ u => wp u Q _ t → _) v (admissible_wp_imp _ _ t _))
-    refine this ?_ i s hw
-    intro g ih v t hv
-    rw [FixLoop.wp_step_eq, wp_tryCatch] at hv
-    rw [FixLoop.wp_forIn_eq]
-    refine WP.wp_mono (x := f () v) (fun x t' hx => ?_) ?_ t hv
-    · cases x with
-      | done v' => exact hx
-      | yield v' => exact ih v' t' hx
-    · refine Prod.mk_le _ _ _ (fun l t' hl => ?_) PartialOrder.rel_refl
-      by_cases he : l = e
-      · simp only [he, ↓reduceIte, MonadicWP.wp_pure_eq] at hl ⊢
-        exact hl
-      · simp only [he, ↓reduceIte, wp_throw] at hl ⊢
-        exact hl
 
 omit [DecidableEq κ] in
 theorem FixLoop.forIn_bind_done {β : Type} (b : PUnit) (x : ExceptT κ (StateT σ Demonic) β) :

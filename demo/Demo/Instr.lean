@@ -885,11 +885,6 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 open scoped Program.WP
 
 omit [Host] [FunDecls] in
-theorem CondCode.z_interp_from_result {w : Nat} (v : BitVec w) (f : StatusFlags.from_result.Remaining) :
-    CondCode.z.interp (StatusFlags.from_result v f) = (v == 0#w) := by
-  rw [CondCode.interp_z, StatusFlags.zf_from_result]; rfl
-
-omit [Host] [FunDecls] in
 theorem _root_.Reg64s.get64_set64_eq (s : Reg64s) (r : Reg64) (v : BitVec 64) :
     (s.set64 r v).get64 r = v := by
   simp
@@ -898,10 +893,6 @@ omit [Host] [FunDecls] in
 theorem _root_.BitVec.take_eq_setWidth {w : Nat} (x : BitVec w) (n : Nat) : x.take n = x.setWidth n := by
   apply BitVec.eq_of_getLsbD_eq; intro i hi
   simp [BitVec.take_def, hi]
-
-omit [Host] [FunDecls] in
-theorem _root_.BitVec.setWidth_replaceLow_8 (x : BitVec 64) (v : BitVec 8) : (x.replaceLow v).setWidth 8 = v := by
-  rw [← BitVec.take_eq_setWidth]; exact BitVec.take_replaceLow_8 x v
 
 theorem CondCode.interp_from_result_af {w : Nat} (cc : CondCode) (v : BitVec w) (cf af of : Bool) :
     cc.interp (StatusFlags.from_result v { cf, af, of })
