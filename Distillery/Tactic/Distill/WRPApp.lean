@@ -1,6 +1,7 @@
 import Lean.Meta.Sym.SymM
 import Distillery.WRP
 import Distillery.Table
+import Distillery.Tactic.Distill.Profile
 
 /-!
 # Goal metadata for `wrp` goals
@@ -73,7 +74,8 @@ def monadOf? (info : WRPApp) (side : Nat) : MetaM (Option (Expr × Expr)) := do
   let some ty ← observing? (mkAppOptM ``Std.WP.MonadicWP
       #[m, info.args[4 + side]!, info.args[6 + side]!, none, none])
     | return none
-  return (← synthInstance? ty).map (m, ·)
+  return (← Profile.measure (fun _ => "rule construction: schematic synthInstance")
+    (synthInstance? ty)).map (m, ·)
 
 /-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type, the
 abstract `WP` instance `instWPOfMonadicWP m APred AEPosts po epo inst ?α`, and the abstract program.
@@ -82,7 +84,8 @@ of a rule matches the instance of a goal syntactically. The concrete side stays 
 it. A rule built from it is specific to the goal's concrete program type and to the abstract monad,
 and `abstractMVars` turns the metavariables into rule parameters. An abstract program type that is
 not monadic is kept whole. -/
-def schematic (info : WRPApp) : MetaM WRPApp := do
+def schematic (info : WRPApp) : MetaM WRPApp :=
+    Profile.measure (fun _ => "rule construction: schematic") do
   let mut args := info.args
   if let some (m, inst) ← info.monadOf? 1 then
     let v ← mkFreshExprMVar (← Meta.inferType args[3]!)
@@ -101,7 +104,8 @@ def schematic (info : WRPApp) : MetaM WRPApp := do
       let cl ← mkFreshExprMVar (mkApp clTy.appFn! ers)
       let instArgs := instTy.getAppArgs |>.set! 2 v |>.set! 5 ers |>.set! 9 cl
       let ty := mkAppN instTy.getAppFn instArgs
-      let inst ← match ← synthInstance? ty with
+      let inst ← match ← Profile.measure (fun _ => "rule construction: schematic synthInstance")
+          (synthInstance? ty) with
         | some inst => pure inst
         | none => mkFreshExprMVar ty
       let ers ← instantiateMVars ers

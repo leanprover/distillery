@@ -107,7 +107,7 @@ def main() -> None:
             diff = subprocess.run(["diff", "-r", "-q", str(tree), str(OUT),
                                    "-x", "Shim.lean", "-x", "WRPApp.lean", "-x", "Frontend.lean",
                                    "-x", "Command.lean", "-x", "Congr.lean", "-x", "PureRefinement.lean",
-                                   "-x", "Sets.lean", "-x", "SetsInit.lean",
+                                   "-x", "Profile.lean", "-x", "Sets.lean", "-x", "SetsInit.lean",
                                    "-x", "SymSimpVariant.lean"])
             sys.exit(diff.returncode)
     if "--raw" in sys.argv:

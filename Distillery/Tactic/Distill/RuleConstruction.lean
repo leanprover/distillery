@@ -371,7 +371,8 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   -- parameters.
   let info ← info.schematic
   -- Instantiate the spec theorem, creating metavars for all universally quantified params
-  let (_xs, _bs, specProof, specType) ← SpecAttr.SpecTheorem.instantiate specThm
+  let (_xs, _bs, specProof, specType) ← Profile.measure (fun _ => "rule construction: instantiate")
+    (SpecAttr.SpecTheorem.instantiate specThm)
   -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
   -- any ordinary `⊑ wp` spec.
   let (specProof, specType) ←
@@ -393,16 +394,19 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
   let unify (i : Nat) : OptionT MetaM Unit := do
     guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
       else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
-  for i in [1, 3, 5, 7, 8, 17] do
-    unify i
-  guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
-  for i in [10, 12, 14, 15, 16] do
-    unify i
+  let unified ← Profile.measure (fun _ => "rule construction: unify") <| OptionT.run do
+    for i in [1, 3, 5, 7, 8, 17] do
+      unify i
+    guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
+    for i in [10, 12, 14, 15, 16] do
+      unify i
+  guard unified.isSome
   let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
   -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
   -- left open, `BackwardRule.apply` synthesizes them at every application.
   let specGoal := (← mkFreshExprMVar specType).mvarId!
-  synthAppInstances `vcgen specGoal _xs _bs (synthAssignedInstances := false) (allowSynthFailures := true)
+  Profile.measure (fun _ => "rule construction: synthAppInstances") <|
+    synthAppInstances `vcgen specGoal _xs _bs (synthAssignedInstances := false) (allowSynthFailures := true)
   -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
   -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
   let mut ss := #[]
@@ -411,12 +415,14 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
     let ty ← Meta.inferType info.excessArgs[i]
     ssTypes := ssTypes.push ty
     ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
-  let res ← mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
+  let res ← Profile.measure (fun _ => "rule construction: proof") <|
+    mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
   -- The pattern of the rule is the type of `res.expr` after `preprocessType`, which unfolds
   -- reducible constants as in the goals: a synthesized instance spells the empty exception stack
   -- `Std.WP.EStackEnd`, and the goal spells it `PUnit`. If `type` differs from `type₀`, the type
   -- hint gives the proof the type of the pattern, so the kernel compares the two spellings once for
   -- each rule.
+  Profile.measure (fun _ => "rule construction: pattern") do
   let type₀ ← normalizeLevels (← instantiateMVars (← Meta.inferType res.expr))
   let type ← normalizeLevels (← preprocessType type₀)
   let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type

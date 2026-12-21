@@ -129,14 +129,15 @@ def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
     let goal ← processHypotheses { s.goal with mvarId := ← finalizeJoinPoint s.goal.mvarId }
     if goal.inconsistent then continue
     if ← isWPGoal goal.mvarId then
-      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
+      match ← Profile.measure (fun _ => "solve wp") <|
+          Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
       | .goals core subgoals =>
         let subgoals ← handleInvariantSubgoals subgoals
         worklist := worklist ++ subgoals.reverse.map (fun mv =>
           { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
       continue
-    match ← solve s.scope goal.mvarId with
+    match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
     | .stop reason =>
       emitVC goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
     | .goals scope subgoals =>
@@ -144,7 +145,8 @@ def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       -- value and the precondition.
       let subgoals ← subgoals.flatMapM fun mv => do
         if ← isPureRefinementGoal mv then
-          solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
+          Profile.measure (fun _ => "solve pure") <|
+            solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
         else return [mv]
       -- Handle invariant subgoals eagerly here, so that VC subgoals popped
       -- from the worklist later see the invariant MVar already assigned.

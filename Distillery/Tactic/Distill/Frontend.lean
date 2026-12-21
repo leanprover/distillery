@@ -395,7 +395,7 @@ def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
   let hole? ← unsealAbstractHole goal.mvarId
   let holeDecl? ← hole?.mapM (·.getDecl)
   let args ← parseArgs stx goal.mvarId
-  let result ← Lean.Elab.Tactic.Grind.liftGrindM do
+  let result ← Profile.withProfile <| Lean.Elab.Tactic.Grind.liftGrindM do
     let scope := match holeDecl? with
       | some decl => { args.scope with pureEnv.outer := decl.lctx.foldl (·.insert ·.fvarId) {} }
       | none => args.scope

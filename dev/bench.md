@@ -50,6 +50,41 @@ The instruction count of a phase varies by less than 1 % between runs, the wall 
 | `kernel` | the kernel check of the shared proof |
 | `total` | the wall time of the whole size, elaboration of the statement included |
 
+## Counters
+
+With `set_option distill.profile true`, a run of `distill` counts the calls of its steps, and adds
+their wall time and their instructions. At the end of the run, it reports one line for each step:
+
+```
+apply Distillery.RefSpec.bind: 78 calls, 10 ms, 40.9 M
+```
+
+The driver gives the counters its instruction counter. Outside of the driver, the instructions are
+`0`. A step includes the steps that it calls: `solve wrp` includes `rule construction` and the
+`apply` steps. To count the steps of a family, write `set_option distill.profile true in` before
+the `#eval` of its file, and give it one size. With the option off, the counters cost one read of
+an `IO.Ref` for each step.
+
+| Step | Meaning |
+|---|---|
+| `solve wrp`, `solve wp` | one step of the worklist on a `wrp` goal, or on a `wp` goal with core's `solve` |
+| `solve pure` | the value solver on a `PureRefinement` goal |
+| `rule construction` | the construction of a spec rule, once for each key of the rule cache |
+| `rule construction: instantiate` | the instantiation of the spec |
+| `rule construction: schematic` | `WRPApp.schematic`, the abstract side of the goal as metavariables |
+| `rule construction: schematic synthInstance` | the instance synthesis of `WRPApp.schematic` |
+| `rule construction: unify` | the unification of the arguments of the spec with the goal |
+| `rule construction: synthAppInstances` | the synthesis of the instance arguments of the spec |
+| `rule construction: proof` | `mkSpecBackwardProof` |
+| `rule construction: pattern` | the type hint and the pattern of the rule |
+| `apply <spec>`, `apply failed <spec>` | `BackwardRule.apply` of the rule of `<spec>`: the unification of the pattern, the instance arguments and the proof term |
+| `apply split` | `BackwardRule.apply` of a split rule |
+| `fill hole` | `fillAbstractHole` before a spec rule |
+| `restore hole scope` | `restoreHoleScope` after a spec rule |
+| `dead-code check` | the search for holes of the postcondition that no new goal mentions |
+
+`BackwardRule.apply` is core code, so the counters give its cost as one number.
+
 ## Families
 
 The sizes of each family have the ratio 1:2:3. The time is the minimum over three runs of the sum

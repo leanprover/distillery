@@ -172,6 +172,7 @@ def runFamily (label : String) (mk : Nat → MetaM Problem) (unfold : List Name)
     (solve : Nat → MVarId → MetaM (List MVarId)) (discharge : MetaM (TSyntax `tactic))
     (sizes : List Nat) (symSimp? : Option (Name × List Name) := none)
     (showSynth : Bool := false) : MetaM Unit := do
+  Distillery.Tactic.Distill.Profile.setClock (instructionsNow.catchExceptions fun _ => pure 0)
   for n in sizes do
     -- A fresh `Meta` state per size: sharing the metavariable context and caches across
     -- sizes lets earlier runs pollute later measurements.

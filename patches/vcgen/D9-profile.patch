@@ -1,0 +1,134 @@
+diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-21 11:54:07.069024716 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-21 11:36:21.825487475 +0000
+@@ -371,7 +371,8 @@
+   -- parameters.
+   let info ← info.schematic
+   -- Instantiate the spec theorem, creating metavars for all universally quantified params
+-  let (_xs, _bs, specProof, specType) ← SpecAttr.SpecTheorem.instantiate specThm
++  let (_xs, _bs, specProof, specType) ← Profile.measure (fun _ => "rule construction: instantiate")
++    (SpecAttr.SpecTheorem.instantiate specThm)
+   -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
+   -- any ordinary `⊑ wp` spec.
+   let (specProof, specType) ←
+@@ -393,16 +394,19 @@
+   let unify (i : Nat) : OptionT MetaM Unit := do
+     guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
+       else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
+-  for i in [1, 3, 5, 7, 8, 17] do
+-    unify i
+-  guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
+-  for i in [10, 12, 14, 15, 16] do
+-    unify i
++  let unified ← Profile.measure (fun _ => "rule construction: unify") <| OptionT.run do
++    for i in [1, 3, 5, 7, 8, 17] do
++      unify i
++    guard <| ← withDefault <| isDefEqGuarded specInfo.args[13]! info.args[13]!
++    for i in [10, 12, 14, 15, 16] do
++      unify i
++  guard unified.isSome
+   let info := { info with head := specInfo.head, args := info.args.take 18 ++ specInfo.args.extract 18 22 }
+   -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
+   -- left open, `BackwardRule.apply` synthesizes them at every application.
+   let specGoal := (← mkFreshExprMVar specType).mvarId!
+-  synthAppInstances `vcgen specGoal _xs _bs (synthAssignedInstances := false) (allowSynthFailures := true)
++  Profile.measure (fun _ => "rule construction: synthAppInstances") <|
++    synthAppInstances `vcgen specGoal _xs _bs (synthAssignedInstances := false) (allowSynthFailures := true)
+   -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
+   -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
+   let mut ss := #[]
+@@ -411,12 +415,14 @@
+     let ty ← Meta.inferType info.excessArgs[i]
+     ssTypes := ssTypes.push ty
+     ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
+-  let res ← mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
++  let res ← Profile.measure (fun _ => "rule construction: proof") <|
++    mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
+   -- The pattern of the rule is the type of `res.expr` after `preprocessType`, which unfolds
+   -- reducible constants as in the goals: a synthesized instance spells the empty exception stack
+   -- `Std.WP.EStackEnd`, and the goal spells it `PUnit`. If `type` differs from `type₀`, the type
+   -- hint gives the proof the type of the pattern, so the kernel compares the two spellings once for
+   -- each rule.
++  Profile.measure (fun _ => "rule construction: pattern") do
+   let type₀ ← normalizeLevels (← instantiateMVars (← Meta.inferType res.expr))
+   let type ← normalizeLevels (← preprocessType type₀)
+   let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
+diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-21 11:54:07.065359690 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-21 11:34:33.508332073 +0000
+@@ -40,7 +40,8 @@
+   let key := (specThm.proof.key, ExprPtr.mk info.instWP, info.excessArgs.size)
+   let s := (← get).specBackwardRuleCache
+   if let some rule := s[key]? then return rule
+-  let some rule ← withNewMCtxDepth <| tryMkBackwardRuleFromSpec specThm info |>.run
++  let some rule ← Profile.measure (fun _ => "rule construction") <|
++      withNewMCtxDepth <| tryMkBackwardRuleFromSpec specThm info |>.run
+     | failure
+   let rule ← rule.shareCommon
+   modify fun st => { st with specBackwardRuleCache := st.specBackwardRuleCache.insert key rule }
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:54:07.070006344 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:54:01.560983315 +0000
+@@ -319,7 +319,8 @@
+ hypotheses of each alternative. -/
+ def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
+     VCGenM (Option (List MVarId)) := do
+-  let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr e}"
++  let .goals goals ← Profile.measure (fun _ => "apply split") <|
++      rule.applyChecked goal m!"split rule for{indentExpr e}"
+     | throwError "Failed to apply split rule for {indentExpr e}"
+   let mut simpGoals := #[]
+   for g in goals do
+@@ -1319,12 +1320,17 @@
+   trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
+   let postHoles ← openHoles info.args[20]!
+   let saved ← (saveState : MetaM Meta.SavedState)
+-  let (goal, filled) ← fillAbstractHole goal info
+-  let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
++  let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
++  let mark ← (Profile.start : BaseIO _)
++  let res ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
++  Profile.stop mark fun _ =>
++    s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
++  let .goals goals := res
+     | (saved.restore : MetaM Unit); return none
+-  restoreHoleScope filled
++  Profile.measure (fun _ => "restore hole scope") <| restoreHoleScope filled
+   -- A hole of the postcondition that no new goal mentions belongs to dead code.
+-  let dropped ← if postHoles.isEmpty then pure #[] else do
++  let dropped ← if postHoles.isEmpty then pure #[] else
++      Profile.measure (fun _ => "dead-code check") do
+     let mut mentioned : CollectMVars.State := {}
+     for g in goals do
+       mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
+diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 11:54:07.068417714 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 11:34:33.519431051 +0000
+@@ -129,14 +129,15 @@
+     let goal ← processHypotheses { s.goal with mvarId := ← finalizeJoinPoint s.goal.mvarId }
+     if goal.inconsistent then continue
+     if ← isWPGoal goal.mvarId then
+-      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
++      match ← Profile.measure (fun _ => "solve wp") <|
++          Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
+       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
+       | .goals core subgoals =>
+         let subgoals ← handleInvariantSubgoals subgoals
+         worklist := worklist ++ subgoals.reverse.map (fun mv =>
+           { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
+       continue
+-    match ← solve s.scope goal.mvarId with
++    match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
+     | .stop reason =>
+       emitVC goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
+     | .goals scope subgoals =>
+@@ -144,7 +145,8 @@
+       -- value and the precondition.
+       let subgoals ← subgoals.flatMapM fun mv => do
+         if ← isPureRefinementGoal mv then
+-          solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
++          Profile.measure (fun _ => "solve pure") <|
++            solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
+         else return [mv]
+       -- Handle invariant subgoals eagerly here, so that VC subgoals popped
+       -- from the worklist later see the invariant MVar already assigned.

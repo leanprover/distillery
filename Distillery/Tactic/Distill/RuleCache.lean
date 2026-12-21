@@ -40,7 +40,8 @@ def mkBackwardRuleFromSpecCached (specThm : SpecTheorem) (info : WRPApp) :
   let key := (specThm.proof.key, ExprPtr.mk info.instWP, info.excessArgs.size)
   let s := (← get).specBackwardRuleCache
   if let some rule := s[key]? then return rule
-  let some rule ← withNewMCtxDepth <| tryMkBackwardRuleFromSpec specThm info |>.run
+  let some rule ← Profile.measure (fun _ => "rule construction") <|
+      withNewMCtxDepth <| tryMkBackwardRuleFromSpec specThm info |>.run
     | failure
   let rule ← rule.shareCommon
   modify fun st => { st with specBackwardRuleCache := st.specBackwardRuleCache.insert key rule }

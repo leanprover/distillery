@@ -206,7 +206,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D8`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D9`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation or of the frontend does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -481,6 +481,19 @@ fresh hole in the goal's context (`Distillery.Tactic.Distill.le_exists_of_le`). 
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Acceptance.** Tests: `Regress/ExistsHole`, `Regress/Lockstep`, `Regress/MixedHole`.
+
+### D9. Counters
+
+**Intent.** The option `distill.profile` attributes the cost of a run to the steps of the engine
+(`dev/bench.md`, section "Counters").
+
+**Change.** `Driver` marks the three solvers, `RuleCache` the construction of a spec rule,
+`RuleConstruction` the parts of the construction, and `Solve` the application of a spec rule or a
+split rule, the filling of the hole, the restoration of the hole scope and the dead-code check. A
+mark is a call of `Profile.measure`, or of `Profile.start` and `Profile.stop`, of the hand-written
+module `Profile`.
+
+**Acceptance.** Test: `Profile`.
 
 ### Covered by core
 

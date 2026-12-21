@@ -2,6 +2,7 @@ import DistilleryTests.TripleScaffold
 import DistilleryTests.WordAbstraction
 import DistilleryTests.TypeStrengthen
 import DistilleryTests.Pipeline
+import DistilleryTests.Profile
 import DistilleryTests.Guard
 import DistilleryTests.LoopCorres
 import DistilleryTests.ZipWithAdd

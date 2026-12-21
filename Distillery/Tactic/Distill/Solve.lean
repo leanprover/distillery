@@ -319,7 +319,8 @@ def replaceTargetCongr (goal : MVarId) (α a a' C target' prf : Expr) : VCGenM M
 hypotheses of each alternative. -/
 def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
     VCGenM (Option (List MVarId)) := do
-  let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr e}"
+  let .goals goals ← Profile.measure (fun _ => "apply split") <|
+      rule.applyChecked goal m!"split rule for{indentExpr e}"
     | throwError "Failed to apply split rule for {indentExpr e}"
   let mut simpGoals := #[]
   for g in goals do
@@ -1319,12 +1320,17 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
   trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
   let postHoles ← openHoles info.args[20]!
   let saved ← (saveState : MetaM Meta.SavedState)
-  let (goal, filled) ← fillAbstractHole goal info
-  let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
+  let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
+  let mark ← (Profile.start : BaseIO _)
+  let res ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
+  Profile.stop mark fun _ =>
+    s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
+  let .goals goals := res
     | (saved.restore : MetaM Unit); return none
-  restoreHoleScope filled
+  Profile.measure (fun _ => "restore hole scope") <| restoreHoleScope filled
   -- A hole of the postcondition that no new goal mentions belongs to dead code.
-  let dropped ← if postHoles.isEmpty then pure #[] else do
+  let dropped ← if postHoles.isEmpty then pure #[] else
+      Profile.measure (fun _ => "dead-code check") do
     let mut mentioned : CollectMVars.State := {}
     for g in goals do
       mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
