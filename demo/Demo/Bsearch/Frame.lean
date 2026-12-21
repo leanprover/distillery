@@ -33,7 +33,7 @@ distill_def bsearchFrame₀ (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
 
 sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : StateT FState Demonic (BitVec 64) from
     bsearchFrame₀ rdi rsi rdx rax rsp
-  using kraken [bsearchFrame₀, St.condState_true, BitVec.take_eq_setWidth]
+  using kraken [bsearchFrame₀, St.condState_true, St.condState_false, BitVec.take_eq_setWidth]
 
 /--
 info: def Distillery.Kraken.bsearchFrame : BitVec 64 →

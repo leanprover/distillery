@@ -101,6 +101,45 @@ def recordSplitEqs (scope : Scope) (goal : MVarId) (start : Nat) : MetaM Scope :
     | some (xId, t) => { scope with splitEqs := scope.splitEqs.insert xId (t, d.fvarId) }
     | none => scope
 
+/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
+`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
+postcondition. -/
+structure DeadCandidate where
+  goal : MVarId
+  holes : Array MVarId
+  aValue : Expr
+  value : Expr
+
+/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
+of its holes is still open: another branch can reach the hole first. -/
+initialize deadCandidatesExt : SymExtension (Array DeadCandidate) ← registerSymExtension (pure {})
+
+/-- The open natural metavariables of `e`, the holes of an abstract program among them. -/
+def openHoles (e : Expr) : VCGenM (Array MVarId) := do
+  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
+    return (← m.getKind) matches .natural && !(← m.isAssigned)
+
+-- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. If `B` is
+-- `pre ⊑ wrp …` with open holes, the run distills `B` without the propositions among `ys`. For
+-- `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
+def recordVacuous (target : Expr) : VCGenM Unit := do
+  let some ty ← forallTelescope target fun ys B => do
+      let_expr PartialOrder.rel _ _ _ rhs := B | return none
+      let some info := isWRPApp? rhs | return none
+      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
+      if xs.size == ys.size then return none
+      let ty ← mkForallFVarsS xs B
+      if [ty, info.AValue, info.Value].any (·.hasAnyFVar fun x => ys.any (·.fvarId! == x)) then
+        return none
+      return some (ty, info.AValue, info.Value)
+    | return
+  let (ty, aValue, value) := ty
+  let holes ← openHoles ty
+  if holes.isEmpty then return
+  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
+  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes, aValue, value })
+  trace[Elab.Tactic.Do.vcgen] "dead branch {ty}"
+
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
 the binders between two matches are introduced at once. The introduced equations `x = t` for a
@@ -111,7 +150,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
   let oldGoal ← instantiateBinderDomains oldGoal
   let start := (← oldGoal.getDecl).lctx.numIndices
   let mut goal ← match ← simpGoalTelescope oldGoal with
-    | .closed => return some (scope, [])
+    | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
     | .goal goal => pure goal
     | .noProgress => pure oldGoal
   let rintros := (← read).rintros
@@ -326,10 +365,11 @@ def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
     | throwError "Failed to apply split rule for {indentExpr e}"
   let mut simpGoals := #[]
   for g in goals do
+    let ty ← g.getType
     match ← simpGoalTelescope g with
     | .goal g' => simpGoals := simpGoals.push g'
     | .noProgress => simpGoals := simpGoals.push g
-    | .closed => continue
+    | .closed => g.withContext <| recordVacuous ty
   return some simpGoals.toList
 
 /-- The binder domains of the first `n` binders of `ty`, when none of them depends on an earlier
@@ -1238,24 +1278,6 @@ def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
   trace[Elab.Tactic.Do.vcgen] "fvar-zeta: {(← fvarId.getUserName)}"
   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
   return some (← replaceProgDefEq goal info prog)
-
-/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
-`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
-postcondition. -/
-structure DeadCandidate where
-  goal : MVarId
-  holes : Array MVarId
-  aValue : Expr
-  value : Expr
-
-/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
-of its holes is still open: another branch can reach the hole first. -/
-initialize deadCandidatesExt : SymExtension (Array DeadCandidate) ← registerSymExtension (pure {})
-
-/-- The open natural metavariables of `e`, the holes of an abstract program among them. -/
-def openHoles (e : Expr) : VCGenM (Array MVarId) := do
-  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
-    return (← m.getKind) matches .natural && !(← m.isAssigned)
 
 /-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
 rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its

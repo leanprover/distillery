@@ -1,9 +1,9 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.047365968 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.072278926 +0000
-@@ -517,6 +517,42 @@
-   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
-   return some (← replaceProgDefEq goal info prog)
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:34:43.029648394 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:34:43.055721654 +0000
+@@ -98,6 +98,45 @@
+     | some (xId, t) => { scope with splitEqs := scope.splitEqs.insert xId (t, d.fvarId) }
+     | none => scope
  
 +/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
 +`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
@@ -23,6 +23,56 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
 +    return (← m.getKind) matches .natural && !(← m.isAssigned)
 +
++-- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. If `B` is
++-- `pre ⊑ wrp …` with open holes, the run distills `B` without the propositions among `ys`. For
++-- `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
++def recordVacuous (target : Expr) : VCGenM Unit := do
++  let some ty ← forallTelescope target fun ys B => do
++      let_expr PartialOrder.rel _ _ _ rhs := B | return none
++      let some info := isWRPApp? rhs | return none
++      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
++      if xs.size == ys.size then return none
++      let ty ← mkForallFVarsS xs B
++      if [ty, info.AValue, info.Value].any (·.hasAnyFVar fun x => ys.any (·.fvarId! == x)) then
++        return none
++      return some (ty, info.AValue, info.Value)
++    | return
++  let (ty, aValue, value) := ty
++  let holes ← openHoles ty
++  if holes.isEmpty then return
++  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
++  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes, aValue, value })
++  trace[Elab.Tactic.Do.vcgen] "dead branch {ty}"
++
+ /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
+ `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
+ the binders between two matches are introduced at once. The introduced equations `x = t` for a
+@@ -108,7 +147,7 @@
+   let oldGoal ← instantiateBinderDomains oldGoal
+   let start := (← oldGoal.getDecl).lctx.numIndices
+   let mut goal ← match ← simpGoalTelescope oldGoal with
+-    | .closed => return some (scope, [])
++    | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
+     | .goal goal => pure goal
+     | .noProgress => pure oldGoal
+   let rintros := (← read).rintros
+@@ -322,10 +361,11 @@
+     | throwError "Failed to apply split rule for {indentExpr e}"
+   let mut simpGoals := #[]
+   for g in goals do
++    let ty ← g.getType
+     match ← simpGoalTelescope g with
+     | .goal g' => simpGoals := simpGoals.push g'
+     | .noProgress => simpGoals := simpGoals.push g
+-    | .closed => continue
++    | .closed => g.withContext <| recordVacuous ty
+   return some simpGoals.toList
+ 
+ /-- The binder domains of the first `n` binders of `ty`, when none of them depends on an earlier
+@@ -517,6 +557,24 @@
+   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
+   return some (← replaceProgDefEq goal info prog)
+ 
 +/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
 +rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
 +postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
@@ -44,7 +94,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -681,8 +717,17 @@
+@@ -681,8 +739,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -63,8 +113,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.048297984 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.068333160 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:34:43.030614460 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:34:43.052464241 +0000
 @@ -12,6 +12,7 @@
  import Distillery.Tactic.Distill.Solve
  import Lean.Meta.Sym.Grind
@@ -154,8 +204,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.053498325 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.072407918 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:34:43.035762979 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:34:43.055823706 +0000
 @@ -97,6 +97,7 @@
  def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do

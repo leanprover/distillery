@@ -70,3 +70,4 @@ import DistilleryTests.Regress.InstancePair
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
 import DistilleryTests.DistillCongr
+import DistilleryTests.Regress.VacuousBranch

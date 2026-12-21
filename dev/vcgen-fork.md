@@ -253,6 +253,14 @@ candidate with a hole that is still open, since another branch can reach the hol
 repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` cleans up its
 verification conditions, which assigns the holes of their equations, without recording them.
 
+A branch whose hypotheses simplify to `False` is dead code as well. For the premise
+`b = false → wrp γ y ay Q E s` of a rule and the value `b := true`, the simplification of the goal
+`true = false → ⊤ ⊑ wrp γ y ?ay Q E s` closes it. `recordVacuous` records the candidate
+`⊤ ⊑ wrp γ y ?ay Q E s`, which is the goal without the propositions among its binders. The split of
+`if true = true then x else y` closes the `else` branch the same way. So the abstract program keeps
+both branches of the concrete program, and the hole of each branch gets the abstract program of the
+branch.
+
 A candidate also records the abstract and the concrete result types of the program that dropped
 `Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `RefSpec.bind` gives the abstract part
 `?x : EM ?AV`, and `RefSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
@@ -260,8 +268,9 @@ runs a candidate, it assigns an open abstract result type, here `?AV := String`,
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
 `DistillArgs` for a core spec in the list, `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`,
-`Regress/ThrowResultType` for the default of the abstract result type, and
-`Regress/FailedRuleRestore` for the goals without a proposition.
+`Regress/ThrowResultType` for the default of the abstract result type,
+`Regress/VacuousBranch` for a vacuous branch, and `Regress/FailedRuleRestore` for the goals without
+a proposition.
 
 ### D2. No frame rules
 

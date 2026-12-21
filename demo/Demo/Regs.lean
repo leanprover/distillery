@@ -528,12 +528,9 @@ relation relates the exit to the return value of `ka i`. For a function that ret
 as the binary search, the loop value holds that register, and `ka` returns it. `St.wrp_forIn_exit` is
 the case of a function without a return value.
 
-`St.condState c x y` is the branch on the state in `StateT`. `St.wrp_condState_BlockM` synthesizes
-both branches before the value `b` of the condition, so a branch that the literal `b` excludes still
-gets an abstract program. `St.wrp_condState_false` drops the branch of a condition that is the literal
-`false`. `St.wrp_forIn_lockstep_bind` is the lockstep spec of a loop and its continuation in
-`StateT`, for the later layers. The namespace `St` separates these specs from the specs above, which
-the tests of `Demo.Tests.StackFrame` use. -/
+`St.condState c x y` is the branch on the state in `StateT`. `St.wrp_forIn_lockstep_bind` is the
+lockstep spec of a loop and its continuation in `StateT`, for the later layers. The namespace `St`
+separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
 
 namespace St
 
@@ -751,13 +748,14 @@ variable {σc σa : Type} {view : σc → σa}
 @[distill] theorem wrp_condState_BlockM {AV CV : Type} {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
     {Q : CV → AV → σc → Prop} {c : σc → Bool}
     {x y : BlockM σc CV} {ax ay : StateT σa Demonic AV} (b : Bool) (P : Prop) :
-    (fun t => (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
-      (b = false → wrp (ofStateRepr view) y ay Q E t) ∧ PureRefinement (c t) b P Eq ∧ P)
+    (fun t => PureRefinement (c t) b P Eq ∧ P ∧
+      (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
+      (b = false → wrp (ofStateRepr view) y ay Q E t))
       ⊑ wrp (ofStateRepr view) (Kraken.condState c x y) (condState (fun _ => b) ax ay) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condState] at ht
-  obtain ⟨⟨hx, hy, hb, hP⟩, hw⟩ := ht
+  obtain ⟨⟨hb, hP, hx, hy⟩, hw⟩ := ht
   have hb : c t = b := hb hP
   rw [Kraken.wp_condState]
   cases b with
@@ -792,11 +790,6 @@ variable {σc σa : Type} {view : σc → σa}
     simp only [hb, Bool.false_eq_true, ↓reduceIte] at hw ⊢
     exact wrp_transport (P := wrp (ofStateRepr view) y ay Q E) PartialOrder.rel_refl Qa Ea t
       (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hy rfl, hw⟩)
-
-@[distill high] theorem wrp_condState_false {AV CV : Type} {E : EStack⟨⟩} {Q : CV → AV → σc → Prop}
-    {x y : StateT σc Demonic CV} {ay : StateT σa Demonic AV} :
-    wrp (ofStateRepr view) y ay Q E ⊑ wrp (ofStateRepr view) (condState (fun _ => false) x y) ay Q E := by
-  rw [condState_false]
 
 theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa)
     (X : LockstepInvariant Int64 σc βa) (D : LockstepInvariant PUnit σc βa) (ab : βa)
