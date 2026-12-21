@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-20 16:08:09.978604484 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-20 16:08:09.987156897 +0000
-@@ -491,6 +491,715 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 10:52:26.884900493 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 10:52:26.891551060 +0000
+@@ -491,6 +491,721 @@
      | .noProgress => return none
    | _ => return none
  
@@ -234,13 +234,19 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  return some g.mvarId!
 +
 +/-- The test whether a term mentions a free variable outside the context of the abstract hole of
-+`info`, or `none` if the abstract program is not a hole. -/
++`info`, or `none` if the abstract program is not a hole. The context of the hole `?h xs` holds the
++variables that `patternHole?` reads off `xs`: for `?h (a, b)`, the variables `a` and `b`. -/
 +def outsideHole? (info : WRPApp) : VCGenM (Option (Expr → Bool)) := do
 +  let abs ← instantiateMVarsIfMVarAppS info.abs
 +  let .mvar hole := abs.getAppFn | return none
 +  let decl ← hole.getDecl
-+  let xs := abs.getAppArgs
-+  return some fun e => e.hasAnyFVar fun fv => !decl.lctx.contains fv && !xs.contains (.fvar fv)
++  let mut ys := #[]
++  for x in abs.getAppArgs do
++    match ← classifyHoleArg x with
++    | some (.keep y) => ys := ys.push y
++    | some (.fields ps) => ys := ys ++ ps.map (·.2)
++    | _ => pure ()
++  return some fun e => e.hasAnyFVar fun fv => !decl.lctx.contains fv && !ys.contains (.fvar fv)
 +
 +/-- Distill a `let` or `have` of a pure value into a `let` or `have` of the abstract
 +value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?e'; ?k x'`, the value
@@ -717,7 +723,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -504,6 +1213,7 @@
+@@ -504,6 +1219,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -725,7 +731,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -584,8 +1294,8 @@
+@@ -584,8 +1300,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -736,7 +742,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -598,8 +1308,11 @@
+@@ -598,8 +1314,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!

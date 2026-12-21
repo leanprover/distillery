@@ -62,6 +62,7 @@ import DistilleryTests.Regress.LoopValueScope
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
+import DistilleryTests.Regress.PairHoleCond
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
 import DistilleryTests.DistillCongr

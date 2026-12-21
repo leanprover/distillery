@@ -721,13 +721,19 @@ def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId)
   return some g.mvarId!
 
 /-- The test whether a term mentions a free variable outside the context of the abstract hole of
-`info`, or `none` if the abstract program is not a hole. -/
+`info`, or `none` if the abstract program is not a hole. The context of the hole `?h xs` holds the
+variables that `patternHole?` reads off `xs`: for `?h (a, b)`, the variables `a` and `b`. -/
 def outsideHole? (info : WRPApp) : VCGenM (Option (Expr → Bool)) := do
   let abs ← instantiateMVarsIfMVarAppS info.abs
   let .mvar hole := abs.getAppFn | return none
   let decl ← hole.getDecl
-  let xs := abs.getAppArgs
-  return some fun e => e.hasAnyFVar fun fv => !decl.lctx.contains fv && !xs.contains (.fvar fv)
+  let mut ys := #[]
+  for x in abs.getAppArgs do
+    match ← classifyHoleArg x with
+    | some (.keep y) => ys := ys.push y
+    | some (.fields ps) => ys := ys ++ ps.map (·.2)
+    | _ => pure ()
+  return some fun e => e.hasAnyFVar fun fv => !decl.lctx.contains fv && !ys.contains (.fvar fv)
 
 /-- Distill a `let` or `have` of a pure value into a `let` or `have` of the abstract
 value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?e'; ?k x'`, the value

@@ -328,9 +328,11 @@ arguments `xs` of a delayed assignment `?h xs := ?b`, and the cache of `Sym.getM
 afresh (`restoreHoleScope`). This is the scope of a solution of the pattern `?h xs`, as core's
 `?H` of a join point has the context of the join point. So a variable that the run introduced
 after `?h`, such as a concrete loop value, is outside of every later hole of `?b`, and the run
-abstracts it through its entry (`Regress/LoopValueScope`). `applySpec` restores the state when the rule
-does not apply, so that the next candidate meets the hole unfilled. The hunk also defines
-`rhsExistsIntro?` and `mkWitnessHole`.
+abstracts it through its entry (`Regress/LoopValueScope`). The context of a hole `?h xs` also
+holds the variables that `patternHole?` reads off `xs`, so the condition `a = n` of an `if` at the
+start of a body `?fa (a, b)` is inside of the hole (`outsideHole?`, `Regress/PairHoleCond`).
+`applySpec` restores the state when the rule does not apply, so that the next candidate meets the
+hole unfilled. The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -373,8 +375,9 @@ such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRe
 G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
 the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/LoopValueScope`, `Regress/MixedHole`,
-`Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
+**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/LoopValueScope`,
+`Regress/PairHoleCond`, `Regress/MixedHole`, `Regress/ClosedHoleArg`, `Regress/HoleArg`,
+`Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.
