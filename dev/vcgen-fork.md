@@ -569,6 +569,7 @@ documentation.
   `apply Subtype.mk` leaves the goal `(fun a => ⦃P⦄ c ⪯[γ] a ⦃Q⦄) ?a`. The instance search of
   `isMonadicWP` costs up to 3 % of the instructions of `solve` in the bench.
 - `Frontend` imports core's frontend `Lean.Elab.Tactic.VCGen.Frontend`.
+- The module doc of `Frontend` describes the goal and the arguments of `distill`.
 
 **Acceptance.** Tests: `PureRefinement` for `distill.maxExponent`, `PureRefinement` and `SynthDef`
 for the warning, `Until` for the program type of a `Refinement` goal. No test pins the attribute

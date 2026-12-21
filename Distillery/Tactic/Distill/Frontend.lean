@@ -22,6 +22,24 @@ import Lean.Elab.Tactic.Grind.Main
 import Lean.Elab.Tactic.Grind.Basic
 import Lean.Meta.Sym.ProofInstInfo
 
+/-!
+# The `distill` tactic
+
+`distill` proves a goal `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. If `a` is a metavariable, `distill` synthesizes it.
+`distill` applies the `@[distill]` specs to `wrp` goals and the `@[spec]` specs to `wp` goals.
+
+`distill` takes the arguments of `vcgen`, except `frames`:
+
+* `[...]`: a `Refinement` spec or a `pre ⊑ wrp …` spec applies to `wrp` goals. A `Triple` spec or a
+  `pre ⊑ wp …` spec applies to `wp` goals. A definition `f` unfolds. An equation `l = r` rewrites
+  the program `l` to `r`. `-foo` erases the spec `foo`, and `*` adds every local hypothesis.
+* `until p`: the run stops at the first goal whose concrete program matches `p`.
+* `invariants`, `simp [...]` and the configuration: as for `vcgen`.
+* `with g`: `distill … with g` runs `distill … <;> g`.
+
+`distill` is also a step of `sym => …` blocks.
+-/
+
 open Lean Parser Meta Elab Tactic Sym
 open Lean.Elab.Tactic.Do Lean.Elab.Tactic.VCGen.SpecAttr
 
@@ -54,12 +72,6 @@ syntax (name := distillTac) "distill" optConfig
   : grind
 
 end Grind
-
-/-!
-`vcgen` tactic frontend: parse the user-facing argument syntax into a
-`Context`, run `run`, and replace the main goal with the
-resulting invariants and VCs.
--/
 
 /-- A local helper for running config elaborators in TermElabM. -/
 def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=

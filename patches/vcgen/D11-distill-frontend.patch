@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.778849899 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.780410690 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:20:32.495938137 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:20:32.497910931 +0000
 @@ -6,6 +6,7 @@
  -/
  
@@ -9,7 +9,28 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  import Lean.Elab.Tactic.Do.VCGen
  import Lean.Elab.Tactic.VCGen.Context
  import Lean.Elab.Tactic.VCGen.Driver
-@@ -24,17 +25,16 @@
+@@ -21,20 +22,37 @@
+ import Lean.Elab.Tactic.Grind.Basic
+ import Lean.Meta.Sym.ProofInstInfo
+ 
++/-!
++# The `distill` tactic
++
++`distill` proves a goal `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. If `a` is a metavariable, `distill` synthesizes it.
++`distill` applies the `@[distill]` specs to `wrp` goals and the `@[spec]` specs to `wp` goals.
++
++`distill` takes the arguments of `vcgen`, except `frames`:
++
++* `[...]`: a `Refinement` spec or a `pre ⊑ wrp …` spec applies to `wrp` goals. A `Triple` spec or a
++  `pre ⊑ wp …` spec applies to `wp` goals. A definition `f` unfolds. An equation `l = r` rewrites
++  the program `l` to `r`. `-foo` erases the spec `foo`, and `*` adds every local hypothesis.
++* `until p`: the run stops at the first goal whose concrete program matches `p`.
++* `invariants`, `simp [...]` and the configuration: as for `vcgen`.
++* `with g`: `distill … with g` runs `distill … <;> g`.
++
++`distill` is also a step of `sym => …` blocks.
++-/
++
  open Lean Parser Meta Elab Tactic Sym
  open Lean.Elab.Tactic.Do Lean.Elab.Tactic.VCGen.SpecAttr
  
@@ -31,7 +52,20 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
-@@ -205,23 +205,23 @@
+@@ -55,12 +73,6 @@
+ 
+ end Grind
+ 
+-/-!
+-`vcgen` tactic frontend: parse the user-facing argument syntax into a
+-`Context`, run `run`, and replace the main goal with the
+-resulting invariants and VCs.
+--/
+-
+ /-- A local helper for running config elaborators in TermElabM. -/
+ def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=
+   x.run { elaborator := `distill } |>.run' { goals }
+@@ -205,23 +217,23 @@
    try return (← synthInstanceOpt? ``Std.WP.MonadicWP #[some m]).isSome
    catch _ => return false
  
@@ -66,7 +100,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      let some progTy := progTy? | return none
      let progTy ← whnf progTy
      if progTy.isApp then
-@@ -373,10 +373,6 @@
+@@ -373,10 +385,6 @@
  
  /-- Parse `vcgen` arguments. -/
  def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
@@ -77,7 +111,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let config ← runTacticM <| elabConfig stx[1]
    warnIgnoredConfig config
    -- `elimLets` defaults to `false` in `vcgen` (vs. `true` in upstream `mvcgen`):
-@@ -385,18 +381,17 @@
+@@ -385,18 +393,17 @@
    -- explicit `(elimLets := true)` at the syntax level (upstream `Config` can't
    -- distinguish "default true" from "user-set true"); not yet wired.
    let (ctx, scope) ← mkContext stx[2] goal
