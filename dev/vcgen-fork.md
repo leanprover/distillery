@@ -219,7 +219,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D11`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D12`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -580,6 +580,20 @@ documentation.
 **Acceptance.** Tests: `PureRefinement` for `distill.maxExponent`, `PureRefinement` and `SynthDef`
 for the warning, `Until` for the program type of a `Refinement` goal, and `DistillDoc` for the
 attribute `tactic_alt`.
+
+### D12. A lifted `⌜φ⌝` applied to state arguments
+
+**Intent.** The equation of a fixed return relation such as `fun cv av => ⌜cv = av⌝` reaches the
+local context as an equation, so that the engine substitutes it.
+
+**Change.** `normalizePre?` rewrites a precondition `⌜φ⌝ s₁ … sₙ` to `⌜φ⌝` by
+`CompleteLattice.ofProp_apply`, before `barePreIntro?`. `ofPropPreIntro?` then lifts `φ`, and
+`introPre` substitutes its equations. Example: after the rule `refines_lift` for `monadLift get`,
+the precondition `⌜cv = av⌝ s` becomes `⌜cv = av⌝`, and the engine substitutes `cv := av`.
+`reducePointwiseAppliedPre?` folds `ofProp_apply` over the state arguments, as core's
+`reduceTopAppliedPre?` folds `top_apply`.
+
+**Acceptance.** Test: `Regress/OfPropAppliedPre`.
 
 ### Covered by core
 
