@@ -69,7 +69,13 @@ def toolchain_src() -> pathlib.Path:
     return pathlib.Path(prefix) / "src" / "lean" / "Lean" / "Elab" / "Tactic" / "VCGen"
 
 
-def translate(text: str) -> str:
+def translate(mod: str, text: str) -> str:
+    # The license requires a notice of change in each modified file.
+    text = text.replace(
+        "\nReleased under Apache 2.0 license as described in the file LICENSE.\n",
+        "\nReleased under Apache 2.0 license as described in the file LICENSE.\n"
+        f"Modified from `Lean/Elab/Tactic/VCGen/{mod}.lean` of the Lean toolchain. See `patches/vcgen/`.\n",
+        1)
     for pat, rep in RULES:
         text = re.sub(pat, rep, text, flags=re.M)
 
@@ -88,7 +94,7 @@ def generate(dest: pathlib.Path, patches: bool = True) -> None:
     src = toolchain_src()
     dest.mkdir(parents=True, exist_ok=True)
     for mod in MODULES:
-        (dest / f"{mod}.lean").write_text(translate((src / f"{mod}.lean").read_text()))
+        (dest / f"{mod}.lean").write_text(translate(mod, (src / f"{mod}.lean").read_text()))
     series = PATCHES / "series"
     if patches and series.exists():
         for name in series.read_text().split():

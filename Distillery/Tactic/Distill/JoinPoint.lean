@@ -1,6 +1,7 @@
 /-
 Copyright (c) 2026 Lean FRO LLC. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Modified from `Lean/Elab/Tactic/VCGen/JoinPoint.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf
 -/
 
