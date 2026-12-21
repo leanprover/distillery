@@ -1,5 +1,5 @@
 import Distillery.PureRefinement
-import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr
 
 /-!
 # An entry that a precondition states after `simp`
@@ -19,10 +19,7 @@ namespace SimpEntryTest
 
 @[distill_simp] def Rel (c x : Nat) : Prop := PureRefinement c x True Eq
 
-@[distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq := fun ⟨hp₁, hp₂⟩ => by
-  rw [h₁ hp₁, h₂ hp₂]
+@[distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq :=
   PureRefinement.of_rel rfl

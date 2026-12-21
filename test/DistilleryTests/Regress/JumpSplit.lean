@@ -53,13 +53,9 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
     (rfl : (throw e >>= k : EM β) = throw e) Q E)
 
 
-@[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
-@[local distill_pure] theorem abs_gt {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a > b) (x > y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[local distill_pure] distill_congr abs_gt (· > · : Nat → Nat → Prop)
 
 def step (v : Nat) : EM Unit := do
   let s ← get

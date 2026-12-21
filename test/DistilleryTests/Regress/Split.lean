@@ -1,6 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.PureRefinement
-import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr
 import DistilleryTests.Setup.Blocks
 
 /-!
@@ -83,13 +83,9 @@ end
 
 @[distill_pure low] theorem abs_eq_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 
-@[distill_pure] theorem abs_lt {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a < b) (x < y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[distill_pure] distill_congr abs_lt (· < · : Nat → Nat → Prop)
 
-@[distill_pure] theorem abs_sub {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a - b) (x - y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[distill_pure] distill_congr abs_sub (· - · : Nat → Nat → Nat)
 
 
 def progIte : SM Nat Unit := do let s ← get; if 1 < s then set 0 else set s
@@ -154,9 +150,8 @@ refines the alternative of `m` at `x`. The program `progBool` matches `s == 3` a
 `false`, without a variable pattern: the alternative of `false` is the last `else`.
 -/
 
-@[distill_pure] theorem abs_eq {α : Type} {a b x y : α} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a = b) (x = y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+variable {α : Type} in
+@[distill_pure] distill_congr abs_eq (· = · : α → α → Prop)
 
 def progLit : SM Nat Unit := do
   let s ← get
@@ -178,9 +173,7 @@ do
 #guard_msgs in
 #print progLitA
 
-@[distill_pure] theorem abs_beq {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a == b) (x == y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[distill_pure] distill_congr abs_beq (· == · : Nat → Nat → Bool)
 
 def progBool : SM Nat Unit := do
   let s ← get

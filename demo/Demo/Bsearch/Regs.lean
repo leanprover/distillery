@@ -4,11 +4,14 @@ import Demo.Bsearch.Loops
 /-!
 # The binary search with its registers lifted
 
-`bsearchRegs₀` is `bsearchLoops` over the data memory alone, synthesized by `distill`. The lifting relation
-`RegsRel` names the registers that become values: `rdi` (the array), `rdx` (the key) and `rsp` are
-parameters, `rsi` starts as the length, and the loop carries the bounds `rcx` and `rsi` and the
-result register `rax`. The concrete program is `bsearchResult`, in which the return leaves the loop, and
-the abstract program returns the value of `rax`.
+`bsearchRegs₀` is `bsearchLoops` over the data memory alone, synthesized by `distill`, and
+`bsearchRegs` is `bsearchRegs₀` with its branch conditions stated as comparisons of the values. The
+abstract program runs in `StateT DataMem Demonic`, so the return of `bsearch` becomes the return of
+the abstract program: the exit relation relates the exit at `ra` with the stack pointer of the caller
+to the return of the value of `rax`. The lifting relation `RegsRel` names the registers that become
+values: `rdi` (the array), `rdx` (the key) and `rsp` are parameters, `rsi` starts as the length, and
+the loop value `(lo, hi, res)` holds the bounds `rcx` and `rsi` and the result register `rax`. The
+loop leaves at a return, and the program returns `res`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -16,36 +19,38 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Kraken
 
-distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
+distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) (ra : Int64) :
+    StateT DataMem Demonic (BitVec 64) from
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rax, rax), (.rsp, rsp)]⦄
-  (bsearchResult r₀ ra) ⪯[ofStateRepr MachineData.dmem] bsearchRegs₀
-  ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = r₀ + 8;
-    (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [bsearchResult, RefSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT _ _ _ (_, _, _)]
+  (bsearchLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] bsearchRegs₀
+  ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ t.regs.get64 .rax ≐ v,
+    estack⟨⟩)⦄
+  using [bsearchLoops, St.wrp_forIn_exit_bind _ _ _ (_, _, _)]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
-      | (lo, hi, res) => RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
-  · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
-      | (lo, hi, res) => RegsRel [(.rcx, lo), (.rsi, hi), (.rax, res)] t ∧
-          t.regs.get64 .rsp = r₀ + 8
+      | (lo, hi, res) =>
+        RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
+  · fun l t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
+      | (lo, hi, res) =>
+        l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ RegsRel [(.rcx, lo), (.rsi, hi), (.rax, res)] t
+  · fun _ _ (_ : BitVec 64 × BitVec 64 × BitVec 64) => False
   with finish
 
-sym_simp_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) : BlockM DataMem (BitVec 64) from
-    bsearchRegs₀ rdi rsi rdx rax rsp rsp ra
-  using kraken [bsearchRegs₀, condState_const, CondCode.cmp_be_eq_true, CondCode.cmp_l_eq_true,
-    CondCode.cmp_le_eq_true, Bool.not_eq_true']
-
+sym_simp_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
+    StateT DataMem Demonic (BitVec 64) from bsearchRegs₀ rdi rsi rdx rax rsp rsp ra
+  using kraken [bsearchRegs₀, St.condState_const, CondCode.cmp_be_eq_true, CondCode.cmp_l_eq_true,
+    CondCode.cmp_le_eq_true, Bool.not_eq_true', BitVec.take_eq_setWidth]
 
 theorem bsearchRegs.refines (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
     ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rax, rax), (.rsp, rsp)]⦄
-      (bsearchResult rsp ra) ⪯[ofStateRepr MachineData.dmem] (bsearchRegs rdi rsi rdx rax rsp ra)
-      ⦃fun _ v t => t.regs.get64 .rax ≐ v ∧ t.regs.get64 .rsp = rsp + 8;
-        (fun l l' _ => l = l', estack⟨⟩)⦄ :=
+      (bsearchLoops rsp ra) ⪯[ofStateRepr MachineData.dmem] (bsearchRegs rdi rsi rdx rax rsp ra)
+      ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
+        t.regs.get64 .rax ≐ v, estack⟨⟩)⦄ :=
   bsearchRegs.synth_spec rdi rsi rdx rax rsp ra ▸ bsearchRegs₀.synth_spec rdi rsi rdx rax rsp rsp ra
 
 /--
 info: def Distillery.Kraken.bsearchRegs : BitVec 64 →
-  BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → BlockM DataMem (BitVec 64) :=
+  BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → StateT DataMem Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp ra => do
   let mut a := (0#64, rsi, rax)
   repeat'
@@ -54,7 +59,7 @@ fun rdi rsi rdx rax rsp ra => do
       a := (a.fst, a.snd.fst, 18446744073709551615#64)
       break
     else
-      let x ← load 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+      let x ← St.load 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
       if x.toInt < rdx.toInt then 
         a := (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)
       else

@@ -18,3 +18,4 @@ import Distillery.Refinement.Lockstep
 import Distillery.Spec.State
 import Distillery.Spec.Loop
 import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr

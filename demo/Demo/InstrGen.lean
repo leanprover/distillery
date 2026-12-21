@@ -482,8 +482,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   obtain ⟨⟨hjmp, hfall⟩, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
   have h₂ : wp (Directive.instr (.regular asz₂ osz (.jcc cc l)))
-      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea)
+      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea)
       { s with status := StatusFlags.ofSub (s.regs.get64 ra) (s.regs.get64 rb) } := by
     refine (Program.WP.Spec.jcc_label asz₂ osz cc l).le_wp _ ⟨fun h => ?_, fun h => ?_⟩
     · rw [CondCode.interp_ofSub] at h
@@ -499,8 +499,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   have h₁ : wp (Directive.instr (.regular asz₁ .W64
         (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64))))))
       (fun _ => wp (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s :=
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s :=
     (Program.WP.Spec.cmp_reg_reg asz₁ ra rb).le_wp s (Program.wp_cons hN h₂)
   exact Program.wp_cons (by rw [Program.labels_cons_instr]; exact hN) h₁
 
@@ -524,8 +524,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
   have h₂ : ∀ af : Bool, wp (Directive.instr (.regular asz₂ osz (.jcc cc l)))
-      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea)
+      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea)
       { s with status := StatusFlags.ofLogic (s.regs.get64 ra &&& s.regs.get64 rb) af } := by
     intro af
     obtain ⟨hjmp, hfall⟩ := hpre af
@@ -543,8 +543,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   have h₁ : wp (Directive.instr (.regular asz₁ .W64
         (.test (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64))))))
       (fun _ => wp (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s :=
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s :=
     (Program.WP.Spec.test_reg_reg asz₁ ra rb).le_wp s fun af => Program.wp_cons hN (h₂ af)
   exact Program.wp_cons (by rw [Program.labels_cons_instr]; exact hN) h₁
 
@@ -572,8 +572,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
       (setReg64 rd (fun st => st.regs.get64 rd - st.regs.get64 rs) a) :=
     ⟨by simp only [setReg64_regs, abs_regs, JRel.regs hJ], hJ.2.1, hJ.2.2.1, hJ.2.2.2⟩
   have h₂ : wp (Directive.instr (.regular asz₂ osz (.jcc cc l)))
-      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea)
+      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea)
       { s with regs := s.regs.set64 rd (s.regs.get64 rd - s.regs.get64 rs), status := StatusFlags.ofSub (s.regs.get64 rd) (s.regs.get64 rs) } := by
     refine (Program.WP.Spec.jcc_label asz₂ osz cc l).le_wp _ ⟨fun h => ?_, fun h => ?_⟩
     · rw [CondCode.interp_ofSub] at h
@@ -589,8 +589,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   have h₁ : wp (Directive.instr (.regular asz₁ .W64
         (.sub (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64))))))
       (fun _ => wp (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s :=
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s :=
     (Spec.sub_reg_reg asz₁ rd rs).le_wp s (Program.wp_cons hN h₂)
   exact Program.wp_cons (by rw [Program.labels_cons_instr]; exact hN) h₁
 
@@ -626,14 +626,14 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
     simp only [Concretization.post_pi, ofStateRel_pred]
     exact ⟨cl, he, a, hJ, hea⟩
   have h₃ : wp (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)))
-      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s' →
+      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s' →
       wp (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p) ((ofStateRel (JRel M)).post Q Qa)
-        (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s' := Program.wp_cons hN₃
+        (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s' := Program.wp_cons hN₃
   have h₂ : wp (Directive.instr (.regular asz₂ osz₂ (.jcc c₁ l₁)))
       (fun _ => wp (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s' := by
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s' := by
     refine (Program.WP.Spec.jcc_label asz₂ osz₂ c₁ l₁).le_wp _ ⟨fun h => ?_, fun h => ?_⟩
     · rw [CondCode.interp_ofSub] at h
       simp only [h, ↓reduceIte] at hw
@@ -654,8 +654,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
         (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64))))))
       (fun _ => wp (Directive.instr (.regular asz₂ osz₂ (.jcc c₁ l₁))
           :: Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s :=
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s :=
     (Program.WP.Spec.cmp_reg_reg asz₁ ra rb).le_wp s (Program.wp_cons hN₂ h₂)
   exact Program.wp_cons (by rw [Program.labels_cons_instr]; exact hN₂) h₁
 
@@ -683,8 +683,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   obtain ⟨hpre, a, hJ, hw⟩ := hs
   rw [JRel.regs hJ] at hw
   have h₂ : ∀ af : Bool, wp (Directive.instr (.regular asz₂ osz (.jcc cc l)))
-      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea)
+      (fun _ => wp p ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea)
       { s with status := StatusFlags.from_result ((s.regs.get64 ra).take 8 &&& (s.regs.get64 rb).take 8) { cf := false, af := af, of := false } } := by
     intro af
     obtain ⟨hjmp, hfall⟩ := hpre af
@@ -702,8 +702,8 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   have h₁ : wp (Directive.instr (.regular asz₁ .W8
         (.test (.reg (.low ra .W8)) (.regOrMem (.reg (.low rb .W8))))))
       (fun _ => wp (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea))
-      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Ea) s :=
+        ((ofStateRel (JRel M)).post Q Qa) (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea))
+      (EPostsConcretization.ePosts (ofStateRel (JRel M)) (BlockExit p r₀ E) Qa Ea) s :=
     (Spec.test_reg8_reg8 asz₁ ra rb).le_wp s fun af => Program.wp_cons hN (h₂ af)
   exact Program.wp_cons (by rw [Program.labels_cons_instr]; exact hN) h₁
 

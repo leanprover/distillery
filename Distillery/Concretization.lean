@@ -46,6 +46,20 @@ theorem post_mono (r : Concretization CPred APred) {CVal AVal : Type _} {Q Q' : 
   iSup_le _ _ fun av => PartialOrder.rel_trans (meet_mono_left (h cv av))
     (le_iSup (fun av' => Q' cv av' ⊓ r.pred (Qa av')) av)
 
+theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
+    (Q : CVal → AVal → CPred) {Qa Qa' : AVal → APred} (h : Qa ⊑ Qa') :
+    r.post Q Qa ⊑ r.post Q Qa' := fun cv =>
+  iSup_le _ _ fun av => PartialOrder.rel_trans (meet_mono_right (r.pred_mono (h av)))
+    (le_iSup (fun av' => Q cv av' ⊓ r.pred (Qa' av')) av)
+
+@[simp, grind norm] theorem post_bot (r : Concretization CPred APred) {CVal AVal : Type _}
+    (Qa : AVal → APred) : r.post (⊥ : CVal → AVal → CPred) Qa = ⊥ := by
+  funext cv
+  rw [bot_apply]
+  refine PartialOrder.rel_antisymm (iSup_le _ _ fun av => ?_) (bot_le _)
+  rw [bot_apply, bot_apply]
+  exact meet_le_left _ _
+
 @[simp] theorem post_eq (r : Concretization CPred APred) {CVal AVal : Type _}
     (f : CVal → AVal) (Qa : AVal → APred) :
     r.post (fun cv av => (⌜f cv = av⌝ : CPred)) Qa = fun cv => r.pred (Qa (f cv)) := by

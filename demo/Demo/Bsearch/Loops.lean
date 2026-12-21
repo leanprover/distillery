@@ -1,4 +1,3 @@
-import Demo.Exit
 import Demo.CfgRewrite
 import Demo.Bsearch.Instr
 
@@ -162,26 +161,6 @@ sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64
     condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
     BitVec.setWidth_zero]
 
--- The step `bsearchResult` moves the handler of `catchExit` into the loop. Its variant rewrites
--- with the laws of that handler before visiting the subterms of a term.
-register_sym_simp krakenCatch where
-  pre := beta >> proj >> reduce_control >>
-    rewrite block_loop_sym_simp with self_or_grind >>
-    rewrite [catchExit, tryCatch_modifyIf_bind, tryCatch_peek_bind, tryCatch_condState_bind,
-      tryCatch_bind_assoc, tryCatch_exitIf_handle, BlockLoop.tryCatch_forIn_return, tryCatch_ite] with self_or_grind
-  post := ground >> ctor_eq >> rewrite kraken_sym_simp with self_or_grind
-  discharger := self_or_grind
-  maxDischargeDepth := 64
-
-sym_simp_def bsearchResult [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from
-    catchExit ra (bsearchLoops r₀ ra)
-  using krakenCatch [bsearchLoops, eq_self, ite_true, ite_false, bind_assoc,
-    modifyIf_true_bind_condState, modifyIf_id_bind_condState, AInstr.setReg64_regs,
-    Reg64s.get64_set64_eq, Reg64s.get64_set64, CondCode.z_interp_from_result, BitVec.and_self,
-    BitVec.take_eq_setWidth, BitVec.setWidth_replaceLow_8, condState_true, condState_false, id_eq]
-
-
-
 theorem bsearchLoops.refines [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ bsearch ⪯[ofStateRepr abs] (bsearchLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
   bsearchLoops.synth_spec r₀ ra ▸ bsearchInstr.synth_spec r₀ ra
@@ -259,55 +238,5 @@ fun r₀ ra => do
 -/
 #guard_msgs in
 #print bsearchLoops
-
-/--
-info: def Distillery.Kraken.bsearchResult : BitVec 64 → Int64 → BlockM MachineData Unit :=
-fun r₀ ra => do
-  modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => 0#64)
-  modifyIf (fun s => stayIn r₀ s = true) id
-  { }.forIn PUnit.unit fun u v => do
-      modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.rsi.toBitVec)
-      let z ← peek fun st => CondCode.be.cmp st.regs.r8.toBitVec st.regs.rcx.toBitVec
-      condState (fun x => z)
-          (do
-            modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.r8.toBitVec - st.regs.rcx.toBitVec)
-            modifyIf (fun s => stayIn r₀ s = true) id
-            modifyIf (fun x => True) (setReg64 Reg64.rax fun x => 18446744073709551615#64)
-            modifyIf (fun s => stayIn r₀ s = true) id
-            modifyIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8#64)
-            pure (ForInStep.done PUnit.unit))
-          do
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.r8.toBitVec - st.regs.rcx.toBitVec)
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.r8.toBitVec.ushiftRight 1)
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.rcx.toBitVec + st.regs.r8.toBitVec)
-          modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.r8 0))
-              (loadReg 8 Reg64.r9 (sib 8 Reg64.rdi Reg64.r8 0) fun w x => w)
-          condState (fun st => CondCode.l.cmp st.regs.r9.toBitVec st.regs.rdx.toBitVec)
-              (do
-                modifyIf (fun s => stayIn r₀ s = true) id
-                modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.r8.toBitVec + 1#64)
-                modifyIf (fun x => True) (setReg64 Reg64.r9 fun st => st.regs.r9.toBitVec.replaceLow 1#8)
-                modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.r8.toBitVec)
-                modifyIf (fun s => stayIn r₀ s = true) id
-                modifyIf (fun s => stayIn r₀ s = true) id
-                pure (ForInStep.yield PUnit.unit))
-              (condState (fun st => CondCode.le.cmp st.regs.r9.toBitVec st.regs.rdx.toBitVec)
-                (do
-                  modifyIf (fun s => stayIn r₀ s = true) id
-                  modifyIf (fun x => True) (setReg64 Reg64.r9 fun st => 0#64)
-                  modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.r8.toBitVec)
-                  modifyIf (fun s => stayIn r₀ s = true) id
-                  modifyIf (fun s => stayIn r₀ s = true) id
-                  modifyIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8#64)
-                  pure (ForInStep.done PUnit.unit))
-                do
-                modifyIf (fun x => True) (setReg64 Reg64.r9 fun st => st.regs.r9.toBitVec.replaceLow 1#8)
-                modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.r8.toBitVec)
-                modifyIf (fun s => stayIn r₀ s = true) id
-                modifyIf (fun s => stayIn r₀ s = true) id
-                pure (ForInStep.yield PUnit.unit))
--/
-#guard_msgs in
-#print bsearchResult
 
 end Distillery.Kraken

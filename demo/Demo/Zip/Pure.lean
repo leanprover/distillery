@@ -1,21 +1,27 @@
-import Demo.Exit
+import Demo.Pure
 import Demo.Zip.Arrays
 
 /-!
 # What `zipWithAdd` computes, from the array program
 
-`zipWithAddArrays_spec` states the result of the synthesized array program `zipWithAddArrays`: it exits
-with the output array `Array.zipWith (· + ·) a b`. `vcgen` proves it with the loop invariant
-"the first `i` cells hold the sums" and the measure `n - i`, and `finish` closes the verification
-conditions. `distill_def` synthesizes the pure program `zipWithAddPure` from this result through
-`wrp_dropState_throw`.
+`zipWithAddPure` is `zipWithAddArrays` without state, synthesized by `distill` under
+`Concretization.dropState`. The output array becomes a value: `zipWithAddPure n a b o` starts from
+the initial output array `o` and returns the final one, as the return relation `fun _ av t => t ≐ av`
+states. The loop of `zipWithAddPure` has the mutable variables `i` for the index and `o` for the array,
+and the invariant `c ≐ j ∧ t ≐ arr` relates the concrete index `c` and the state `t` to the abstract
+pair `(j, arr)`. `wrp_modify_bind_dropState` turns each `modify fun o => o.set! i v` into the
+assignment `o := o.set! i w`, and the value solver abstracts `v` to `w`.
+
+`zipWithAddPure_spec` states the result of `zipWithAddPure`: the array `Array.zipWith (· + ·) a b`.
+`vcgen` proves it with the loop invariant "the first `i` cells hold the sums" and the measure `n - i`,
+and `finish` closes the verification conditions.
 
 `Refinement.comp_le` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
 x64 text to `zipWithAddPure` on the input arrays. `grind` closes the side conditions of each
 composition: the concretization lemmas are `grind norm` rules, and the facts that the next layer
 assumes, such as `ZipArrays.layout`, are `grind` rules next to their definitions.
-`zipWithAdd_correct` is one `Refinement.transport` of the composition, with the output array read
-back as memory words.
+`zipWithAdd_correct` is one `Refinement.transport` of the composition and `zipWithAddPure_spec`, with
+the output array read back as memory words.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -60,33 +66,36 @@ theorem ZipArrays.inputAt {m : DataMem} {O p : BitVec 64} {n : Nat} (hn : n < 2 
     (ZipArrays.inputAt h.len h.mapB h.disjB).split (by omega)
       (by rw [size_words_toArray]; exact h.apart.2.1), trivial⟩
 
-theorem zipWithAddArrays_spec {ra : Int64} {n : Nat} {a b : Array (BitVec 64)} (ha : a.size = n)
-    (hb : b.size = n) :
-    ⦃(·.size = n)⦄ zipWithAddArrays ra n a b
-      ⦃fun _ _ => False; (fun (l : Int64) (o' : Array (BitVec 64)) =>
-        l = ra ∧ o' = Array.zipWith (· + ·) a b, estack⟨⟩)⦄ := by
-  vcgen [zipWithAddArrays]
+/-! ## The program without state -/
+
+distill_def zipWithAddPure (n : Nat) (a b o : Array (BitVec 64)) : Demonic (Array (BitVec 64)) from
+  ⦃fun t => t ≐ o⦄ (zipWithAddArrays n a b) ⪯[Concretization.dropState] zipWithAddPure
+    ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
+  using [zipWithAddArrays, wrp_forIn_bind_dropState _ _ _ (_, _)]
+  invariants
+  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
+    | (j, arr) => c ≐ j ∧ t ≐ arr
+  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
+    | (j, arr) => c ≐ j ∧ t ≐ arr
+
+#print zipWithAddPure
+
+theorem zipWithAddPure_spec {n : Nat} {a b o : Array (BitVec 64)} (ha : a.size = n)
+    (hb : b.size = n) (ho : o.size = n) :
+    ⦃True⦄ zipWithAddPure n a b o ⦃fun r => r = Array.zipWith (· + ·) a b⦄ := by
+  vcgen [zipWithAddPure]
     invariants
-    · WhileInvariant.mk fun (done : Bool) (i : Nat) (o' : Array (BitVec 64)) =>
-        done = false ∧ i < n ∧ o'.size = n ∧ ∀ j < i, o'[j]! = a[j]! + b[j]!
-    · Variant.ofMeasure fun (i : Nat) => n - i
+    · WhileInvariant.mk fun (done : Bool) (p : Nat × Array (BitVec 64)) =>
+        (done = true → p.2 = Array.zipWith (· + ·) a b) ∧
+          (done = false → p.1 < n ∧ p.2.size = n ∧ ∀ j < p.1, p.2[j]! = a[j]! + b[j]!)
+    · Variant.ofMeasure fun (p : Nat × Array (BitVec 64)) => n - p.1
     simp [Variant.evalsBelow_ofMeasure_nat]
     with finish
 
-/-! ## The pure program -/
-
-distill_def zipWithAddPure (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) (ha : a.size = n)
-    (hb : b.size = n) : Id (Array (BitVec 64)) from
-  ⦃(·.size = n)⦄ (zipWithAddArrays ra n a b) ⪯[Concretization.dropState] zipWithAddPure
-    ⦃fun _ _ _ => False; (fun l o => l = ra ∧ o = Id.run zipWithAddPure, estack⟨⟩)⦄
-  using [wrp_dropState_throw (zipWithAddArrays_spec ha hb)] with finish
-
 /-! ## The chain of refinements -/
 
-attribute [grind =] zipWithAddPure
-
 section
-variable [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64)
+variable (r₀ : BitVec 64) (ra : Int64)
 
 theorem zipWithAddRegs₀_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)} :
     ⦃fun m => (r₀ ≐ₛ r₀ ∧ retAddrAt m r₀ = some ra) ∧
@@ -95,9 +104,9 @@ theorem zipWithAddRegs₀_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Ar
         ZipApart (Fr r₀ 0 0) A B O n)⦄
       (zipWithAddRegs₀ A B O (BitVec.ofNat 64 n) r₀ r₀ ra)
       ⪯[(ofStateRepr (FState.split (Fr r₀ 0 0))).comp (ofStateRepr fun s : FState => outView 8 64 O n s.dmem)]
-      (zipWithAddArrays ra n a b)
-      ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddArrays.refines A B O r₀ ra n a b)
+      (zipWithAddArrays n a b)
+      ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
+  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddArrays.refines A B O r₀ n a b)
     ⟨(zipWithAddFrame.refines A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)} :
@@ -110,26 +119,26 @@ theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Arra
       (zipWithAddLoops r₀ ra)
       ⪯[(ofStateRepr MachineData.dmem).comp ((ofStateRepr (FState.split (Fr r₀ 0 0))).comp
         (ofStateRepr fun s : FState => outView 8 64 O n s.dmem))]
-      (zipWithAddArrays ra n a b)
-      ⦃fun _ _ _ => True; (fun l l' t => l = l' ∧ t.regs.get64 .rsp = r₀ + 8, estack⟨⟩)⦄ :=
+      (zipWithAddArrays n a b)
+      ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄ :=
   Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddRegs₀_refines_Arrays r₀ ra)
     ⟨(zipWithAddRegs₀.synth_spec A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
-theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)}
-    (ha : a.size = n) (hb : b.size = n) :
+theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b o : Array (BitVec 64)} :
     ⦃fun t => RegsRel [(.rdi, A), (.rsi, B), (.rdx, O), (.rcx, BitVec.ofNat 64 n),
         (.rsp, r₀)] t ∧
       ((r₀ ≐ₛ r₀ ∧ retAddrAt t.dmem r₀ = some ra) ∧
         (A ≐ₐ a ∧ B ≐ₐ b ∧ a.size = n ∧ b.size = n ∧
           ArrayLayout 8 64 [(A, a), (B, b)] O n (FState.split (Fr r₀ 0 0) t.dmem).dmem ∧
-          ZipApart (Fr r₀ 0 0) A B O n))⦄
+          ZipApart (Fr r₀ 0 0) A B O n)) ∧
+      outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = o⦄
       (zipWithAddLoops r₀ ra)
       ⪯[memToArray 8 64 r₀ O 0 n]
-      (zipWithAddPure a b)
-      ⦃fun _ _ _ => False; (fun l t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
-        outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = Id.run (zipWithAddPure a b), estack⟨⟩)⦄ := by
-  exact Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddPure.synth_spec ra n a b ha hb)
-    (zipWithAddLoops_refines_Arrays r₀ ra)
+      (zipWithAddPure n a b o)
+      ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
+        outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
+  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddPure.synth_spec n a b o)
+    ⟨(zipWithAddLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => ⟨h.1, h.2.1⟩⟩
 
 end
 
@@ -142,19 +151,16 @@ theorem zipWithAdd_refines_Pure {A B O : BitVec 64} {n : Nat}
     (hmem : ZipArrays (s.push64 ra).dmem A B O ((s.push64 ra).regs.get64 .rsp) n) :
     ⦃(· = s.push64 ra)⦄ zipWithAdd
       ⪯[machineToArray 8 64 ((s.push64 ra).regs.get64 .rsp) O 0 n]
-      (zipWithAddPure (words 8 64 (s.push64 ra).dmem A n).toArray
-        (words 8 64 (s.push64 ra).dmem B n).toArray)
-      ⦃fun _ _ _ => False; fun a t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
-        outView 8 64 O n (FState.split (Fr ((s.push64 ra).regs.get64 .rsp) 0 0) t.dmem).dmem
-          = Id.run (zipWithAddPure (words 8 64 (s.push64 ra).dmem A n).toArray
-            (words 8 64 (s.push64 ra).dmem B n).toArray)⦄ := by
+      (zipWithAddPure n (words 8 64 (s.push64 ra).dmem A n).toArray
+        (words 8 64 (s.push64 ra).dmem B n).toArray (words 8 64 (s.push64 ra).dmem O n).toArray)
+      ⦃fun _ _ _ => True; fun a av t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
+        outView 8 64 O n (FState.split (Fr ((s.push64 ra).regs.get64 .rsp) 0 0) t.dmem).dmem = av⦄ := by
   have hr : retAddrAt (s.push64 ra).dmem ((s.push64 ra).regs.get64 .rsp) = some ra := by
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
   exact Refinement.comp_le (by grind) (by grind) (by grind)
-    (zipWithAddLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (B := B) (size_words_toArray _ _ _)
-      (size_words_toArray _ _ _))
+    (zipWithAddLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (B := B))
     ⟨(zipWithAddLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
 
@@ -179,7 +185,7 @@ theorem zipWithAdd_correct {A B O : BitVec 64} {n : Nat}
         ∧ words 8 64 t.dmem O n = List.zipWith (· + ·) (words 8 64 (s.push64 ra).dmem A n)
             (words 8 64 (s.push64 ra).dmem B n)) := by
   have h := (zipWithAdd_refines_Pure s ra hrdi hrsi hrdx hrcx hmem).transport
-    (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
+    (zipWithAddPure_spec (size_words_toArray _ _ _) (size_words_toArray _ _ _) (size_words_toArray _ _ _))
   refine ⟨fun t ht => WP.wp_mono (x := zipWithAdd) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hO := hmem.apart.2.2

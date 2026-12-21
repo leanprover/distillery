@@ -27,29 +27,31 @@ def ZipApart (bs : List (BitVec 64 × Nat)) (A B O : BitVec 64) (n : Nat) : Prop
     ZipApart bs A B O n = (Mem.Blocks.Disjoint [(A, 8 * n)] bs ∧ Mem.Blocks.Disjoint [(B, 8 * n)] bs ∧
       Mem.Blocks.Disjoint [(O, 8 * n)] bs) := rfl
 
-distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) :
-    BlockM (Array (BitVec 64)) Unit from
+distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a b : Array (BitVec 64)) :
+    StateT (Array (BitVec 64)) Demonic Unit from
   ⦃fun s => A ≐ₐ a ∧ B ≐ₐ b ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧
     ZipApart (Fr r₀ 0 0) A B O n⦄
-  (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀ ra) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
+  (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
     zipWithAddArrays₀
-  ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [zipWithAddFrame, wrp_forIn_lockstep_bind_unit (R := _)]
+  ⦃fun _ _ _ => True; estack⟨⟩⦄
+  using [zipWithAddFrame, St.wrp_forIn_lockstep_bind_unit (R := _)]
     invariants
     · fun (v : BitVec 64) (s : FState) (i : Nat) =>
       v ≐ₙ i ∧ i < n ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧
         ZipApart (Fr r₀ 0 0) A B O n
     with finish
 
-sym_simp_def zipWithAddArrays (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) :
-    BlockM (Array (BitVec 64)) Unit from zipWithAddArrays₀ ra n a b
-  using kraken [zipWithAddArrays₀, condState_const, beq_eq_true_eq, bne_eq_true_eq]
+sym_simp_def zipWithAddArrays (n : Nat) (a b : Array (BitVec 64)) :
+    StateT (Array (BitVec 64)) Demonic Unit from zipWithAddArrays₀ n a b
+  using kraken [zipWithAddArrays₀, St.condState_const, beq_eq_true_eq, bne_eq_true_eq]
 
-theorem zipWithAddArrays.refines (A B O : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (n : Nat) (a b : Array (BitVec 64)) :
+#print zipWithAddArrays
+
+theorem zipWithAddArrays.refines (A B O : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a b : Array (BitVec 64)) :
     ⦃fun s => A ≐ₐ a ∧ B ≐ₐ b ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧
       ZipApart (Fr r₀ 0 0) A B O n⦄
-      (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀ ra) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
-      (zipWithAddArrays ra n a b) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ :=
-  zipWithAddArrays.synth_spec ra n a b ▸ zipWithAddArrays₀.synth_spec A B O r₀ ra n a b
+      (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
+      (zipWithAddArrays n a b) ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
+  zipWithAddArrays.synth_spec n a b ▸ zipWithAddArrays₀.synth_spec A B O r₀ n a b
 
 end Distillery.Kraken

@@ -1,5 +1,5 @@
 import Distillery.PureRefinement
-import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr
 
 /-!
 # `Holes`: a continuation over many variables
@@ -21,9 +21,7 @@ attribute [distill] Refinement.pure_rel
 
 theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 
-theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq := fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 attribute [distill_pure low] abs_refl
 attribute [distill_pure] abs_add

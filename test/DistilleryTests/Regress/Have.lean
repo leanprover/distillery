@@ -19,9 +19,7 @@ open Std.WP Lean.Order Distillery SplitTest
 namespace HaveTest
 
 
-@[distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 def progLet (v : Nat) : SM Nat Unit := do
   let s ← get

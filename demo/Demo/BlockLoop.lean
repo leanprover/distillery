@@ -60,15 +60,11 @@ theorem wp_condState (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
   rw [wp_run_eq, condState_run]
   cases c s <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> rw [wp_run_eq]
 
-theorem condState_const (b : Bool) (x y : ExceptT κ (StateT σ Demonic) α) :
-    condState (fun _ => b) x y = if b = true then x else y := by
-  cases b <;> apply ext_wp <;> intro Q E s <;> simp [wp_condState]
-
 theorem condState_true (x y : ExceptT κ (StateT σ Demonic) α) : condState (fun _ => true) x y = x := by
-  simpa using condState_const true x y
+  apply ext_wp <;> intro Q E s <;> simp [wp_condState]
 
 theorem condState_false (x y : ExceptT κ (StateT σ Demonic) α) : condState (fun _ => false) x y = y := by
-  simpa using condState_const false x y
+  apply ext_wp <;> intro Q E s <;> simp [wp_condState]
 
 theorem condState_self (c : σ → Bool) (x : ExceptT κ (StateT σ Demonic) α) : condState c x x = x := by
   apply ext_wp <;> intro Q E s <;> rw [wp_condState] <;> split <;> exact id

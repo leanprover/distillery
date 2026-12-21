@@ -42,6 +42,7 @@ import DistilleryTests.Regress.OuterKeys
 import DistilleryTests.Regress.Invariants
 import DistilleryTests.Regress.ValEq
 import DistilleryTests.Regress.RuleBacktrack
+import DistilleryTests.Regress.RuleTieOrder
 import DistilleryTests.Regress.WeakenPreValEq
 import DistilleryTests.Regress.BareExceptionRelation
 import DistilleryTests.Regress.CalleeSpec
@@ -55,8 +56,12 @@ import DistilleryTests.Regress.SchematicOrder
 import DistilleryTests.Regress.JumpSplit
 import DistilleryTests.Regress.StateExceptionRelation
 import DistilleryTests.Regress.ConcreteOnlyExceptionRelation
+import DistilleryTests.Regress.ExitBind
+import DistilleryTests.Regress.ExitLoop
+import DistilleryTests.Regress.LoopValueScope
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
 import DistilleryTests.Demonic
 import DistilleryTests.DemonicFilter
+import DistilleryTests.DistillCongr

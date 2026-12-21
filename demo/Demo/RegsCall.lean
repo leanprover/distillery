@@ -4,15 +4,16 @@ import Demo.Regs
 /-!
 # Calls with their registers lifted
 
-`callRegs r k` is the call over the data memory alone, for the stack pointer `r` of the caller. It
-pushes an unknown word `v` below `r` (`pushUnknownRegs`), runs the abstract callee `k v` with `v` as
-its return address, and continues when `k` throws `v`. The call rule `wrp_callA_callL` refines
-`callInstr kT` to `callRegs r kL`. Its precondition is the `wrp` of `kT (r - 8) v` and `kL v` for
-every `v`, whose exception postcondition is the continuation `Q` of the caller at a return to `v`
-with the stack pointer `r`. The spec of the callee, a `distill_def`, fills the hole `?kL v` and
-proves this `wrp` by the rule of consequence. Its precondition names the registers that the callee
-reads, and its exit relation names the registers that the return keeps. The caller continues with
-that exit relation alone, so the registers that the callee clobbers have no value.
+`callRegs r k` is the call over the data memory alone, for the stack pointer `r` of the caller.
+It pushes an unknown word `v` below `r` (`pushUnknownRegs`) and runs the abstract callee `k v` in
+`StateT DataMem Demonic`, whose return is the return of the call. The call rule `wrp_callA_callL`
+refines `callInstr kT` to `callRegs r kL`. Its precondition is the `wrp` of `kT (r - 8) v` and
+`kL v` for every `v`, whose exit relation relates the exit at `v` with the stack pointer `r` to the
+return of `kL v`, and whose return relation is `False`: the concrete callee leaves only through its
+exit. The spec of the callee, a `distill_def`, fills the hole `?kL v`. Its precondition names the
+registers that the callee reads, and its exit relation names the registers that the return keeps.
+The caller continues with that exit relation alone, so the registers that the callee clobbers have
+no value.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -21,44 +22,30 @@ open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 namespace Distillery.Kraken
 
 /-- Push an unknown 8-byte word below the stack pointer `r` and return it. -/
-def pushUnknownRegs (r : BitVec 64) : BlockM DataMem Int64 :=
-  ExceptT.mk fun m => do
-    Demonic.assert ((Mem.loadInt m (r - 8#64) 8).isSome = true)
-    let v ← (Demonic.unknown : Demonic Int64)
-    pure (.ok v, m.storeInt (r - 8#64) 8 v.toBitVec.toInt)
+def pushUnknownRegs (r : BitVec 64) : StateT DataMem Demonic Int64 := fun m => do
+  Demonic.assert ((Mem.loadInt m (r - 8#64) 8).isSome = true)
+  let v ← (Demonic.unknown : Demonic Int64)
+  pure (v, m.storeInt (r - 8#64) 8 v.toBitVec.toInt)
 
-theorem wp_pushUnknownRegs_fun (r : BitVec 64) (Q : Int64 → DataMem → Prop)
-    (E : (Int64 → DataMem → Prop) × EStack⟨⟩) :
+theorem wp_pushUnknownRegs_fun (r : BitVec 64) (Q : Int64 → DataMem → Prop) (E : EStack⟨⟩) :
     wp (pushUnknownRegs r) Q E = fun m => (Mem.loadInt m (r - 8#64) 8).isSome = true ∧
-      ∀ v, Q v (m.storeInt (r - 8#64) 8 v.toBitVec.toInt) :=
-  funext fun _ => propext ⟨fun ⟨hm, h⟩ => ⟨hm, fun v => h v trivial⟩, fun ⟨hm, h⟩ => ⟨hm, fun v _ => h v⟩⟩
+      ∀ v, Q v (m.storeInt (r - 8#64) 8 v.toBitVec.toInt) := by
+  funext m
+  simp only [StateT.wp_apply_eq, StateT.run, pushUnknownRegs, Demonic.wp_bind_eq, Demonic.wp_assert_eq,
+    Demonic.wp_unknown_eq, Demonic.wp_pure_eq]
 
-noncomputable def callRegs (r : BitVec 64) (k : Int64 → BlockM DataMem Unit) : BlockM DataMem Unit := do
-  let v ← pushUnknownRegs r
-  tryCatch (do k v; modifyIf (fun _ => False) id) fun l => modifyIf (fun _ => l = v) id
-
-theorem ThrowsOnly.callRegs {P : Int64 → DataMem → Prop} (r : BitVec 64) (k : Int64 → BlockM DataMem Unit) :
-    Distillery.Kraken.ThrowsOnly P (callRegs r k) = True := eq_true fun Q E s hw => by
-  simp only [Kraken.callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
-    wp_modifyIf_fun] at hw ⊢
-  exact hw
-
-theorem tryCatch_callL_bind {β : Type} (r : BitVec 64) (k : Int64 → BlockM DataMem Unit)
-    (f : Unit → BlockM DataMem β) (h : Int64 → BlockM DataMem β) :
-    tryCatch (callRegs r k >>= f) h = callRegs r k >>= fun u => tryCatch (f u) h := by
-  apply ExceptT.ext_wp <;> intro Q E s hw <;>
-    simp only [Kraken.callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
-      wp_modifyIf_fun, wp_tryCatch_fun] at hw ⊢ <;>
-    exact hw
+noncomputable def callRegs (r : BitVec 64) (k : Int64 → StateT DataMem Demonic Unit) :
+    StateT DataMem Demonic Unit :=
+  pushUnknownRegs r >>= k
 
 section
-variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
+variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Unit → MachineData → Prop) × EStack⟨⟩}
 
 theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
-    {kL : Int64 → BlockM DataMem Unit} {r : BitVec 64} :
+    {kL : Int64 → StateT DataMem Demonic Unit} {r : BitVec 64} :
     (fun t => t.regs.get64 .rsp ≐ r ∧
-      ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => True)
-        (fun c l t' => c = l ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () () t'),
+      ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => False)
+        (fun c u t' => c = v ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () u t'),
           estack⟨⟩) (t.push64 v))
       ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E := by
   refine wrp_intro fun Qa Ea => ?_
@@ -66,50 +53,29 @@ theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨⟨hr, hk⟩, hw⟩ := ht
   have hr : t.regs.get64 .rsp = r := hr trivial
-  simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun, ExceptT.wp_tryCatch,
-    wp_modifyIf_fun] at hw
+  simp only [callRegs, wp_bind_StateT, wp_pushUnknownRegs_fun] at hw
   obtain ⟨hm, hw⟩ := hw
   simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
     wp_modifyIf_fun]
   rw [hr]
   refine ⟨hm, fun v => ?_⟩
-  let Qa' : Unit → DataMem → Prop := fun _ _ => False
-  let Ea' : (Int64 → DataMem → Prop) × EStack⟨⟩ := (fun l m => l = v ∧ Qa () m, Ea.2)
   have hdm : (t.push64 v).dmem = t.dmem.storeInt (r - 8#64) 8 v.toBitVec.toInt := by
     simp only [MachineData.dmem_push64, hr]
   have hc := wrp_transport (P := wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) _ _)
-    PartialOrder.rel_refl Qa' Ea' (t.push64 v)
+    PartialOrder.rel_refl Qa Ea (t.push64 v)
     (by
       simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
-      refine ⟨hk v, ?_⟩
-      rw [hdm]
-      refine WP.wp_mono (x := kL v) ?_ ?_ _ (hw v)
-      · intro u m hm'; exact hm'.1
-      · exact Prod.mk_le _ _ _ (fun _ _ h => h) PartialOrder.rel_refl)
+      exact ⟨hk v, hdm ▸ hw v⟩)
   refine WP.wp_mono (x := kT (r - 8#64) v) ?_ ?_ _ hc
   · intro u t' ht'
-    simp only [Concretization.post_pi, ofStateRepr_pred, Qa', and_false, exists_false] at ht'
+    simp only [Concretization.post_pi, false_and, exists_false] at ht'
   · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
     intro c t' ht'
-    simp only [Concretization.post_pi] at ht'
-    obtain ⟨l, ⟨hcl, hrs, hQ⟩, hlv, hqa⟩ := ht'
-    refine ⟨⟨hcl.trans hlv, hrs⟩, ?_⟩
+    simp only [Concretization.post_pi, ofStateRepr_pred] at ht'
+    obtain ⟨u, ⟨hcv, hrs, hQ⟩, hqa⟩ := ht'
+    refine ⟨⟨hcv, hrs⟩, ?_⟩
     rw [Concretization.post_pi]
-    exact ⟨(), hQ (PureRefinement.of_rel hrs), hqa⟩
-
-theorem Refinement.mono_exit_dmem {CV AV : Type} {c : BlockM MachineData CV} {a : BlockM DataMem AV}
-    {P : MachineData → Prop} {Q : CV → AV → MachineData → Prop}
-    {E E' : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
-    (h : ⦃P⦄ c ⪯[ofStateRepr MachineData.dmem] a ⦃Q; E⦄) (hE : ∀ x y t, E.1 x y t → E'.1 x y t) :
-    ⦃P⦄ c ⪯[ofStateRepr MachineData.dmem] a ⦃Q; E'⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  refine PartialOrder.rel_trans (wrp_transport h.le_wrp Qa Ea) ?_
-  refine WP.wp_mono (x := c) PartialOrder.rel_refl ?_
-  refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
-  intro x t ht
-  simp only [EPostsConcretization.ePosts_cons, Concretization.post_pi, ofStateRepr_pred] at ht ⊢
-  obtain ⟨y, hxy, hb⟩ := ht
-  exact ⟨y, hE _ _ _ hxy, hb⟩
+    exact ⟨u, hQ (PureRefinement.of_rel hrs), hqa⟩
 
 end
 

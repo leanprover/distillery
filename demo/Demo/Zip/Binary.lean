@@ -44,11 +44,10 @@ theorem zipWithAddBinary_refines_Pure (h : Binary.Assembles zipWithAdd zipWithAd
     (hmem : ZipArrays (s.push64 ra).dmem A B O ((s.push64 ra).regs.get64 .rsp) n) :
     ⦃(· = s.push64 ra)⦄ zipWithAddBinary
       ⪯[(ofStateRepr id).comp (machineToArray 8 64 ((s.push64 ra).regs.get64 .rsp) O 0 n)]
-      (zipWithAddPure (words 8 64 (s.push64 ra).dmem A n).toArray (words 8 64 (s.push64 ra).dmem B n).toArray)
-      ⦃fun _ _ _ => False; fun a t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
-        outView 8 64 O n (FState.split (Fr ((s.push64 ra).regs.get64 .rsp) 0 0) t.dmem).dmem
-          = Id.run (zipWithAddPure (words 8 64 (s.push64 ra).dmem A n).toArray
-            (words 8 64 (s.push64 ra).dmem B n).toArray)⦄ :=
+      (zipWithAddPure n (words 8 64 (s.push64 ra).dmem A n).toArray (words 8 64 (s.push64 ra).dmem B n).toArray
+        (words 8 64 (s.push64 ra).dmem O n).toArray)
+      ⦃fun _ _ _ => True; fun a av t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
+        outView 8 64 O n (FState.split (Fr ((s.push64 ra).regs.get64 .rsp) 0 0) t.dmem).dmem = av⦄ :=
   let _ : Embeds zipWithAdd := h.embeds
   Refinement.comp_le (by grind) (by grind) (by grind)
     (zipWithAdd_refines_Pure s ra hrdi hrsi hrdx hrcx hmem) (zipWithAddBinary_refines_zipWithAdd h _)
@@ -63,7 +62,7 @@ theorem zipWithAddBinary_correct (hasm : Binary.Assembles zipWithAdd zipWithAddB
             (words 8 64 (s.push64 ra).dmem B n)) := by
   let _ : Embeds zipWithAdd := hasm.embeds
   have h := (zipWithAddBinary_refines_Pure s ra hasm hrdi hrsi hrdx hrcx hmem).transport
-    (Pa := True) (Qa := fun _ => True) (Ea := estack⟨⟩) ⟨fun _ => trivial⟩
+    (zipWithAddPure_spec (size_words_toArray _ _ _) (size_words_toArray _ _ _) (size_words_toArray _ _ _))
   refine ⟨fun t ht => WP.wp_mono (x := zipWithAddBinary) (fun _ _ _ => trivial) ?_ t (h.le_wp t (by grind))⟩
   intro a t hE
   have hO := hmem.apart.2.2

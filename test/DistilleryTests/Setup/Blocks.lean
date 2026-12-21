@@ -1,7 +1,7 @@
 import Distillery.Demonic.StateT
 import Distillery.Table
 import Distillery.PureRefinement
-import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr
 
 /-!
 # A toy block machine
@@ -135,9 +135,7 @@ end
 
 @[distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 
-@[distill_pure] theorem abs_not {c x : Bool} {P : Prop} (h : PureRefinement c x P Eq) :
-    PureRefinement (!c) (!x) P Eq :=
-  fun hp => by rw [h hp]
+@[distill_pure] distill_congr abs_not (!· : Bool → Bool)
 
 /-! ## Tables of cells -/
 

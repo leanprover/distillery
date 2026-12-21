@@ -1,6 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.PureRefinement
-import Distillery.Tactic.Distill.Command
+import Distillery.Tactic.Distill.Congr
 
 /-!
 # State monads over `Demonic` under the identity concretization
@@ -113,28 +113,12 @@ end
 
 theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 
-theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq := fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
-
-theorem abs_sub {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a - b) (x - y) (P₁ ∧ P₂) Eq := fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
-
-theorem abs_gt {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a > b) (x > y) (P₁ ∧ P₂) Eq := fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
-
-theorem abs_lt {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a < b) (x < y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
-
-theorem abs_eq {α : Type} {a b x y : α} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a = b) (x = y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
-
-theorem abs_blt {a b x y : Nat} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (Nat.blt a b) (Nat.blt x y) (P₁ ∧ P₂) Eq := fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+distill_congr abs_add (· + · : Nat → Nat → Nat)
+distill_congr abs_sub (· - · : Nat → Nat → Nat)
+distill_congr abs_gt (· > · : Nat → Nat → Prop)
+distill_congr abs_lt (· < · : Nat → Nat → Prop)
+variable {α : Type} in
+distill_congr abs_eq (· = · : α → α → Prop)
+distill_congr abs_blt Nat.blt
 
 end DistillBench.State

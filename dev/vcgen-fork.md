@@ -285,12 +285,20 @@ The rule unifies each argument of the spec's `wrp` application with the goal's s
 and the instances at default transparency. For a spec with the exception postcondition `⊥`, the
 rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonicity lemmas.
 
+The proof of the rule carries a type hint: the type of its pattern, after `Sym.preprocessType`. A
+synthesized `EPostsConcretization` instance spells the empty exception stack `Std.WP.EStackEnd`, and
+the pattern and the goals spell it `PUnit`. With the hint, each application of the rule has the
+goal's spelling, and the kernel compares the two spellings once for the rule. A rule whose proof
+type is already its pattern type has no hint.
+
 **Acceptance.** Tests: `Regress/BareExceptionRelation`, whose spec does not apply when a fixed
 exception relation is matched structurally, `Regress/StateExceptionRelation` for a fixed relation
 over a state, `Regress/BotExceptionRelation` for the exception postcondition `⊥`,
 `Regress/ConcreteOnlyExceptionRelation` for a fixed relation of a concrete-only layer,
 `Regress/HoleScope` for the return relation, `Regress/Split` and `WordAbsEngine` for the
-schematic prefix, and `Regress/SchematicOrder` for its orders.
+schematic prefix, and `Regress/SchematicOrder` for its orders. Bench: without the type hint, the
+kernel unfolds `PartialOrder.rel` 1602 times instead of 1124 on `Loop` at `n = 240`, and takes 29 %
+more instructions on `AddSubCancelDeep` and 15 % more on `WordAbsVal`.
 
 ### D4. Schematic abstract program in a refinement spec
 
@@ -315,8 +323,12 @@ partial inverse of its spine (`patternHole?`), a fragment of nested pattern unif
 Bocquet, WITS 2023): a pair `(a, b)` of free variables inverts to the projections `p.1`, `p.2` of
 the bound argument, and a closed argument of a subsingleton type inverts to nothing by its η rule.
 The result is a hole applied to the free variables, which takes the delayed assignment. The holes
-that the rule leaves in the filled program take the context of the filled hole, and the cache of
-`Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). `applySpec` restores the state when the rule
+that the rule leaves in the filled program take the context of the filled hole, extended by the
+arguments `xs` of a delayed assignment `?h xs := ?b`, and the cache of `Sym.getMaxFVar?` starts
+afresh (`restoreHoleScope`). This is the scope of a solution of the pattern `?h xs`, as core's
+`?H` of a join point has the context of the join point. So a variable that the run introduced
+after `?h`, such as a concrete loop value, is outside of every later hole of `?b`, and the run
+abstracts it through its entry (`Regress/LoopValueScope`). `applySpec` restores the state when the rule
 does not apply, so that the next candidate meets the hole unfilled. The hunk also defines
 `rhsExistsIntro?` and `mkWitnessHole`.
 
@@ -361,7 +373,7 @@ such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRe
 G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
 the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/MixedHole`,
+**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/HoleScope`, `Regress/LoopValueScope`, `Regress/MixedHole`,
 `Regress/ClosedHoleArg`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`

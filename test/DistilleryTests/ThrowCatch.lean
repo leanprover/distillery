@@ -72,24 +72,25 @@ example (Q : Int → Int → Prop) :
       ⦃Q; fun ec ea => ⌜ea = decide (0 < ec)⌝⦄ :=
   ⟨Refinement.le_wrp_of_pre ⟨RefSpec.throw_Except 3 true⟩ (CompleteLattice.le_ofProp _ _ (by decide))⟩
 
-/-- A concrete-only exception layer carries a postcondition on the concrete thrown values. `⊤`
-permits every concrete throw. -/
+/-- A concrete-only exception layer returns the concrete thrown values as abstract values. The
+relation `fun ec av => av = 0` returns the abstract value `0` for every concrete throw. -/
 example (Q : Int → Int → Prop) :
     ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
-      ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q; fun _ => ⊤⦄ := by
+      ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q; fun _ av => av = 0⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill]
-  exact le_top (α := Prop) _
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
+    Concretization.post_prop, Concretization.id_pred, MonadicWP.wp_pure_eq, Lean.Order.top_meet]
+  exact fun h => ⟨0, rfl, h⟩
 
 /-- The default exception relation `⊥` forbids every concrete throw. -/
 example : ¬ ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Int)
     ⪯[Concretization.id] (pure 0 : Id Int) ⦃(⌜· = ·⌝)⦄ := by
   intro h
   have h2 := wrp_transport h.le_wrp (fun _ => True) estack⟨⟩
-  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill,
-    Lean.Order.top_meet, MonadicWP.wp_pure_eq] at h2
-  have hfalse : (⊥ : Nat → Prop) 3 := h2 trivial
-  rw [bot_apply, bot_prop_eq] at hfalse
+  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
+    Concretization.post_prop, Lean.Order.top_meet, MonadicWP.wp_pure_eq] at h2
+  obtain ⟨_, hfalse, -⟩ := h2 trivial
+  rw [bot_apply, bot_apply, bot_prop_eq] at hfalse
   exact hfalse
 
 end RefinementValidation

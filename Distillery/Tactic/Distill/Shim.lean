@@ -37,7 +37,7 @@ variable {CProg : Type u₁} {AProg : Type u₂} {CVal : Type u₃} {AVal : Type
   [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
   [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [WP AProg AVal APred AEPosts]
-  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
   {γ : Concretization CPred APred} {a : AProg}
 
 theorem wrp_mono_post_le (x : CProg) (post post' : CVal → AVal → CPred) (eposts : ERels)

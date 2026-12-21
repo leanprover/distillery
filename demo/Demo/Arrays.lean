@@ -22,7 +22,8 @@ namespace Distillery.Kraken
 def outView (w b : Nat) (p : BitVec 64) (n : Nat) (m : DataMem) : Array (BitVec b) :=
   (words w b m p n).toArray
 
-@[grind =] theorem size_words_toArray (m : DataMem) (p : BitVec 64) (n : Nat) : (words 8 64 m p n).toArray.size = n := by
+@[grind =] theorem size_words_toArray {w b : Nat} (m : DataMem) (p : BitVec 64) (n : Nat) :
+    (words w b m p n).toArray.size = n := by
   simp [words]
 
 @[grind →] theorem words_eq_of_outView {w b : Nat} {p : BitVec 64} {n : Nat} {m : DataMem}
@@ -185,41 +186,7 @@ theorem ArrayLayout.storeInt_cell {w b : Nat} {ins : List (BitVec 64 × Array (B
 
 grind_pattern ArrayLayout.storeInt_cell => Mem.storeInt m (cell w o k) w x, ArrayLayout w b ins o n m
 
-/-! ## Steps -/
-
-theorem wp_modify {σ : Type} (f : σ → σ) (Q : Unit → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩)
-    (s : σ) : wp (modify f : BlockM σ Unit) Q E s = Q () (f s) := by
-  rw [wp_BlockM_eq]
-  rfl
-
-
-section
-variable {σa : Type} {view : DataMem → σa}
-  {E : (Int64 → Int64 → DataMem → Prop) × EStack⟨⟩}
-
-@[distill] theorem wrp_load_getElem {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
-    (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr)
-    (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧
-      words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧ j < arr.size ∧
-      arr.size < 2 ^ 61 ∧
-      ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr view) (load w (p + o))
-          (pure ((arr[j]!).setWidth 64) : BlockM σa (BitVec 64)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
-  obtain ⟨⟨hP, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
-  have hcell : p + o = cell w p j := by rw [hij hP]; rfl
-  have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) = (arr[j]!).setWidth 64 := by
-    rw [hcell, ← word_eq_getElem hwd hj, word, setWidth_ofInt (by omega), hb]
-  rw [wp_load, Concretization.post_pi]
-  refine ⟨?_, (arr[j]!).setWidth 64, hk _ (PureRefinement.of_rel hval), ?_⟩
-  · rw [hcell]
-    exact Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn)
-  · simp only [ofStateRepr_pred]
-    exact hq
+/-! ## Cells as indices -/
 
 @[grind =] theorem Int64.toInt_neg_one : (-1 : Int64).toInt = -((1 : Nat) : Int) := rfl
 
@@ -268,27 +235,36 @@ variable {w : Nat} {p c x : BitVec 64} {j i : Nat} {P P₁ P₂ : Prop}
 
 end
 
+/-! ## Steps
 
-@[distill default + 1] theorem wrp_load_getElem_pred {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
-    (w b : Nat) (p o : BitVec 64) (d : Int) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr)
+The rules relate programs in `StateT DataMem Demonic` to programs in `StateT σa Demonic`.
+`wrp_load_getElem` reads `a[j]!` from a parameter array, and `wrp_store_set` writes the cell
+`j` of the abstract array. `wrp_load_getElem_pred` and `wrp_store_set_pred` access the cell
+below the index. `wrp_load_get` and `wrp_store_set_at` access a cell whose address the
+precondition names by `Index`. -/
+
+section
+variable {σa : Type} {E : EStack⟨⟩}
+
+@[distill] theorem wrp_load_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
+    (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr)
     (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
-      b = 8 * w ∧ words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧
-      j - 1 < arr.size ∧ arr.size < 2 ^ 61 ∧
-      ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr view) (load w (p + o + BitVec.ofInt 64 d))
-          (pure ((arr[j - 1]!).setWidth 64) : BlockM σa (BitVec 64)) Q E := by
+    (fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧
+      words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧ j < arr.size ∧
+      arr.size < 2 ^ 61 ∧
+      ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) ≐ y →
+        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w))) y m)
+      ⊑ wrp (ofStateRepr view) (St.load w (p + o))
+          (pure ((arr[j]!).setWidth 64) : StateT σa Demonic (BitVec 64)) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
-  obtain ⟨⟨hP, hj0, hd, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
-  have hcell : p + o + BitVec.ofInt 64 d = cell w p (j - 1) := by rw [hij hP, hd, cell_pred p hj0]
-  have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) =
-      (arr[j - 1]!).setWidth 64 := by
+  obtain ⟨⟨hP, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
+  have hcell : p + o = cell w p j := by rw [hij hP]; rfl
+  have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) = (arr[j]!).setWidth 64 := by
     rw [hcell, ← word_eq_getElem hwd hj, word, setWidth_ofInt (by omega), hb]
-  rw [wp_load, Concretization.post_pi]
-  refine ⟨?_, (arr[j - 1]!).setWidth 64, hk _ (PureRefinement.of_rel hval), ?_⟩
+  rw [St.wp_load, Concretization.post_pi]
+  refine ⟨?_, (arr[j]!).setWidth 64, hk _ (PureRefinement.of_rel hval), ?_⟩
   · rw [hcell]
     exact Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn)
   · simp only [ofStateRepr_pred]
@@ -299,51 +275,77 @@ end
     (fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
       Q () () (Mem.storeInt m (cell w p j) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (store w (p + o) v)
-          (modify fun o => o.set! j (v'.setWidth b) : BlockM (Array (BitVec b)) Unit) Q E := by
+      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w (p + o) v)
+          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modify] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
   have hv : v = v' := hv trivial
   have hcell : p + o = cell w p j := by rw [hij hP]; rfl
-  rw [wp_store, Concretization.post_pi, hcell]
+  rw [St.wp_store, Concretization.post_pi, hcell]
   refine ⟨Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn), (), hk, ?_⟩
   simp only [ofStateRepr_pred]
   rw [outView_storeInt hw hb hj hn, hv]
   exact hq
+
+@[distill default + 1] theorem wrp_load_getElem_pred {view : DataMem → σa}
+    {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat) (p o : BitVec 64) (d : Int)
+    (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr) (hij : PureRefinement o j P (Scaled w)) :
+    (fun m => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
+      b = 8 * w ∧ words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧
+      j - 1 < arr.size ∧ arr.size < 2 ^ 61 ∧
+      ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) ≐ y →
+        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w))) y m)
+      ⊑ wrp (ofStateRepr view) (St.load w (p + o + BitVec.ofInt 64 d))
+          (pure ((arr[j - 1]!).setWidth 64) : StateT σa Demonic (BitVec 64)) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro m hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
+  obtain ⟨⟨hP, hj0, hd, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
+  have hcell : p + o + BitVec.ofInt 64 d = cell w p (j - 1) := by rw [hij hP, hd, cell_pred p hj0]
+  have hval : BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) =
+      (arr[j - 1]!).setWidth 64 := by
+    rw [hcell, ← word_eq_getElem hwd hj, word, setWidth_ofInt (by omega), hb]
+  rw [St.wp_load, Concretization.post_pi]
+  refine ⟨?_, (arr[j - 1]!).setWidth 64, hk _ (PureRefinement.of_rel hval), ?_⟩
+  · rw [hcell]
+    exact Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn)
+  · simp only [ofStateRepr_pred]
+    exact hq
 
 @[distill default + 1] theorem wrp_store_set_pred {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
     (p o v v' : BitVec 64) (d : Int) (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
     (fun m => v ≐ v' ∧ P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
       b = 8 * w ∧ j - 1 < n ∧ n < 2 ^ 61 ∧ Mem.Mapped [(p, w * n)] m ∧
       Q () () (Mem.storeInt m (cell w p (j - 1)) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (store w (p + o + BitVec.ofInt 64 d) v)
-          (modify fun o => o.set! (j - 1) (v'.setWidth b) : BlockM (Array (BitVec b)) Unit) Q E := by
+      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w (p + o + BitVec.ofInt 64 d) v)
+          (modify fun o => o.set! (j - 1) (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modify] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hj0, hd, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
   have hv : v = v' := hv trivial
   have hcell : p + o + BitVec.ofInt 64 d = cell w p (j - 1) := by rw [hij hP, hd, cell_pred p hj0]
-  rw [wp_store, Concretization.post_pi, hcell]
+  rw [St.wp_store, Concretization.post_pi, hcell]
   refine ⟨Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn), (), hk, ?_⟩
   simp only [ofStateRepr_pred]
   rw [outView_storeInt hw hb hj hn, hv]
   exact hq
 
-@[distill default - 1] theorem wrp_load_get {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat) (p c : BitVec 64)
-    (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
+@[distill default - 1] theorem wrp_load_get {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat)
+    (p c : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     (fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
       ∀ y, BitVec.ofInt 64 ((Mem.loadInt m c w).get! % 2 ^ (8 * w)) ≐ y →
         Q (BitVec.ofInt 64 ((Mem.loadInt m c w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr (outView w b p n)) (load w c)
-          (get >>= fun arr : Array (BitVec b) => pure ((arr[j]!).setWidth 64) : BlockM (Array (BitVec b)) (BitVec 64))
+      ⊑ wrp (ofStateRepr (outView w b p n)) (St.load w c)
+          (get >>= fun arr : Array (BitVec b) => pure ((arr[j]!).setWidth 64) :
+            StateT (Array (BitVec b)) Demonic (BitVec 64))
           Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_get_bind, MonadicWP.wp_pure_eq] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_get_bind, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
   have hcell : c = cell w p j := hij hP
   have hwd : words w b m p (outView w b p n m).size = (outView w b p n m).toList := by
@@ -353,27 +355,27 @@ end
       = ((outView w b p n m)[j]!).setWidth 64 := by
     rw [hcell, ← word_eq_getElem hwd (by simpa only [size_outView] using hj), word,
       setWidth_ofInt (by omega), hb]
-  rw [wp_load, Concretization.post_pi]
+  rw [St.wp_load, Concretization.post_pi]
   refine ⟨?_, _, hk _ (PureRefinement.of_rel hval), ?_⟩
   · rw [hcell]
     exact Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn)
   · simp only [ofStateRepr_pred]
     exact hq
 
-@[distill default - 1] theorem wrp_store_set_at {Q : Unit → Unit → DataMem → Prop} (w b : Nat) (p c v v' : BitVec 64)
-    (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
+@[distill default - 1] theorem wrp_store_set_at {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
+    (p c v v' : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     (fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
       Q () () (Mem.storeInt m (cell w p j) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (store w c v)
-          (modify fun o => o.set! j (v'.setWidth b) : BlockM (Array (BitVec b)) Unit) Q E := by
+      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w c v)
+          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro m hm
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modify] at hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
   have hv : v = v' := hv trivial
   have hcell : c = cell w p j := hij hP
-  rw [wp_store, Concretization.post_pi, hcell]
+  rw [St.wp_store, Concretization.post_pi, hcell]
   refine ⟨Mem.Mapped.loadInt_isSome hmap (cell_inside hw hj hn), (), hk, ?_⟩
   simp only [ofStateRepr_pred]
   rw [outView_storeInt hw hb hj hn, hv]

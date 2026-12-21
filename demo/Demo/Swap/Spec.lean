@@ -3,9 +3,10 @@ import Demo.Swap.Regs
 /-!
 # What `swap` computes
 
-`swapL_spec` states, by `vcgen`, that the lifted `swap` exchanges the words at `p` and `q`: the
-memory at the return is the memory with the word of `q` stored at `p`, then the word of `p` stored at
-`q`.
+`swapL_spec` states, by `vcgen`, that `swapRegs` exchanges the words at `p` and `q`: the memory at
+the return is the memory with the word of `q` stored at `p`, then the word of `p` stored at `q`.
+`swap_correct` transports `swapL_spec` along `swap_refines_L`, the refinement from the x64 text to
+`swapRegs`. `swap_call` is the triple of a `call` of `swap` from `swap_correct`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -22,10 +23,8 @@ theorem swapL_spec (p q : BitVec 64) (r₀ : BitVec 64) (ra : Int64) (m : DataMe
     (hpr : Mem.Blocks.Disjoint [(r₀, 8)] [(p, 8)])
     (hqr : Mem.Blocks.Disjoint [(r₀, 8)] [(q, 8)]) :
     ⦃(· = m)⦄ swapRegs p q r₀ ra
-      ⦃fun _ _ => False; (fun l m' => l = ra ∧
-        m' = Mem.storeInt (Mem.storeInt m p 8 (BitVec.ofInt 64 ((Mem.loadInt m q 8).get! % 2 ^ (8 * 8))).toInt)
-          q 8 (BitVec.ofInt 64 ((Mem.loadInt m p 8).get! % 2 ^ (8 * 8))).toInt,
-        estack⟨⟩)⦄ := by
+      ⦃fun _ m' => m' = Mem.storeInt (Mem.storeInt m p 8 (BitVec.ofInt 64 ((Mem.loadInt m q 8).get! % 2 ^ (8 * 8))).toInt)
+          q 8 (BitVec.ofInt 64 ((Mem.loadInt m p 8).get! % 2 ^ (8 * 8))).toInt⦄ := by
   vcgen [swapRegs] with finish
 
 section
@@ -35,7 +34,7 @@ theorem swap_refines_L (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q
     (hrdi : (s.push64 ra).regs.get64 .rdi = p) (hrsi : (s.push64 ra).regs.get64 .rsi = q) :
     ⦃(· = s.push64 ra)⦄ swap ⪯[(ofStateRepr abs).comp (ofStateRepr MachineData.dmem)]
       (swapRegs p q ((s.push64 ra).regs.get64 .rsp) ra)
-      ⦃fun _ _ _ => True; fun a l t => a = l ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
+      ⦃fun _ _ _ => False; fun a _ t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
         RegsRel [(.rbx, s.regs.get64 .rbx), (.rbp, s.regs.get64 .rbp), (.r12, s.regs.get64 .r12),
           (.r13, s.regs.get64 .r13), (.r14, s.regs.get64 .r14), (.r15, s.regs.get64 .r15)] t⦄ := by
   exact Refinement.comp_le (by grind) (by grind) (by grind)

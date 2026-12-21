@@ -19,9 +19,7 @@ open Std.WP Lean.Order Distillery SplitTest
 namespace HoleArgTest
 
 
-@[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 @[local distill] theorem wrp_pure_SM {α : Type} (c a : α) {Q : α → α → Nat → Prop} {E : EStack⟨⟩} :
     (fun s => PureRefinement c a True Eq ∧ Q c a s)

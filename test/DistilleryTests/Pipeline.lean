@@ -30,5 +30,5 @@ example : ⦃(⊤ : Nat → Prop)⦄ concWord
       ⪯[wordAbstractionStateT] (pure ((10 : Int) + 20) : StateT Nat Id Int)
       ⦃(⌜wordVal · = ·⌝)⦄ :=
     ⟨Refinement.le_wrp_of_pre ⟨wrp_pure _ _⟩ (CompleteLattice.le_ofProp _ _ (by decide))⟩
-  exact Refinement.comp (fun _ => rfl) (Concretization.meet_pred_le_pred_top_meet _ _) hWA
+  exact Refinement.comp (fun _ _ => by simp) (Concretization.meet_pred_le_pred_top_meet _ _) hWA
     (refines_lift _ _)

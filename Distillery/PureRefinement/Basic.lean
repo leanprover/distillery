@@ -59,4 +59,43 @@ theorem PureRefinement.funRel {f : CV → AV} : PureRefinement cv (f cv) True (F
 
 end PureRefinement
 
+section Congr
+variable {α₁ : Type u₁} {α₂ : Type u₂} {α₃ : Type u₃} {β : Type v}
+  {a₁ x₁ : α₁} {a₂ x₂ : α₂} {a₃ x₃ : α₃} {P₁ P₂ P₃ : Prop}
+  {R₁ : α₁ → α₁ → Prop} {R₂ : α₂ → α₂ → Prop} {R₃ : α₃ → α₃ → Prop} {R : β → β → Prop}
+
+theorem PureRefinement.congr₁_of (f : α₁ → β) (h : ∀ a₁ x₁, R₁ a₁ x₁ → R (f a₁) (f x₁))
+    (h₁ : PureRefinement a₁ x₁ P₁ R₁) : PureRefinement (f a₁) (f x₁) P₁ R :=
+  fun hp₁ => h _ _ (h₁ hp₁)
+
+theorem PureRefinement.congr₂_of (f : α₁ → α₂ → β)
+    (h : ∀ a₁ x₁ a₂ x₂, R₁ a₁ x₁ → R₂ a₂ x₂ → R (f a₁ a₂) (f x₁ x₂))
+    (h₁ : PureRefinement a₁ x₁ P₁ R₁) (h₂ : PureRefinement a₂ x₂ P₂ R₂) :
+    PureRefinement (f a₁ a₂) (f x₁ x₂) (P₁ ∧ P₂) R :=
+  fun ⟨hp₁, hp₂⟩ => h _ _ _ _ (h₁ hp₁) (h₂ hp₂)
+
+theorem PureRefinement.congr₃_of (f : α₁ → α₂ → α₃ → β)
+    (h : ∀ a₁ x₁ a₂ x₂ a₃ x₃, R₁ a₁ x₁ → R₂ a₂ x₂ → R₃ a₃ x₃ → R (f a₁ a₂ a₃) (f x₁ x₂ x₃))
+    (h₁ : PureRefinement a₁ x₁ P₁ R₁) (h₂ : PureRefinement a₂ x₂ P₂ R₂)
+    (h₃ : PureRefinement a₃ x₃ P₃ R₃) :
+    PureRefinement (f a₁ a₂ a₃) (f x₁ x₂ x₃) (P₁ ∧ P₂ ∧ P₃) R :=
+  fun ⟨hp₁, hp₂, hp₃⟩ => h _ _ _ _ _ _ (h₁ hp₁) (h₂ hp₂) (h₃ hp₃)
+
+theorem PureRefinement.congr₁ (f : α₁ → β) (h₁ : PureRefinement a₁ x₁ P₁ Eq) :
+    PureRefinement (f a₁) (f x₁) P₁ Eq :=
+  PureRefinement.congr₁_of (R₁ := Eq) (R := Eq) f (fun _ _ => congrArg f) h₁
+
+theorem PureRefinement.congr₂ (f : α₁ → α₂ → β) (h₁ : PureRefinement a₁ x₁ P₁ Eq)
+    (h₂ : PureRefinement a₂ x₂ P₂ Eq) : PureRefinement (f a₁ a₂) (f x₁ x₂) (P₁ ∧ P₂) Eq :=
+  PureRefinement.congr₂_of (R₁ := Eq) (R₂ := Eq) (R := Eq) f
+    (fun _ _ _ _ e₁ e₂ => e₁ ▸ e₂ ▸ rfl) h₁ h₂
+
+theorem PureRefinement.congr₃ (f : α₁ → α₂ → α₃ → β) (h₁ : PureRefinement a₁ x₁ P₁ Eq)
+    (h₂ : PureRefinement a₂ x₂ P₂ Eq) (h₃ : PureRefinement a₃ x₃ P₃ Eq) :
+    PureRefinement (f a₁ a₂ a₃) (f x₁ x₂ x₃) (P₁ ∧ P₂ ∧ P₃) Eq :=
+  PureRefinement.congr₃_of (R₁ := Eq) (R₂ := Eq) (R₃ := Eq) (R := Eq) f
+    (fun _ _ _ _ _ _ e₁ e₂ e₃ => e₁ ▸ e₂ ▸ e₃ ▸ rfl) h₁ h₂ h₃
+
+end Congr
+
 end Distillery

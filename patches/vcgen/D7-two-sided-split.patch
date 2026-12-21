@@ -275,7 +275,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let (goal, filled) ← fillAbstractHole goal info
 -  applySplitRule goal rule info.prog
 +  let gs ← applySplitRule goal rule info.prog
-+  restoreHoleScope filled (withArgs := true)
++  restoreHoleScope filled
 +  return gs
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/

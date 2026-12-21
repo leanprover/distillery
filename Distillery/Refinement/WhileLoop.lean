@@ -30,7 +30,7 @@ variable {CProg : Type _} {m : Type u → Type v} {CVal : Type _} {β : Type u}
   [CompleteLattice AEPosts]
   [WP CProg CVal CPred CEPosts] [Monad m] [MonadTail m] [MonadicWP m APred AEPosts]
   [MonadicWP.IsLaxDistrib m] [Nonempty β] [WPCont (m β)]
-  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred β CEPosts AEPosts ERels]
   {γ : Concretization CPred APred}
 
 omit [MonadicWP.IsLaxDistrib m] in

@@ -106,7 +106,7 @@ def main() -> None:
             generate(tree)
             diff = subprocess.run(["diff", "-r", "-q", str(tree), str(OUT),
                                    "-x", "Shim.lean", "-x", "WRPApp.lean", "-x", "Frontend.lean",
-                                   "-x", "Command.lean", "-x", "PureRefinement.lean",
+                                   "-x", "Command.lean", "-x", "Congr.lean", "-x", "PureRefinement.lean",
                                    "-x", "Sets.lean", "-x", "SetsInit.lean",
                                    "-x", "SymSimpVariant.lean"])
             sys.exit(diff.returncode)

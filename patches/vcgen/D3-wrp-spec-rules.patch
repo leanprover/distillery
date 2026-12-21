@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 10:04:09.337384110 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 10:04:09.343747170 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-18 22:54:40.752988304 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-18 22:54:40.762382214 +0000
 @@ -38,14 +38,15 @@
      on the premise and are later introduced with the right user-facing names. -/
  def mkPostPointwisePremise (postSpec postTarget postTy : Expr) (ssTypes : Array Expr)
@@ -176,3 +176,20 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
    -- left open, `BackwardRule.apply` synthesizes them at every application.
    let specGoal := (← mkFreshExprMVar specType).mvarId!
+@@ -392,7 +422,15 @@
+     ssTypes := ssTypes.push ty
+     ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
+   let res ← mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
+-  mkBackwardRuleFromExpr res.expr res.paramNames.toList
++  -- The pattern of the rule is the type of `res.expr` after `preprocessType`, which unfolds
++  -- reducible constants as in the goals: a synthesized instance spells the empty exception stack
++  -- `Std.WP.EStackEnd`, and the goal spells it `PUnit`. If `type` differs from `type₀`, the type
++  -- hint gives the proof the type of the pattern, so the kernel compares the two spellings once for
++  -- each rule.
++  let type₀ ← normalizeLevels (← instantiateMVars (← Meta.inferType res.expr))
++  let type ← normalizeLevels (← preprocessType type₀)
++  let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
++  mkBackwardRuleFromExpr e res.paramNames.toList
+ 
+ /-! ## Split rules -/
+ 

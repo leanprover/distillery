@@ -423,7 +423,15 @@ def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
     ssTypes := ssTypes.push ty
     ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
   let res ← mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames
-  mkBackwardRuleFromExpr res.expr res.paramNames.toList
+  -- The pattern of the rule is the type of `res.expr` after `preprocessType`, which unfolds
+  -- reducible constants as in the goals: a synthesized instance spells the empty exception stack
+  -- `Std.WP.EStackEnd`, and the goal spells it `PUnit`. If `type` differs from `type₀`, the type
+  -- hint gives the proof the type of the pattern, so the kernel compares the two spellings once for
+  -- each rule.
+  let type₀ ← normalizeLevels (← instantiateMVars (← Meta.inferType res.expr))
+  let type ← normalizeLevels (← preprocessType type₀)
+  let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
+  mkBackwardRuleFromExpr e res.paramNames.toList
 
 /-! ## Split rules -/
 

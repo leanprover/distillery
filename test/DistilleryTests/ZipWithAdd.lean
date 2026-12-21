@@ -551,7 +551,7 @@ theorem refines_L1L3 (a b out : Addr) (n : USize) (a_arr b_arr : Array I)
       ⪯[(ofStateRel (invL2 a b out n)).comp (ofStateRel (invL3 a b out n a_arr b_arr))]
       (loopL3 a_arr b_arr n >>= fun _ => pure n)
       ⦃(⌜· = ·⌝)⦄ :=
-  Refinement.comp (f₁ := id) (f₂ := id) (fun _ => rfl)
+  Refinement.comp (f₁ := id) (f₂ := id) (fun _ _ => rfl)
     (Concretization.meet_pred_le_pred_top_meet _ _) (refines_L2L3_tail a b out n a_arr b_arr hd) (refines_L1L2_tail a b out n)
 
 /-- Under the loop-entry facts (`i = 0`, the bound and pointers, the input slices, validity and
@@ -764,7 +764,7 @@ theorem refines_zip5 (a b out : Addr) (la lb : USize) (a_arr b_arr : Array I)
   have hb' := wrp_transport (refines_dropStateL4 a_arr b_arr (min la lb)).le_wrp Q E
   rw [Lean.Order.top_meet] at hb'
   have hc' := wrp_transport (refines_zip a b out la lb a_arr b_arr ha hb hd).le_wrp
-    ((Concretization.dropState (σ := Array I)).post dropStateRel Q) (EPostsConcretization.ePosts (Concretization.dropState (σ := Array I)) .mk E)
+    ((Concretization.dropState (σ := Array I)).post dropStateRel Q) (EPostsConcretization.ePosts (Concretization.dropState (σ := Array I)) .mk Q E)
   rw [hRHS] at hc'
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
     (PartialOrder.rel_trans (meet_le_right _ _)

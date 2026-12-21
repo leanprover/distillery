@@ -4,10 +4,11 @@ import Distillery
 # A spec with a fixed exception relation of a concrete-only layer
 
 The concrete program `throwC` throws in `Except Nat`, and the abstract program runs in `Id`, which
-has no exception layer. The exception relation of the layer is then `Nat → Prop`: it binds the
-concrete exception only. The spec `wrp_throwC` fixes that relation to `fun ec => ec = 3`, and the
-goal has the relation `fun ec => ec < 5`. The rule built from `wrp_throwC` weakens the relation of
-the spec to the relation of the goal with the VC `∀ ec, ec = 3 → ec < 5`, which binds one exception.
+has no exception layer. The exception relation of the layer is then `Nat → Int → Prop`: it relates
+the concrete exception to an abstract return value. The spec `wrp_throwC` fixes that relation to
+`fun ec av => ec = 3 ∧ av = 0`, and the goal has the relation `fun ec av => ec < 5 ∧ av = 0`. The
+rule built from `wrp_throwC` weakens the relation of the spec to the relation of the goal with the
+VC `∀ ec av, ec = 3 ∧ av = 0 → ec < 5 ∧ av = 0`.
 
 The test pins the deviation "rule construction for `wrp` specs" of `dev/vcgen-fork.md`.
 -/
@@ -19,15 +20,17 @@ namespace Distillery.ConcreteOnlyExceptionRelation
 def throwC : Except Nat Int := MonadExceptOf.throw 3
 
 @[local distill] theorem wrp_throwC {Q : Int → Int → Prop} :
-    (⊤ : Prop) ⊑ wrp Concretization.id throwC (pure 0 : Id Int) Q (fun ec => ec = 3) := by
+    (⊤ : Prop) ⊑ wrp Concretization.id throwC (pure 0 : Id Int) Q
+      (fun ec av => ec = 3 ∧ av = 0) := by
   refine wrp_intro fun Qa Ea => ?_
-  simp only [throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fill]
-  exact fun _ => trivial
+  simp only [throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
+    Concretization.post_prop, Concretization.id_pred, MonadicWP.wp_pure_eq, Lean.Order.top_meet]
+  exact fun h => ⟨0, by simp, h⟩
 
 noncomputable def prog : Except Nat Int := throwC
 
 distill_def progA : Id Int from
-  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progA ⦃fun _ _ => True; fun ec => ec < 5⦄
+  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progA ⦃fun _ _ => True; fun ec av => ec < 5 ∧ av = 0⦄
   using [prog]
 
 /--

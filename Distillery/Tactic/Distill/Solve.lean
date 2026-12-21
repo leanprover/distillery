@@ -658,19 +658,18 @@ partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
 
 /-- Give the holes that a rule left in the abstract program of the filled hole `filled` the hole's
 context. A rule creates its holes in the goal's context, which also holds the variables that the run
-introduced, such as the concrete state. A table shares the program with the goals of the other
-cells. A hole of a delayed assignment `?h xs := ?b` keeps its context, since `?b` occurs only behind
-`?h`. With `withArgs`, the holes of a delayed assignment `?h xs := ?b` take the context of `?h`
-extended by `xs`, so that a later split in a branch recognizes the concrete state as outside of the
-branch's hole (`outsideHole?`). The maximal free variable of a term with a hole depends on the hole's
-context, so the cache of `Sym.getMaxFVar?` starts afresh after a change. -/
-def restoreHoleScope (filled : Option (MetavarDecl × Array Expr × Expr)) (withArgs := false) :
-    VCGenM Unit := do
+introduced, such as the concrete state or a concrete loop value. The holes of a delayed assignment
+`?h xs := ?b` take the context of `?h` extended by `xs`, the scope of a solution of the pattern
+`?h xs`. So a later step recognizes a variable of the run as outside of the hole (`outsideHole?`),
+and abstracts it through its entry. The maximal free variable of a term with a hole depends on the
+hole's context, so the cache of `Sym.getMaxFVar?` starts afresh after a change. -/
+def restoreHoleScope (filled : Option (MetavarDecl × Array Expr × Expr)) : VCGenM Unit := do
   let some (decl, xs, b) := filled | return
-  unless xs.isEmpty || withArgs do return
+  -- `?b` has the context of the goal that `fillAbstractHole` filled, which holds `xs`.
+  let bLCtx := (← b.mvarId!.getDecl).lctx
   let mut lctx := decl.lctx
   for x in xs do
-    let xd ← x.fvarId!.getDecl
+    let some xd := bLCtx.find? x.fvarId! | return
     let out (e : Expr) := e.hasAnyFVar (!lctx.contains ·)
     if out (← instantiateMVars xd.type) || xd.value?.any out then return
     lctx := lctx.addDecl xd
@@ -751,6 +750,7 @@ def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     let e' ← shareCommon (← mkFreshExprMVar α')
     let k ← shareCommon (← mkFreshExprMVar (← mkForallS name .default α' (← Sym.inferType b)))
     b.mvarId!.assign (← mkLetS name α' e' (← mkAppS k (← mkBVarS 0)) nondep)
+    restoreHoleScope filled
     let R ← shareCommon (← mkFreshExprMVar
       (← mkForallS `c .default type (← mkForallS `a .default α' (← mkSortS .zero))))
     let wp ← mkAppNS info.head ((info.args.set! WRPApp.progIdx body).set! (WRPApp.progIdx + 1) b)
@@ -953,7 +953,7 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     let k ← shareCommon (← mkFreshExprMVar jpTy')
     let B ← shareCommon (← mkFreshExprMVar (← mkForallS name .default jpTy' AProg))
     b.mvarId!.assign (← mkLetS name jpTy' k (← mkAppS B (← mkBVarS 0)) nondep)
-    restoreHoleScope filled (withArgs := true)
+    restoreHoleScope filled
     let wp ← mkAppNS info.head ((info.args.set! WRPApp.progIdx body).set! (WRPApp.progIdx + 1) b)
     let (jp, goal) ← introLet goal name type val (← mkAppNS wp info.excessArgs) nondep
     goal.withContext do
@@ -1216,7 +1216,7 @@ def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let rule ← mkBackwardRuleForSplitCached splitInfo info
   let (goal, filled) ← fillAbstractHole goal info
   let gs ← applySplitRule goal rule info.prog
-  restoreHoleScope filled (withArgs := true)
+  restoreHoleScope filled
   return gs
 
 /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/

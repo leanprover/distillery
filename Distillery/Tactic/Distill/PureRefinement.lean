@@ -170,7 +170,7 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       pure (g.mvarId!, type')
   let mctx ← getMCtx
   -- The most recent entry of a concrete term comes first: a later read of the state rebinds it.
-  let entries := (Sym.getMatch mctx env.entries cv).qsort (·.index > ·.index)
+  let entries := (Sym.getMatch mctx env.entries cv).insertionSort (·.index > ·.index)
   if entries.isEmpty then
     if let some val ← cv.fvarId?.bindM (·.getValue?) then
       let val ← shareCommon val
@@ -178,7 +178,7 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       let g ← shareCommon (← mkFreshExprMVar (← mkAppNS type.getAppFn (type.getAppArgs.set! 2 val)))
       goal.assign g
       return ← solveCore rules env g.mvarId!
-  let candidates := entries ++ (Sym.getMatch mctx rules cv).qsort (·.priority > ·.priority)
+  let candidates := entries ++ (Sym.getMatch mctx rules cv).insertionSort (·.priority > ·.priority)
   trace[Elab.Tactic.Do.vcgen] "pure goal {type}: {entries.size} entries, {candidates.size} candidates"
   for h : i in [0:candidates.size] do
     let r := candidates[i]

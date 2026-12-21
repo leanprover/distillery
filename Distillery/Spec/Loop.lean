@@ -37,12 +37,15 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice AEPosts]
   [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred AEPosts]
   [MonadicWP.IsDistrib AM]
-  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
-  {γ : Concretization CPred APred}
+  [CompleteLattice ERels] {γ : Concretization CPred APred}
 
 theorem forIn_fixLoop_lockstep [Heyting CPred] {βc βa : Type w} [Nonempty βa] [WPCont (AM βa)]
+    [EPostsConcretization CPred APred βa CEPosts AEPosts ERels]
+    [EPostsConcretization CPred APred (ForInStep βa) CEPosts AEPosts ERels]
     (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
-    (R : βc → βa → CPred) {Q : βc → βa → CPred} {E : ERels} {cinit : βc} {ainit : βa}
+    (R : βc → βa → CPred) {Q : βc → βa → CPred} {E : ERels}
+    [EPostsConcretization.PostFree CPred APred (ForInStep βa) βa CEPosts AEPosts E]
+    {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
     (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
         | .yield c, .yield a => R c a
@@ -61,6 +64,105 @@ theorem forIn_fixLoop_lockstep [Heyting CPred] {βc βa : Type w} [Nonempty βa]
   · exact ⟨bot_le _⟩
   · exact ⟨bot_le _⟩
   · exact ih _ _
+
+end RefSpec
+
+/-! ## Loops that exit
+
+A concrete exit layer `εc` sits on top of the concrete exception stack, and the abstract program has
+no such layer. The body of the concrete loop exits by a throw at the exit layer, and the abstract
+body stops the loop at that point: the body exit relation relates the thrown value `ec` to the
+abstract step `.done a` by the exit relation `E.1 ec a` of the loop (`RefSpec.forIn_fixLoop_exit`).
+`RefSpec.forIn_fixLoop_exit_bind_pure` binds the abstract loop to `fun _ => pure av₂`, and relates an
+exit of the body to `.done a` for every `a` by `E.1 ec av₂`. -/
+
+namespace RefSpec
+
+universe u v w w'
+
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'} {A : Type (max w w')}
+  {ERels : Type u} {εc : Type w}
+  [Monad CM] [MonadTail CM] [Monad AM] [MonadTail AM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice C] [CompleteLattice A]
+  [MonadicWP CM CPred ((εc → CPred) × C)] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred A]
+  [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] {γ : Concretization CPred APred}
+
+theorem forIn_fixLoop_exit [Heyting CPred] {βc βa : Type w} [Nonempty βa] [WPCont (AM βa)]
+    [EPostsConcretization CPred APred βa C A ERels]
+    [EPostsConcretization CPred APred (ForInStep βa) C A ERels]
+    (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
+    (R : βc → βa → CPred) {Q : βc → βa → CPred} {E : (εc → βa → CPred) × ERels}
+    [EPostsConcretization.PostFree CPred APred (ForInStep βa) βa C A E.2]
+    {cinit : βc} {ainit : βa}
+    {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
+    (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
+        | .yield c, .yield a => R c a
+        | .done c, .done a => Q c a
+        | _, _ => ⊥)
+        ((fun ec ra => match ra with
+          | .done a => E.1 ec a
+          | .yield _ => ⊥), E.2)) :
+    R cinit ainit ⊑ wrp γ (forIn FixLoop.mk cinit fc) (forIn FixLoop.mk ainit fa) Q E := by
+  refine (FixLoop.forIn_induct fa
+    (fun g => ∀ bc ba, ⦃R bc ba⦄ (forIn FixLoop.mk bc fc) ⪯[γ] (g ba) ⦃Q; E⦄)
+    (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
+      Refinement.admissible hγ _ _ _ _)
+    (fun g ih bc ba => ?_) cinit ainit).le_wrp
+  rw [FixLoop.forIn_eq_forIn, FixLoop.forIn_eq, FixLoop.step]
+  refine ⟨PartialOrder.rel_trans (hbody bc ba) ?_⟩
+  refine PartialOrder.rel_trans ?_ (wrp_bind_of_le
+    (E₁ := ((fun ec ra => match ra with
+      | .done a => E.1 ec a
+      | .yield _ => ⊥ : εc → ForInStep βa → CPred), E.2)) fun Qa Ea => ?_)
+  · refine wrp_mono_post fun rc ra => ?_
+    cases rc <;> cases ra
+    · exact wrp_pure (CM := CM) (AM := AM) (AV := βa) (E := E) _ _
+    · exact bot_le _
+    · exact bot_le _
+    · exact (ih _ _).le_wrp
+  · rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
+    refine Prod.mk_le _ _ _ (fun ec => iSup_le _ _ fun ra => ?_) ?_
+    · cases ra with
+      | done a =>
+        show E.1 ec a ⊓ γ.pred (wp (Pure.pure a : AM βa) Qa Ea) ⊑ _
+        rw [MonadicWP.wp_pure_eq]
+        exact le_iSup (fun a' => E.1 ec a' ⊓ γ.pred (Qa a')) a
+      | yield a => exact PartialOrder.rel_trans (meet_le_left _ _) (bot_le _)
+    · exact PartialOrder.rel_of_eq (EPostsConcretization.PostFree.ePosts_eq (E := E.2) γ _ Qa Ea)
+
+theorem forIn_fixLoop_exit_bind_pure [Heyting CPred] {βc βa CV₂ AV₂ : Type w} [Nonempty βa]
+    [WPCont (AM βa)]
+    [EPostsConcretization CPred APred βa C A ERels]
+    [EPostsConcretization CPred APred (ForInStep βa) C A ERels]
+    [EPostsConcretization CPred APred AV₂ C A ERels]
+    (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
+    (R : βc → βa → CPred) {kc : βc → CM CV₂} {av₂ : AV₂} {Q : CV₂ → AV₂ → CPred}
+    {E : (εc → AV₂ → CPred) × ERels}
+    [EPostsConcretization.PostFree CPred APred (ForInStep βa) βa C A E.2]
+    [EPostsConcretization.PostFree CPred APred βa AV₂ C A E.2]
+    {cinit : βc} {ainit : βa}
+    {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
+    (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
+        | .yield c, .yield a => R c a
+        | .done c, .done _ => wrp γ (kc c) (Pure.pure av₂ : AM AV₂) Q E
+        | _, _ => ⊥)
+        ((fun ec ra => match ra with
+          | .done _ => E.1 ec av₂
+          | .yield _ => ⊥), E.2)) :
+    R cinit ainit ⊑ wrp γ (forIn FixLoop.mk cinit fc >>= kc)
+      (forIn FixLoop.mk ainit fa >>= fun _ => (Pure.pure av₂ : AM AV₂)) Q E := by
+  refine PartialOrder.rel_trans
+    (forIn_fixLoop_exit (E := ((fun ec _ => E.1 ec av₂), E.2)) hγ R fun bc ba =>
+      PartialOrder.rel_trans (hbody bc ba) (wrp_mono_epost ?_))
+    (wrp_bind_of_le fun Qa Ea => ?_)
+  · refine Prod.mk_le _ _ _ (fun ec ra => ?_) PartialOrder.rel_refl
+    cases ra <;> exact PartialOrder.rel_refl
+  · rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
+    refine Prod.mk_le _ _ _ (fun ec => iSup_le _ _ fun _ => ?_) ?_
+    · rw [MonadicWP.wp_pure_eq]
+      exact le_iSup (fun a' => E.1 ec a' ⊓ γ.pred (Qa a')) av₂
+    · exact PartialOrder.rel_of_eq (EPostsConcretization.PostFree.ePosts_eq (E := E.2) γ _ Qa Ea)
 
 end RefSpec
 

@@ -413,4 +413,104 @@ theorem store_load_comm {β : Type} (r r' : Region) (n n' : Nat) (a v b : BitVec
 
 attribute [kraken_sym_simp] loadIn_frame storeIn_frame store_load_self store_load_comm
 
+/-! ## Programs in `StateT FState Demonic`
+
+The programs and specs above for the abstract monad `StateT FState Demonic`, which has no exception
+layer. -/
+
+namespace St
+
+def zoom {α : Type} (r : Region) (x : StateT DataMem Demonic α) : StateT FState Demonic α :=
+  fun s => (fun p => (p.1, s.set r p.2)) <$> x (s.get r)
+
+theorem wp_zoom {α : Type} (r : Region) (x : StateT DataMem Demonic α) (Q : α → FState → Prop)
+    (E : EStack⟨⟩) (s : FState) :
+    wp (zoom r x) Q E s = wp x (fun v m => Q v (s.set r m)) E (s.get r) := by
+  simp only [StateT.wp_apply_eq, StateT.run, zoom, Demonic.wp_map_eq]
+
+noncomputable def loadIn (bs : List (BitVec 64 × Nat)) (r : Region) (n : Nat) (a : BitVec 64) :
+    StateT FState Demonic (BitVec 64) := do
+  StateT.assert fun (_ : FState) => DmemOk bs a n r
+  zoom r (load n a)
+
+noncomputable def storeIn (bs : List (BitVec 64 × Nat)) (r : Region) (n : Nat) (a v : BitVec 64) :
+    StateT FState Demonic Unit := do
+  StateT.assert fun (_ : FState) => DmemOk bs a n r
+  zoom r (store n a v)
+
+theorem loadIn_frame {bs : List (BitVec 64 × Nat)} {n : Nat} {a : BitVec 64} :
+    loadIn bs .frame n a = zoom .frame (load n a) := by
+  rw [loadIn, dmemOk_frame, assert_true_bind]
+
+theorem storeIn_frame {bs : List (BitVec 64 × Nat)} {n : Nat} {a v : BitVec 64} :
+    storeIn bs .frame n a v = zoom .frame (store n a v) := by
+  rw [storeIn, dmemOk_frame, assert_true_bind]
+
+attribute [kraken_sym_simp] loadIn_frame storeIn_frame
+
+section
+variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
+
+@[distill] theorem wrp_load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
+    (a : BitVec 64) (r : Region) (x : BitVec 64) (P : Prop) :
+    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
+      (DmemOk bs a n r → ∀ y, BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n)) ≐ y →
+        Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) y m))
+      ⊑ wrp (ofStateRepr (FState.split bs)) (load n a) (loadIn bs r n x) Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro m hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, loadIn, wp_assert_bind, wp_zoom,
+    wp_load] at hm
+  obtain ⟨⟨hl, hP, hq⟩, hd, hs, hqa⟩ := hm
+  obtain ⟨rfl, hf⟩ := hl hP
+  have hr := InRegion.of_ok hf hd
+  rw [hr.loadInt] at hs hqa
+  rw [wp_load, Concretization.post_pi]
+  refine ⟨hs, _, hq hd _ (PureRefinement.of_rel rfl), ?_⟩
+  simp only [ofStateRepr_pred]
+  cases r <;> exact hqa
+
+@[distill] theorem wrp_store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
+    (r : Region) (x v' : BitVec 64) (P : Prop) :
+    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
+      (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt)))
+      ⊑ wrp (ofStateRepr (FState.split bs)) (store n a v) (storeIn bs r n x v') Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro m hm
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, storeIn, wp_assert_bind, wp_zoom,
+    wp_store] at hm
+  obtain ⟨⟨hl, hv, hP, hq⟩, hd, hs, hqa⟩ := hm
+  obtain ⟨rfl, hf⟩ := hl hP
+  have hr := InRegion.of_ok hf hd
+  have hv : v = v' := hv trivial
+  subst hv
+  rw [hr.loadInt] at hs
+  rw [wp_store, Concretization.post_pi]
+  refine ⟨hs, (), hq hd, ?_⟩
+  simp only [ofStateRepr_pred, hr.split_storeInt]
+  exact hqa
+
+end
+
+theorem wrp_zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : StateT DataMem Demonic CV}
+    {a : StateT σa Demonic AV} {Q : CV → AV → FState → Prop} {E : EStack⟨⟩}
+    (P : FState → DataMem → Prop)
+    (h : ∀ s, P s ⊑ wrp (ofStateRepr view) x a (fun v w m => Q v w (s.set .dmem m)) E) :
+    (fun s => P s s.dmem) ⊑ wrp (ofStateRepr fun s : FState => view s.dmem) (zoom .dmem x) a Q E := by
+  refine wrp_intro fun Qa Ea => ?_
+  intro s hs
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
+  have h' := wrp_transport (h s) Qa Ea s.dmem
+    (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact hs)
+  rw [wp_zoom]
+  have hpost : ∀ {V W : Type} (R : V → W → DataMem → Prop) (Ra : W → σa → Prop),
+      (ofStateRepr view).post R Ra = fun v m => ∃ av, R v av m ∧ Ra av (view m) := fun R Ra => by
+    funext v m
+    simp only [Concretization.post_pi, ofStateRepr_pred]
+  simp only [EPostsConcretization.ePosts_nil, hpost] at h'
+  simp only [Concretization.post_pi, ofStateRepr_pred, FState.get, FState.set] at h' ⊢
+  exact h'
+
+end St
+
 end Distillery.Kraken

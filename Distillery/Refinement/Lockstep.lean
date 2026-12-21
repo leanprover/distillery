@@ -1,6 +1,7 @@
 import Distillery.FixLoop
 import Distillery.Refinement
 import Distillery.Spec.Loop
+import Distillery.Spec.State
 import Distillery.Demonic.StateT
 import Distillery.Tactic.Distill.Command
 
@@ -17,8 +18,17 @@ post reduces on the concrete constructor, and the abstract step is a witness, wh
 synthesizes. `stepRel_iff` states the post as a `match` on both steps, the form of
 `RefSpec.forIn_fixLoop_lockstep`, which proves the spec.
 
+`RefSpec.ofStateRepr.forIn_fixLoop_exit_bind_pure` refines a loop
+`FixLoop.mk.forIn cinit fc >>= fun _ => pure ()` in `ExceptT εc (StateT σc Demonic)` to such a loop
+in `StateT σa Demonic`, which has no exception layer. The invariant `R c t i` relates the concrete
+loop value `c`, the concrete state `t` and the abstract loop value `i`. A throw of the concrete body
+is an exit: the post of the body relates it to the abstract step `.done i` at the current abstract
+loop value `i`, by `E.1 ec () t ∧ ra = .done i`. The abstract loop stops there, and the bind
+returns `()`. With the invariant `PureRefinement c i True Eq`, a condition on `c` of the concrete
+body becomes the condition on `i` of the abstract body.
+
 Abstract values come from witnesses and value rules: the loop leaves `pure (.yield c)` and
-`pure (.done c)` refine `pure ra` for any abstract step `ra` (`RefSpec.ofStateRepr.pure_forInStep_ExceptT`).
+`pure (.done c)` refine `pure ra` for any abstract step `ra` (`RefSpec.pure_forInStep`).
 -/
 
 open Std.WP Lean.Order Distillery
@@ -95,13 +105,40 @@ theorem RefSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT {βc βa γa : Type} (R D
       ((FixLoop.mk.forIn ainit fun _ a => fa a) >>= ka) Q E := by
   simpa only [bind_pure] using RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT (kc := Pure.pure) R D cinit ainit hbody hk
 
-variable {βc βa : Type} {Q : ForInStep βc → ForInStep βa → σc → Prop}
+end
 
-@[distill] theorem RefSpec.ofStateRepr.pure_forInStep_ExceptT (c : ForInStep βc) (a : ForInStep βa) :
-    (fun t => Q c a t) ⊑ wrp (ofStateRepr view)
-      (Pure.pure c : ExceptT εc (StateT σc Demonic) (ForInStep βc))
-      (Pure.pure a : ExceptT εa (StateT σa Demonic) (ForInStep βa)) Q E :=
-  wrp_pure (Q := Q) c a
+section
+variable {εc σc σa : Type} {view : σc → σa}
+
+theorem RefSpec.ofStateRepr.forIn_fixLoop_exit_bind_pure {βc βa : Type}
+    (R : LockstepInvariant βc σc βa) (cinit : βc) (ainit : βa)
+    {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
+    {fa : βa → StateT σa Demonic (ForInStep βa)} {Q : Unit → Unit → σc → Prop}
+    {E : (εc → Unit → σc → Prop) × EStack⟨⟩}
+    (hbody : ∀ c i, (fun t => R c t i) ⊑
+      wrp (ofStateRepr view) (fc () c) (fa i) (fun rc ra t => match rc with
+        | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
+        | .done _ => Q () () t ∧ ra = .done i)
+        ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)) :
+    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view)
+      (FixLoop.mk.forIn cinit fc >>= fun _ => Pure.pure ())
+      (FixLoop.mk.forIn ainit (fun _ i => fa i) >>= fun _ => Pure.pure ()) Q E := by
+  haveI : Nonempty βa := ⟨ainit⟩
+  refine RefSpec.forIn_fixLoop_exit_bind_pure (fa := fun _ i => fa i) (kc := fun _ => Pure.pure ())
+    (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a) fun c a =>
+      PartialOrder.rel_trans (hbody c a)
+        (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))
+  · cases rc <;> cases ra
+    · exact wrp_pure (CM := ExceptT εc (StateT σc Demonic)) (AM := StateT σa Demonic) () () t h.1
+    · cases h.2
+    · obtain ⟨_, _, he⟩ := h
+      cases he
+    · obtain ⟨_, hR, he⟩ := h
+      cases he
+      exact hR
+  · refine Prod.mk_le _ _ _ (fun ec ra t h => ?_) PartialOrder.rel_refl
+    obtain ⟨hE, rfl⟩ := h
+    exact hE
 
 end
 

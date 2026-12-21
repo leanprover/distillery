@@ -90,6 +90,24 @@ def schematic (info : WRPApp) : MetaM WRPApp := do
     let epo ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[7]!, args[12]!]
     let instWP ← mkAppOptM ``Std.WP.instWPOfMonadicWP #[m, args[5]!, args[7]!, po, epo, inst, v]
     args := args.set! 3 v |>.set! 1 (mkApp m v) |>.set! 14 instWP
+    -- The `EPostsConcretization` instance takes the abstract value type, and so does the type
+    -- `ERels` of the exit layer. The instance at `v` is synthesized, so that a rule bakes in the
+    -- instance arguments of a spec that depend on it, such as `PostFree` of `RefSpec.bind`. An
+    -- `ERels` without `v` keeps the spelling of the goal, which the rule then matches syntactically.
+    let instTy ← whnfR (← Meta.inferType args[16]!)
+    if instTy.isAppOfArity ``Distillery.EPostsConcretization 10 then
+      let ers ← mkFreshExprMVar (← Meta.inferType args[8]!)
+      let clTy ← Meta.inferType args[15]!
+      let cl ← mkFreshExprMVar (mkApp clTy.appFn! ers)
+      let instArgs := instTy.getAppArgs |>.set! 2 v |>.set! 5 ers |>.set! 9 cl
+      let ty := mkAppN instTy.getAppFn instArgs
+      let inst ← match ← synthInstance? ty with
+        | some inst => pure inst
+        | none => mkFreshExprMVar ty
+      let ers ← instantiateMVars ers
+      if ers.hasMVar then
+        args := args.set! 8 ers |>.set! 15 (← instantiateMVars cl)
+      args := args.set! 16 inst
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }
 

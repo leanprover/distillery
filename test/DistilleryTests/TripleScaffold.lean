@@ -20,13 +20,15 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   [CompleteLattice AEPosts]
   [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM] [MonadicWP AM APred AEPosts]
   [MonadicWP.IsDistrib AM]
-  [CompleteLattice ERels] [EPostsConcretization CPred APred CEPosts AEPosts ERels]
+  [CompleteLattice ERels]
   {γ : Concretization CPred APred}
   [Heyting CPred] {CV AV CV₂ AV₂ : Type w} {P : CPred}
   {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
   {Q : CV₂ → AV₂ → CPred} {E : ERels}
 
-theorem Refinement.bind_eq {f : CV → AV}
+theorem Refinement.bind_eq [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
+    [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels]
+    [EPostsConcretization.PostFree CPred APred AV AV₂ CEPosts AEPosts E] {f : CV → AV}
     (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃fun cv av => ⌜f cv = av⌝; E⦄)
     (h₂ : ∀ cv, ⦃(⊤ : CPred)⦄ (c₂ cv) ⪯[γ] (a₂ (f cv)) ⦃Q; E⦄) :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=

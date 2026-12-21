@@ -22,9 +22,7 @@ open Distillery.Concretization (ofStateRepr)
 namespace Distillery.Blocks.PureValTest
 
 
-@[local distill_pure] theorem abs_add1 {a x : BitVec 64} {P : Prop} (h : PureRefinement a x P Eq) :
-    PureRefinement (a + 1) (x + 1) P Eq :=
-  fun p => by rw [h p]
+@[local distill_pure] distill_congr abs_add1 (· + 1 : BitVec 64 → BitVec 64)
 
 noncomputable def setV (v : BitVec 64) : BlockM CS Unit := setC v
 

@@ -23,9 +23,7 @@ open Std.WP Lean.Order Distillery SplitTest
 namespace JoinPointTest
 
 
-@[local distill_pure] theorem abs_add {a b x y : Nat} {P₁ P₂ : Prop} (h₁ : PureRefinement a x P₁ Eq)
-    (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a + b) (x + y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+@[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 def steps (v : Nat) : SM Nat Unit := do
   let s ← get
@@ -68,10 +66,8 @@ fun v => do
 #guard_msgs in
 #print stepsA
 
-@[local distill_pure] theorem abs_eq {α : Type} {a b x y : α} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ Eq) (h₂ : PureRefinement b y P₂ Eq) :
-    PureRefinement (a = b) (x = y) (P₁ ∧ P₂) Eq :=
-  fun ⟨p₁, p₂⟩ => by rw [h₁ p₁, h₂ p₂]
+variable {α : Type}
+@[local distill_pure] distill_congr abs_eq (· = · : α → α → Prop)
 
 def pick (x : Nat) : SM Nat Nat := if x = 0 then pure (x + 2) else if x = 1 then pure 3 else pure 1
 

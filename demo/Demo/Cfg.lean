@@ -435,15 +435,24 @@ def AddrRel (_r₀ : BitVec 64) (_ra : Int64) : Int64 → Int64 → MachineData 
 @[simp, grind =] theorem AddrRel_eq (r₀ : BitVec 64) (ra : Int64) (a a' : Int64) (s : MachineData) :
     AddrRel r₀ ra a a' s = (a = a') := rfl
 
-noncomputable instance {Aσ : Type} :
-    EPostsConcretization (MachineData → Prop) (Aσ → Prop) (Int64 → MachineData → Prop)
+noncomputable instance {Aσ : Type} {AVal : Type _} :
+    EPostsConcretization (MachineData → Prop) (Aσ → Prop) AVal (Int64 → MachineData → Prop)
       ((Int64 → Aσ → Prop) × EStack⟨⟩) (Int64 → Int64 → MachineData → Prop) where
-  ePosts γ E Ea := γ.post E Ea.1
-  ePosts_mono γ _ _ Ea h := γ.post_mono Ea.1 h
+  ePosts γ E _ Ea := γ.post E Ea.1
+  ePosts_mono γ _ _ _ Ea h := γ.post_mono Ea.1 h
+  ePosts_mono_post _ _ _ _ _ _ := PartialOrder.rel_refl
 
-@[simp, grind norm] theorem ePosts_ret {Aσ : Type} (γ : Concretization (MachineData → Prop) (Aσ → Prop))
-    (E : Int64 → Int64 → MachineData → Prop) (Ea : (Int64 → Aσ → Prop) × EStack⟨⟩) :
-    EPostsConcretization.ePosts (CEPosts := Int64 → MachineData → Prop) γ E Ea = γ.post E Ea.1 := rfl
+instance {Aσ : Type} {AVal : Type _} {AVal' : Type _} {E : Int64 → Int64 → MachineData → Prop} :
+    EPostsConcretization.PostFree (MachineData → Prop) (Aσ → Prop) AVal AVal'
+      (Int64 → MachineData → Prop) ((Int64 → Aσ → Prop) × EStack⟨⟩) E where
+  ePosts_eq _ _ _ _ := rfl
+
+@[simp, grind norm] theorem ePosts_ret {Aσ : Type} {AVal : Type _}
+    (γ : Concretization (MachineData → Prop) (Aσ → Prop))
+    (E : Int64 → Int64 → MachineData → Prop) (Qa : AVal → Aσ → Prop)
+    (Ea : (Int64 → Aσ → Prop) × EStack⟨⟩) :
+    EPostsConcretization.ePosts (CEPosts := Int64 → MachineData → Prop) γ E Qa Ea = γ.post E Ea.1 :=
+  rfl
 
 /-- The exit relation of a block of the text `p` in the frame `r₀`: a jump that stays in the frame
 goes to a label of `p` at the same address, and every other exit satisfies the exit relation `E` of
@@ -548,7 +557,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       simp only [Program.blocksFrom_nil, Program.blocksFrom_cons, Program.firstLabel_nil,
         Program.firstLabel_cons, List.head?_cons]
   refine Program.WP.cfg_ghost (p := p) (Q := Q)
-    (E := EPostsConcretization.ePosts (Concretization.ofStateRel J) E Ea)
+    (E := EPostsConcretization.ePosts (Concretization.ofStateRel J) E Qa Ea)
     (s₀ := t) (g₀ := (a₀, none)) Inv R
     (InvImage.wf _ (wellFounded_optRel (CfgSafe.wellFounded_child st T))) ?_
   intro blk hmem u g hI
@@ -610,7 +619,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       Pb (a', b) →
       Program.Intercept (Program.labels p) t
         (fun l _ s' => ∃ g', Inv l s' g' ∧ Program.GhostDec R blk.label g l g')
-        (EPostsConcretization.ePosts (Concretization.ofStateRel J) E Ea) c v := by
+        (EPostsConcretization.ePosts (Concretization.ofStateRel J) E Qa Ea) c v := by
     intro v b c a' hJv hrel hE hy
     have hsvb : st b = stayIn r₀ v := by
       simp only [st, stayIn, hJ v b hJv]
