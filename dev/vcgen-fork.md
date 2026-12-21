@@ -262,9 +262,9 @@ relation and the exception relation bind a concrete and an abstract value.
 value, and takes the goal's concrete prefix verbatim. A fixed exception relation of the spec is
 weakened to the goal's relation by `wrp_mono_erel_le`, which holds because `ePosts` of every
 `EPostsConcretization` is monotone in the relation. `decomposeProdRel` builds one pointwise VC for
-each component of the relation. It counts the exception arguments of a component from the number
-of state arguments: a relation `εc → εa → σ → Prop` binds two, and a concrete-only layer
-`εc → σ → Prop` binds one.
+each component of the relation. A component binds the concrete exception and a second value: the
+abstract exception for `εc → εa → σ → Prop`, and the abstract return value for the exit layer
+`εc → AVal → σ → Prop`.
 
 The schematic prefix (`WRPApp.schematic`) is the goal's prefix with three arguments of the abstract
 side replaced by metavariables, which become rule parameters: the abstract value type `AVal`, the

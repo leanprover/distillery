@@ -59,25 +59,14 @@ def reduceProjOfCtor (e : Expr) : MetaM Expr := do
   return mkAppN f (args.extract (info.numParams + 1)) |>.headBeta
 
 /-- Build the pointwise premise `spec ⊑ target` for a component of an exception relation, whose
-type `ty` ends in `nState` state arguments. A relation `εc → εa → σ → Prop` binds the concrete and the
-abstract exception, and a component `εc → σ → Prop` of a concrete-only layer binds the concrete
-exception. -/
+type `ty` ends in `nState` state arguments. The relation binds the concrete exception and either
+the abstract exception or, for an exit layer, the abstract return value. -/
 def mkERelPointwisePremise (spec target ty : Expr) (nState : Nat)
     (stateArgNames : Array Name := #[]) : MetaM Expr := do
   let ty ← whnfR ty
-  let (nExc, ssTypes) ← forallTelescopeReducing ty fun xs _ => do
-    let nExc := xs.size - nState
-    return (nExc, ← (xs.drop nExc).mapM (Meta.inferType ·))
-  if nExc == 2 then
-    return ← mkPostPointwisePremise spec target ty ssTypes stateArgNames
-  let .forallE _ α _ _ := ty
-    | throwError "expected an exception relation, got {indentExpr ty}"
-  withLocalDeclD `ec α fun ec => do
-    let ssNamesTypes := ssTypes.mapIdx fun i t => (stateArgNames[i]?.getD `s, t)
-    withLocalDeclsDND ssNamesTypes fun ss' => do
-      let lhs := (mkAppN spec (#[ec] ++ ss')).headBeta
-      let rhs := mkAppN target (#[ec] ++ ss')
-      mkForallFVars (#[ec] ++ ss') (← mkAppM ``PartialOrder.rel #[lhs, rhs])
+  let ssTypes ← forallTelescopeReducing ty fun xs _ =>
+    (xs.drop (xs.size - nState)).mapM (Meta.inferType ·)
+  mkPostPointwisePremise spec target ty ssTypes stateArgNames
 
 /-- Recursively decompose `epostsSpec ⊑ epostsAbstract` into per-component proofs.
     - `(head, tail)` → mvar for `head ⊑ epostsAbstract.fst`, recurse on `tail`
