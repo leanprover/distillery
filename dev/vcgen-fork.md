@@ -258,7 +258,7 @@ the frame callbacks.
 **Intent.** A spec rule takes the concrete side of the goal verbatim, as core does. The return
 relation and the exception relation bind a concrete and an abstract value.
 
-**Change.** `mkBackwardRuleFromSpec` binds the return relation over the abstract and the concrete
+**Change.** `tryMkBackwardRuleFromSpec` binds the return relation over the abstract and the concrete
 value, and takes the goal's concrete prefix verbatim. A fixed exception relation of the spec is
 weakened to the goal's relation by `wrp_mono_erel_le`, which holds because `ePosts` of every
 `EPostsConcretization` is monotone in the relation. `decomposeProdRel` builds one pointwise VC for

@@ -38,10 +38,11 @@ few lines.
 ## Tests in the demo
 
 The kraken-free suite has no machine memory, so tests of stack accesses live in the demo, which
-imports kraken. `demo/Demo/Tests/StackFrame.lean` pins the instruction-level synthesis and the structuring of leaf
+imports kraken. The modules `Loops`, `Regs` and `Frame` of `demo/Demo/Tests/StackFrame/` pin the
+instruction-level synthesis and the structuring, the register layer and the frame layer of leaf
 functions that push and pop words and 16-bit values, reserve a local area with `sub rsp`, spill
-words and bytes at unaligned offsets, and use the red zone below `rsp`. Build it with
-`lake build Demo.Tests.StackFrame` in `demo/`.
+words and bytes at unaligned offsets, and use the red zone below `rsp`. Build them with
+`lake build Demo.Tests.StackFrame.Frame` in `demo/`.
 
 `demo/Demo/Tests/BlockLoop.lean` pins the header equation of the block loop `cfgLoop` of
 `demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_def`. Build it with

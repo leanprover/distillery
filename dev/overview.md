@@ -58,7 +58,7 @@ translation and each patch, with a test for each.
 ## Modules
 
 * `Distillery/Demonic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
-  of abstract programs, the predicate transformers `PredTrans` that are `Conjunctive`, where undefined
+  of abstract programs, the predicate transformers `PredTrans` that are `PredTrans.IsConjunctive`, where undefined
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
   and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.

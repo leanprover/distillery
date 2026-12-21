@@ -95,7 +95,11 @@ instance (priority := low) {CPred APred : Type w} {P : Type w₁} [CompleteLatti
 namespace EPostsConcretization
 
 /-! The instances bind the abstract value type `AVal` after every binder that does not depend on it.
-The instance term at an abstract value type `?v` is then a closed prefix applied to `?v`. -/
+The instance term at an abstract value type `?v` is then a closed prefix applied to `?v`.
+
+For exception layers that interact, a user declares an own instance of `EPostsConcretization`, for
+example for a concrete stack with the layers `ε₁` and `ε₂` and an abstract stack with the one layer
+`ε₁ ⊕ ε₂`. -/
 
 variable {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred]
 

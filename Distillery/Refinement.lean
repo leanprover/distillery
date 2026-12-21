@@ -266,7 +266,7 @@ theorem Concretization.meet_pred_le_pred_top_meet {CPred BPred : Type w}
 
 end Comp
 
-/-! ## Purification -/
+/-! ## Dropping the state -/
 
 theorem Refinement.dropState {CProg σ α : Type} [WP CProg α (σ → Prop) EStack⟨⟩]
     (c : CProg) (v : α) (w : σ)
