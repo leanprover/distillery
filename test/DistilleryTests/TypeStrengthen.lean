@@ -1,5 +1,6 @@
 import DistilleryTests.TripleScaffold
 import Distillery.Refinement
+import Distillery.Tactic.Distill.Command
 
 /-!
 # Type strengthening: `ExceptT Unit (StateT σ Id) ↝ StateT σ Id`
@@ -26,6 +27,20 @@ theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   exact MonadicWP.le_wp_monadLift_ExceptT_apply (ε := Unit) x Qa _
 
+theorem wrp_lift {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
+    {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
+    (fun s => wp x (fun a s' => Q a a s') ⊥ s)
+      ⊑ wrp Concretization.id (MonadLift.monadLift x : TS σ α) x Q E := by
+  refine wrp_intro fun Qa Ea s hs => ?_
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred] at hs
+  refine MonadicWP.le_wp_monadLift_ExceptT_apply (ε := Unit) x _ _ s ?_
+  simp only [StateT.wp_apply_eq, Id.wp_apply_eq, Concretization.post_pi] at hs ⊢
+  exact ⟨_, hs.1, hs.2⟩
+
+@[local distill_pure low] private theorem abs_refl {α : Type} {c : α} :
+    PureRefinement c c True Eq :=
+  fun _ => rfl
+
 /-- Abstract (total) increment in the state monad. -/
 def absInc : StateT Nat Id Nat := do
   let x ← get
@@ -40,12 +55,8 @@ def concInc : TS Nat Nat := do
 
 /-- The total failure-monad program abstracts to the pure state program. -/
 example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
-  unfold absInc concInc
-  refine .bind_exit ⟨PartialOrder.rel_trans (refines_lift _ _).le_wrp (wrp_mono_epost (bot_le _))⟩ fun x _ => .of_prop ?_
-  rintro rfl
-  refine .bind_exit ⟨PartialOrder.rel_trans (refines_lift _ _).le_wrp (wrp_mono_epost (bot_le _))⟩ fun _ _ => .of_prop ?_
-  rintro rfl
-  exact ⟨Refinement.le_wrp_of_pre ⟨wrp_pure _ _⟩ (CompleteLattice.le_ofProp _ _ rfl)⟩
+  unfold absInc
+  distill [concInc, wrp_lift]
 
 /-- A program that throws refines no program in the state monad. -/
 example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
@@ -83,6 +94,16 @@ theorem refines_liftOption {σ α : Type} (P : σ → Prop) (x : StateT σ Id α
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   exact MonadicWP.le_wp_monadLift_OptionT_apply x
 
+theorem wrp_liftOption {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
+    {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
+    (fun s => wp x (fun a s' => Q a a s') ⊥ s)
+      ⊑ wrp Concretization.id (MonadLift.monadLift x : OptS σ α) x Q E := by
+  refine wrp_intro fun Qa Ea s hs => ?_
+  simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred] at hs
+  refine MonadicWP.le_wp_monadLift_OptionT_apply (post := _) (eposts := _) x s ?_
+  simp only [StateT.wp_apply_eq, Id.wp_apply_eq, Concretization.post_pi] at hs ⊢
+  exact ⟨_, hs.1, hs.2⟩
+
 /-- The same total increment, now strengthened out of the option monad. -/
 def concIncOpt : OptS Nat Nat := do
   let x ← MonadLift.monadLift (get : StateT Nat Id Nat)
@@ -90,11 +111,5 @@ def concIncOpt : OptS Nat Nat := do
   pure x
 
 example : ⦃(⊤ : Nat → Prop)⦄ concIncOpt ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
-  unfold absInc concIncOpt
-  refine .bind_exit ⟨PartialOrder.rel_trans (refines_liftOption _ _).le_wrp
-    (wrp_mono_epost (bot_le _))⟩ fun x _ => .of_prop ?_
-  rintro rfl
-  refine .bind_exit ⟨PartialOrder.rel_trans (refines_liftOption _ _).le_wrp
-    (wrp_mono_epost (bot_le _))⟩ fun _ _ => .of_prop ?_
-  rintro rfl
-  exact ⟨Refinement.le_wrp_of_pre ⟨wrp_pure _ _⟩ (CompleteLattice.le_ofProp _ _ rfl)⟩
+  unfold absInc
+  distill [concIncOpt, wrp_liftOption]
