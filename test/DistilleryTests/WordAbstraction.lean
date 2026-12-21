@@ -9,7 +9,7 @@ Machine-word values are abstracted to mathematical integers. The assertion latti
 unchanged, so the concretization is `Concretization.id`. The abstraction is the return relation
 `⌜FunRel wordVal · ·⌝`, supplied per triple. `distill` proves each arithmetic refinement with
 `Refinement.pure_rel` and the `@[distill_pure]` rules below. The guard of each rule is the
-no-overflow side-condition, and `grind` discharges it from the hypothesis of the example. A
+no-overflow side-condition, and `finish` discharges it from the hypothesis of the example. A
 genuinely overflowing program admits no refinement.
 -/
 
