@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:00:37.758991588 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 11:00:37.780951110 +0000
-@@ -59,6 +59,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.303767989 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.313089888 +0000
+@@ -60,6 +60,7 @@
    | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
    | .mdata _ e | .proj _ _ e => isDuplicable e
    | .lam .. | .forallE .. | .letE .. => false
@@ -9,7 +9,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
      || (Sym.getCharValue? e).run.isSome
  
-@@ -491,6 +492,721 @@
+@@ -492,6 +493,721 @@
      | .noProgress => return none
    | _ => return none
  
@@ -731,7 +731,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -504,6 +1220,7 @@
+@@ -505,6 +1221,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -739,7 +739,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -584,8 +1301,8 @@
+@@ -585,8 +1302,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -750,7 +750,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -598,8 +1315,11 @@
+@@ -599,8 +1316,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
@@ -763,3 +763,101 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
+diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.303893225 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.313448231 +0000
+@@ -415,6 +415,67 @@
+     untilPat? }
+   return { config, ctx, scope, invariantAlts? }
+ 
++/-- Unseal the abstract program hole of a `Refinement` goal, so that rule application can assign
++it. Returns the hole. -/
++def unsealAbstractHole (goal : MVarId) : MetaM (Option MVarId) := do
++  let target := (← instantiateMVars (← goal.getType)).headBeta
++  unless target.isAppOfArity ``Distillery.Refinement 23 do return none
++  let .mvar mvarId := target.getAppArgs[14]!.getAppFn | return none
++  if (← mvarId.getDecl).kind matches .syntheticOpaque then
++    mvarId.setKind .natural
++  return some mvarId
++
++/-- Replace the delayed assignment of each hole in `e` by an ordinary one: `?h xs := ?b` becomes
++`?h := fun xs => b`, where `b` is the value of `?b`. An unapplied occurrence of `?h`, such as the
++continuation of a bind, needs the ordinary assignment. The walk follows the raw assignment of each
++metavariable and resolves the innermost hole first, so that each pending value is instantiated once
++and every outer abstraction skips the closed lambdas below it. -/
++partial def resolveDelayedHoles (e : Expr) : MetaM Unit := do
++  let _ ← go e |>.run {}
++where
++  go (e : Expr) : StateRefT (Std.HashSet MVarId) MetaM Unit := do
++    for mv in (e.collectMVars {}).result do
++      if (← get).contains mv then continue
++      modify (·.insert mv)
++      if let some v ← getExprMVarAssignment? mv then
++        go v
++      else if let some d ← getDelayedMVarAssignment? mv then
++        go (mkMVar d.mvarIdPending)
++        let b ← instantiateMVars (mkMVar d.mvarIdPending)
++        let val ← withLCtx' (← d.mvarIdPending.getDecl).lctx (mkLambdaFVars d.fvars b)
++        modifyMCtx fun mctx => { mctx with dAssignment := mctx.dAssignment.erase mv }
++        mv.assign val
++
++/-- Restore the local context of the hole, and check that the synthesized program uses only the
++free variables of that context. The unassigned metavariables of the program, which the run
++emitted as sealed goals, take the same context. -/
++def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
++  resolveDelayedHoles (mkMVar hole)
++  let restore (mv : MVarId) := modifyMCtx (·.modifyExprMVarDecl mv fun d =>
++    { d with lctx := decl.lctx, localInstances := decl.localInstances })
++  restore hole
++  let val ← instantiateMVars (mkMVar hole)
++  let outOfScope (e : Expr) := (e.find? fun e => e.isFVar && !decl.lctx.contains e.fvarId!).isSome
++  if outOfScope val then
++    throwError "distill: the synthesized abstract program mentions a variable that the run \
++      introduced, such as the concrete state:{indentExpr val}"
++  for mv in ← getMVars val do
++    if outOfScope (← instantiateMVars (← mv.getType)) then
++      throwError "distill: a hole of the synthesized abstract program has a type that mentions a \
++        variable that the run introduced"
++    restore mv
++
++/-- Close every table of the synthesized program: the chain `(k₁, b₁) :: … :: ?rest` that the run
++built one cell per key ends with `?rest := []`. -/
++def closeTables (hole : MVarId) : MetaM Unit := do
++  for mv in ← getMVars (← instantiateMVars (mkMVar hole)) do
++    let ty ← instantiateMVars (← mv.getType)
++    if ty.isAppOfArity ``Distillery.Table 2 then
++      let #[κ, β] := ty.getAppArgs | continue
++      mv.assign (mkApp (mkConst ``List.nil [0]) (mkApp2 (mkConst ``Prod [0, 0]) κ β))
++    else if ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``Prod 2 then
++      mv.assign (mkApp (mkConst ``List.nil [0]) ty.appArg!)
++
+ /-- `vcgen` step inside `sym => …` blocks. -/
+ @[grind_tactic Grind.distillTac]
+ def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
+@@ -422,6 +483,8 @@
+   -- remain visible when a `with` clause discharges them.
+   Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do
+   let goal ← Lean.Elab.Tactic.Grind.getMainGoal
++  let hole? ← unsealAbstractHole goal.mvarId
++  let holeDecl? ← hole?.mapM (·.getDecl)
+   let args ← parseArgs stx goal.mvarId
+   let result ← Lean.Elab.Tactic.Grind.liftGrindM <|
+     run goal args.ctx args.scope args.config.stepLimit
+@@ -474,12 +537,17 @@
+     | some g => `(grind| $core <;> $g)
+     | none   => pure core
+   let goal ← getMainGoal
++  let hole? ← unsealAbstractHole goal
++  let holeDecl? ← hole?.mapM (·.getDecl)
+   -- `clean := false` keeps inaccessible binder names (no `exposeNames`), so users can
+   -- still rename them with `case vcN h => …`.
+   let params ← Grind.mkDefaultParams { clean := false }
+   let (_, state) ← Grind.GrindTacticM.runAtGoal goal params (sym := true) do
+     unless (← Grind.getUnsolvedGoals).isEmpty do
+       Grind.evalGrindTactic step
++  if let (some hole, some decl) := (hole?, holeDecl?) then
++    checkHoleScope hole decl
++    closeTables hole
+   replaceMainGoal (state.goals.map (·.mvarId))
+ 
+ end Distillery.Tactic.Distill

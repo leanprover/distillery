@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-18 11:02:19.033386854 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-18 11:02:19.042988518 +0000
-@@ -516,6 +516,42 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.047365968 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.072278926 +0000
+@@ -517,6 +517,42 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
@@ -44,7 +44,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -680,8 +716,17 @@
+@@ -681,8 +717,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -63,9 +63,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-18 11:02:19.034435201 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-18 11:02:19.040155760 +0000
-@@ -11,6 +11,7 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.048297984 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.068333160 +0000
+@@ -12,6 +12,7 @@
  import Distillery.Tactic.Distill.Solve
  import Lean.Meta.Sym.Grind
  import Lean.Elab.Tactic.RenameInaccessibles
@@ -73,7 +73,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  
  open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
  open Lean.Elab.Tactic.Do.SpecAttr
-@@ -76,10 +77,12 @@
+@@ -77,10 +78,12 @@
  Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
  `simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
  `until`, a missing spec or the step limit leaves behind keeps its program as written.
@@ -87,7 +87,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -95,31 +98,63 @@
+@@ -96,31 +99,63 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -153,3 +153,90 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  
  structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
+diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.053498325 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.072407918 +0000
+@@ -97,6 +97,7 @@
+ def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
+     TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do
+   let mut specThms ← getDistillSpecTheorems
++  let mut coreSpecThms ← getSpecTheorems
+   let mut simpStuff := #[]
+   let mut simpTermThms : Array SimpTheorem := #[]
+   let mut starArg := false
+@@ -111,12 +112,16 @@
+           if let some specThm ← mkSpecTheoremFromLocal fvar.fvarId! then
+             specThms := specThms.erase specThm.proof
+             erased := true
++          else if let some specThm ← VCGen.SpecAttr.mkSpecTheoremFromLocal fvar.fvarId! then
++            coreSpecThms := coreSpecThms.erase specThm.proof
++            erased := true
+         else
+           let id := arg[1]
+           let .ok declName ← observing (realizeGlobalConstNoOverloadWithInfo id)
+             | withRef id <| throwUnknownConstant id.getId.eraseMacroScopes
+           for proof in (← specEraseProofs declName) do
+             specThms := specThms.erase proof
++            coreSpecThms := coreSpecThms.erase proof
+             erased := true
+       catch _ => pure ()
+       unless erased do
+@@ -132,17 +137,23 @@
+           Term.elabCDotFunctionAlias? ⟨term⟩ with
+       | some (.const declName _) =>
+         try
+-          let some thm ← mkSpecTheoremFromConst declName explicitSpecPrio
+-            | throwError "not a spec theorem"
+-          specThms := specThms.insert thm
++          if let some thm ← mkSpecTheoremFromConst declName explicitSpecPrio then
++            specThms := specThms.insert thm
++          else if let some thm ← VCGen.SpecAttr.mkSpecTheoremFromConst declName explicitSpecPrio then
++            coreSpecThms := coreSpecThms.insert thm
++          else
++            throwError "not a spec theorem"
+           withRef term <| Term.checkDeprecatedCore declName
+         catch _ =>
+           simpStuff := simpStuff.push ⟨arg⟩
+       | some (.fvar fvar) =>
+         try
+-          let some thm ← mkSpecTheoremFromLocal fvar explicitSpecPrio
+-            | throwError "not a spec theorem"
+-          specThms := specThms.insert thm
++          if let some thm ← mkSpecTheoremFromLocal fvar explicitSpecPrio then
++            specThms := specThms.insert thm
++          else if let some thm ← VCGen.SpecAttr.mkSpecTheoremFromLocal fvar explicitSpecPrio then
++            coreSpecThms := coreSpecThms.insert thm
++          else
++            throwError "not a spec theorem"
+         catch _ =>
+           simpStuff := simpStuff.push ⟨arg⟩
+       | _ =>
+@@ -152,6 +163,8 @@
+         if let some (levelParams, proof) ← elabProofArg term then
+           if let some thm ← mkSpecTheoremFromStx term proof explicitSpecPrio then
+             specThms := specThms.insert thm
++          else if let some thm ← VCGen.SpecAttr.mkSpecTheoremFromStx term proof explicitSpecPrio then
++            coreSpecThms := coreSpecThms.insert thm
+           else
+             let thms ← mkSimpTheoremFromExpr (.stx (← mkFreshId) arg) levelParams proof
+             simpTermThms := simpTermThms ++ thms
+@@ -175,15 +188,17 @@
+   if starArg && !ignoreStarArg then
+     let fvars ← getPropHyps
+     for fvar in fvars do
+-      unless specThms.isErased (.local fvar) do
++      unless specThms.isErased (.local fvar) || coreSpecThms.isErased (.local fvar) do
+         try
+           if let some thm ← mkSpecTheoremFromLocal fvar starSpecPrio then
+             specThms := specThms.insert thm
++          else if let some thm ← VCGen.SpecAttr.mkSpecTheoremFromLocal fvar starSpecPrio then
++            coreSpecThms := coreSpecThms.insert thm
+         catch _ => continue
+   let backwardRules ← mkBackwardRules
+   let allSpecThms ← addSimpSpecs specThms simpThms
+   let ctx : Lean.Elab.Tactic.VCGen.Context := { backwardRules, rintros := ← getDistillRIntros }
+-  return (ctx, { specs := allSpecThms })
++  return (ctx, { specs := allSpecThms, core := { specs := ← addSimpSpecs coreSpecThms simpThms } })
+ 
+ /-- True iff `m` carries a `MonadicWP m _ _` instance, i.e. it is a genuine weakest-precondition monad
+ rather than a deep-embedding program type with a bespoke `WP`. The `Pred`/`EPosts` `outParam`s are left

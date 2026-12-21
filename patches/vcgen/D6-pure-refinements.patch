@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.185877118 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.227124981 +0000
-@@ -8,6 +8,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.424575642 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.432299946 +0000
+@@ -9,6 +9,7 @@
  import Lean.Elab.Tactic.VCGen.Context
  import Lean.Elab.Tactic.VCGen.RuleCache
  import Distillery.Tactic.Distill.RuleCache
@@ -10,9 +10,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  import Lean.Elab.Tactic.VCGen.JoinPoint
  import Distillery.Tactic.Distill.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:56.976148698 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-17 13:50:57.231477060 +0000
-@@ -80,10 +80,13 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.421281375 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:03:18.430815690 +0000
+@@ -81,10 +81,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
  Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
@@ -28,7 +28,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -135,8 +138,14 @@
+@@ -136,8 +139,14 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -44,3 +44,20 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
+diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.425398957 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:03:18.430897962 +0000
+@@ -486,8 +486,11 @@
+   let hole? ← unsealAbstractHole goal.mvarId
+   let holeDecl? ← hole?.mapM (·.getDecl)
+   let args ← parseArgs stx goal.mvarId
+-  let result ← Lean.Elab.Tactic.Grind.liftGrindM <|
+-    run goal args.ctx args.scope args.config.stepLimit
++  let result ← Lean.Elab.Tactic.Grind.liftGrindM do
++    let scope := match holeDecl? with
++      | some decl => { args.scope with pureEnv.outer := decl.lctx.foldl (·.insert ·.fvarId) {} }
++      | none => args.scope
++    run goal args.ctx scope args.config.stepLimit
+   for (n, alt) in args.ctx.invariantAlts do
+     if n > result.invariants.size then
+       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."

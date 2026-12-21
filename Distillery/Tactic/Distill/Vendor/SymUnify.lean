@@ -2,44 +2,67 @@
 Copyright (c) 2025 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Meta/Sym/Pattern.lean`, `Lean/Meta/Sym/Apply.lean` and
-`Lean/Elab/Tactic/VCGen/Util.lean` of the Lean toolchain. See `dev/vcgen-fork.md`, section `D10`.
+`Lean/Elab/Tactic/VCGen/Util.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Leonardo de Moura
 -/
-
 import Lean.Meta.Sym.Pattern
 import Lean.Meta.Sym.Apply
-import Lean.Meta.Sym.InstantiateS
+import Lean.Elab.Tactic.VCGen.Util
+import Lean.Util.FindMVar
+import Init.Data.Range.Polymorphic.Iterators
+import Lean.Meta.Tactic.Grind.Main
+import Lean.Elab.Tactic.VCGen.Context
+import Lean.Elab.Tactic.VCGen.Reduce
+import Lean.Meta.Sym.AlphaShareBuilder
 import Lean.Meta.Sym.InstantiateMVarsS
+import Lean.Meta.Sym.Intro
+import Lean.Meta.Sym.Simp.Goal
+import Lean.Meta.Sym.Simp.Telescope
+import Lean.Meta.Sym.Util
+import Lean.Meta.Sym.SymM
+import Lean.Data.AssocList
+import Lean.Meta.SynthInstance
+import Lean.Meta.Sym.InstantiateS
+import Lean.Meta.Sym.AbstractS
+import Lean.Meta.Sym.IsClass
+import Lean.Meta.Sym.MaxFVar
+import Lean.Meta.Sym.OccursCheck
+import Lean.Meta.Sym.ProofInstInfo
 import Lean.Meta.Sym.Offset
 import Lean.Meta.Sym.Eta
-import Lean.Meta.Sym.Util
-import Lean.Meta.SynthInstance
-import Lean.Util.FindMVar
-import Lean.Elab.Tactic.VCGen.Util
+import Lean.Meta.HasAssignableMVar
+import Init.Data.List.MapIdx
+import Init.Data.Nat.Internal.Linear
+import Std.Do.Triple.Basic
 import Distillery.Tactic.Distill.Profile
+namespace Distillery.Tactic.Distill.SymUnify
+open Lean Meta Sym
+open Lean.Meta.Sym.Internal
 
 /-!
-A copy of the `Sym` unifier and of `BackwardRule.apply`, from the toolchain
-`leanprover/lean4:nightly-2026-12-15`:
+This module implements efficient pattern matching and unification module for the symbolic simulation
+framework (`Sym`). The design prioritizes performance by using a two-phase approach:
 
-* `Lean/Meta/Sym/Pattern.lean`: `UnifyM` up to `Pattern.unify?`, without `isDefEqMainImpl`. The copy
-  calls the compiled `isDefEqMain` of core through its symbol `lean_sym_def_eq`.
-* `Lean/Meta/Sym/Apply.lean`: `mkValue`, `getNewGoal?`, `collectNewGoals`, `BackwardRule.apply`.
-* `Lean/Elab/Tactic/VCGen/Util.lean`: `BackwardRule.applyChecked`.
+# Phase 1 (Syntactic Matching)
+- Patterns use de Bruijn indices for expression variables and renamed level params (`_uvar.0`, `_uvar.1`, ...) for universe variables
+- Matching is purely structural after reducible definitions are unfolded during preprocessing
+- Universe levels are eagerly normalized in patterns and normalized on the target side during matching
+- `tryApproxMaxMax` handles `max` commutativity when one argument matches structurally. It is relevant
+  for constraints such as `max ?u a =?= max a b`
+- Binders and term metavariables are deferred to Phase 2
 
-The copy is verbatim, with three changes:
+# Phase 2 (Pending Constraints)
+- Handles binders (Miller patterns) and metavariable unification
+- Converts remaining de Bruijn variables to metavariables
+- Falls back to structural `isDefEqS` when necessary.
+- It still uses the standard `isDefEq` for instances.
 
-* `processPending` checks the pending expression pairs before the pending instance pairs. So a
-  pair such as `Bool =?= ?AV` assigns the metavariable `?AV` of the goal before the instance check.
-* `processPendingInst` instantiates the assigned metavariables of the goal side `s` before the call
-  `isDefEqI t s`. So `t` and `s` are the same pointer when they are equal after instantiation, and
-  `isDefEqI` compares two identical terms.
-* Under `distill.profile`, the counter `unify: distinct instance pair` counts the calls of
-  `isDefEqI` on two distinct pointers.
+# Key design decisions:
+- Preprocessing unfolds reducible definitions and performs beta/zeta reduction
+- Kernel projections are expected to be folded as projection applications before matching
+- Assignment conflicts are deferred to pending rather than invoking `isDefEq` inline
+- `instantiateRevS` ensures maximal sharing of result expressions
 -/
-
-namespace Distillery.Tactic.Distill.SymUnify
-open Lean Meta Sym Sym.Internal
 
 def uvarPrefix : Name := `_uvar
 
@@ -56,7 +79,6 @@ def isUVar? (n : Name) : Option Nat := Id.run do
   let .num p idx := n | return none
   unless p == uvarPrefix do return none
   return some idx
-
 
 structure UnifyM.Context where
   pattern   : Pattern
@@ -633,7 +655,6 @@ structure DefEqM.State where
 
 abbrev DefEqM := ReaderT DefEqM.Context StateRefT DefEqM.State SymM
 
-
 /--
 Structural definitional equality. It is much cheaper than `isDefEq`.
 
@@ -649,7 +670,6 @@ abbrev DefEqM.run (unify := true) (zetaDelta := true) (mvarsNew : Array MVarId :
   let lctxInitialNextIndex := lctx.decls.size
   x { zetaDelta, lctxInitialNextIndex, unify, mvarsNew, mvarsToCheckType, mvarCounterSaved }
     |>.run { assignedOld }
-
 
 def noPending : UnifyM Bool := do
   let s ← get
@@ -957,5 +977,6 @@ def BackwardRule.applyChecked (rule : BackwardRule) (goal : MVarId)
         normalization to:{indentExpr normalized}\nAn earlier step is missing a normalization. \
         Re-run with `set_option pp.all true` to see the structural difference."
     return r
+
 
 end Distillery.Tactic.Distill.SymUnify

@@ -37,13 +37,14 @@ def main() -> None:
         before = tmp / "a"
         after = tmp / "b"
         (before / REL).parent.mkdir(parents=True)
-        (after / REL).parent.mkdir(parents=True)
         sync.generate(before / REL, patches=False)
         apply(series[:k], before)
-        shutil.copytree(OUT, after / REL)
+        for mod in sync.GENERATED:
+            (after / REL / f"{mod}.lean").parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(OUT / f"{mod}.lean", after / REL / f"{mod}.lean")
         apply(list(reversed(series[k + 1:])), after, reverse=True)
         text = ""
-        for mod in sync.MODULES:
+        for mod in sync.GENERATED:
             rel = REL / f"{mod}.lean"
             diff = subprocess.run(["diff", "-uN", f"a/{rel}", f"b/{rel}"],
                                   capture_output=True, text=True, cwd=tmp)

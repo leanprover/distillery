@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Regenerate `Distillery/Tactic/Distill/` from the `vcgen` sources of the pinned toolchain.
+"""Regenerate the generated modules of `Distillery/Tactic/Distill/` from the pinned toolchain.
 
-Each translated module is copied from the toolchain, rewritten by the translation table `RULES`
-(T1 to T4 of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`.
+Each generated module is copied from the toolchain, rewritten by the translation table (`T1` to
+`T6` of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`. The modules of `MODULES`
+derive from the `vcgen` sources `Lean/Elab/Tactic/VCGen/<mod>.lean`. `Frontend` also receives the
+`vcgen` syntax of `Std/WP/Tactic.lean`. `Vendor/SymUnify` derives from the declarations of
+`UNIFIER_SOURCES`.
 
 Usage: `scripts/sync-vcgen.py` writes the tree. `scripts/sync-vcgen.py --check` fails if the
 committed tree differs from the regenerated one. `scripts/sync-vcgen.py --raw <dir>` writes the
@@ -11,7 +14,6 @@ translation without the patches to `<dir>`. Any other argument prints this text 
 
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,10 +22,36 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "Distillery" / "Tactic" / "Distill"
 PATCHES = ROOT / "patches" / "vcgen"
 
-# Translated modules, in import order.
-MODULES = ["SpecDB", "RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver"]
+# Translated modules of `Lean/Elab/Tactic/VCGen/`, in import order.
+MODULES = ["SpecDB", "RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver", "Frontend"]
 
-RULES = [
+# The unifier and the declarations that it copies, in this order.
+UNIFIER = "Vendor/SymUnify"
+UNIFIER_SOURCES = [
+    ("Lean/Meta/Sym/Pattern.lean", [
+        "uvarPrefix", "Pattern.isInstance", "isUVar", "isUVar?", "UnifyM.Context", "UnifyM.State",
+        "UnifyM", "pushPending", "pushLevelPending", "pushInstPending", "pushCheckTypePending",
+        "assignExprIfUnassigned", "assignExpr", "assignLevel", "hasAssignedUVars",
+        "hasUnassignedUVars", "substAssignedUVars", "substAssignedUVarsAndNormalize",
+        "tryApproxSelfMax", "decLevel?", "hasUVar", "tryPostponeMaxCnstr", "processLevelCore",
+        "processLevel", "processLevels", "processDelayedLevels", "isAssignedMVar",
+        "isQuasiOffsetCnstr", "instantiateLetsS", "instantiateLets", "process",
+        "tryAssignLevelMVar", "substAssignedMVarsAndNormalize", "isLevelDefEqS",
+        "isLevelDefEqListS", "DefEqM.Context", "DefEqM.State", "DefEqM", "isDefEqMain",
+        "DefEqM.run", "noPending", "instantiateLevelParamsS", "MkPreResultResult",
+        "isDefEqTypes'", "mkPreResult", "processPendingLevel", "processPendingInst",
+        "processPendingExpr", "processPending", "UnifyM.run", "mkResult",
+        "instantiateNewMVarTypes", "main", "Pattern.unify?"]),
+    ("Lean/Meta/Sym/Apply.lean", ["mkValue", "getNewGoal?", "collectNewGoals", "BackwardRule.apply"]),
+    ("Lean/Elab/Tactic/VCGen/Util.lean", ["Lean.Meta.Sym.BackwardRule.applyChecked"]),
+]
+
+# The source of the syntax of `Frontend`, and its declarations.
+SYNTAX_SOURCE = ("Std/WP/Tactic.lean", ["vcgen"])
+
+GENERATED = MODULES + [UNIFIER]
+
+NAME_RULES = [
     # T1. Names. A public declaration in `_root_` is core's, and the translation drops it.
     (r"(?s)^/--(?:(?!-/).)*?-/\npublic def _root_\..*?\n\n", ""),
     (r"^namespace Lean\.Elab\.Tactic\.VCGen$",
@@ -32,6 +60,8 @@ RULES = [
     (r"^open Lean\.Elab\.Tactic\.Do in$", "open Lean.Elab.Tactic.Do hiding VCGenM in"),
     (r"\(ctx : Context\)", "(ctx : Lean.Elab.Tactic.VCGen.Context)"),
     (r"\binitState : State\b", "initState : Lean.Elab.Tactic.VCGen.State"),
+]
+HEADER_RULES = [
     # T2. Module headers.
     (r"^module\n", ""),
     (r"^prelude\n", ""),
@@ -39,6 +69,8 @@ RULES = [
     (r"^(\s*)public (section|def|partial def|structure|inductive|abbrev|instance|theorem)\b",
      r"\1\2"),
     (r"^(@\[[^\]]*\] )public ", r"\1"),
+]
+GOAL_RULES = [
     # T3. Goal metadata.
     (r"(?<!VCGen\.)\bWPApp\b", "WRPApp"),
     (r"\bisWPApp\?", "isWRPApp?"),
@@ -58,26 +90,132 @@ RULES = [
     (r"`Triple` or `⊑ wp`", "`Refinement` or `⊑ wrp`"),
     (r"\bspecThm\.instantiate\b", "SpecAttr.SpecTheorem.instantiate specThm"),
 ]
+RULES = NAME_RULES + HEADER_RULES + GOAL_RULES
+
+# T5. The frontend and its syntax.
+FRONTEND_RULES = [
+    (r"\bregister_builtin_option\b", "register_option"),
+    (r"^@\[builtin_tactic Lean\.Parser\.Tactic\.vcgen\]$", "@[tactic distillTac]"),
+    (r"^@\[builtin_grind_tactic Lean\.Parser\.Tactic\.Grind\.vcgen\]$",
+     "@[grind_tactic Grind.distillTac]"),
+    (r"\b(evalSym|elab)VCGen", r"\1Distill"),
+    (r"\| vcgen%", "| distill%"),
+    (r"elaborator := `mvcgen\b", "elaborator := `distill"),
+    (r"\bvcgenSimpExt\b", "distillSimpExt"),
+    (r"\bgetRIntros\b", "getDistillRIntros"),
+    (r"\bgetSpecTheorems\b", "getDistillSpecTheorems"),
+    (r"(?<=: )Context\b", "Lean.Elab.Tactic.VCGen.Context"),
+    (r"\(Context ×", "(Lean.Elab.Tactic.VCGen.Context ×"),
+    (r"^import Lean\.Elab\.Tactic\.VCGen\.SimpAttr$",
+     "import Lean.Elab.Tactic.VCGen.SimpAttr\nimport Distillery.Tactic.Distill.SetsInit"),
+]
+SYNTAX_RULES = [
+    (r"^namespace Lean\.Parser\n\nnamespace Tactic\n\n", ""),
+    (r"^end Tactic\n\nend Lean\.Parser\n", ""),
+    (r"\(name := vcgen\)", "(name := distillTac)"),
+]
+VCGEN_NAME = re.compile(r"(?<![.\w])vcgen\b")
+STRING = re.compile(r'"(?:[^"\\\n]|\\.|\\\n)*"')
+
+# T6. The unifier.
+UNIFIER_RULES = [
+    (r"^namespace Lean\.Meta\.Sym$", "namespace Distillery.Tactic.Distill.SymUnify\nopen Lean Meta Sym"),
+    (r"^end Lean\.Meta\.Sym$", "end Distillery.Tactic.Distill.SymUnify"),
+    (r"(?<![.\w])(isOffset\?|inferType) ", r"Sym.\1 "),
+    (r"\bpattern\.isInstance ", "Pattern.isInstance pattern "),
+    (r"\brule\.pattern\.unify\? ", "Pattern.unify? rule.pattern "),
+    (r"← rule\.apply (\S+)", r"← BackwardRule.apply \1 rule"),
+    (r"(?s)^(/--(?:(?!-/).)*?-/\n)def Lean\.Meta\.Sym\.BackwardRule\.applyChecked\b",
+     r"open Lean.Elab.Tactic.VCGen in\n\1def BackwardRule.applyChecked"),
+]
 
 # Imports of a translated sibling import the translated module as well as the original.
 SIBLING_IMPORT = re.compile(r"^import Lean\.Elab\.Tactic\.VCGen\.(\w+)$", re.M)
+
+# A command starts in column 0 after a blank line, outside of a comment.
+CONTINUATION = re.compile(r"^(where\b|\||deriving\b|termination_by\b|decreasing_by\b)")
+DECL_NAME = re.compile(
+    r"^(?:@\[[^\]]*\]\s*)?(?:(?:public|private|protected|partial|unsafe|noncomputable|meta) )*"
+    r"(?:(?:def|abbrev|structure|inductive|opaque|theorem|instance|class) ([^\s(:]+)"
+    r"|syntax \(name := ([^)\s]+)\)|declare_syntax_cat (\S+))", re.M)
+SCOPE = re.compile(r"^(namespace|end|section) ?(\S*)\s*$")
+
+
+def apply_rules(rules, text: str) -> str:
+    for pat, rep in rules:
+        text = re.sub(pat, rep, text, flags=re.M)
+    return text
+
+
+def commands(text: str) -> list[tuple[str | None, str]]:
+    out: list[list[str]] = []
+    depth = 0
+    blank = True
+    for line in text.splitlines(keepends=True):
+        starts = (depth == 0 and blank and line[:1] not in ("", " ", "\t", "\n")
+                  and not CONTINUATION.match(line))
+        if starts or not out:
+            out.append([])
+        out[-1].append(line)
+        depth += len(re.findall(r"/-", line)) - len(re.findall(r"-/", line))
+        blank = line.strip() == ""
+    result = []
+    for lines in out:
+        cmd = "".join(lines)
+        body = re.sub(r"(?s)/-.*?-/", "", cmd)
+        m = DECL_NAME.search(body)
+        result.append((next(g for g in m.groups() if g) if m else None, cmd))
+    return result
+
+
+def select(text: str, names: list[str], scopes: bool = False) -> str:
+    cmds = [(n, c) for n, c in commands(text)
+            if n in names or (scopes and n is None and SCOPE.match(c.strip() + "\n"))]
+    missing = set(names) - {n for n, _ in cmds}
+    if missing:
+        sys.exit(f"sync-vcgen: the toolchain has no declaration {sorted(missing)}")
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(cmds) - 1):
+            a, b = SCOPE.match(cmds[i][1].strip() + "\n"), SCOPE.match(cmds[i + 1][1].strip() + "\n")
+            if (cmds[i][0] is None and cmds[i + 1][0] is None and a and b
+                    and a.group(1) in ("namespace", "section") and b.group(1) == "end"):
+                del cmds[i:i + 2]
+                changed = True
+                break
+    return "".join(c for _, c in cmds)
 
 
 def toolchain_src() -> pathlib.Path:
     prefix = subprocess.run(["lean", "--print-prefix"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout.strip()
-    return pathlib.Path(prefix) / "src" / "lean" / "Lean" / "Elab" / "Tactic" / "VCGen"
+    return pathlib.Path(prefix) / "src" / "lean"
 
 
-def translate(mod: str, text: str) -> str:
+def notice(text: str, paths: list[str]) -> str:
     # The license requires a notice of change in each modified file.
-    text = text.replace(
+    names = [f"`{p}`" for p in paths]
+    names = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and\n" + names[-1]
+    return text.replace(
         "\nReleased under Apache 2.0 license as described in the file LICENSE.\n",
         "\nReleased under Apache 2.0 license as described in the file LICENSE.\n"
-        f"Modified from `Lean/Elab/Tactic/VCGen/{mod}.lean` of the Lean toolchain. See `patches/vcgen/`.\n",
+        f"Modified from {names} of the Lean toolchain. See `patches/vcgen/`.\n",
         1)
-    for pat, rep in RULES:
-        text = re.sub(pat, rep, text, flags=re.M)
+
+
+def translate(mod: str, text: str, src: pathlib.Path) -> str:
+    text = notice(text, [f"Lean/Elab/Tactic/VCGen/{mod}.lean"])
+    text = apply_rules(RULES, text)
+    if mod == "Frontend":
+        text = apply_rules(FRONTEND_RULES, text)
+        text = STRING.sub(lambda m: VCGEN_NAME.sub("distill", m.group(0)), text)
+        path, names = SYNTAX_SOURCE
+        syntax = apply_rules(SYNTAX_RULES, select((src / path).read_text(), names, scopes=True))
+        syntax = VCGEN_NAME.sub("distill", syntax)
+        anchor = "\nnamespace Distillery.Tactic.Distill\n\nopen Lean.Elab.Tactic.VCGen\n"
+        assert anchor in text
+        text = text.replace(anchor, anchor + "\n" + syntax.rstrip("\n") + "\n", 1)
 
     def sibling(m: re.Match) -> str:
         line = m.group(0)
@@ -90,11 +228,45 @@ def translate(mod: str, text: str) -> str:
     return text.replace("\nimport ", "\nimport Distillery.Tactic.Distill.Shim\nimport ", 1)
 
 
+def unifier(src: pathlib.Path) -> str:
+    (main, names), *rest = UNIFIER_SOURCES
+    cmds = commands((src / main).read_text())
+    imports = [f"import {p[:-len('.lean')].replace('/', '.')}" for p, _ in UNIFIER_SOURCES]
+    for path, _ in rest:
+        imports += [l for l in (src / path).read_text().splitlines() if re.match(r"^(public )?import ", l)]
+    text = ""
+    for name, cmd in cmds:
+        if name is not None and name not in names:
+            continue
+        if cmd.startswith("end "):
+            for path, decls in rest:
+                text += select((src / path).read_text(), decls)
+        cmd = re.sub(r"^(?=(public )?import )", "\n".join(imports) + "\n", cmd, count=1, flags=re.M)
+        text += cmd
+    missing = set(names) - {n for n, _ in cmds}
+    if missing:
+        sys.exit(f"sync-vcgen: the toolchain has no declaration {sorted(missing)}")
+    text = notice(text, [p for p, _ in UNIFIER_SOURCES])
+    text = apply_rules(HEADER_RULES, text)
+    seen: set[str] = set()
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("import "):
+            if line in seen:
+                continue
+            seen.add(line)
+        lines.append(line)
+    return apply_rules(UNIFIER_RULES, "".join(lines))
+
+
 def generate(dest: pathlib.Path, patches: bool = True) -> None:
     src = toolchain_src()
     dest.mkdir(parents=True, exist_ok=True)
     for mod in MODULES:
-        (dest / f"{mod}.lean").write_text(translate(mod, (src / f"{mod}.lean").read_text()))
+        text = (src / "Lean" / "Elab" / "Tactic" / "VCGen" / f"{mod}.lean").read_text()
+        (dest / f"{mod}.lean").write_text(translate(mod, text, src))
+    (dest / f"{UNIFIER}.lean").parent.mkdir(parents=True, exist_ok=True)
+    (dest / f"{UNIFIER}.lean").write_text(unifier(src))
     series = PATCHES / "series"
     if patches and series.exists():
         for name in series.read_text().split():
@@ -110,12 +282,12 @@ def main() -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tree = pathlib.Path(tmp) / "Distillery" / "Tactic" / "Distill"
             generate(tree)
-            diff = subprocess.run(["diff", "-r", "-q", str(tree), str(OUT),
-                                   "-x", "Shim.lean", "-x", "WRPApp.lean", "-x", "Frontend.lean",
-                                   "-x", "Command.lean", "-x", "Congr.lean", "-x", "PureRefinement.lean",
-                                   "-x", "Profile.lean", "-x", "Sets.lean", "-x", "SetsInit.lean",
-                                   "-x", "SymSimpVariant.lean", "-x", "Vendor"])
-            sys.exit(diff.returncode)
+            differ = [mod for mod in GENERATED
+                      if not (OUT / f"{mod}.lean").exists()
+                      or (tree / f"{mod}.lean").read_bytes() != (OUT / f"{mod}.lean").read_bytes()]
+            for mod in differ:
+                print(f"Files {tree / mod}.lean and {OUT / mod}.lean differ")
+            sys.exit(1 if differ else 0)
     if "--raw" in sys.argv:
         generate(pathlib.Path(sys.argv[sys.argv.index("--raw") + 1]), patches=False)
         return
