@@ -296,7 +296,8 @@ exception relation is matched structurally, `Regress/StateExceptionRelation` for
 over a state, `Regress/BotExceptionRelation` for the exception postcondition `⊥`,
 `Regress/ConcreteOnlyExceptionRelation` for a fixed relation of a concrete-only layer,
 `Regress/HoleScope` for the return relation, `Regress/Split` and `WordAbsEngine` for the
-schematic prefix, and `Regress/SchematicOrder` for its orders. Bench: without the type hint, the
+schematic prefix, `Regress/SchematicOrder` for its orders, and `Regress/RuleTypeHint` for a rule
+with and a rule without the type hint. Bench: without the type hint, the
 kernel unfolds `PartialOrder.rel` 1602 times instead of 1124 on `Loop` at `n = 240`, and takes 29 %
 more instructions on `AddSubCancelDeep` and 15 % more on `WordAbsVal`.
 
