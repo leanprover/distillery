@@ -1,6 +1,6 @@
-import Cases.WordAbs
+import Cases.WordAbsVal
 import Driver
-open Lean Meta Elab Sym Std.WP Lean.Order Distillery DistillBench
+open Lean Meta Elab Sym Std.WP Lean.Order Distillery DistillBench DistillBenchVal
 
 set_option maxRecDepth 10000
 
@@ -121,7 +121,7 @@ unsafe def benchT (label : String) (nodes reps : Nat) (mk : Nat → Expr) : IO U
   IO.println s!"{label}: {(t1-t0)/reps} ns/term, ~{(t1-t0)/reps/nodes} ns/node"
 
 #eval show TermElabM _ from do
-  -- Representative pieces from the WordAbs goals.
+  -- Representative pieces from the WordAbsVal goals.
   let wrpApp ← Term.elabTerm (← `(wrp γw (pure 0 : Demonic Int) (pure 0 : Id UInt64)
     (fun c a => ⌜wordVal c = a⌝) ⊥)) none
   Term.synthesizeSyntheticMVarsNoPostponing

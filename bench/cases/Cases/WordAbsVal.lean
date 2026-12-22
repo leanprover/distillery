@@ -5,11 +5,11 @@ import Distillery.Tactic.Distill.Frontend
 /-!
 # Guarded word abstraction through `@[distill_pure]` rules
 
-The family of `Cases.WordAbs`: a chain of `n` dependent `UInt64` additions in `Id` abstracts to a
-guarded `Int` chain in `Demonic`, related by `FunRel wordVal`. `Refinement.pure_rel` abstracts each
-`pure`, and the rules `abs_add` and `abs_wordVal` abstract the value inside it. `chainC` unfolds to
-a left-nested chain of binds, and `wrp_bind_assoc` reassociates it to the right, so the abstract
-program is the right-nested `chainA`.
+A chain of `n` dependent `UInt64` additions in `Id` abstracts to a guarded `Int` chain in
+`Demonic`, related by `FunRel wordVal`. `Refinement.pure_rel` abstracts each `pure`, and the rules
+`abs_add` and `abs_wordVal` abstract the value inside it. `chainC` unfolds to a left-nested chain
+of binds, and `wrp_bind_assoc` reassociates it to the right, so the abstract program is the
+right-nested `chainA`.
 -/
 
 open Std.WP Lean.Order Distillery
