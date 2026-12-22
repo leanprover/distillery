@@ -11,6 +11,7 @@ import DistilleryTests.DistillDoc
 import DistilleryTests.Until
 import DistilleryTests.PureRefinement
 import DistilleryTests.FixLoopDelab
+import DistilleryTests.FixLoopSpec
 import DistilleryTests.Setup.Blocks
 import DistilleryTests.Regress.HoleScope
 import DistilleryTests.Regress.BinderHole
