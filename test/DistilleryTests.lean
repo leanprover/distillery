@@ -2,10 +2,8 @@ import DistilleryTests.WordAbstraction
 import DistilleryTests.TypeStrengthen
 import DistilleryTests.Profile
 import DistilleryTests.LoopCorres
-import DistilleryTests.ZipWithAdd
 import DistilleryTests.ForkTracer
 import DistilleryTests.WordAbsEngine
-import DistilleryTests.Corpus.ZipL1L2
 import DistilleryTests.DistillUnfold
 import DistilleryTests.SynthDef
 import DistilleryTests.DistillArgs

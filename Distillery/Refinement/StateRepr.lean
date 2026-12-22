@@ -7,8 +7,7 @@ import Distillery.Demonic.StateT
 A concrete step with no abstract counterpart is a stutter step. Under `ofStateRepr f` it is sound
 when it leaves `f` of the state unchanged (`wrp_stutter`). A concrete read in tail position
 abstracts to `pure av` when the read leaves the abstract view unchanged (`wrp_read` under
-`ofStateRepr f`, `wrp_read_rel` under `ofStateRel J`). The specs of the `@[distill]` database are
-instances of these lemmas.
+`ofStateRepr f`). The specs of the `@[distill]` database are instances of these lemmas.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Concretization
@@ -46,20 +45,5 @@ theorem wrp_read (f : Cσ → Aσ) (c : StateT Cσ Demonic CV) (av : AV) (Q : CV
   rintro v s' ⟨hf, hq⟩
   simp only [post_pi, ofStateRepr_pred]
   exact ⟨av, hq, by rw [hf]; exact ha⟩
-
-theorem wrp_read_rel (J : Cσ → Aσ → Prop) (c : StateT Cσ Demonic CV) (av : AV)
-    (Q : CV → AV → Cσ → Prop) (E : EStack⟨⟩) :
-    (⨅ as, (J · as) ⇨ wp c (fun v s' => J s' as ∧ Q v av s') E)
-      ⊑ wrp (ofStateRel J) c (pure av : StateT Aσ Demonic AV) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRel_pred, iInf_apply, himp_apply,
-    iInf_prop_eq_forall, himp_prop_eq_imp] at hs
-  obtain ⟨h, as, hJ, ha⟩ := hs
-  simp only [StateT.wp_apply_eq, StateT.run_pure, Demonic.wp_pure_eq] at ha
-  refine WP.wp_mono_post (x := c) ?_ s (h as hJ)
-  rintro v s' ⟨hJ', hq⟩
-  simp only [post_pi, ofStateRel_pred]
-  exact ⟨av, hq, as, hJ', ha⟩
 
 end Distillery

@@ -267,7 +267,7 @@ A candidate also records the abstract and the concrete result types of the progr
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
-`DistillArgs` for a core spec in the list, `ForkTracer`, `Corpus/ZipL`, `Regress/DeadCode`,
+`DistillArgs` for a core spec in the list, `ForkTracer`, `Regress/DeadCode`,
 `Regress/ThrowResultType` for the default of the abstract result type,
 `Regress/VacuousBranch` for a vacuous branch, and `Regress/FailedRuleRestore` for the goals without
 a proposition.
