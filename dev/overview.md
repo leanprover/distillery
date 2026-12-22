@@ -116,7 +116,7 @@ of the `Sym` unifier for the spec rules.
   `beta`, `proj`, `reduce_control` and `ctor_eq` to the language of variants. The demo's steps use
   the variant `kraken` (`demo/Demo/SymSimpSetInit.lean`), with the demo's discharger
   `self_or_grind`.
-* `test/`: worked refinements, the `zip_with_add` case study, and negative tests.
+* `test/`: worked refinements, a corpus of synthesis steps of `zip_with_add`, and negative tests.
 * `bench/`: the synthesis benchmark harness.
 * `demo/`: pipelines from x64 programs to pure functions for `zipWithAdd`, `memmove`, a binary
   search and an in-place reverse with a call, over a stub of kraken's x64 API in

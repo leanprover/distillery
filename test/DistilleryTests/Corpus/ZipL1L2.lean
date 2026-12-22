@@ -5,10 +5,10 @@ import Distillery.Refinement.StateRepr
 /-!
 # Corpus: the L1 → L2 steps of `zip_with_add`
 
-Each entry states a refinement of `ZipWithAdd` with a hole for the abstract program. An entry
-that the engine does not yet synthesize asserts the failure with `fail_if_success`, and its
-docstring names the gap. When the gap closes, the entry fails and becomes a check of the
-synthesized program against the hand-written one.
+Each entry states a refinement of a program of `DistilleryTests.ZipWithAdd` with a hole for the
+abstract program. An entry that the engine does not yet synthesize asserts the failure with
+`fail_if_success`, and its docstring names the gap. When the gap closes, the entry fails and
+becomes a check of the synthesized program against the hand-written one.
 
 The `getSize` spec states the presence of the local as a VC `∃ n, s.locals x = some (.size n)`,
 and it reads the value as the term `(s.locals x).get!.toSize`. A precondition or a state relation
@@ -86,7 +86,7 @@ abbrev invL2Eq (a b out : Addr) (n : USize) (L : Locals) : State → USize × He
             else if y = "out" then some (.ptr out) else L y,
           heap := p.2 }
 
-/-- C3: `refines_getSizeN`, the `return n` of the loop phase under the loop relation. -/
+/-- C3: the `return n` of the loop phase under the loop relation. -/
 def c3 (a b out : Addr) (n : USize) (L : Locals) : { p : StateT (USize × Heap) Demonic USize //
     ⦃(⊤ : State → Prop)⦄ (getSize "n") ⪯[ofStateRel (invL2Eq a b out n L)] p ⦃(⌜· = ·⌝)⦄ } := by
   apply Subtype.mk
@@ -96,9 +96,9 @@ example (a b out : Addr) (n : USize) (L : Locals) : (c3 a b out n L).1 = pure n 
 
 /-! ## Entries that need more than the engine has
 
-* C4: `refines_stepL2`, `stepL1` under `ofStateRel (invL2 a b out n)`. It needs abstract primitives
-  on `USize × Heap` (guarded heap access, the counter update) to state the expected program.
-* C5: `refines_L1L2`, the loop. It needs the loop rule as a spec (milestone M5).
+* C4: `stepL1` under `ofStateRel (invL2 a b out n)`. It needs abstract primitives on
+  `USize × Heap` (guarded heap access, the counter update) to state the expected program.
+* C5: the loop `loopL1`. It needs the loop rule as a spec (milestone M5).
 -/
 
 end Zip.Corpus
