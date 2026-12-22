@@ -30,7 +30,7 @@ Three kinds of rules drive a run of `distill`:
   name follows `Spec` of `Std.WP`: `RefSpec.<op>_<Monad>` holds for every concretization, and
   `RefSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers
   `RefSpec.bind`, `RefSpec.kleisli` and `RefSpec.pure_forInStep`, with low priority
-  `RefSpec.bind_exit`, `RefSpec.pure`, `RefSpec.throw_ExceptT`, `RefSpec.tryCatch_ExceptT`,
+  `RefSpec.bind_exit`, `RefSpec.pure`, `RefSpec.throw_ExceptT`,
   `RefSpec.throw_Except` and `RefSpec.tryCatch_Except`, and with priority 50 `RefSpec.throw_exit`.
   `RefSpec.throw_exit` and `RefSpec.throw_ExceptT` have the same key `throw`. A stack without an
   exit layer applies `RefSpec.throw_ExceptT`, and `distill` tries `RefSpec.throw_exit` only when
@@ -73,7 +73,7 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,
-  `RefSpec.pure_forInStep`, `RefSpec.bind`, `RefSpec.throw_ExceptT` and `RefSpec.tryCatch_ExceptT`.
+  `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
 * `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
   `Refinement.le_wrp_of_pre`, the triple forms of the specs, and composition of refinements.
 * `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec
