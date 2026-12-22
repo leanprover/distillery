@@ -20,6 +20,7 @@ import Lean.Meta.Sym.Simp.App
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.LitValues
 import Lean.Meta.Sym.InstantiateMVarsS
+import Lean.Meta.Tactic.Grind.NormSymProcs
 
 open Lean Meta Elab Tactic Sym Sym.Internal
 open Lean.Elab.Tactic.VCGen.SpecAttr
@@ -699,29 +700,44 @@ def generalizeHoleArg? (goal : MVarId) (info : WRPApp) (xs : Array Expr) (i : Na
   trace[Elab.Tactic.Do.vcgen] "generalize the hole argument {t}"
   return some g
 
+/-- Rewrite the argument `i` of the `wrp` application of `goal`, by default the concrete program,
+by `hprog : info.args[i] = prog'`. -/
+def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) (i := WRPApp.progIdx) :
+    VCGenM MVarId := do
+  let prog := info.args[i]!
+  let target ← goal.getType
+  let relArgs := target.getAppArgs
+  let wp ← mkAppNS info.head <| info.args.set! i prog'
+  let target' ← mkAppNS target.getAppFn (relArgs.set! (relArgs.size - 1) (← mkAppNS wp info.excessArgs))
+  let g' ← mkFreshExprSyntheticOpaqueMVar (← shareCommon target') (← goal.getTag)
+  let progTy ← Sym.inferType prog
+  let w ← Sym.getLevel progTy
+  let motive := mkLambda `p .default progTy <|
+    mkAppN target.getAppFn (relArgs.set! (relArgs.size - 1)
+      (mkAppN (mkAppN info.head (info.args.set! i (mkBVar 0))) info.excessArgs))
+  let hTarget := mkApp6 (mkConst ``congrArg [w, 1]) progTy (mkSort 0) prog prog' motive hprog
+  goal.assign (mkApp4 (mkConst ``Eq.mpr [0]) target target' hTarget g')
+  return g'.mvarId!
+
 /-- Fill an unassigned hole in the abstract program of `goal` with a fresh metavariable `?b` of the
 goal's context, which a rule then assigns. A bare hole is assigned `?b`. A hole `?h xs` applied to
-distinct free variables gets the delayed assignment `?h xs := ?b`. A hole applied to closed terms,
-such as the continuation `?k ()` of a bind whose first action returns `()`, is assigned the
-constant function `fun _ => ?b`. A hole whose spine mixes free variables, closed terms of a
-subsingleton type and structure instances of free variables, such as `?f () a` or `?f (a, b)`, is
-solved through the partial inverse of its spine, as in nested pattern unification (Kovács and
-Bocquet, WITS 2023): `(a, b)` inverts to the projections of the bound argument, and a closed
-subsingleton argument inverts to nothing. The result is a hole `?h'` applied to the free variables
-(`patternHole?`), which gets the delayed assignment. A table slot `Table.get ?tbl k` at a closed key gets the cell of `k` (`tableCell`). In
-every case the goal's abstract program becomes the cell. The frontend resolves the delayed
-assignments after the run. Returns the new goal and, for a filled hole, the hole's declaration,
-the hole's arguments and `?b`. -/
+distinct free variables gets the delayed assignment `?h xs := ?b`. A hole applied to closed terms
+of a subsingleton type, such as `?k ()`, is assigned the constant function `fun _ => ?b`. A hole
+whose spine mixes free variables, closed terms of a subsingleton type and structure instances of
+free variables, such as `?f () a` or `?f (a, b)`, is solved through the partial inverse of its
+spine, as in nested pattern unification (Kovács and Bocquet, WITS 2023): `(a, b)` inverts to the
+projections of the bound argument, and a closed subsingleton argument inverts to nothing. The
+result is a hole `?h'` applied to the free variables (`patternHole?`), which gets the delayed
+assignment. A hole `?F 1` at a closed key of another type waits for its keys
+(`wpPostponedHole?`). In every case the goal's abstract program becomes the cell. The frontend
+resolves the delayed assignments after the run. Returns the new goal and, for a filled hole, the
+hole's declaration, the hole's arguments and `?b`. -/
 partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
     VCGenM (MVarId × Option (MetavarDecl × Array Expr × Expr)) := do
   let mut goal := goal
   let mut filled : Option (MetavarDecl × Array Expr × Expr) := none
   let abs ← instantiateMVarsIfMVarAppS info.abs
-  if abs.isAppOfArity ``Distillery.Table.get 6 then
-    if let some (decl?, b) ← tableCell abs then
-      if let some decl := decl? then filled := some (decl, #[], b)
-      goal ← setAbs goal info b
-  else if let .mvar hole := abs.getAppFn then
+  if let .mvar hole := abs.getAppFn then
     let xs := abs.getAppArgs
     let distinct := xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size
     let closed := xs.all fun x => !x.hasFVar && !x.hasMVar
@@ -786,6 +802,157 @@ def restoreHoleScope (filled : Option (MetavarDecl × Array Expr × Expr)) : VCG
     changed := true
   if changed then
     (modify fun s => { s with maxFVar := {} } : Sym.SymM Unit)
+
+/-! ### Postponed holes
+
+A hole `?F k` at a closed key `k` of a type with more than one value waits for all its keys.
+Presume that the run reaches `?F 1`, `?F 2` and `?F 3`. The goal of `?F 2` decides the test `2 = 1`
+with the simp set of the run and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context
+of `?F` through a proof hole `?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of
+that key. After the run, `closePostponedHoles` assigns
+`?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` and proves each `?eᵢ` from the
+decided tests. A single key gives `?F := fun _ => ?G₁`. -/
+
+structure PostponedKey where
+  key : Array Expr
+  cell : Expr
+  deriving Inhabited
+
+structure PostponedVisit where
+  args : Array Expr
+  idx : Nat
+  proof : MVarId
+  negs : Array Expr
+  pos : Expr
+  deriving Inhabited
+
+structure PostponedHole where
+  doms : Array (Name × Expr)
+  β : Expr
+  tested : Array Nat
+  keys : Array PostponedKey := #[]
+  visits : Array PostponedVisit := #[]
+  deriving Inhabited
+
+initialize postponedHolesExt : SymExtension (Std.HashMap MVarId PostponedHole) ←
+  registerSymExtension (pure {})
+
+def postponedHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option PostponedHole) := do
+  unless (← hole.getKind) matches .natural do return none
+  if ← hole.isDelayedAssigned then return none
+  let mut tested := #[]
+  for i in [0:xs.size] do
+    unless (← classifyHoleArg xs[i]!) matches some .drop do tested := tested.push i
+  if tested.isEmpty then return none
+  let mut ty ← instantiateMVars (← hole.getType)
+  let mut doms := #[]
+  for _ in [0:xs.size] do
+    let .forallE nm d body _ := ty | return none
+    doms := doms.push (nm, d)
+    ty := body
+  if ty.hasLooseBVars || doms.any (·.2.hasLooseBVars) then return none
+  return some { doms := ← doms.mapM fun (nm, d) => return (nm, ← shareCommon d),
+                β := ← shareCommon ty, tested }
+
+-- The test `args = key` on the tested positions, and its proof by reflexivity for `args := key`.
+def keyTest (r : PostponedHole) (args key : Array Expr) : SymM (Expr × Expr) := do
+  let mut acc : Option (Expr × Expr) := none
+  for i in r.tested.reverse do
+    let κ := r.doms[i]!.2
+    let v ← Sym.getLevel κ
+    let eq ← mkAppNS (← mkConstS ``Eq [v]) #[κ, args[i]!, key[i]!]
+    let refl := mkApp2 (mkConst ``Eq.refl [v]) κ key[i]!
+    acc := some <| ← match acc with
+      | none => pure (eq, refl)
+      | some (c, h) => do
+        pure (← mkAppNS (← mkConstS ``And) #[eq, c], mkApp4 (mkConst ``And.intro) eq c refl h)
+  let some res := acc | throwError "distill: a postponed hole without a tested argument"
+  return res
+
+-- `some (true, h : args = key)`, `some (false, h : ¬ args = key)`, or `none` if the simp set of the
+-- run leaves the test open.
+def decideKeyTest (r : PostponedHole) (args key : Array Expr) :
+    VCGenM (Option (Bool × Expr) × Expr) := do
+  let (c, refl) ← keyTest r args key
+  if r.tested.all fun i => args[i]! == key[i]! then return (some (true, refl), c)
+  let some methods := (← read).simpMethods | return (none, c)
+  let methods := { methods with post := methods.post >> Grind.NormSym.reduceCtorEq }
+  let .step c' h .. ← runSimp methods (Sym.Simp.simp c) | return (none, c)
+  if c'.isConstOf ``True then return (some (true, mkApp2 (mkConst ``of_eq_true) c h), c)
+  if c'.isConstOf ``False then return (some (false, mkApp2 (mkConst ``of_eq_false) c h), c)
+  return (none, c')
+
+def wpPostponedHole? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
+  let abs ← instantiateMVarsIfMVarAppS info.abs
+  let .mvar hole := abs.getAppFn | return none
+  let xs := abs.getAppArgs
+  if xs.isEmpty then return none
+  let r? := (← postponedHolesExt.getState)[hole]?
+  unless xs.all (fun x => !x.hasFVar && !x.hasMVar) do
+    if r?.isSome then
+      throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
+        the open arguments {xs}"
+    return none
+  let some r ← (match r? with | some r => pure (some r) | none => postponedHole? hole xs)
+    | return none
+  let mut negs := #[]
+  let mut found := none
+  for j in [0:r.keys.size] do
+    match ← decideKeyTest r xs r.keys[j]!.key with
+    | (some (true, pos), _) => found := some (j, pos); break
+    | (some (false, neg), _) => negs := negs.push neg
+    | (none, c) =>
+      throwError "distill: the simp set of the run does not decide whether the key {xs} of a \
+        postponed hole is the key {r.keys[j]!.key}:{indentExpr c}"
+  let (j, pos, r) ← match found with
+    | some (j, pos) => pure (j, pos, r)
+    | none => do
+      let decl ← hole.getDecl
+      let G ← shareCommon (← mkFreshExprMVarAt decl.lctx decl.localInstances r.β)
+      pure (r.keys.size, (← keyTest r xs xs).2, { r with keys := r.keys.push { key := xs, cell := G } })
+  let G := r.keys[j]!.cell
+  let e ← mkFreshExprSyntheticOpaqueMVar
+    (← shareCommon (← mkAppNS (← mkConstS ``Eq [← Sym.getLevel r.β]) #[r.β, abs, G]))
+  postponedHolesExt.modifyState (·.insert hole
+    { r with visits := r.visits.push { args := xs, idx := j, proof := e.mvarId!, negs, pos } })
+  trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the key {xs}: cell {j}"
+  let info := { info with args := info.args.set! (WRPApp.progIdx + 1) abs }
+  return some (← rewriteProg goal info G e (WRPApp.progIdx + 1))
+
+def closePostponedHoles : SymM Unit := do
+  for (hole, r) in (← postponedHolesExt.getState) do
+    if (← hole.isAssigned) || (← hole.isDelayedAssigned) then
+      throwError "distill: a step of the run assigns the postponed hole {mkMVar hole}"
+    let n := r.keys.size
+    let m := r.doms.size
+    let u ← Sym.getLevel r.β
+    -- The chain `if args = k₀ then G₀ else … else Gₙ₋₁` and its suffixes, with their tests.
+    let chain (args : Array Expr) : SymM (Array (Expr × Expr × Expr)) := do
+      let mut acc := r.keys[n - 1]!.cell
+      let mut out := #[(acc, acc, acc)]
+      for j' in [0:n - 1] do
+        let j := n - 2 - j'
+        let (c, _) ← keyTest r args r.keys[j]!.key
+        let inst ← mkAppNS (← mkConstS ``Classical.propDecidable) #[c]
+        acc ← mkAppNS (← mkConstS ``ite [u]) #[r.β, c, inst, r.keys[j]!.cell, acc]
+        out := out.push (acc, c, inst)
+      return out.reverse
+    let bvars ← (List.range m).toArray.mapM fun i => mkBVarS (m - 1 - i)
+    let body := (← chain bvars)[0]!.1
+    hole.assign (← shareCommon (r.doms.foldr (fun (nm, d) acc => .lam nm d acc .default) body))
+    for v in r.visits do
+      let S ← chain v.args
+      let i := v.idx
+      let G := r.keys[i]!.cell
+      let mut p := if i + 1 == n then mkApp2 (mkConst ``Eq.refl [u]) r.β G
+        else mkAppN (mkConst ``ite_eq_left [u]) #[S[i]!.2.1, S[i]!.2.2, v.pos, r.β, G, S[i + 1]!.1]
+      for j' in [0:i] do
+        let j := i - 1 - j'
+        let (_, c, inst) := S[j]!
+        let hj := mkAppN (mkConst ``ite_eq_right [u]) #[c, inst, v.negs[j]!, r.β, r.keys[j]!.cell, S[j + 1]!.1]
+        p := mkAppN (mkConst ``Eq.trans [u]) #[r.β, S[j]!.1, S[j + 1]!.1, G, hj, p]
+      v.proof.assign p
+  postponedHolesExt.modifyState fun _ => {}
 
 /-- A fresh hole of type `β` in the current context. For a tuple type (`Prod`, `MProd`, `PProd`), the
 hole is the pair of fresh holes for the components, so that a `match` on the witness reduces. -/
@@ -1172,23 +1339,6 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     | (saved.restore : MetaM Unit); return none
   return some r
 
-/-- Rewrite the concrete program of `goal` by `hprog : info.prog = prog'`. -/
-def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) : VCGenM MVarId := do
-  let prog := info.prog
-  let target ← goal.getType
-  let relArgs := target.getAppArgs
-  let wp ← mkAppNS info.head <| info.args.set! WRPApp.progIdx prog'
-  let target' ← mkAppNS target.getAppFn (relArgs.set! (relArgs.size - 1) (← mkAppNS wp info.excessArgs))
-  let g' ← mkFreshExprSyntheticOpaqueMVar (← shareCommon target') (← goal.getTag)
-  let progTy ← Sym.inferType prog
-  let w ← Sym.getLevel progTy
-  let motive := mkLambda `p .default progTy <|
-    mkAppN target.getAppFn (relArgs.set! (relArgs.size - 1)
-      (mkAppN (mkAppN info.head (info.args.set! WRPApp.progIdx (mkBVar 0))) info.excessArgs))
-  let hTarget := mkApp6 (mkConst ``congrArg [w, 1]) progTy (mkSort 0) prog prog' motive hprog
-  goal.assign (mkApp4 (mkConst ``Eq.mpr [0]) target target' hTarget g')
-  return g'.mvarId!
-
 /-- The `MatchChain`s of the matchers that the run has seen. -/
 initialize matchChainExt : SymExtension (Std.HashMap Name (Option MatchChain)) ←
   registerSymExtension (pure {})
@@ -1511,6 +1661,8 @@ def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withConte
     if ← matchesUntilPattern info.prog then
       return .stop (.untilPatternMatched info.M)
     if let some g ← wpConsumeMData? goal info then
+      return .goals scope [g]
+    if let some g ← wpPostponedHole? goal info then
       return .goals scope [g]
     if let some g ← wpReduceHead? goal info then
       burnOne

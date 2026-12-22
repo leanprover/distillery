@@ -207,8 +207,8 @@ Six deviations change the frontend:
 - `D1`: `mkContext` fills two spec databases, `@[distill]` for the `wrp` goals and `@[spec]` for
   the `wp` goals.
 - `D2`: no clause `frames`, no frame procedures, and no `Std.Do` check.
-- `D5`: the tactic unseals the hole of the abstract program before the run, and checks its scope
-  and closes its tables after the run.
+- `D5`: the tactic unseals the hole of the abstract program before the run, and assigns its
+  postponed holes and checks its scope after the run.
 - `D6`: the `grind` step records the context of the hole for the value solver.
 - `D9`: the run counts its steps under `distill.profile`.
 - `D11`: the option `distill.maxExponent`, no warning about the experimental status, no
@@ -349,9 +349,8 @@ relation over the concrete and the abstract value.
 **Intent.** The run fills a hole of the abstract program only with terms in the hole's context.
 
 **Change.** `applySpec` fills an unassigned hole through a fresh metavariable of the goal's
-context: a bare hole directly, a hole applied to distinct free variables by delayed assignment, a
-hole applied to closed terms by a constant function, and a `Table.get ?tbl k` slot at a closed key
-by the cell of `k`. A hole whose spine mixes free variables, closed terms of a subsingleton type
+context: a bare hole directly, a hole applied to distinct free variables by delayed assignment, and
+a hole applied to closed terms of a subsingleton type by a constant function. A hole whose spine mixes free variables, closed terms of a subsingleton type
 and structure instances of free variables, such as `?f () a` or `?f (a, b)`, is solved through the
 partial inverse of its spine (`patternHole?`), a fragment of nested pattern unification (Kovács and
 Bocquet, WITS 2023): a pair `(a, b)` of free variables inverts to the projections `p.1`, `p.2` of
@@ -366,7 +365,17 @@ abstracts it through its entry (`Regress/LoopValueScope`). The context of a hole
 holds the variables that `patternHole?` reads off `xs`, so the condition `a = n` of an `if` at the
 start of a body `?fa (a, b)` is inside of the hole (`outsideHole?`, `Regress/PairHoleCond`).
 `applySpec` restores the state when the rule does not apply, so that the next candidate meets the
-hole unfilled. The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
+hole unfilled.
+
+A hole `?F k` at a closed key `k` of a type with more than one value waits for all its keys
+(`wpPostponedHole?`). Presume that the run reaches `?F 1`, `?F 2` and `?F 3`, as for the cells of
+`Regress/ClosedKeySplit`. The goal of `?F 2` decides the test `2 = 1` with the simp set of the run
+and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context of `?F` through a proof hole
+`?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of that key. After the run,
+`closePostponedHoles` assigns `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃`,
+where `Classical.propDecidable` decides the tests, and proves each `?eᵢ` from the decided tests. A
+single key gives `?F := fun _ => ?G₁`. A test that the simp set leaves open, and a goal that reaches
+a postponed hole at an open argument, are errors (`Regress/PostponedKeyError`). The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -414,13 +423,15 @@ the new goal says no more than `G[t]`. The continuation then abstracts `set (x +
 In the frontend, the tactic `distill` and the `grind` step `distill` make the hole of the abstract
 program assignable before the run (`unsealAbstractHole`). After the `grind` step
 `distill … <;> g`, the tactic `distill` runs `checkHoleScope`, which checks that the program uses
-only the variables of the context of the hole, and `closeTables`, which closes each table of
-`Table.get` cells with `[]`. The step `g` can assign a hole through a verification condition, so
-the check follows `g`. The `grind` step `distill` alone does not check the hole.
+only the variables of the context of the hole. The `grind` step `distill` assigns the postponed
+holes after the run, so `g` meets them assigned. The step `g` can assign a hole through a
+verification condition, so the check follows `g`. The `grind` step `distill` alone does not check
+the hole.
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/RuleTieOrder` and `PureRefinement` for
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
+`Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
 `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
@@ -599,8 +610,8 @@ the precondition `⌜cv = av⌝ s` becomes `⌜cv = av⌝`, and the engine subst
 
 Core vcgen covers these earlier deviations, which the series no longer contains: the product
 binder split and the list membership split, through rintro rules (the built-in `Prod.forall_intro`,
-and `forall_mem_cons_intro`/`forall_mem_nil_intro` in `Distillery/Table.lean`, which a user tags
-with `@[distill_rintro]`), and the head
+and list membership rules such as `forall_mem_cons_intro` of `DistilleryTests.Setup.Blocks`, which a
+user tags with `@[distill_rintro]`), and the head
 reduction of the entailment, through `instantiateGoal?`, which reduces assigned head
 metavariables and `match` on constructors.
 

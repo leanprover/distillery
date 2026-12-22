@@ -8,7 +8,6 @@ import Distillery.Concretization
 import Distillery.EPostsConcretization
 import Distillery.WRP
 import Distillery.Refinement
-import Distillery.Table
 import Distillery.ExceptT
 import Distillery.Spec.State
 import Distillery.Tactic.Distill.Command

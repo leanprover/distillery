@@ -1,25 +1,26 @@
-import Distillery.Table
 import Distillery.FixLoop
 import Distillery.ExceptT
 import Distillery.Demonic.StateT
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
+import Distillery.Spec.State
 import Demo.BlockLoop.SymSimpSet
 
 /-!
 # Block loops
 
-A block program runs in `ExceptT κ (StateT σ Demonic)`, and a jump to a label `l` is the exception `l`.
-`cfgLoop stay T l` runs the blocks of the table `T` while the state satisfies `stay`: at a label `l`
-with a block `b`, in a state `s` with `stay s`, it runs `b`; a jump of `b` continues the loop at its
-target, and a normal end of `b` ends the loop. At a label without a block, or in a state without
-`stay`, the loop leaves by throwing the label. For a machine, `stay` is the test that the stack
-pointer still lies in the frame of the loop, so a return leaves the loop at any address.
+A block program runs in `ExceptT κ (StateT σ Demonic)`, and a jump to a label `l` is the exception
+`l`. `cfgLoop stay T l` runs the blocks of `T : κ → Option _` while the state satisfies `stay`: at a
+label `l` with `T l = some b`, in a state `s` with `stay s`, it runs `b`; a jump of `b` continues
+the loop at its target, and a normal end of `b` ends the loop. At a label without a block, or in a
+state without `stay`, the loop leaves by throwing the label. For a machine, `stay` is the test that
+the stack pointer still lies in the frame of the loop, so a return leaves the loop at any address.
 
 `cfgLoop_header` makes a label `h` with block `b` the header of a loop over the remaining blocks:
 running from `h` in a state with `stay` is a `repeat'` loop. An iteration runs `b` and then the loop
-over `T.erase h`; leaving that loop at `h` in a state with `stay` continues the iteration, leaving it
-otherwise leaves the `repeat'` loop. Applied at every label, the equation turns a table into nested
-`repeat'` loops. It is Bekić's elimination of one variable from a system of fixpoint equations.
+over `fun j => if j = h then none else T j`. Leaving that loop at `h` in a state with `stay`
+continues the iteration, and leaving it otherwise leaves the `repeat'` loop. Applied at every label,
+the equation turns the blocks into nested `repeat'` loops. It is Bekić's elimination of one variable
+from a system of fixpoint equations.
 
 `ThrowsOnly P x` is the exception effect of `x`: every label that `x` throws satisfies `P`. It has one
 rule for each program form, and the rule for a loop asks the effect of the loop body. A handler
@@ -93,34 +94,34 @@ end
 section
 variable {κ σ : Type} [DecidableEq κ]
 
-def cfgLoop (stay : σ → Bool) (T : Table κ (ExceptT κ (StateT σ Demonic) Unit)) (l : κ) :
+def cfgLoop (stay : σ → Bool) (T : κ → Option (ExceptT κ (StateT σ Demonic) Unit)) (l : κ) :
     ExceptT κ (StateT σ Demonic) Unit :=
-  condState stay (match T.get? l with
+  condState stay (match T l with
     | none => throw l
     | some b => tryCatch b (cfgLoop stay T)) (throw l)
 partial_fixpoint
 
-variable (stay : σ → Bool) (T : Table κ (ExceptT κ (StateT σ Demonic) Unit))
+variable (stay : σ → Bool) (T : κ → Option (ExceptT κ (StateT σ Demonic) Unit))
 
-theorem cfgLoop_none {l : κ} (hl : T.get? l = none) : cfgLoop stay T l = throw l := by
+theorem cfgLoop_none {l : κ} (hl : T l = none) : cfgLoop stay T l = throw l := by
   rw [cfgLoop.eq_1, hl]
   exact condState_self _ _
 
-theorem cfgLoop_some {l : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b) :
+theorem cfgLoop_some {l : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T l = some b) :
     cfgLoop stay T l = condState stay (tryCatch b (cfgLoop stay T)) (throw l) := by
   rw [cfgLoop.eq_1, hl]
 
 section
 variable {l : κ} (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) {s : σ}
 
-theorem wp_cfgLoop_none (hl : T.get? l = none) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
+theorem wp_cfgLoop_none (hl : T l = none) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
   rw [cfgLoop_none _ _ hl, wp_throw]
 
 theorem wp_cfgLoop_leave (hs : stay s = false) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
   rw [cfgLoop.eq_1, wp_condState, hs]
   exact wp_throw _ _ _ _
 
-theorem wp_cfgLoop_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T.get? l = some b)
+theorem wp_cfgLoop_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T l = some b)
     (hs : stay s = true) :
     wp (cfgLoop stay T l) Q E s = wp b Q (fun l' => wp (cfgLoop stay T l') Q E, E.2) s := by
   simp only [cfgLoop_some _ _ hl, wp_condState, hs, ↓reduceIte, wp_tryCatch]
@@ -138,11 +139,11 @@ theorem BlockLoop.admissible_wp_imp_fn (P : κ → (Unit → σ → Prop) → ((
 
 theorem BlockLoop.wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Unit) (R : ForInStep PUnit → σ → Prop)
     (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp (tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+    wp (tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
         (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
           else throw l')) R E s
       = wp b (fun _ => R (.done PUnit.unit))
-          (fun l' => wp (cfgLoop stay (T.erase h) l') (fun _ => R (.done PUnit.unit))
+          (fun l' => wp (cfgLoop stay (fun j => if j = h then none else T j) l') (fun _ => R (.done PUnit.unit))
             (fun l'' t => if l'' = h then (if stay t then R (.yield PUnit.unit) t else E.1 l'' t)
               else E.1 l'' t, E.2), E.2) s := by
   have hH : (fun l' => wp ((if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
@@ -160,16 +161,16 @@ theorem BlockLoop.wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Un
 theorem BlockLoop.unit_post (Q : Unit → σ → Prop) : (fun _ : Unit => Q ()) = Q := funext fun u => by cases u; rfl
 
 section
-variable {h : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hb : T.get? h = some b)
+variable {h : κ} {b : ExceptT κ (StateT σ Demonic) Unit} (hb : T h = some b)
 include hb
 
 theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (cfgLoop stay T h) Q E s → wp (condState stay (forIn FixLoop.mk PUnit.unit (fun _ _ =>
-      tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+      tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))) (throw h)) Q E s := by
   let loop := forIn FixLoop.mk PUnit.unit (fun _ _ =>
-      tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+      tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))
   let G : ExceptT κ (StateT σ Demonic) Unit := condState stay loop (throw h)
@@ -185,21 +186,21 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     split
     · rfl
     · exact wp_throw _ _ _ _
-  have hnone : (T.erase h).get? h = none := by simp only [Table.get?_erase, ↓reduceIte]
+  have hnone : (fun j => if j = h then none else T j) h = none := by simp only [↓reduceIte]
   have hloop : ∀ (Q : Unit → σ → Prop) E s,
-      wp loop Q E s = wp b (fun _ => Q ()) (fun l' => wp (cfgLoop stay (T.erase h) l') (fun _ => Q ())
+      wp loop Q E s = wp b (fun _ => Q ()) (fun l' => wp (cfgLoop stay (fun j => if j = h then none else T j) l') (fun _ => Q ())
         (fun l'' => if l'' = h then wp G Q E else E.1 l'', E.2), E.2) s := by
     intro Q E s
     refine (congrFun (FixLoop.wp_forIn_eq _ _ _ Q E) s).trans ?_
     rw [BlockLoop.wp_header_body]
     refine congrArg (fun F => wp b (fun _ => Q ()) (F, E.2) s) (funext fun l' => ?_)
-    refine congrArg (fun F => wp (cfgLoop stay (T.erase h) l') (fun _ => Q ()) (F, E.2))
+    refine congrArg (fun F => wp (cfgLoop stay (fun j => if j = h then none else T j) l') (fun _ => Q ()) (F, E.2))
       (funext fun l'' => funext fun t => ?_)
     split
     · next he => subst he; rw [hG]
     · rfl
   have key := cfgLoop.fixpoint_induct stay T
-    (fun f => ∀ l Q E s, wp (f l) Q E s → wp (tryCatch (cfgLoop stay (T.erase h) l) H) Q E s)
+    (fun f => ∀ l Q E s, wp (f l) Q E s → wp (tryCatch (cfgLoop stay (fun j => if j = h then none else T j) l) H) Q E s)
     (BlockLoop.admissible_wp_imp_fn _)
   refine fun hw => ?_
   have hR := (key ?_) h Q E s hw
@@ -217,11 +218,11 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       exact hwf
     · simpa only [hlh, ↓reduceIte] using hwf
   | true =>
-  cases hl : T.get? l with
+  cases hl : T l with
   | none =>
     have hne : l ≠ h := fun he => by rw [he, hb] at hl; exact nomatch hl
     simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hwf
-    have hl' : (T.erase h).get? l = none := by simp only [Table.get?_erase, hne, hl, ↓reduceIte]
+    have hl' : (fun j => if j = h then none else T j) l = none := by simp only [hne, hl, ↓reduceIte]
     rw [wp_cfgLoop_none _ _ _ _ hl']
     simpa only [hne, ↓reduceIte] using hwf
   | some b' =>
@@ -239,7 +240,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       have := ih l' Q E t ht
       rw [wp_tryCatch, hH] at this
       exact this
-    · have hl' : (T.erase h).get? l = some b' := by simp only [Table.get?_erase, hlh, hl, ↓reduceIte]
+    · have hl' : (fun j => if j = h then none else T j) l = some b' := by simp only [hlh, hl, ↓reduceIte]
       rw [wp_cfgLoop_some _ _ _ _ hl' hs]
       refine WP.wp_mono (x := b') (fun _ _ ht => ht) ?_ s hwf
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -250,7 +251,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
 
 theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (condState stay (forIn FixLoop.mk PUnit.unit (fun _ _ =>
-      tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+      tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))) (throw h)) Q E s →
       wp (cfgLoop stay T h) Q E s := by
@@ -258,7 +259,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       (∀ (Q : Unit → σ → Prop) E s, stay s = true → wp (g PUnit.unit) Q E s →
         wp (cfgLoop stay T h) Q E s) →
       ∀ (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) l s,
-        wp (cfgLoop stay (T.erase h) l) Q
+        wp (cfgLoop stay (fun j => if j = h then none else T j) l) Q
           (fun l'' t => if l'' = h then (if stay t then wp (g PUnit.unit) Q E t else E.1 l'' t)
             else E.1 l'' t, E.2) s →
         wp (cfgLoop stay T l) Q E s := by
@@ -274,7 +275,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
         exact ht
       · simp only [E', hs, ↓reduceIte] at ht
         exact hg Q E t hs ht
-    have := cfgLoop.fixpoint_induct stay (T.erase h)
+    have := cfgLoop.fixpoint_induct stay (fun j => if j = h then none else T j)
       (fun f => ∀ l s, wp (f l) Q E' s → wp (cfgLoop stay T l) Q E s)
       (admissible_pi _ fun l => admissible_pi _ fun s =>
         admissible_apply (fun _ u => wp u Q E' s → _) l (admissible_wp_imp _ E' s _))
@@ -290,19 +291,19 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
         rw [wp_cfgLoop_leave _ _ _ _ hs]
         exact hw
     | true =>
-    cases hl : (T.erase h).get? l with
+    cases hl : (fun j => if j = h then none else T j) l with
     | none =>
       simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hw
       by_cases hlh : l = h
       · subst hlh
         exact hE'h s hw
       · simp only [E', hlh, ↓reduceIte] at hw
-        have hT : T.get? l = none := by simpa only [Table.get?_erase, hlh, ↓reduceIte] using hl
+        have hT : T l = none := by simpa only [hlh, ↓reduceIte] using hl
         rw [wp_cfgLoop_none _ _ _ _ hT]
         exact hw
     | some b' =>
-      have hlh : l ≠ h := fun he => by simp only [he, Table.get?_erase, ↓reduceIte] at hl; exact nomatch hl
-      have hT : T.get? l = some b' := by simpa only [Table.get?_erase, hlh, ↓reduceIte] using hl
+      have hlh : l ≠ h := fun he => by simp only [he, ↓reduceIte] at hl; exact nomatch hl
+      have hT : T l = some b' := by simpa only [hlh, ↓reduceIte] using hl
       simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hw
       rw [wp_cfgLoop_some _ _ _ _ hT hs]
       refine WP.wp_mono (x := b') (fun _ _ ht => ht) ?_ s hw
@@ -310,7 +311,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       intro l' t ht
       exact ih l' t ht
   have := FixLoop.forIn_induct (m := ExceptT κ (StateT σ Demonic)) (β := PUnit) (fun _ _ =>
-      tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+      tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))
     (fun g => ∀ (Q : Unit → σ → Prop) E s, stay s = true → wp (g PUnit.unit) Q E s →
@@ -339,16 +340,16 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   exact inner g ih Q E l' t ht
 
 theorem cfgLoop_header_of_some : cfgLoop stay T h = condState stay (forIn FixLoop.mk PUnit.unit (fun _ _ =>
-      tryCatch (tryCatch b (cfgLoop stay (T.erase h)) >>= fun _ => pure (ForInStep.done PUnit.unit))
+      tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
         (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
           else throw l'))) (throw h) :=
   ext_wp (wp_cfgLoop_imp_forIn stay T hb) (wp_forIn_imp_cfgLoop stay T hb)
 
 end
 
-theorem cfgLoop_header {h : κ} (hb : (T.get? h).isSome = true) :
+theorem cfgLoop_header {h : κ} (hb : (T h).isSome = true) :
     cfgLoop stay T h = condState stay (forIn FixLoop.mk PUnit.unit (fun _ _ =>
-      tryCatch (tryCatch ((T.get? h).getD (throw h)) (cfgLoop stay (T.erase h)) >>= fun _ =>
+      tryCatch (tryCatch ((T h).getD (throw h)) (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ =>
           pure (ForInStep.done PUnit.unit))
         (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
           else throw l'))) (throw h) := by
@@ -356,7 +357,7 @@ theorem cfgLoop_header {h : κ} (hb : (T.get? h).isSome = true) :
   rw [hb']
   exact cfgLoop_header_of_some stay T hb'
 
-theorem cfgLoop_eq_throw {l : κ} (hl : T.get? l = none) : cfgLoop stay T l = throw l :=
+theorem cfgLoop_eq_throw {l : κ} (hl : T l = none) : cfgLoop stay T l = throw l :=
   cfgLoop_none stay T hl
 
 /-! ## The exception effect of a program -/
@@ -587,7 +588,7 @@ runs from the state `x.2` and jumps only to pairs that satisfy `P`, and every su
 derivation. -/
 inductive CfgSafe : κ × σ → Type where
   | intro {x : κ × σ} (P : κ × σ → Prop)
-      (hP : ∀ b, stay x.2 = true → T.get? x.1 = some b →
+      (hP : ∀ b, stay x.2 = true → T x.1 = some b →
         wp b (fun _ _ => True) (fun l s => P (l, s), estack⟨⟩) x.2)
       (next : ∀ y, P y → CfgSafe y) : CfgSafe x
 

@@ -1,12 +1,12 @@
 import Demo.Kraken
-import Distillery.Table
 import Demo.BlockLoop
 import Demo.SymSimpSetInit
 import Demo.Kraken.WP
 import Demo.CfgGhost
 import Distillery.Demonic.StateT
 import Distillery.Demonic.Order
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
+import Distillery.Spec.State
 
 /-!
 # Control-flow graphs
@@ -154,13 +154,18 @@ noncomputable def jumpTo [Host] {σ : Type} (s : σ → Bool) : Option Label →
 @[distill_simp, kraken_sym_simp] theorem jumpTo_some [Host] {σ : Type} (s : σ → Bool) (l : Label) :
     (jumpTo s (some l) : BlockM σ Unit) = AInstr.branch s (fun _ => true) (label l) := rfl
 
-/-- The table of a text: the address of each label maps to the cell of the label followed by the
-fall through to its successor. A later label comes first, so that of two labels at one address
-the later one runs. -/
-noncomputable def Program.table [Host] (p : Program) (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
-    Table Int64 (BlockM MachineData Unit) :=
+/-- The entries of a text: the address of each label with the cell of the label followed by the
+fall through to its successor. A later label comes first. -/
+noncomputable def Program.entries [Host] (p : Program) (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
+    List (Int64 × BlockM MachineData Unit) :=
   ((Program.blocks p).filterMap fun blk =>
     blk.label.map fun l => (label l, cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next)).reverse
+
+/-- The blocks of a text by address: the first entry at the address. So of two labels at one
+address the later one runs. -/
+noncomputable def Program.table [Host] (p : Program) (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
+    Int64 → Option (BlockM MachineData Unit) :=
+  (Program.entries p r₀ cell).foldr (fun e T a => if a = e.1 then some e.2 else T a) fun _ => none
 
 def Program.entryNext (p : Program) : Option Label := Program.firstLabel (Program.view p).2
 
@@ -324,6 +329,17 @@ theorem List.lookup_mem {κ β : Type} [DecidableEq κ] :
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.lookup_mem h)
 
+theorem List.foldr_ite_eq_lookup {κ β : Type} [DecidableEq κ] (L : List (κ × β)) (k : κ) :
+    L.foldr (fun e T a => if a = e.1 then some e.2 else T a) (fun _ => none) k = L.lookup k := by
+  induction L with
+  | nil => rfl
+  | cons e L ih =>
+    simp only [List.foldr_cons, List.lookup, ih]
+    by_cases h : k = e.1
+    · simp [h]
+    · have hb : (k == e.1) = false := by simpa using h
+      simp [h, hb]
+
 theorem List.lookup_of_mem {κ β : Type} [DecidableEq κ] :
     ∀ {L : List (κ × β)} {k : κ} {b : β}, (k, b) ∈ L → (∀ b', (k, b') ∈ L → b' = b) →
       L.lookup k = some b
@@ -354,10 +370,10 @@ theorem List.lookup_eq_none {κ β : Type} [DecidableEq κ] :
 section
 variable [Host] {p : Program} {r₀ : BitVec 64} {cell : Option Label → BlockM MachineData Unit}
 
-theorem Program.mem_table {a : Int64} {b : BlockM MachineData Unit} :
-    (a, b) ∈ Program.table p r₀ cell ↔ ∃ blk ∈ Program.blocks p, ∃ l, blk.label = some l ∧
+theorem Program.mem_entries {a : Int64} {b : BlockM MachineData Unit} :
+    (a, b) ∈ Program.entries p r₀ cell ↔ ∃ blk ∈ Program.blocks p, ∃ l, blk.label = some l ∧
       label l = a ∧ b = (cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next) := by
-  simp only [Program.table, List.mem_reverse, List.mem_filterMap, Option.map_eq_some_iff,
+  simp only [Program.entries, List.mem_reverse, List.mem_filterMap, Option.map_eq_some_iff,
     Prod.mk.injEq]
   constructor
   · rintro ⟨blk, hblk, l, hl, ha, hb⟩
@@ -365,28 +381,31 @@ theorem Program.mem_table {a : Int64} {b : BlockM MachineData Unit} :
   · rintro ⟨blk, hblk, l, hl, ha, hb⟩
     exact ⟨blk, hblk, l, hl, ha, hb.symm⟩
 
-theorem Program.table_get?_label [Embeds p] (hs : Program.Separated p = true) {blk : Program.Block}
+theorem Program.table_label [Embeds p] (hs : Program.Separated p = true) {blk : Program.Block}
     {l : Label} (hblk : blk ∈ Program.blocks p) (hl : blk.label = some l) :
-    (Program.table p r₀ cell).get? (label l)
+    Program.table p r₀ cell (label l)
       = some (cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next) := by
-  refine List.lookup_of_mem (Program.mem_table.mpr ⟨blk, hblk, l, hl, rfl, rfl⟩) fun b' hb' => ?_
-  obtain ⟨blk', hblk', l', hl', ha, rfl⟩ := Program.mem_table.mp hb'
+  rw [Program.table, List.foldr_ite_eq_lookup]
+  refine List.lookup_of_mem (Program.mem_entries.mpr ⟨blk, hblk, l, hl, rfl, rfl⟩) fun b' hb' => ?_
+  obtain ⟨blk', hblk', l', hl', ha, rfl⟩ := Program.mem_entries.mp hb'
   have hll : l' = l := Program.label_inj_of_separated hs (Program.label_mem_labels hblk' hl')
     (Program.label_mem_labels hblk hl) ha
   subst hll
   rw [Program.block_unique Program.labels_nodup_of_embeds hblk' hblk (hl'.trans hl.symm)]
 
-theorem Program.table_get?_some {a : Int64} {b : BlockM MachineData Unit}
-    (h : (Program.table p r₀ cell).get? a = some b) :
+theorem Program.table_some {a : Int64} {b : BlockM MachineData Unit}
+    (h : Program.table p r₀ cell a = some b) :
     ∃ blk ∈ Program.blocks p, ∃ l, blk.label = some l ∧ label l = a ∧
-      b = (cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next) :=
-  Program.mem_table.mp (List.lookup_mem h)
+      b = (cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next) := by
+  rw [Program.table, List.foldr_ite_eq_lookup] at h
+  exact Program.mem_entries.mp (List.lookup_mem h)
 
-theorem Program.table_get?_none {a : Int64} (h : (Program.table p r₀ cell).get? a = none)
+theorem Program.table_none {a : Int64} (h : Program.table p r₀ cell a = none)
     {l : Label} (hl : l ∈ Program.labels p) : label l ≠ a := by
+  rw [Program.table, List.foldr_ite_eq_lookup] at h
   rintro rfl
   obtain ⟨blk, hblk, hbl⟩ := Program.exists_block_of_mem_labels hl
-  exact List.lookup_eq_none h _ (Program.mem_table.mpr ⟨blk, hblk, l, hbl, rfl, rfl⟩)
+  exact List.lookup_eq_none h _ (Program.mem_entries.mpr ⟨blk, hblk, l, hbl, rfl, rfl⟩)
 
 end
 
@@ -585,7 +604,7 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
     | some l =>
       rw [hl] at hI
       obtain ⟨hJa, hst, hw, tr, hg⟩ := hI
-      have hTb := Program.table_get?_label (r₀ := r₀) (cell := cell) hs hmem hl
+      have hTb := Program.table_label (r₀ := r₀) (cell := cell) hs hmem hl
       rw [wp_cfgLoop_some st T Qa Ea hTb hst] at hw
       rw [hl] at hTb hw
       cases tr with
@@ -646,20 +665,20 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       · exact h
       · exact hEstay _ _ _ h (by rw [← hsvb]; exact hsv)
     subst hca
-    cases hT : T.get? c with
+    cases hT : T c with
     | none =>
       rw [wp_cfgLoop_none st T Qa Ea hT] at hE
       have hEc : E c c v := by
         rcases hrel with ⟨-, -, l₀, hl₀, hla⟩ | h
-        · exact absurd hla (Program.table_get?_none hT hl₀)
+        · exact absurd hla (Program.table_none hT hl₀)
         · exact h
       refine Program.Intercept.intro (Or.inr ⟨?_, fun l hl ha => ?_⟩)
       · show (Concretization.ofStateRel J).post E Ea.1 c v
         simp only [Concretization.post_pi, Concretization.ofStateRel_pred]
         exact ⟨c, hEc, b, hJv, hE⟩
-      · exact absurd ha (Program.table_get?_none hT hl)
+      · exact absurd ha (Program.table_none hT hl)
     | some bb =>
-      obtain ⟨blk', hblk', l, hl, ha, -⟩ := Program.table_get?_some hT
+      obtain ⟨blk', hblk', l, hl, ha, -⟩ := Program.table_some hT
       subst ha
       exact Program.Intercept.intro (Or.inl ⟨(hstay v b hJv).mp hsv, l, rfl,
         Program.label_mem_labels hblk' hl, hnext l v b hJv hsv hE hy⟩)
@@ -710,15 +729,18 @@ theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
   rw [ofStateRepr_eq_ofStateRel] at h ⊢
   exact wrp_cfg_le_rel _ (fun t a hta => by subst hta; exact habs t) hs h
 
-/-- The control-flow rule as a spec: the abstract program is the block loop over the table of the
-text, whose cells `distill` fills block by block. -/
+-- `distill` decides `some l = some l'` at the labels of two blocks of `F`.
+attribute [distill_simp] Option.some.injEq
+
+/-- The control-flow rule as a spec: the abstract program is the block loop of the text over the
+cells `F`, which `distill` synthesizes block by block. -/
 theorem refines_cfg {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
-    (tbl : Table (Option Label) (BlockM MachineData Unit)) (hs : Program.Separated p = true := by decide +kernel)
+    (F : Option Label → BlockM MachineData Unit) (hs : Program.Separated p = true := by decide +kernel)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (Table.get tbl blk.label)
+      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (F blk.label)
         ⦃fun _ _ _ => True; AddrRel r₀ ra⦄) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ p ⪯[Concretization.ofStateRepr abs]
-      (Program.loop p r₀ (Table.get tbl)) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
+      (Program.loop p r₀ F) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
   ⟨fun t ⟨hrt, _⟩ => by
     subst hrt
     exact wrp_cfg_le abs habs hs (s₀ := t) h t rfl⟩
@@ -731,12 +753,12 @@ variable [Host] [FunDecls]
 theorem refines_cfg_exit (J : MachineData → MachineData → Prop) (hJ : ∀ t a, J t a → a.regs = t.regs)
     {p : Program} [Embeds p] {r₀ : BitVec 64} (E : Int64 → Int64 → MachineData → Prop)
     (hE : ∀ c l v, E c l v → stayIn r₀ v = true → c = l)
-    (tbl : Table (Option Label) (BlockM MachineData Unit)) (hs : Program.Separated p = true := by decide +kernel)
+    (F : Option Label → BlockM MachineData Unit) (hs : Program.Separated p = true := by decide +kernel)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (Table.get tbl blk.label)
+      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (F blk.label)
         ⦃fun _ _ _ => True; BlockExit p r₀ E⦄) :
     ⦃fun s => s.regs.get64 .rsp = r₀⦄ p ⪯[Concretization.ofStateRel J]
-      (Program.loop p r₀ (Table.get tbl)) ⦃fun _ _ => ⊤; E⦄ :=
+      (Program.loop p r₀ F) ⦃fun _ _ => ⊤; E⦄ :=
   ⟨fun t hrt => by
     subst hrt
     exact wrp_cfg_le_exit J hJ hs E hE (s₀ := t) h t rfl⟩
@@ -748,12 +770,12 @@ variable [Host] [FunDecls]
 
 theorem refines_cfg_rel (J : MachineData → MachineData → Prop) (hJ : ∀ t a, J t a → a.regs = t.regs)
     {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
-    (tbl : Table (Option Label) (BlockM MachineData Unit)) (hs : Program.Separated p = true := by decide +kernel)
+    (F : Option Label → BlockM MachineData Unit) (hs : Program.Separated p = true := by decide +kernel)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (Table.get tbl blk.label)
+      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (F blk.label)
         ⦃fun _ _ _ => True; AddrRel r₀ ra⦄) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ p ⪯[Concretization.ofStateRel J]
-      (Program.loop p r₀ (Table.get tbl)) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
+      (Program.loop p r₀ F) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
   ⟨fun t ⟨hrt, _⟩ => by
     subst hrt
     exact wrp_cfg_le_rel J hJ hs (s₀ := t) h t rfl⟩

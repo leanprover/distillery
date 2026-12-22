@@ -109,54 +109,58 @@ distill_def bsearchInstr [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (
 /--
 info: def Distillery.Kraken.bsearchInstr : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
 fun [Host] r₀ ra =>
-  Program.loop bsearch r₀
-    (Table.get
-      [(none, do
-          modifyIf (fun x => True)
-              (setReg64 Reg64.rcx fun st =>
-                BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
-          branch (stayIn r₀) (fun x => true) (label "LBB0_3")),
-        (some "LBB0_1", do
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 + 1)
-          modifyIf (fun x => True)
-              (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
-          modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.r8)
-          pure PUnit.unit),
-        (some "LBB0_2", do
+  Program.loop bsearch r₀ fun a =>
+    if a = none then do
+      modifyIf (fun x => True)
+          (setReg64 Reg64.rcx fun st =>
+            BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
+      branch (stayIn r₀) (fun x => true) (label "LBB0_3")
+    else
+      if a = some "LBB0_1" then do
+        modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 + 1)
+        modifyIf (fun x => True)
+            (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
+        modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.r8)
+        pure PUnit.unit
+      else
+        if a = some "LBB0_2" then do
           branch (stayIn r₀)
               (fun st =>
                 CondCode.z.interp
                   (StatusFlags.from_result ((st.regs.get64 Reg64.r9).take 8 &&& (st.regs.get64 Reg64.r9).take 8)
                     { cf := false, af := false, of := false }))
               (label "LBB0_9")
-          pure PUnit.unit),
-        (some "LBB0_3", do
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.rsi)
-          let c ← peek fun st => CondCode.be.cmp (st.regs.get64 Reg64.r8) (st.regs.get64 Reg64.rcx)
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 - st.regs.get64 Reg64.rcx)
-          branch (stayIn r₀) (fun x => c) (label "LBB0_8")
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => (st.regs.get64 Reg64.r8).ushiftRight 1)
-          modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.rcx + st.regs.get64 Reg64.r8)
-          modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.r8 0))
-              (loadReg 8 Reg64.r9 (sib 8 Reg64.rdi Reg64.r8 0) fun w x => w)
-          branch (stayIn r₀) (fun st => CondCode.l.cmp (st.regs.get64 Reg64.r9) (st.regs.get64 Reg64.rdx))
-              (label "LBB0_1")
-          branch (stayIn r₀) (fun st => CondCode.le.cmp (st.regs.get64 Reg64.r9) (st.regs.get64 Reg64.rdx))
-              (label "LBB0_7")
-          modifyIf (fun x => True)
-              (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
-          modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.get64 Reg64.r8)
-          branch (stayIn r₀) (fun x => true) (label "LBB0_2")),
-        (some "LBB0_7", do
-          modifyIf (fun x => True)
-              (setReg64 Reg64.r9 fun st =>
-                BitVec.setWidth 64 ((st.regs.get64 Reg64.r9).take 32 ^^^ (st.regs.get64 Reg64.r9).take 32))
-          modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.r8)
-          branch (stayIn r₀) (fun x => true) (label "LBB0_2")),
-        (some "LBB0_8", do
-          modifyIf (fun x => True) (setReg64 Reg64.rax fun x => BitVec.setWidth 64 (-1).toBitVec)
-          pure PUnit.unit),
-        (some "LBB0_9", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+          pure PUnit.unit
+        else
+          if a = some "LBB0_3" then do
+            modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.rsi)
+            let c ← peek fun st => CondCode.be.cmp (st.regs.get64 Reg64.r8) (st.regs.get64 Reg64.rcx)
+            modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.r8 - st.regs.get64 Reg64.rcx)
+            branch (stayIn r₀) (fun x => c) (label "LBB0_8")
+            modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => (st.regs.get64 Reg64.r8).ushiftRight 1)
+            modifyIf (fun x => True) (setReg64 Reg64.r8 fun st => st.regs.get64 Reg64.rcx + st.regs.get64 Reg64.r8)
+            modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.r8 0))
+                (loadReg 8 Reg64.r9 (sib 8 Reg64.rdi Reg64.r8 0) fun w x => w)
+            branch (stayIn r₀) (fun st => CondCode.l.cmp (st.regs.get64 Reg64.r9) (st.regs.get64 Reg64.rdx))
+                (label "LBB0_1")
+            branch (stayIn r₀) (fun st => CondCode.le.cmp (st.regs.get64 Reg64.r9) (st.regs.get64 Reg64.rdx))
+                (label "LBB0_7")
+            modifyIf (fun x => True)
+                (setReg64 Reg64.r9 fun st => (st.regs.get64 Reg64.r9).replaceLow (BitVec.setWidth 8 (Int64.toBitVec 1)))
+            modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.get64 Reg64.r8)
+            branch (stayIn r₀) (fun x => true) (label "LBB0_2")
+          else
+            if a = some "LBB0_7" then do
+              modifyIf (fun x => True)
+                  (setReg64 Reg64.r9 fun st =>
+                    BitVec.setWidth 64 ((st.regs.get64 Reg64.r9).take 32 ^^^ (st.regs.get64 Reg64.r9).take 32))
+              modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.r8)
+              branch (stayIn r₀) (fun x => true) (label "LBB0_2")
+            else
+              if a = some "LBB0_8" then do
+                modifyIf (fun x => True) (setReg64 Reg64.rax fun x => BitVec.setWidth 64 (-1).toBitVec)
+                pure PUnit.unit
+              else exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra
 -/
 #guard_msgs in
 #print bsearchInstr

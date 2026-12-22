@@ -84,27 +84,27 @@ info: @zipWithAddInstr.synth_spec : ∀ [inst : Host] [inst_1 : FunDecls] [Embed
 /--
 info: def zipWithAddInstr : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
 fun [Host] r₀ ra =>
-  Program.loop zipWithAdd r₀
-    (Table.get
-      [(none, do
-          branch (stayIn r₀) (fun st => CondCode.le.cmp (st.regs.get64 Reg64.rcx &&& st.regs.get64 Reg64.rcx) 0)
-              (label "LBB0_3")
-          modifyIf (fun x => True)
-              (setReg64 Reg64.rax fun st =>
-                BitVec.setWidth 64 ((st.regs.get64 Reg64.rax).take 32 ^^^ (st.regs.get64 Reg64.rax).take 32))
-          pure PUnit.unit),
-        (some "LBB0_2", do
-          modifyIf (loadOk 8 (sib 8 Reg64.rsi Reg64.rax 0))
-              (loadReg 8 Reg64.r8 (sib 8 Reg64.rsi Reg64.rax 0) fun w x => w)
-          modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.rax 0))
-              (loadReg 8 Reg64.r8 (sib 8 Reg64.rdi Reg64.rax 0) fun w st => w + st.regs.get64 Reg64.r8)
-          modifyIf (storeOk 8 (sib 8 Reg64.rdx Reg64.rax 0))
-              (storeWord 8 (sib 8 Reg64.rdx Reg64.rax 0) fun st => st.regs.get64 Reg64.r8)
-          modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.rax + 1)
-          branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rcx) (st.regs.get64 Reg64.rax))
-              (label "LBB0_2")
-          pure PUnit.unit),
-        (some "LBB0_3", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+  Program.loop zipWithAdd r₀ fun a =>
+    if a = none then do
+      branch (stayIn r₀) (fun st => CondCode.le.cmp (st.regs.get64 Reg64.rcx &&& st.regs.get64 Reg64.rcx) 0)
+          (label "LBB0_3")
+      modifyIf (fun x => True)
+          (setReg64 Reg64.rax fun st =>
+            BitVec.setWidth 64 ((st.regs.get64 Reg64.rax).take 32 ^^^ (st.regs.get64 Reg64.rax).take 32))
+      pure PUnit.unit
+    else
+      if a = some "LBB0_2" then do
+        modifyIf (loadOk 8 (sib 8 Reg64.rsi Reg64.rax 0))
+            (loadReg 8 Reg64.r8 (sib 8 Reg64.rsi Reg64.rax 0) fun w x => w)
+        modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.rax 0))
+            (loadReg 8 Reg64.r8 (sib 8 Reg64.rdi Reg64.rax 0) fun w st => w + st.regs.get64 Reg64.r8)
+        modifyIf (storeOk 8 (sib 8 Reg64.rdx Reg64.rax 0))
+            (storeWord 8 (sib 8 Reg64.rdx Reg64.rax 0) fun st => st.regs.get64 Reg64.r8)
+        modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.rax + 1)
+        branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rcx) (st.regs.get64 Reg64.rax))
+            (label "LBB0_2")
+        pure PUnit.unit
+      else exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra
 -/
 #guard_msgs in
 #print zipWithAddInstr

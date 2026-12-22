@@ -92,35 +92,6 @@ def setAbs (goal : MVarId) (info : WRPApp) (b : Expr) : VCGenM MVarId := do
   goal.assign g
   return g.mvarId!
 
-/-- The cell of a table slot `Table.get tbl k` at a closed key `k`. A table under construction is
-a chain `(k₁, b₁) :: … :: ?rest` that ends in a natural metavariable: the cell of a key with an
-entry, else a fresh cell `?b` of the current context, appended as `?rest := (k, ?b) :: ?rest'`.
-The declaration of the table comes with a fresh cell, so that the caller can check that the
-synthesized cell uses only that context. `none` when the key is open, the slot is not a table
-under construction, or the key has no entry and the chain ends in no metavariable. -/
-def tableCell (get : Expr) : VCGenM (Option (Option MetavarDecl × Expr)) := do
-  let args := get.getAppArgs
-  let κ := args[0]!
-  let β := args[1]!
-  let k := args[5]!
-  if k.hasFVar || k.hasMVar then return none
-  let mut tbl ← instantiateMVarsS args[4]!
-  repeat
-    if let .mvar m := tbl then
-      unless (← m.getKind) matches .natural do return none
-      let decl ← m.getDecl
-      let b ← shareCommon (← mkFreshExprMVar β)
-      let rest ← shareCommon (← withLCtx decl.lctx decl.localInstances (mkFreshExprMVar decl.type))
-      let prodTy ← mkAppNS (← mkConstS ``Prod [0, 0]) #[κ, β]
-      let entry ← mkAppNS (← mkConstS ``Prod.mk [0, 0]) #[κ, β, k, b]
-      m.assign (← mkAppNS (← mkConstS ``List.cons [0]) #[prodTy, entry, rest])
-      return some (decl, b)
-    let_expr List.cons _ entry rest := tbl | return none
-    let_expr Prod.mk _ _ k' b := entry | return none
-    if k' == k then return some (none, b)
-    tbl := rest
-  return none
-
 /-- The concrete program of a spec conclusion `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre ⊑ wrp γ c a Q E`. -/
 def selectProg (type : Expr) : MetaM (Option Expr) := do
   if type.getAppFn.isConstOf ``Distillery.Refinement then

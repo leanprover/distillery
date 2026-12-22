@@ -88,8 +88,6 @@ of the `Sym` unifier for the spec rules.
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: two laws of Heyting
   lattices, continuity of `wp` along chains, and loops as least fixed points.
-* `Distillery/Table.lean`: tables of cells, finite maps from keys to programs that a run of
-  `distill` fills one key at a time.
 * `Distillery/ExceptT.lean`: the `tryCatch` laws of `ExceptT κ m` for a lawful monad `m`, and the
   monotonicity of `tryCatch` in its handler for `partial_fixpoint`.
 * `Distillery/Tactic/`: the `distill` tactic, the `sym_simp_synth` tactic, the `synth_def`
@@ -122,7 +120,7 @@ of the `Sym` unifier for the spec rules.
   exit into a return, and the binary search returns the value of `rax` there. `demo/Demo/Pure.lean`
   has the specs and the value rules of the last layer, which drops the state under
   `Concretization.dropState`.
-  `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs a
-  table of blocks whose jumps are exceptions, with its header equations and its termination. The
+  `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs the
+  blocks of a function from labels to blocks, whose jumps are exceptions, with its header equations and its termination. The
   `Sym.simp` set `@[block_loop_sym_simp]` (`demo/Demo/BlockLoop/SymSimpSet.lean`) holds the laws
   that push a handler of `tryCatch` into its body.

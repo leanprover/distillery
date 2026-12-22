@@ -97,46 +97,48 @@ distill_def memmoveInstr [Host] [FunDecls] [Embeds memmove] (r₀ : BitVec 64) (
 /--
 info: def Distillery.Kraken.memmoveInstr : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
 fun [Host] r₀ ra =>
-  Program.loop memmove r₀
-    (Table.get
-      [(none, do
-          modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.rdi)
-          branch (stayIn r₀) (fun st => CondCode.nc.cmp (st.regs.get64 Reg64.rdi) (st.regs.get64 Reg64.rsi))
-              (label "LBB0_1")
-          branch (stayIn r₀) (fun st => CondCode.z.cmp (st.regs.get64 Reg64.rdx &&& st.regs.get64 Reg64.rdx) 0)
-              (label "LBB0_7")
-          modifyIf (fun x => True)
-              (setReg64 Reg64.rcx fun st =>
-                BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
-          pure PUnit.unit),
-        (some "LBB0_6", do
-          modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rcx 0))
-              (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rcx 0) fun w x => w)
-          modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rcx 0))
-              (storeWord 1 (sib 1 Reg64.rax Reg64.rcx 0) fun st => st.regs.get64 Reg64.rdi)
-          modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rcx + 1)
-          branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rdx) (st.regs.get64 Reg64.rcx))
-              (label "LBB0_6")
-          branch (stayIn r₀) (fun x => true) (label "LBB0_7")),
-        (some "LBB0_1", do
+  Program.loop memmove r₀ fun a =>
+    if a = none then do
+      modifyIf (fun x => True) (setReg64 Reg64.rax fun st => st.regs.get64 Reg64.rdi)
+      branch (stayIn r₀) (fun st => CondCode.nc.cmp (st.regs.get64 Reg64.rdi) (st.regs.get64 Reg64.rsi))
+          (label "LBB0_1")
+      branch (stayIn r₀) (fun st => CondCode.z.cmp (st.regs.get64 Reg64.rdx &&& st.regs.get64 Reg64.rdx) 0)
+          (label "LBB0_7")
+      modifyIf (fun x => True)
+          (setReg64 Reg64.rcx fun st =>
+            BitVec.setWidth 64 ((st.regs.get64 Reg64.rcx).take 32 ^^^ (st.regs.get64 Reg64.rcx).take 32))
+      pure PUnit.unit
+    else
+      if a = some "LBB0_6" then do
+        modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rcx 0))
+            (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rcx 0) fun w x => w)
+        modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rcx 0))
+            (storeWord 1 (sib 1 Reg64.rax Reg64.rcx 0) fun st => st.regs.get64 Reg64.rdi)
+        modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rcx + 1)
+        branch (stayIn r₀) (fun st => CondCode.nz.cmp (st.regs.get64 Reg64.rdx) (st.regs.get64 Reg64.rcx))
+            (label "LBB0_6")
+        branch (stayIn r₀) (fun x => true) (label "LBB0_7")
+      else
+        if a = some "LBB0_1" then do
           branch (stayIn r₀) (fun st => CondCode.z.cmp (st.regs.get64 Reg64.rdx &&& st.regs.get64 Reg64.rdx) 0)
               (label "LBB0_7")
           modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rdx)
-          pure PUnit.unit),
-        (some "LBB0_3", do
-          let x ←
-            do
-              let z ← peek fun st => st.regs.get64 Reg64.rcx - 1 == BitVec.zero 64
-              modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rcx - 1)
-              pure z
-          modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rdx (-1)))
-              (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rdx (-1)) fun w x => w)
-          modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rdx (-1)))
-              (storeWord 1 (sib 1 Reg64.rax Reg64.rdx (-1)) fun st => st.regs.get64 Reg64.rdi)
-          modifyIf (fun x => True) (setReg64 Reg64.rdx fun st => st.regs.get64 Reg64.rcx)
-          branch (stayIn r₀) (fun x_1 => !x) (label "LBB0_3")
-          pure PUnit.unit),
-        (some "LBB0_7", exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+          pure PUnit.unit
+        else
+          if a = some "LBB0_3" then do
+            let x ←
+              do
+                let z ← peek fun st => st.regs.get64 Reg64.rcx - 1 == BitVec.zero 64
+                modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.get64 Reg64.rcx - 1)
+                pure z
+            modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rdx (-1)))
+                (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rdx (-1)) fun w x => w)
+            modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rdx (-1)))
+                (storeWord 1 (sib 1 Reg64.rax Reg64.rdx (-1)) fun st => st.regs.get64 Reg64.rdi)
+            modifyIf (fun x => True) (setReg64 Reg64.rdx fun st => st.regs.get64 Reg64.rcx)
+            branch (stayIn r₀) (fun x_1 => !x) (label "LBB0_3")
+            pure PUnit.unit
+          else exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra
 -/
 #guard_msgs in
 #print memmoveInstr

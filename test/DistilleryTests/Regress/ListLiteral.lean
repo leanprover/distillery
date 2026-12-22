@@ -1,11 +1,11 @@
 import DistilleryTests.Setup.Blocks
 
 /-!
-# A table given by a list literal of 40 elements
+# Cells given by a list literal of 40 elements
 
 A list literal of 33 or more elements elaborates to a tree of `let` bindings, one for each chunk of
 five elements. The rule `wrp_cells` asks for one refinement per cell, and the run unrolls the
-membership in the table with the `@[distill_rintro]` rule `forall_mem_cons_intro`. The matcher of
+membership in the list with the `@[distill_rintro]` rule `forall_mem_cons_intro`. The matcher of
 `Sym` zeta-reduces a `let` in the target, but the discrimination tree of `Sym.getMatch` gives a `let`
 the key `.other` and does not offer the rule. So the run introduces a generic cell, and no spec
 applies to it. The test pins this failure; a discrimination tree whose keys see through `let`

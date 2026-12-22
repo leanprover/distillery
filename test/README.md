@@ -30,10 +30,10 @@ and the error of a failed run.
 
 `DistilleryTests/Setup/Blocks.lean` is a toy block machine: the concrete state has a register `r` and
 a zero flag `zf`, the abstract state is the register alone, a block program runs in
-`BlockM σ := ExceptT Lbl (StateT σ Demonic)`, and a table of cells runs through `cells`. Its
+`BlockM σ := ExceptT Lbl (StateT σ Demonic)`, and a list of keyed cells runs through `cells`. Its
 `@[distill]` rules cover a decrement that writes the flag, a jump on the flag, a register write,
-and the table of cells, so a test reaches value carrying, continuation holes and table slots with a
-few lines.
+and the list of cells, whose abstract program is a function `F` of the key. So a test reaches value
+carrying, continuation holes and holes at closed keys with a few lines.
 
 ## Tests in the demo
 
@@ -45,5 +45,5 @@ words and bytes at unaligned offsets, and use the red zone below `rsp`. Build th
 `lake build Demo.Tests.StackFrame.Frame` in `demo/`.
 
 `demo/Demo/Tests/BlockLoop.lean` pins the header equation of the block loop `cfgLoop` of
-`demo/Demo/BlockLoop.lean` and the structuring of small tables by `sym_simp_def`. Build it with
+`demo/Demo/BlockLoop.lean` and the structuring of small block functions by `sym_simp_def`. Build it with
 `lake build Demo.Tests.BlockLoop` in `demo/`.

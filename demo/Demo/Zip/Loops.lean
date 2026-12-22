@@ -26,21 +26,21 @@ theorem zipWithAdd.label_ne' [Host] [Embeds zipWithAdd] :
 
 sym_simp_def zipWithAddLoops [Host] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from zipWithAddInstr r₀ ra
-  using kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Table.get_cons,
-    Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
+  using kraken [zipWithAddInstr, zipWithAdd, Program.loop, Program.entryNext, Program.table,
+    Program.entries, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, zipWithAdd.label_ne, zipWithAdd.label_ne', jumpTo_none, jumpTo_some,
-    Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure,
-    ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch,
-    ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
-    ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
-    true_or, or_false, false_or, ite_true, ite_false, ite_self, ExceptT.bind_throw,
-    AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map, throw_label_step, map_exitIf,
-    condState_exitIf_map, condState_map_exitIf, map_bind_exitIf, condState_bind_exitIf_map,
-    condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf, forIn_bind_exitIf,
-    forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc, condState_true, condState_false,
-    stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self, BitVec.setWidth_zero]
+    List.foldr_cons, List.foldr_nil, Option.isSome_some, Option.isSome_none, Option.getD_some,
+    cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind,
+    ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek,
+    ThrowsOnly.exitIf, ThrowsOnly.branch, ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true,
+    implies_true, forall_const, or_true, true_or, or_false, false_or, ite_true, ite_false, ite_self,
+    ExceptT.bind_throw, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map,
+    throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf, map_bind_exitIf,
+    condState_bind_exitIf_map, condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf,
+    forIn_bind_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc, condState_true,
+    condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
+    BitVec.setWidth_zero]
 
 theorem zipWithAddLoops.refines [Host] [FunDecls] [Embeds zipWithAdd] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ zipWithAdd ⪯[ofStateRepr abs] (zipWithAddLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=

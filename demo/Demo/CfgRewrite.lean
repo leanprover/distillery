@@ -87,7 +87,7 @@ theorem tryCatch_exitIf_handler {α : Type} (g : σ → Prop) (f : σ → σ) (a
     split at * <;> simp_all [wp_condState, ExceptT.wp_throw]
 
 theorem tryCatch_exitIf_cfgLoop (g : σ → Prop) (f : σ → σ) (a : Int64) (c : σ → Bool)
-    (T : Table Int64 (BlockM σ Unit)) (hc : ∀ s, c (f s) = false) :
+    (T : Int64 → Option (BlockM σ Unit)) (hc : ∀ s, c (f s) = false) :
     tryCatch (AInstr.exitIf g f a : BlockM σ Unit) (cfgLoop c T) = AInstr.exitIf g f a := by
   apply BlockM.ext_wp <;> intro Q E s <;>
     simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, wp_cfgLoop_leave c T Q E (hc s)] <;> exact id

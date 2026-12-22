@@ -471,17 +471,6 @@ def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
         variable that the run introduced"
     restore mv
 
-/-- Close every table of the synthesized program: the chain `(k₁, b₁) :: … :: ?rest` that the run
-built one cell per key ends with `?rest := []`. -/
-def closeTables (hole : MVarId) : MetaM Unit := do
-  for mv in ← getMVars (← instantiateMVars (mkMVar hole)) do
-    let ty ← instantiateMVars (← mv.getType)
-    if ty.isAppOfArity ``Distillery.Table 2 then
-      let #[κ, β] := ty.getAppArgs | continue
-      mv.assign (mkApp (mkConst ``List.nil [0]) (mkApp2 (mkConst ``Prod [0, 0]) κ β))
-    else if ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``Prod 2 then
-      mv.assign (mkApp (mkConst ``List.nil [0]) ty.appArg!)
-
 /-- `vcgen` step inside `sym => …` blocks. -/
 @[grind_tactic Grind.distillTac]
 def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
@@ -500,6 +489,7 @@ def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
   for (n, alt) in args.ctx.invariantAlts do
     if n > result.invariants.size then
       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
+  Lean.Elab.Tactic.Grind.liftGrindM closePostponedHoles
   let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
   let newGoals ← Lean.Elab.Tactic.Grind.liftGrindM do
     let invGoals ← invariants.toList.mapM Grind.mkGoalCore
@@ -556,7 +546,6 @@ def elabDistill : Tactic := fun stx => withMainContext do
       Grind.evalGrindTactic step
   if let (some hole, some decl) := (hole?, holeDecl?) then
     checkHoleScope hole decl
-    closeTables hole
   replaceMainGoal (state.goals.map (·.mvarId))
 
 end Distillery.Tactic.Distill

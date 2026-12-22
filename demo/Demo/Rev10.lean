@@ -88,11 +88,11 @@ distill_def rev10Instr [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra :
   using [refines_cfg (p := rev10) (habs := abs_regs)] with finish
 
 sym_simp_def rev10Loops [Host] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from rev10Instr r₀ ra
-  using kraken [rev10Instr, rev10, Program.loop, Program.entryNext, Program.table,
-    Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Table.get_cons,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, Table.get?_nil,
-    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
-    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+  using kraken [rev10Instr, rev10, Program.loop, Program.entryNext, Program.table, Program.entries,
+    Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Option.some.injEq,
+    reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc,
+    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT,
+    Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
 
 theorem rev10Loops.refines [Host] [FunDecls] [Embeds rev10] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ rev10 ⪯[ofStateRepr abs] (rev10Loops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=

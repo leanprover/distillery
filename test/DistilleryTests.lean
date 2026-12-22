@@ -14,6 +14,9 @@ import DistilleryTests.FixLoopDelab
 import DistilleryTests.FixLoopSpec
 import DistilleryTests.Setup.Blocks
 import DistilleryTests.Regress.HoleScope
+import DistilleryTests.Regress.ClosedKeySplit
+import DistilleryTests.Regress.TailReshape
+import DistilleryTests.Regress.PostponedKeyError
 import DistilleryTests.Regress.BinderHole
 import DistilleryTests.SymSimpSynth
 import DistilleryTests.Regress.Split

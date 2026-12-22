@@ -137,8 +137,8 @@ theorem bsearch.label_ne_5_4 [Host] [Embeds bsearch] : (label "LBB0_9" = label "
 
 sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from bsearchInstr r₀ ra
-  using kraken [bsearchInstr, bsearch, Program.loop, Program.entryNext, Table.get_cons,
-    Program.table, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
+  using kraken [bsearchInstr, bsearch, Program.loop, Program.entryNext, Program.table,
+    Program.entries, List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none,
     List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq,
     reduceCtorEq, bsearch.label_ne_0_1, bsearch.label_ne_0_2, bsearch.label_ne_0_3,
     bsearch.label_ne_0_4, bsearch.label_ne_0_5, bsearch.label_ne_1_0, bsearch.label_ne_1_2,
@@ -148,18 +148,17 @@ sym_simp_def bsearchLoops [Host] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64
     bsearch.label_ne_3_5, bsearch.label_ne_4_0, bsearch.label_ne_4_1, bsearch.label_ne_4_2,
     bsearch.label_ne_4_3, bsearch.label_ne_4_5, bsearch.label_ne_5_0, bsearch.label_ne_5_1,
     bsearch.label_ne_5_2, bsearch.label_ne_5_3, bsearch.label_ne_5_4, jumpTo_none, jumpTo_some,
-    Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil, Option.isSome_some,
-    Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure,
-    ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch,
-    ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,
-    ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true, implies_true, forall_const, or_true,
-    true_or, or_false, false_or, ite_true, ite_false, ite_self, ExceptT.bind_throw,
-    AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map, throw_label_step, map_exitIf,
-    condState_exitIf_map, condState_map_exitIf, map_bind_exitIf, condState_bind_exitIf_map,
-    condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf, forIn_bind_exitIf,
-    forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc, condState_true,
-    condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, BitVec.xor_self,
-    BitVec.setWidth_zero]
+    List.foldr_cons, List.foldr_nil, Option.isSome_some, Option.isSome_none, Option.getD_some,
+    cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure, ThrowsOnly.throw, ThrowsOnly.bind,
+    ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek,
+    ThrowsOnly.exitIf, ThrowsOnly.branch, ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true,
+    implies_true, forall_const, or_true, true_or, or_false, false_or, ite_true, ite_false, ite_self,
+    ExceptT.bind_throw, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map,
+    throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf, map_bind_exitIf,
+    condState_bind_exitIf_map, condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf,
+    forIn_bind_exitIf, forIn_bind_bind_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw,
+    bind_assoc, condState_true, condState_false, stayIn_setReg64_rsp, BitVec.reduceSLT,
+    Bool.not_true, BitVec.xor_self, BitVec.setWidth_zero]
 
 theorem bsearchLoops.refines [Host] [FunDecls] [Embeds bsearch] (r₀ : BitVec 64) (ra : Int64) :
     ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ bsearch ⪯[ofStateRepr abs] (bsearchLoops r₀ ra) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=

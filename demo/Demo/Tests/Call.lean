@@ -42,12 +42,11 @@ distill_def callerA [Host] [FunDecls] [Embeds caller] [Embeds swap]
 /--
 info: def Distillery.Kraken.Tests.Call.callerA : [Host] → BitVec 64 → Int64 → BlockM MachineData Unit :=
 fun [Host] r₀ ra =>
-  Program.loop caller r₀
-    (Table.get
-      [(none, pure PUnit.unit),
-        (some "_caller", do
-          callInstr fun x x_1 => swapInstr x x_1
-          exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra)])
+  Program.loop caller r₀ fun a =>
+    if a = none then pure PUnit.unit
+    else do
+      callInstr fun x x_1 => swapInstr x x_1
+      exitIf (retOk r₀ ra) (setReg64 Reg64.rsp fun x => r₀ + 8) ra
 -/
 #guard_msgs in
 #print callerA

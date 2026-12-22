@@ -1,0 +1,42 @@
+import DistilleryTests.Setup.Blocks
+
+/-!
+# Two errors of a postponed hole
+
+The cells of `ks` have the closed key `1` and the open key `k`. The run postpones the hole `?F` at
+the key `1`. The goal of the second cell reaches `?F` at the open argument `(k, setC 6).fst`, and the
+run fails with an error.
+
+The cells of `ku` have the keys `some "a"` and `some "b"`. The simp set of the run has no entry
+`Option.some.injEq`, so it leaves the test `some "b" = some "a"` open, and the run fails with an
+error.
+
+The test pins the deviation "synthesis holes in their context" (`D5`) of `dev/vcgen-fork.md`.
+-/
+
+open Std.WP Lean.Order Distillery Distillery.Blocks
+open Distillery.Concretization (ofStateRepr)
+
+namespace Distillery.Blocks.PostponedKeyError
+
+/--
+error: distill: the run postpones a hole at closed keys, and a goal reaches the hole at the open arguments [(k, setC 6).fst]
+-/
+#guard_msgs in
+distill_def ks (k : Nat) : BlockM (BitVec 64) Unit from
+  ⦃fun _ => True⦄ (cells [(1, setC 5), (k, setC 6)]) ⪯[ofStateRepr view] ks
+    ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  using [wrp_cells (I := fun _ => True)] with finish
+
+/--
+error: distill: the simp set of the run does not decide whether the key [(some "b",
+     setC 6).fst] of a postponed hole is the key [(some "a", setC 5).fst]:
+  some "b" = some "a"
+-/
+#guard_msgs in
+distill_def ku : BlockM (BitVec 64) Unit from
+  ⦃fun _ => True⦄ (cells [(some "a", setC 5), (some "b", setC 6)]) ⪯[ofStateRepr view] ku
+    ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  using [wrp_cells (I := fun _ => True)] with finish
+
+end Distillery.Blocks.PostponedKeyError

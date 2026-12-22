@@ -1,6 +1,5 @@
 import Lean.Meta.Sym.SymM
 import Distillery.WRP
-import Distillery.Table
 import Distillery.Tactic.Distill.Profile
 
 /-!

@@ -21,9 +21,9 @@ def mk (n : Nat) : MetaM Problem := return {
     ⪯[ofStateRepr abs] (?_ : BlockM MachineData Unit) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄) }
 
 def loopsPost : List Name := [``straight, ``Program.loop, ``Program.entryNext,
-  ``Program.firstLabel_nil, ``Program.firstLabel_cons, ``Program.table, ``Program.blocks_eq,
-  ``List.filterMap_cons, ``List.filterMap_nil, ``List.reverse_nil, ``Table.get_cons,
-  ``Option.some.injEq, ``reduceCtorEq, ``jumpTo_none, ``cfgLoop_eq_throw, ``Table.get?_nil,
+  ``Program.firstLabel_nil, ``Program.firstLabel_cons, ``Program.table, ``Program.entries,
+  ``Program.blocks_eq, ``List.filterMap_cons, ``List.filterMap_nil, ``List.reverse_nil,
+  ``Option.some.injEq, ``reduceCtorEq, ``jumpTo_none, ``cfgLoop_eq_throw, ``List.foldr_nil,
   ``tryCatch_bind_assoc, ``tryCatch_modifyIf_bind, ``tryCatch_exitIf_cfgLoop, ``stayIn_setReg64_rsp,
   ``BitVec.reduceSLT, ``Bool.not_true, ``eq_self_iff_true, ``implies_true, ``bind_assoc,
   ``AInstr.exitIf_bind, ``bind_pure_unit, ``pure_bind]

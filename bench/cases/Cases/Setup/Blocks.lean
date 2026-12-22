@@ -1,6 +1,5 @@
 import Distillery.Demonic.StateT
-import Distillery.Table
-import Distillery.PureRefinement
+import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
 
 /-!
@@ -13,9 +12,9 @@ step reads must become a value of the abstract program.
 
 The steps are `modifyIf g f` (undefined behaviour unless `g`, then `f`), `branch c l` (jump to `l`
 if `c`), and `peek c` (read `c` from the state). The concrete instructions are `decC` (decrement
-`r`, set `zf`), `jnzC l` (jump if `zf` is clear) and `setC v`. `cells` runs the cells of a table in
-order; its rule `wrp_cells` asks for one refinement per cell, which `distill` collects into an
-abstract table.
+`r`, set `zf`), `jnzC l` (jump if `zf` is clear) and `setC v`. `cells` runs a list of keyed cells in
+order. Its rule `wrp_cells` asks for one refinement per cell, with the abstract cell `F k` of the key
+`k`, and `distill` synthesizes the function `F`.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -137,20 +136,26 @@ end
 
 @[distill_pure] distill_congr abs_not (!· : Bool → Bool)
 
-/-! ## Tables of cells -/
+/-! ## Cells -/
 
-def cells {σ : Type} (tbl : Table Nat (BlockM σ Unit)) : BlockM σ Unit := tbl.forM fun kc => kc.2
+def cells {σ κ : Type} (tbl : List (κ × BlockM σ Unit)) : BlockM σ Unit := tbl.forM fun kc => kc.2
 
-def cellsAt {σ : Type} (tbl : Table Nat (BlockM σ Unit)) (ks : List Nat) : BlockM σ Unit :=
-  ks.forM (Table.get tbl)
+def cellsAt {σ κ : Type} (F : κ → BlockM σ Unit) (ks : List κ) : BlockM σ Unit := ks.forM F
+
+theorem forall_mem_cons_intro {α : Type _} {a : α} {l : List α} {p : α → Prop} (h₁ : p a)
+    (h₂ : ∀ x ∈ l, p x) : ∀ x ∈ a :: l, p x :=
+  List.forall_mem_cons.mpr ⟨h₁, h₂⟩
+
+theorem forall_mem_nil_intro {α : Type _} {p : α → Prop} : ∀ x ∈ ([] : List α), p x :=
+  List.forall_mem_nil p
 
 -- The run unrolls the membership premise of `wrp_cells` one cell at a time.
-attribute [distill_rintro] Distillery.forall_mem_cons_intro Distillery.forall_mem_nil_intro
+attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro
 
-@[distill] theorem wrp_cells {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
-    (ctbl : Table Nat (BlockM CS Unit)) {atbl : Table Nat (BlockM (BitVec 64) Unit)}
-    (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (Table.get atbl kc.1) ⦃fun _ _ => I; E⦄) :
-    I ⊑ wrp (ofStateRepr view) (cells ctbl) (cellsAt atbl (ctbl.map Prod.fst)) (fun _ _ => I) E := by
+@[distill] theorem wrp_cells {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
+    (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
+    (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
+    I ⊑ wrp (ofStateRepr view) (cells ctbl) (cellsAt F (ctbl.map Prod.fst)) (fun _ _ => I) E := by
   induction ctbl with
   | nil => exact wrp_pure (Q := fun _ _ => I) () ()
   | cons kc rest ih =>
