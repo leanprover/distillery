@@ -580,13 +580,13 @@ def mkMatchChain (matcherName : Name) : MetaM (Option MatchChain) := do
     let inst := mkApp (mkConst ``Classical.propDecidable) c
     let tFn ← withLocalDeclD `h c fun h => mkLambdaFVars #[h] rhsT
     let e ← mkLambdaFVars #[hnegs[i]!] rhs
-    let hdE ← mkAppOptM ``dite_eq_right #[c, inst, hnegs[i]!, T, tFn, e]
+    let hdE := mkAppN (mkConst ``dite_eq_right [us[uPos]!]) #[c, inst, hnegs[i]!, T, tFn, e]
     let neg ← mkLambdaFVars #[hnegs[i]!] (← mkEqTrans prf (← mkEqSymm hdE))
-    rhs ← mkAppOptM ``dite #[T, c, inst, tFn, e]
+    rhs := mkApp5 (mkConst ``dite [us[uPos]!]) T c inst tFn e
     let pos ← withLocalDeclD `h c fun h => do
       let ctx ← withLocalDeclD `z D fun z => do mkLambdaFVars #[z] (← mkEq (lhsOf z) rhsT)
       let hT ← mkEqMPR (← mkCongrArg ctx h) eqPrfs[i]!
-      let hdT ← mkAppOptM ``dite_eq_left #[c, inst, h, T, tFn, e]
+      let hdT := mkAppN (mkConst ``dite_eq_left [us[uPos]!]) #[c, inst, h, T, tFn, e]
       mkLambdaFVars #[h] (← mkEqTrans hT (← mkEqSymm hdT))
     prf := mkApp4 (mkConst ``Classical.byCases) c (← mkEq (lhsOf d) rhs) pos neg
   check prf

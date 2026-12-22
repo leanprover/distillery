@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:30:48.947807237 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:30:48.957662465 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:31:02.706280771 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:31:02.715405802 +0000
 @@ -18,6 +18,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -135,7 +135,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +    | .drop => pure ()
 +    | .fields ps => for (ch, _) in ps do
 +        body := body.push (ch.foldl (fun acc p => .app p acc) (.bvar (n - 1 - i)))
-+  hole.assign <| doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)
++  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)))
 +  return some (h', ys)
 +
 +/-- Generalize the argument `t := xs[i]` of the abstract hole of `goal` to a variable `y` with the
@@ -975,8 +975,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:30:48.946134550 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:30:48.957789534 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:31:02.705065253 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:31:02.715534243 +0000
 @@ -144,13 +144,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -997,8 +997,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:30:48.947935117 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:30:48.957850555 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:31:02.706375452 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:31:02.715601303 +0000
 @@ -415,6 +415,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

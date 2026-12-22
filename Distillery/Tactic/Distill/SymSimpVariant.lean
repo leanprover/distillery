@@ -102,7 +102,9 @@ def symSimpWithVariant (c : Expr) (variant : Name) (extras : Array Name) :
     let c ← Sym.shareCommon c
     let (r, _) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods config
     match r with
-    | .rfl .. => return (c, ← mkEqRefl c)
+    | .rfl .. =>
+      let ty ← Sym.inferType c
+      return (c, mkApp2 (mkConst ``Eq.refl [← Sym.getLevel ty]) ty c)
     | .step e h .. => return (e, h)
 
 syntax (name := symSimpSynthTac)

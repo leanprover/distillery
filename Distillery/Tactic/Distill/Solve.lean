@@ -672,7 +672,7 @@ def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Arr
     | .drop => pure ()
     | .fields ps => for (ch, _) in ps do
         body := body.push (ch.foldl (fun acc p => .app p acc) (.bvar (n - 1 - i)))
-  hole.assign <| doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)
+  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)))
   return some (h', ys)
 
 /-- Generalize the argument `t := xs[i]` of the abstract hole of `goal` to a variable `y` with the

@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 13:50:57.128126311 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-17 13:50:57.270124404 +0000
-@@ -427,6 +427,169 @@
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:21:49.217741863 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:21:49.225080936 +0000
+@@ -425,6 +425,169 @@
  
  /-! ## Split rules -/
  
@@ -154,13 +154,13 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
 +    let inst := mkApp (mkConst ``Classical.propDecidable) c
 +    let tFn ← withLocalDeclD `h c fun h => mkLambdaFVars #[h] rhsT
 +    let e ← mkLambdaFVars #[hnegs[i]!] rhs
-+    let hdE ← mkAppOptM ``dite_eq_right #[c, inst, hnegs[i]!, T, tFn, e]
++    let hdE := mkAppN (mkConst ``dite_eq_right [us[uPos]!]) #[c, inst, hnegs[i]!, T, tFn, e]
 +    let neg ← mkLambdaFVars #[hnegs[i]!] (← mkEqTrans prf (← mkEqSymm hdE))
-+    rhs ← mkAppOptM ``dite #[T, c, inst, tFn, e]
++    rhs := mkApp5 (mkConst ``dite [us[uPos]!]) T c inst tFn e
 +    let pos ← withLocalDeclD `h c fun h => do
 +      let ctx ← withLocalDeclD `z D fun z => do mkLambdaFVars #[z] (← mkEq (lhsOf z) rhsT)
 +      let hT ← mkEqMPR (← mkCongrArg ctx h) eqPrfs[i]!
-+      let hdT ← mkAppOptM ``dite_eq_left #[c, inst, h, T, tFn, e]
++      let hdT := mkAppN (mkConst ``dite_eq_left [us[uPos]!]) #[c, inst, h, T, tFn, e]
 +      mkLambdaFVars #[h] (← mkEqTrans hT (← mkEqSymm hdT))
 +    prf := mkApp4 (mkConst ``Classical.byCases) c (← mkEq (lhsOf d) rhs) pos neg
 +  check prf
@@ -171,7 +171,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  /-- The goal of a split rule as a function of the split term `t`. A `wp` split uses the goal
  `pre ⊑ wp t post eposts s₁ … sₙ` with the parameters `s₁ … sₙ, post, eposts, pre`. A precondition
  split uses the goal `t s₁ … sₙ ⊑ rhs` with the parameters `s₁ … sₙ, rhs`, and a right-hand side
-@@ -487,27 +650,82 @@
+@@ -485,27 +648,82 @@
    mkBackwardRuleFromExpr res.expr res.paramNames.toList
  
  open Lean.Elab.Tactic.Do hiding VCGenM in
@@ -267,9 +267,9 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.227124981 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-17 13:50:57.279145559 +0000
-@@ -1215,7 +1215,9 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:21:49.219240434 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:21:49.226624734 +0000
+@@ -1418,7 +1418,9 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
    let (goal, filled) ← fillAbstractHole goal info
@@ -280,7 +280,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
  def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
-@@ -1396,6 +1398,7 @@
+@@ -1584,6 +1586,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? goal rhs then return .goals scope [g]
@@ -288,7 +288,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1413,14 +1416,29 @@
+@@ -1603,14 +1606,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]
