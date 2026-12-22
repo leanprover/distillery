@@ -19,9 +19,6 @@ theorem wp_bind_StateT {σ α β} (x : StateT σ Demonic α) (f : α → StateT 
     wp (x >>= f) Q E s = wp x (fun a s' => wp (f a) Q E s') E s := by
   simp only [StateT.wp_apply_eq, StateT.run_bind, Demonic.wp_bind_eq]
 
-@[simp] theorem StateT.wp_get_eq {σ : Type} (Q : σ → σ → Prop) (E : EStack⟨⟩) (s : σ) :
-    wp (MonadStateOf.get : StateT σ Demonic σ) Q E s = Q s s := rfl
-
 noncomputable def StateT.assert {σ : Type} (g : σ → Prop) : StateT σ Demonic PUnit := do
   Demonic.assert (g (← get))
 

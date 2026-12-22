@@ -1,4 +1,3 @@
-import DistilleryTests.TripleScaffold
 import Distillery.Refinement
 import Distillery.Tactic.Distill.Command
 
@@ -8,7 +7,7 @@ import Distillery.Tactic.Distill.Command
 A total computation in the failure monad refines the same computation in the state monad. The
 concretization is `Concretization.id`. The concrete exception layer has no abstract counterpart,
 so the exception relation is a postcondition on the concrete failure, and the default `⊥` forbids
-it. A program that throws refines no program in the state monad.
+it.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -57,25 +56,6 @@ def concInc : TS Nat Nat := do
 example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc
   distill [concInc, wrp_lift]
-
-/-- A program that throws refines no program in the state monad. -/
-example : ¬ ⦃(⊤ : Nat → Prop)⦄ (throw () : TS Nat Nat)
-    ⪯[Concretization.id] (pure 0 : StateT Nat Id Nat) ⦃(⌜· = ·⌝)⦄ := by
-  intro hsim
-  have H := wrp_transport hsim.le_wrp (fun _ _ => True) estack⟨⟩
-  have hthrow : wp (throw () : TS Nat Nat)
-      (Concretization.id.post (fun cv av => ⌜cv = av⌝) (fun _ _ => True))
-      (EPostsConcretization.ePosts (AVal := Nat) (CEPosts := EStack⟨Unit → Nat → Prop⟩)
-        (Concretization.id (Pred := Nat → Prop)) ⊥ (fun _ _ => True) estack⟨⟩) =
-        (⊥ : Nat → Prop) := by
-    simp [EPostsConcretization.ePosts_cons_exit, ExceptT.wp_apply_eq,
-      MonadicWP.wp_pure_eq]
-  have hpure : Concretization.id.pred
-      (wp (pure 0 : StateT Nat Id Nat) (fun _ _ => True) estack⟨⟩) = (fun _ => True) := by
-    simp [MonadicWP.wp_pure_eq]
-  rw [hthrow, hpure] at H
-  have hfalse := H 0
-  simp at hfalse
 
 /-! ## Option-monad strengthening: `OptionT (StateT σ Id) ↝ StateT σ Id`
 

@@ -106,15 +106,6 @@ theorem wp_forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)
   rw [forIn_eq]
   exact wp_step_eq f (l.forIn · f) b Q E
 
-theorem wp_forIn_bind_eq {γ : Type u} (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β))
-    (k : β → m γ) (Q : γ → Pred) (E : EPosts) :
-    wp (ForIn.forIn l b f >>= k) Q E = wp (f () b) (fun r => match r with
-      | .done val => wp (k val) Q E
-      | .yield val => wp (ForIn.forIn l val f >>= k) Q E) E := by
-  simp only [MonadicWP.wp_bind_eq]
-  rw [forIn_eq_forIn, wp_forIn_eq]
-  rfl
-
 end
 
 section

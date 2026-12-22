@@ -118,10 +118,6 @@ noncomputable instance {εc εa : Type u} {AVal : Type v} :
   ePosts_mono γ _ _ _ Ea h := γ.post_mono Ea h
   ePosts_mono_post _ _ _ _ _ _ := PartialOrder.rel_refl
 
-instance {AVal : Type v} {AVal' : Type v'} {εc εa : Type u} {E : εc → εa → CPred} :
-    EPostsConcretization.PostFree CPred APred AVal AVal' (εc → CPred) (εa → APred) E where
-  ePosts_eq _ _ _ _ := rfl
-
 /-- A layer that only the concrete program has returns its exceptions as abstract values: the
 relation `E ec av` relates the concrete thrown value `ec` to the abstract value `av`, and the
 postcondition of `ec` is the concretization of the abstract postcondition `Qa`. -/
@@ -168,23 +164,6 @@ noncomputable instance (priority := low) {εc : Type u} {C : Type v₁}
   ePosts_mono_post γ E _ _ Ea h :=
     ⟨γ.post_mono_post E.1 h, EPostsConcretization.ePosts_mono_post γ E.2 Ea h⟩
 
-instance {AVal : Type v} {εc : Type u} :
-    EPostsConcretization.PostFree CPred APred AVal AVal (εc → CPred) EStack⟨⟩
-      (⊥ : εc → AVal → CPred) where
-  ePosts_eq γ _ _ _ := by
-    show γ.post ⊥ _ = γ.post ⊥ _
-    rw [Concretization.post_bot, Concretization.post_bot]
-
-instance {AVal : Type v} {εc : Type u} {C : Type v₁} {A : Type v₂} {ERels : Type v₃}
-    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred AVal C A ERels]
-    {E : ERels} [EPostsConcretization.PostFree CPred APred AVal AVal C A E] :
-    EPostsConcretization.PostFree CPred APred AVal AVal ((εc → CPred) × C) A
-      ((⊥, E) : (εc → AVal → CPred) × ERels) where
-  ePosts_eq γ Qa Qa' Ea := by
-    show (γ.post ⊥ Qa, _) = (γ.post ⊥ Qa', _)
-    rw [Concretization.post_bot, Concretization.post_bot,
-      EPostsConcretization.PostFree.ePosts_eq (AVal' := AVal) (E := E) γ Qa Qa' Ea]
-
 @[simp, grind norm] theorem ePosts_nil {AVal : Type v} (γ : Concretization CPred APred)
     (E : EStack⟨⟩) (Qa : AVal → APred) (Ea : EStack⟨⟩) :
     ePosts γ E Qa Ea = estack⟨⟩ := rfl
@@ -203,22 +182,6 @@ instance {AVal : Type v} {εc : Type u} {C : Type v₁} {A : Type v₂} {ERels :
     (γ : Concretization CPred APred)
     (E : (εc → εa → CPred) × ERels) (Qa : AVal → APred) (Ea : (εa → APred) × A) :
     ePosts (CEPosts := (εc → CPred) × C) γ E Qa Ea = (γ.post E.1 Ea.1, ePosts γ E.2 Qa Ea.2) := rfl
-
-@[simp, grind norm] theorem ePosts_cons_layer {AVal : Type v} {εc εa : Type u} {P P' : Type w₁}
-    {C : Type v₁} {A : Type v₂} {ERels : Type v₃} [CompleteLattice P] [CompleteLattice P']
-    [LayerConcretization CPred APred P P']
-    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred AVal C A ERels]
-    (γ : Concretization CPred APred) (E : (εc → εa → P) × ERels) (Qa : AVal → APred)
-    (Ea : (εa → P') × A) :
-    ePosts (CEPosts := (εc → P) × C) γ E Qa Ea =
-      ((LayerConcretization.layer γ).post E.1 Ea.1, ePosts γ E.2 Qa Ea.2) := rfl
-
-@[simp, grind norm] theorem layer_self (γ : Concretization CPred APred) :
-    LayerConcretization.layer (P := CPred) (P' := APred) γ = γ := rfl
-
-@[simp, grind norm] theorem layer_id {P : Type w₁} [CompleteLattice P]
-    (γ : Concretization CPred APred) :
-    LayerConcretization.layer (P := P) (P' := P) γ = Concretization.id := rfl
 
 @[simp, grind norm] theorem ePosts_cons_exit {AVal : Type v} {εc : Type u} {C : Type v₁}
     {A : Type v₂} {ERels : Type v₃} [CompleteLattice C] [CompleteLattice ERels]

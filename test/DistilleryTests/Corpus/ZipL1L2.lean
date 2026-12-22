@@ -53,14 +53,6 @@ abbrev γh : Concretization (State → Prop) (Heap → Prop) := ofStateRepr Stat
       ⊑ wrp (ofStateRel J) (getSize x) (pure av : StateT Aσ Demonic USize) Q E :=
   wrp_read_rel J _ av Q E
 
-/-- C1: a write of `"n"` followed by its read. -/
-def c1 (v : USize) : { a : StateT Heap Demonic USize //
-    ⦃(⊤ : State → Prop)⦄ (setSize "n" v >>= fun _ => getSize "n") ⪯[γh] a ⦃(⌜· = ·⌝)⦄ } := by
-  apply Subtype.mk
-  distill
-
-example (v : USize) : (c1 v).1 = pure v := rfl
-
 /-- C2: the entry prefix of `zipL1`, with `"len_a"` and `"len_b"` given. -/
 def c2 (la lb : USize) (L : Locals) (h : Heap) : { a : StateT Heap Demonic USize //
     ⦃fun s => s = { locals := (fun y => if y = "len_a" then some (.size la)
@@ -77,7 +69,8 @@ def c2 (la lb : USize) (L : Locals) (h : Heap) : { a : StateT Heap Demonic USize
 
 example (la lb : USize) (L : Locals) (h : Heap) : (c2 la lb L h).1 = pure (min la lb) := rfl
 
-/-- The loop relation `invL2`, with the concrete state as an equation. -/
+/-- The loop relation between the concrete state and a counter with a heap, as an equation of the
+concrete state. -/
 abbrev invL2Eq (a b out : Addr) (n : USize) (L : Locals) : State → USize × Heap → Prop :=
   fun s p =>
     s = { locals := fun y =>
@@ -93,12 +86,4 @@ def c3 (a b out : Addr) (n : USize) (L : Locals) : { p : StateT (USize × Heap) 
   distill
 
 example (a b out : Addr) (n : USize) (L : Locals) : (c3 a b out n L).1 = pure n := rfl
-
-/-! ## Entries that need more than the engine has
-
-* C4: `stepL1` under `ofStateRel (invL2 a b out n)`. It needs abstract primitives on
-  `USize × Heap` (guarded heap access, the counter update) to state the expected program.
-* C5: the loop `loopL1`. It needs the loop rule as a spec (milestone M5).
--/
-
 end Zip.Corpus

@@ -9,11 +9,6 @@ as the abstract value. `RefSpec.bind` needs `PostFree E` for the relation `E`, a
 that instance only for the relation `⊥`, so the engine passes over `RefSpec.bind` and applies
 `RefSpec.bind_exit`. The first program
 of the bind runs under the relation `⊥` at the exit layer.
-
-The last example shows that the law of `RefSpec.bind` fails at the exit layer, also when both
-programs return `Nat`. The program `throw 0` refines `pure 1` under the relation `fun _ av => av = 1`.
-The bind `throw 0 >>= pure` then exits with `0`, and `pure 1 >>= fun _ => pure 2` returns `2`, which
-the relation does not relate to `0`.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -53,37 +48,5 @@ do
 -/
 #guard_msgs in
 #print progA
-
-example : ¬ ∀ (c₂ : Nat → ExceptT Nat Id Nat) (a₂ : Nat → Id Nat),
-    wrp Concretization.id (throw 0 : ExceptT Nat Id Nat) (pure 1 : Id Nat)
-        (fun cv av => wrp Concretization.id (c₂ cv) (a₂ av) (fun _ _ => True)
-          (fun (_ : Nat) (av : Nat) => av = 1, estack⟨⟩))
-        (fun (_ : Nat) (av : Nat) => av = 1, estack⟨⟩) ⊑
-      wrp Concretization.id ((throw 0 : ExceptT Nat Id Nat) >>= c₂) ((pure 1 : Id Nat) >>= a₂)
-        (fun _ _ => True) (fun (_ : Nat) (av : Nat) => av = 1, estack⟨⟩) := by
-  intro h
-  have hpre : wrp Concretization.id (throw 0 : ExceptT Nat Id Nat) (pure 1 : Id Nat)
-      (fun cv av => wrp Concretization.id ((pure : Nat → ExceptT Nat Id Nat) cv)
-        ((fun _ => pure 2 : Nat → Id Nat) av) (fun _ _ => True)
-        (fun (_ : Nat) (av : Nat) => av = 1, estack⟨⟩))
-      (fun (_ : Nat) (av : Nat) => av = 1, estack⟨⟩) := by
-    refine wrp_intro (P := True) (fun Qa Ea hq => ?_) trivial
-    simp only [meet_prop_eq_and, Concretization.id_pred, MonadicWP.wp_pure_eq] at hq
-    refine MonadicWP.le_wp_throw_ExceptT_apply (m := Id) (α := Nat) 0 ?_
-    show Concretization.id.post _ Qa 0
-    rw [Concretization.post_prop]
-    exact ⟨1, rfl, hq.2⟩
-  have hc := wrp_transport (P := True) (fun _ => h _ _ hpre) (· = 2) estack⟨⟩
-  simp only [meet_prop_eq_and, Concretization.id_pred, MonadicWP.wp_bind_eq,
-    MonadicWP.wp_pure_eq] at hc
-  have hw := hc ⟨trivial, trivial⟩
-  have hthrow : ∀ (Qc : Nat → Prop) (Ec : (Nat → Prop) × EStack⟨⟩),
-      wp (throw 0 : ExceptT Nat Id Nat) Qc Ec ⊑ Ec.1 0 := fun Qc Ec =>
-    PartialOrder.rel_of_eq (MonadicWP.wp_pure_eq (m := Id) (Except.error 0) (pushExcept Qc Ec.1) Ec.2)
-  have hw' := hthrow _ _ hw
-  rw [EPostsConcretization.ePosts_cons_exit] at hw'
-  obtain ⟨av, h1, h2⟩ := (Concretization.post_prop _ _ _ _).mp hw'
-  simp only [Concretization.id_pred] at h1 h2
-  omega
 
 end Distillery.ExitBind

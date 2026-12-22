@@ -91,20 +91,6 @@ theorem RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT {βc βa γc γa : Type} 
   have h := RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (view := view) (Q := fun c a t => D c t a) R cinit ainit hbody
   exact PartialOrder.rel_trans (PartialOrder.rel_trans h (wrp_mono_post (fun c a => hk c a))) RefSpec.bind
 
-theorem RefSpec.ofStateRepr.forIn_fixLoop_pure_ExceptT {βc βa γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
-    (ainit : βa) {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
-    {fa : βa → ExceptT εa (StateT σa Demonic) (ForInStep βa)} {ka : βa → ExceptT εa (StateT σa Demonic) γa}
-    {Q : βc → γa → σc → Prop}
-    (hbody : ∀ c a, (fun t => R c t a) ⊑
-      wrp (ofStateRepr view) (fc () c) (fa a) (fun rc ra t => match rc with
-        | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E)
-    (hk : ∀ c a, (fun t => D c t a) ⊑
-      wrp (ofStateRepr view) (Pure.pure c : ExceptT εc (StateT σc Demonic) βc) (ka a) Q E) :
-    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn cinit fc)
-      ((FixLoop.mk.forIn ainit fun _ a => fa a) >>= ka) Q E := by
-  simpa only [bind_pure] using RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT (kc := Pure.pure) R D cinit ainit hbody hk
-
 end
 
 section

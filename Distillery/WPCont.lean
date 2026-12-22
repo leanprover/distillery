@@ -65,9 +65,3 @@ instance {ε α : Type u} {m : Type u → Type v} {Pred : Type w} {EPosts : Type
     [WP (m (Except ε α)) (Except ε α) Pred EPosts] [WPCont (m (Except ε α))] :
     WPCont (ExceptT ε m α) where
   wp_csup_le hch _ E _ h := WPCont.wp_csup_le (Prog := m (Except ε α)) hch _ E.2 h
-
-instance {α : Type u} {m : Type u → Type v} {Pred : Type u} {EPosts : Type w'}
-    [∀ α, CCPO (m α)] [PartialOrder Pred] [PartialOrder EPosts]
-    [WP (m (Option α)) (Option α) Pred EPosts] [WPCont (m (Option α))] :
-    WPCont (OptionT m α) where
-  wp_csup_le hch _ E _ h := WPCont.wp_csup_le (Prog := m (Option α)) hch _ E.2 h

@@ -52,14 +52,6 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
   iSup_le _ _ fun av => PartialOrder.rel_trans (meet_mono_right (r.pred_mono (h av)))
     (le_iSup (fun av' => Q cv av' ⊓ r.pred (Qa' av')) av)
 
-@[simp, grind norm] theorem post_bot (r : Concretization CPred APred) {CVal AVal : Type _}
-    (Qa : AVal → APred) : r.post (⊥ : CVal → AVal → CPred) Qa = ⊥ := by
-  funext cv
-  rw [bot_apply]
-  refine PartialOrder.rel_antisymm (iSup_le _ _ fun av => ?_) (bot_le _)
-  rw [bot_apply, bot_apply]
-  exact meet_le_left _ _
-
 @[simp] theorem post_eq (r : Concretization CPred APred) {CVal AVal : Type _}
     (f : CVal → AVal) (Qa : AVal → APred) :
     r.post (fun cv av => (⌜f cv = av⌝ : CPred)) Qa = fun cv => r.pred (Qa (f cv)) := by
@@ -108,13 +100,6 @@ theorem ofStateRel_pred_iSup {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) {ι :
   simp only [iSup_apply, iSup_prop_eq_exists] at hX ⊢
   obtain ⟨i, hi⟩ := hX
   exact ⟨i, as, hJ, hi⟩
-
-@[simp] theorem ofStateRel_post_top {Cσ Aσ : Type w} {CVal AVal : Type _} (J : Cσ → Aσ → Prop)
-    (Qa : AVal → Aσ → Prop) :
-    (ofStateRel J).post (fun (_ : CVal) (_ : AVal) => ⊤) Qa
-      = fun (_ : CVal) cs => ∃ av as, J cs as ∧ Qa av as := by
-  funext cv cs
-  simp only [post_pi, ofStateRel_pred, top_apply, top_prop_eq, true_and]
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
 def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
@@ -167,19 +152,6 @@ noncomputable def Concretization.dropState {σ : Type} : Concretization (σ → 
 
 @[simp, grind norm] theorem Concretization.dropState_pred (σ : Type) (φ : Prop) :
     (Concretization.dropState (σ := σ)).pred φ = fun _ => φ := rfl
-
-/-- The return relation that reads the final state into the abstract result. -/
-def dropStateRel {σ α : Type} : α → (α × σ) → (σ → Prop) :=
-  fun cv av s => av = (cv, s)
-
-@[simp] theorem Concretization.dropState_post {σ α : Type} (Q : (α × σ) → Prop) :
-    (Concretization.dropState (σ := σ)).post dropStateRel Q = fun cv s => Q (cv, s) := by
-  funext cv s
-  simp only [Concretization.post_pi, Concretization.dropState_pred, dropStateRel]
-  apply propext
-  constructor
-  · rintro ⟨i, rfl, h⟩; exact h
-  · intro h; exact ⟨(cv, s), rfl, h⟩
 
 end DropState
 

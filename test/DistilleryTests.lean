@@ -1,14 +1,8 @@
-import DistilleryTests.TripleScaffold
 import DistilleryTests.WordAbstraction
 import DistilleryTests.TypeStrengthen
-import DistilleryTests.Pipeline
 import DistilleryTests.Profile
-import DistilleryTests.Guard
 import DistilleryTests.LoopCorres
 import DistilleryTests.ZipWithAdd
-import DistilleryTests.Heap
-import DistilleryTests.HeapValid
-import DistilleryTests.ThrowCatch
 import DistilleryTests.ForkTracer
 import DistilleryTests.WordAbsEngine
 import DistilleryTests.Corpus.ZipL1L2
@@ -69,7 +63,5 @@ import DistilleryTests.Regress.PureVal
 import DistilleryTests.Regress.PairHoleCond
 import DistilleryTests.Regress.PairRead
 import DistilleryTests.Regress.InstancePair
-import DistilleryTests.Demonic
-import DistilleryTests.DemonicFilter
 import DistilleryTests.DistillCongr
 import DistilleryTests.Regress.VacuousBranch

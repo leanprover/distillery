@@ -41,8 +41,6 @@ theorem Table.get?_cons (k k' : κ) (b : β) (t : Table κ β) :
 theorem Table.get_eq_getD_get? [Inhabited β] (t : Table κ β) (k : κ) :
     Table.get t k = (Table.get? t k).getD default := rfl
 
-theorem Table.get_nil [Inhabited β] (k : κ) : Table.get ([] : Table κ β) k = default := rfl
-
 theorem Table.get_cons [Inhabited β] (k k' : κ) (b : β) (t : Table κ β) :
     Table.get ((k', b) :: t) k = if k = k' then b else Table.get t k := by
   rw [Table.get_eq_getD_get?, Table.get?_cons, Table.get_eq_getD_get?]

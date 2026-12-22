@@ -268,30 +268,6 @@ theorem RefSpec.throw_ExceptT (ec : εc) (ea : εa) :
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
       (eposts := EPostsConcretization.ePosts γ E Qa Ea) ec)
 
-theorem RefSpec.tryCatch_ExceptT [Heyting CPred] {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV}
-    {ch : εc → ExceptT εc CM CV} {ah : εa → ExceptT εa AM AV} :
-    wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E, E.2) ⊑
-      wrp γ (tryCatch cx ch) (tryCatch ax ah) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  have ha : wp (tryCatch ax ah) Qa Ea ⊑ wp ax Qa (fun ea => wp (ah ea) Qa Ea, Ea.2) := by
-    change wp (ax.run >>= fun r => match r with
-        | .ok a => Pure.pure (.ok a)
-        | .error e => (ah e).run) (pushExcept Qa Ea.1) Ea.2 ⊑ _
-    refine PartialOrder.rel_trans (PartialOrder.rel_of_eq (MonadicWP.wp_bind_eq (m := AM) _ _ _ _))
-      (WP.wp_mono_post (x := ax.run) fun r => ?_)
-    cases r with
-    | ok a => exact PartialOrder.rel_of_eq <| MonadicWP.wp_pure_eq (m := AM) _ _ _
-    | error _ => exact PartialOrder.rel_refl
-  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
-  refine PartialOrder.rel_trans
-    (meet_le_of_le_himp
-      (PartialOrder.rel_trans (iInf_le _ Qa)
-        (iInf_le _ (fun ea => wp (ah ea) Qa Ea, Ea.2)))) ?_
-  refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_tryCatch_ExceptT_apply (m := CM) cx ch)
-  refine WP.wp_mono_epost (x := cx) (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
-  refine iSup_le _ _ fun ea => ?_
-  exact meet_le_of_le_himp (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea))
-
 end
 
 /-! ## Exceptions, for `Except` -/

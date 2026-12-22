@@ -8,15 +8,13 @@ A program in `Demonic α` is a predicate transformer `PredTrans Prop EStack⟨�
 `wp x` is monotone, and it preserves binary conjunctions of postconditions. Every such
 transformer is `fail` (undefined behaviour, `wp = ⊥`) or the filter `{Q | wp x Q E}` on `α`
 (`selectFilter`). The principal filter of `p` is `select p` (any value satisfying `p`,
-`wp Q = ∀ a, p a → Q a`): a singleton `p` is determined behaviour, a larger `p` unspecified
-behaviour, and `p = ∅` is `magic`, a program without outcome. A `bind` fails if its first
-program fails or if the continuation fails on a set of values whose complement is outside the
-filter of the first program.
+`wp Q = ∀ a, p a → Q a`): a singleton `p` is determined behaviour, and a larger `p` unspecified
+behaviour. A `bind` fails if its first program fails or if the continuation fails on a set of
+values whose complement is outside the filter of the first program.
 
-`assert g` continues if `g` holds and fails otherwise. `assume g` continues if `g` holds and is
-`magic` otherwise. `unknown` returns any value. An abstract program carries the side conditions of
-the concrete program, such as mapped memory, as `assert`s, and it states the values that the
-concrete program leaves unspecified with `unknown` or `select`.
+`assert g` continues if `g` holds and fails otherwise. `unknown` returns any value. An abstract
+program carries the side conditions of the concrete program, such as mapped memory, as `assert`s,
+and it states the values that the concrete program leaves unspecified with `unknown` or `select`.
 
 Programs are equal if their `wp`s are (`Demonic.ext`). A Mathlib `Filter` gives a program through
 `selectFilter`. The intersection of the sets of a filter can be empty, as for the filter of large
@@ -62,17 +60,10 @@ def selectFilter {α : Type} (F : (α → Prop) → Prop)
 /-- Undefined behaviour. -/
 def fail {α : Type} : Demonic α := selectFilter (fun _ => False) (fun _ h => h) (fun h _ => h)
 
-/-- Undefined behaviour. The deprecated name of `fail`. -/
-@[deprecated Distillery.Demonic.fail (since := "2026-12-16")]
-abbrev abort {α : Type} : Demonic α := fail
-
 /-- Any value that satisfies `p`. -/
 def select {α : Type} (p : α → Prop) : Demonic α :=
   selectFilter (fun Q => ∀ a, p a → Q a) (fun h hx a hp => h a (hx a hp))
     (fun h₁ h₂ a hp => ⟨h₁ a hp, h₂ a hp⟩)
-
-/-- No outcome. -/
-def magic {α : Type} : Demonic α := select fun _ => False
 
 /-- Any value. -/
 def unknown {α : Type} : Demonic α := select fun _ => True
@@ -81,9 +72,6 @@ def unknown {α : Type} : Demonic α := select fun _ => True
 def assert (g : Prop) : Demonic Unit :=
   selectFilter (fun Q => g ∧ Q ()) (fun h hq => ⟨hq.1, h _ hq.2⟩)
     (fun h₁ h₂ => ⟨h₁.1, h₁.2, h₂.2⟩)
-
-/-- Continues if `g` holds. Has no outcome otherwise. -/
-def assume (g : Prop) : Demonic Unit := select fun _ => g
 
 instance : Monad Demonic where
   pure a := ⟨Pure.pure a, conjunctive_of_meet fun h₁ h₂ => ⟨h₁, h₂⟩⟩
@@ -99,9 +87,6 @@ instance : MonadicWP Demonic Prop EStack⟨⟩ where
 instance : MonadicWP.IsDistrib Demonic where
   trans_pure _ := rfl
   trans_bind _ _ := rfl
-
-@[simp] theorem wp_selectFilter {α : Type} (F : (α → Prop) → Prop) (h₁ h₂) (Q : α → Prop)
-    (E : EStack⟨⟩) : wp (selectFilter F h₁ h₂) Q E = F Q := rfl
 
 @[simp] theorem wp_pure_eq {α : Type} (a : α) (Q : α → Prop) (E : EStack⟨⟩) :
     wp (pure a : Demonic α) Q E = Q a := rfl
@@ -119,13 +104,6 @@ theorem wp_bind_eq {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
   rw [bot_prop_eq]
   rfl
 
-@[simp] theorem wp_select_eq {α : Type} (p : α → Prop) (Q : α → Prop) (E : EStack⟨⟩) :
-    wp (select p) Q E = ∀ a, p a → Q a := rfl
-
-@[simp] theorem wp_magic_eq {α : Type} (Q : α → Prop) (E : EStack⟨⟩) :
-    wp (magic : Demonic α) Q E = True :=
-  propext ⟨fun _ => trivial, fun _ _ h => h.elim⟩
-
 @[simp] theorem wp_unknown_eq {α : Type} (Q : α → Prop) (E : EStack⟨⟩) :
     wp (unknown : Demonic α) Q E = ∀ a, Q a :=
   propext ⟨fun h a => h a trivial, fun h a _ => h a⟩
@@ -133,25 +111,11 @@ theorem wp_bind_eq {α β : Type} (x : Demonic α) (f : α → Demonic β) (post
 @[simp] theorem wp_assert_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
     wp (assert g) Q E = (g ∧ Q ()) := rfl
 
-@[simp] theorem wp_assume_eq (g : Prop) (Q : Unit → Prop) (E : EStack⟨⟩) :
-    wp (assume g) Q E = (g → Q ()) :=
-  propext ⟨fun h hg => h () hg, fun h _ hg => h hg⟩
-
 theorem assert_of_pos {g : Prop} (h : g) : assert g = pure () :=
   Demonic.ext fun _ _ => propext ⟨And.right, fun hq => ⟨h, hq⟩⟩
 
 theorem assert_of_neg {g : Prop} (h : ¬g) : assert g = fail :=
   Demonic.ext fun _ _ => propext ⟨fun hq => h hq.1, False.elim⟩
-
-@[simp] theorem assert_true : assert True = pure () := assert_of_pos trivial
-
-theorem assume_of_pos {g : Prop} (h : g) : assume g = pure () :=
-  Demonic.ext fun _ _ => propext ⟨fun hq => hq () h, fun hq _ _ => hq⟩
-
-theorem assume_of_neg {g : Prop} (h : ¬g) : assume g = magic :=
-  Demonic.ext fun _ _ => propext ⟨fun _ _ hf => hf.elim, fun _ _ hg => (h hg).elim⟩
-
-theorem fail_bind {α β : Type} (f : α → Demonic β) : (fail >>= f) = fail := rfl
 
 theorem assert_bind_of_pos {α : Type} {g : Prop} (h : g) (f : Unit → Demonic α) :
     (assert g >>= f) = f () := by
@@ -162,33 +126,9 @@ theorem assert_bind_of_neg {α : Type} {g : Prop} (h : ¬g) (f : Unit → Demoni
   rw [assert_of_neg h]
   rfl
 
-@[spec] theorem Spec.fail {α : Type} {Q : α → Prop} {E : EStack⟨⟩} :
-    ⦃⊥⦄ (fail : Demonic α) ⦃Q; E⦄ := ⟨bot_le _⟩
-
 end Demonic
 
-@[simp] theorem wp_ite {Prog Value Pred EPosts} [CompleteLattice Pred] [CompleteLattice EPosts]
-    [WP Prog Value Pred EPosts] (c : Prop) [Decidable c]
-    (a b : Prog) (post : Value → Pred) (epost : EPosts) :
-    wp (if c then a else b) post epost = if c then wp a post epost else wp b post epost := by
-  split <;> rfl
-
 end Distillery
-
-instance {α : Type} (x : Demonic α) : WP.IsConjunctive x := x.2
-
-theorem Distillery.Refinement.assert_pure {AV CV : Type} {g : Prop} {P : Prop}
-    {Q : CV → AV → Prop} (c : CV) (a : AV) (h : g → P ⊑ Q c a) :
-    ⦃P⦄ (Pure.pure c : Id CV) ⪯[Concretization.id] (Demonic.assert g >>= fun _ => Pure.pure a) ⦃Q⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  by_cases hg : g
-  · rw [Demonic.assert_bind_of_pos hg, Demonic.wp_pure_eq]
-    show P ⊓ Qa a ⊑ Concretization.id.post Q Qa c
-    refine le_iSup_of_le a ?_
-    exact le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (h hg)) (meet_le_right _ _)
-  · rw [Demonic.assert_bind_of_neg hg, Demonic.wp_fail_eq]
-    show P ⊓ (⊥ : Prop) ⊑ _
-    exact PartialOrder.rel_trans (meet_le_right _ _) (bot_le _)
 
 namespace Distillery
 

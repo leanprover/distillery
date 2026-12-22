@@ -23,8 +23,6 @@ def PureRefinement {CV : Type u} {AV : Type v} (cv : CV) (av : AV) (P : Prop) (Q
 section PureRefinement
 variable {CV : Type u} {AV : Type v} {cv : CV} {av : AV} {P P' : Prop} {Q : CV → AV → Prop}
 
-theorem pureRefinement_iff : PureRefinement cv av P Q ↔ (P → Q cv av) := Iff.rfl
-
 theorem PureRefinement.rel (h : PureRefinement cv av True Q) : Q cv av := h trivial
 
 theorem PureRefinement.of_rel (h : Q cv av) : PureRefinement cv av True Q := fun _ => h

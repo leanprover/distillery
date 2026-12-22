@@ -27,18 +27,6 @@ variable {m : Type → Type v} [Monad m] {CEPosts AEPosts : Type w'} {ERels : Ty
   {Cσ Aσ : Type} [EPostsConcretization (Cσ → Prop) (Aσ → Prop) Aσ CEPosts AEPosts ERels] {E : ERels}
   {n : Type → Type v} [Monad n] [MonadicWP n Prop AEPosts] [MonadicWP.IsDistrib n]
 
-theorem RefSpec.ofStateRel.get_StateT (J : Cσ → Aσ → Prop) :
-    (⊤ : Cσ → Prop) ⊑ wrp (ofStateRel J) (get : StateT Cσ m Cσ) (get : StateT Aσ n Aσ)
-      (fun cs as s => s = cs ∧ J cs as) E := by
-  refine wrp_intro fun Qa Ea s hs => ?_
-  simp only [top_meet, ofStateRel_pred, MonadicWP.wp_get_MonadState_apply_eq,
-    StateT.wp_apply_eq, MonadStateOf.get] at hs
-  obtain ⟨as, hJ, h⟩ := hs
-  rw [show StateT.get.run as = (Pure.pure (as, as) : n _) from rfl, MonadicWP.wp_pure_eq] at h
-  refine MonadicWP.le_wp_get_StateT_apply (m := m) _ _ s ?_
-  simp only [Concretization.post_pi, ofStateRel_pred, true_and]
-  exact ⟨as, hJ, as, hJ, h⟩
-
 end
 
 section
