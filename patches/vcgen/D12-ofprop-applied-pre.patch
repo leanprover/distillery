@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 22:32:21.415671998 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 22:32:21.419051973 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 12:12:29.326009172 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 12:12:29.328344322 +0000
 @@ -321,6 +321,61 @@
      return some [g]
    return none
@@ -8,7 +8,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +/-- Rewrite `goal`'s target `b s₁ … sₙ ⊑ rhs` to `b' ⊑ rhs`. Here `b` is the head of `pre` with its
 +first `numBase` arguments, and `n` steps `pointwise σ τ τCL x : c x = c'` from `c : σ → τ` to
 +`c' : τ` lead from `b` to `b'`. -/
-+def reducePointwiseAppliedPre? (goal : MVarId) (target pre : Expr) (numBase : Nat)
++@[inline] def reducePointwiseAppliedPre? (goal : MVarId) (target pre : Expr) (numBase : Nat)
 +    (pointwise : Expr → Expr → Expr → Expr → SymM Expr) : SymM (Option MVarId) := do
 +  unless pre.getAppNumArgs > numBase do return none
 +  let args := pre.getAppArgs

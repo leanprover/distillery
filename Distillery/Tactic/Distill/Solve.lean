@@ -324,7 +324,7 @@ def normalizePreToTop? (goal : MVarId) (pre target : Expr) : VCGenM (Option (Lis
 /-- Rewrite `goal`'s target `b s₁ … sₙ ⊑ rhs` to `b' ⊑ rhs`. Here `b` is the head of `pre` with its
 first `numBase` arguments, and `n` steps `pointwise σ τ τCL x : c x = c'` from `c : σ → τ` to
 `c' : τ` lead from `b` to `b'`. -/
-def reducePointwiseAppliedPre? (goal : MVarId) (target pre : Expr) (numBase : Nat)
+@[inline] def reducePointwiseAppliedPre? (goal : MVarId) (target pre : Expr) (numBase : Nat)
     (pointwise : Expr → Expr → Expr → Expr → SymM Expr) : SymM (Option MVarId) := do
   unless pre.getAppNumArgs > numBase do return none
   let args := pre.getAppArgs
