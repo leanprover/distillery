@@ -1,6 +1,5 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
-import Distillery.Spec.Basic
 
 /-!
 # An entry that a precondition states after `simp`

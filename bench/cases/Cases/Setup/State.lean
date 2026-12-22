@@ -1,7 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
-import Distillery.Spec.Basic
 
 /-!
 # State monads over `Demonic` under the identity concretization

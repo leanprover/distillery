@@ -1,6 +1,5 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
-import Distillery.Spec.Basic
 
 /-!
 # `Holes`: a continuation over many variables

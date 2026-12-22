@@ -1,5 +1,4 @@
 import Distillery.Tactic.Distill.Command
-import Distillery.Spec.Basic
 
 /-!
 # `sym_simp_synth` on terms that are no programs

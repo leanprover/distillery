@@ -1,7 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
-import Distillery.Spec.Basic
 
 /-!
 # A toy block machine

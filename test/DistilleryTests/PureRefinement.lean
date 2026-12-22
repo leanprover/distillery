@@ -1,6 +1,5 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
-import Distillery.Spec.Basic
 
 /-!
 # Value abstraction through `@[distill_pure]` rules

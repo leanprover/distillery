@@ -1,6 +1,5 @@
 import Distillery.Refinement
 import Distillery.Tactic.Distill.Command
-import Distillery.Spec.Basic
 
 /-!
 # Type strengthening: `ExceptT Unit (StateT σ Id) ↝ StateT σ Id`

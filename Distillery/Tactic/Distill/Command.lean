@@ -4,6 +4,8 @@ public import Distillery.Tactic.Distill.Frontend
 public meta import Distillery.Tactic.Distill.Frontend
 public import Distillery.Tactic.Distill.SymSimpVariant
 public meta import Distillery.Tactic.Distill.SymSimpVariant
+public import Distillery.Spec.Basic
+public meta import Distillery.Spec.Basic
 
 /-!
 # The `synth_def` command

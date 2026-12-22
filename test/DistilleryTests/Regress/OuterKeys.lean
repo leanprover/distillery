@@ -1,6 +1,5 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
-import Distillery.Spec.Basic
 
 /-!
 # A compound entry over a parameter
