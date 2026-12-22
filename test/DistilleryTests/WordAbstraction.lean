@@ -1,6 +1,7 @@
 import Distillery.Refinement
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
+import Distillery.Spec.Basic
 
 /-!
 # Word abstraction: `UInt64 ↝ Int`

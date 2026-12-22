@@ -1,5 +1,6 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
+import Distillery.Spec.Basic
 
 /-!
 # Rules of the command `distill_congr`

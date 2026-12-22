@@ -1,6 +1,7 @@
 import Distillery.Demonic.StateT
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
+import Distillery.Spec.Basic
 
 /-!
 # A spec with the exception relation `⊥`

@@ -1,6 +1,7 @@
 import Lean
 import Distillery.Refinement
 import Distillery.Tactic.Distill.Command
+import Distillery.Spec.Basic
 
 /-!
 # The distill benchmark driver

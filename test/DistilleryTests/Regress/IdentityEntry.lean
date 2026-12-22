@@ -1,5 +1,6 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Congr
+import Distillery.Spec.Basic
 
 /-!
 # An environment entry with its own variable as abstract value
