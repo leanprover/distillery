@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 18:08:51.422715560 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 18:08:51.438835811 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 18:55:02.305421830 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 18:55:02.316018548 +0000
 @@ -18,6 +18,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -929,9 +929,31 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]
+diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 18:55:02.303975781 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 18:55:02.316303857 +0000
+@@ -144,13 +144,15 @@
+       let subgoals ← handleInvariantSubgoals subgoals
+       worklist := worklist ++ subgoals.reverse.map (fun mv =>
+         { goal := { goal with mvarId := mv }, scope, dead := s.dead })
+-  -- The dead-code goals whose holes no live goal assigned. No live goal fixes an open abstract
+-  -- result type of the program that dropped the postcondition, so it defaults to the concrete one.
++  -- The dead-code goals whose holes no live goal assigned or postponed. No live goal fixes an open
++  -- abstract result type of the program that dropped the postcondition, so it defaults to the
++  -- concrete one.
+   let cands ← deadCandidatesExt.getState
+   deadCandidatesExt.modifyState fun _ => #[]
++  let postponed ← postponedHolesExt.getState
+   let mut found := false
+   for c in cands do
+-    if ← c.holes.anyM fun h => return !(← h.isAssigned) then
++    if ← c.holes.anyM fun h => return !(← h.isAssigned) && !postponed.contains h then
+       let aValue ← instantiateMVarsS c.aValue
+       if aValue.isMVar then discard <| isDefEqS aValue c.value
+       worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 18:08:51.422826876 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 18:08:51.439084260 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 18:55:02.305533777 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 18:55:02.316373861 +0000
 @@ -415,6 +415,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

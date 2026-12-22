@@ -376,7 +376,9 @@ and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context of `?F`
 `closePostponedHoles` assigns `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃`,
 where `Classical.propDecidable` decides the tests, and proves each `?eᵢ` from the decided tests. A
 single key gives `?F := fun _ => ?G₁`. A test that the simp set leaves open, and a goal that reaches
-a postponed hole at an open argument, are errors (`Regress/PostponedKeyError`).
+a postponed hole at an open argument, are errors (`Regress/PostponedKeyError`). The dead-code
+candidates of `D1` count a postponed hole as filled, so dead code adds no key to it
+(`Regress/PostponedDeadKey`).
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -433,7 +435,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
+`Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.
