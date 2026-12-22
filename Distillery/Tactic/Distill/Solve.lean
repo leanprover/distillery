@@ -964,12 +964,12 @@ def closePostponedHoles : SymM Unit := do
       v.proof.assign p
   postponedHolesExt.modifyState fun _ => {}
 
-/-- A fresh hole of type `β` in the current context. For a tuple type (`Prod`, `MProd`, `PProd`), the
+/-- A fresh hole of type `β` in the current context. For a tuple type (`Prod`, `PProd`), the
 hole is the pair of fresh holes for the components, so that a `match` on the witness reduces. -/
 partial def mkWitnessHole (β : Expr) : VCGenM Expr := do
   let env ← getEnv
   let .const S us := β.getAppFn | return ← shareCommon (← mkFreshExprMVar β)
-  unless S == ``Prod || S == ``MProd || S == ``PProd do return ← shareCommon (← mkFreshExprMVar β)
+  unless S == ``Prod || S == ``PProd do return ← shareCommon (← mkFreshExprMVar β)
   let some info := getStructureInfo? env S | return ← shareCommon (← mkFreshExprMVar β)
   let ctor := getStructureCtor env S
   let params := β.getAppArgs

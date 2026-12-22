@@ -408,7 +408,7 @@ constructor of a non-recursive structure is duplicable as well if all its fields
 `isDuplicable` ignores the parameters of the structure, such as the types `α` and `β` of
 `Prod.mk α β a b`, as core's `isDuplicable` ignores the type and the instance of `OfNat.ofNat`. So
 the read `have __s := (b, c)` of two loop variables leaves no binding in the abstract program
-(`Regress/PairRead`), and neither does `have p := MProd.mk s v` (`Regress/StructRead`).
+(`Regress/PairRead`), and neither does `have p := Point.mk s v` (`Regress/StructRead`).
 
 A join point `have jp := fun xs => k xs; body` of the do-elaborator distills into an abstract join
 point (`wpJoinPoint?`). The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
