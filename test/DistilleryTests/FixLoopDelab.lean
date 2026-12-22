@@ -5,7 +5,7 @@ open Distillery
 /-!
 # Printing `FixLoop` loops
 
-The delaborator prints a `FixLoop.mk.forIn` loop as `repeat'` with `break`, or as `while'` when the
+The delaborator prints a `forIn FixLoop.mk` loop as `repeat'` with `break`, or as `while'` when the
 body starts with the loop test, with one `let mut` for each variable of the loop value. Each test
 below prints a loop and elaborates the printed text again. For a program in `do` notation with one,
 two or three `let mut`, the two terms are equal by `==` (`sameValue`). For a loop that the `do`
@@ -35,7 +35,7 @@ def instancesDefEq (a b : Name) : MetaM Unit := do
 /-! ## Loops that the engine builds -/
 
 noncomputable def fill (n : Nat) : StateM (Array Nat) Unit :=
-  FixLoop.mk.forIn 0 (fun _ i => do
+  forIn FixLoop.mk 0 (fun _ i => do
     modify (·.push i)
     if ¬n = i + 1 then pure (.yield (i + 1)) else pure (.done i)) >>= fun _ => pure ()
 
@@ -65,7 +65,7 @@ noncomputable def fill' (n : Nat) : StateM (Array Nat) Unit := do
 example : fill = fill' := rfl
 
 noncomputable def count (n : Nat) : StateM Nat Nat :=
-  FixLoop.mk.forIn 0 fun _ i =>
+  forIn FixLoop.mk 0 fun _ i =>
     if i < n then do modify (· + 1); pure (.yield (i + 1)) else pure (.done i)
 
 /--
@@ -90,7 +90,7 @@ noncomputable def count' (n : Nat) : StateM Nat Nat := do
 example : count = count' := rfl
 
 noncomputable def order (n : Nat) : StateM Nat Nat :=
-  FixLoop.mk.forIn (0, 1) (fun _ p =>
+  forIn FixLoop.mk (0, 1) (fun _ p =>
     have a := p.1
     have b := p.2
     if a < n then pure (.yield (a + 1, a + b)) else pure (.done (a, b))) >>= fun p =>
@@ -122,7 +122,7 @@ fun n => do
 run_meta instancesDefEq ``order ``order'
 
 noncomputable def swap (n : Nat) : StateM Nat (Nat × Nat) :=
-  FixLoop.mk.forIn (0, 1) fun _ p =>
+  forIn FixLoop.mk (0, 1) fun _ p =>
     have a := p.1
     have b := p.2
     if a < n then pure (.yield (b, a)) else pure (.done (a, b))
@@ -130,7 +130,7 @@ noncomputable def swap (n : Nat) : StateM Nat (Nat × Nat) :=
 /--
 info: def DistilleryTests.FixLoopDelab.swap : Nat → StateM Nat (Nat × Nat) :=
 fun n =>
-  { }.forIn (0, 1) fun x p =>
+  forIn { } (0, 1) fun x p =>
     have a := p.fst;
     have b := p.snd;
     if a < n then pure (ForInStep.yield (b, a)) else pure (ForInStep.done (a, b))
@@ -139,7 +139,7 @@ fun n =>
 #print swap
 
 local macro "clashLoop" n:term : term =>
-  `(FixLoop.mk.forIn (0 : Nat) fun _ a => if a < $n then pure (.yield (a + 1)) else pure (.done a))
+  `(forIn FixLoop.mk (0 : Nat) fun _ a => if a < $n then pure (.yield (a + 1)) else pure (.done a))
 
 noncomputable def clash (a : Nat) : StateM Nat Nat := clashLoop a
 

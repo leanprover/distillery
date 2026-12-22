@@ -37,14 +37,14 @@ fun rdi rsi rdx rsp =>
   St.condState (fun x => CondCode.nc.cmp rdi rsi)
     (St.condState (fun x => CondCode.z.cmp (rdx &&& rdx) 0#64) (pure PUnit.unit) do
       let _ ←
-        { }.forIn rdx fun x i => do
+        forIn { } rdx fun x i => do
             let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64 + BitVec.ofInt 64 (-1).toInt)
             St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64 + BitVec.ofInt 64 (-1).toInt) x
             St.condState (fun x => !i - 1#64 == 0#64) (pure (ForInStep.yield (i - 1#64))) (pure (ForInStep.done i))
       pure PUnit.unit)
     (St.condState (fun x => CondCode.z.cmp (rdx &&& rdx) 0#64) (pure PUnit.unit) do
       let _ ←
-        { }.forIn 0#64 fun x i => do
+        forIn { } 0#64 fun x i => do
             let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64)
             St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64) x
             St.condState (fun x => CondCode.nz.cmp rdx (i + 1#64)) (pure (ForInStep.yield (i + 1#64)))

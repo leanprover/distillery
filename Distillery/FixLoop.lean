@@ -19,9 +19,8 @@ do
 
 elaborates to `forIn FixLoop.mk 0 fun _ i => if i < n then … pure (.yield (i + 1)) else pure (.done i)`.
 `FixLoop.forIn_eq` unfolds one iteration, as `Lean.Loop.forIn_eq_of_monadTail` does for `repeat`.
-`FixLoop.wp_forIn_eq` and `FixLoop.wp_forIn_bind_eq` unfold one iteration under `wp`, the second
-one for a loop followed by a continuation, as in `do while' … do …; pure ()`.
-`FixLoop.Spec.forIn_fixLoop` is the `vcgen` specification of the loop, with an invariant and a
+`FixLoop.wp_forIn_eq` unfolds one iteration under `wp`.
+`Spec.forIn_fixLoop` is the `vcgen` specification of the loop, with an invariant and a
 measure as for `repeat`.
 -/
 
@@ -53,31 +52,27 @@ theorem step_monotone [Nonempty β] (f : Unit → β → m (ForInStep β)) : mon
     | .yield b' => h b'
 
 /-- The loop, as the least fixed point of `step f`. -/
-noncomputable def forIn (_ : FixLoop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
+private noncomputable def forIn (_ : FixLoop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
   haveI : Nonempty β := ⟨init⟩
   fix (step f) (step_monotone f) init
 
 noncomputable instance : ForIn m FixLoop Unit where
   forIn := FixLoop.forIn
 
-theorem forIn_eq_forIn (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
-    ForIn.forIn l b f = l.forIn b f := rfl
-
 theorem forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
-    l.forIn b f = (do
+    ForIn.forIn l b f = (do
       match ← f () b with
       | .done val => pure val
-      | .yield val => l.forIn val f) := by
+      | .yield val => ForIn.forIn l val f) := by
   haveI : Nonempty β := ⟨b⟩
-  show fix (step f) _ b = _
+  show fix (step f) (step_monotone f) b = _
   rw [fix_eq (step_monotone f)]
   rfl
 
 theorem forIn_induct [Nonempty β] (f : Unit → β → m (ForInStep β)) (motive : (β → m β) → Prop)
     (hadm : admissible motive) (h : ∀ g, motive g → motive (step f g)) :
-    motive fun b => FixLoop.mk.forIn b f := by
-  show motive (fix (step f) (step_monotone f))
-  exact fix_induct (step_monotone f) motive hadm h
+    motive fun b => ForIn.forIn FixLoop.mk b f :=
+  fix_induct (step_monotone f) motive hadm h
 
 end
 
@@ -100,13 +95,15 @@ theorem wp_step_eq (f : Unit → β → m (ForInStep β)) (recur : β → m β) 
 
 theorem wp_forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) (Q : β → Pred)
     (E : EPosts) :
-    wp (l.forIn b f) Q E = wp (f () b) (fun r => match r with
+    wp (ForIn.forIn l b f) Q E = wp (f () b) (fun r => match r with
       | .done val => Q val
-      | .yield val => wp (l.forIn val f) Q E) E := by
+      | .yield val => wp (ForIn.forIn l val f) Q E) E := by
   rw [forIn_eq]
-  exact wp_step_eq f (l.forIn · f) b Q E
+  exact wp_step_eq f (ForIn.forIn l · f) b Q E
 
 end
+
+end FixLoop
 
 section
 variable {m : Type u → Type v} {Pred : Type w} {EPosts : Type w'} [Monad m] [MonadTail m]
@@ -118,25 +115,24 @@ theorem Spec.forIn_fixLoop [∀ P : Pred, PreservesSup (meet P)] {l : FixLoop} {
     {f : Unit → β → m (ForInStep β)} (measure : Variant β Pred) (inv : WhileInvariant β Pred)
     (einv : EPosts)
     (step : ∀ b (mb : measure.γ),
-      Triple (f () b) (measure.EvalsTo b mb ⊓ inv false b)
-        (fun r => match r with
-          | .yield b' => measure.EvalsBelow b' mb ⊓ inv false b'
-          | .done b' => inv true b')
-        einv) :
-    Triple (l.forIn init f) (inv false init) (fun b => inv true b) einv := by
+      ⦃measure.EvalsTo b mb ⊓ inv false b⦄ f () b
+      ⦃fun r => match r with
+        | .yield b' => measure.EvalsBelow b' mb ⊓ inv false b'
+        | .done b' => inv true b'; einv⦄) :
+    ⦃inv false init⦄ forIn l init f ⦃fun b => inv true b; einv⦄ := by
   refine Triple.intro <| measure.le_of_total_le init ?_
   refine iSup_le _ _ fun minit => ?_
   suffices key : ∀ (n : measure.γ), Acc measure.rel n → ∀ b,
-      Triple (l.forIn b f) (measure.EvalsTo b n ⊓ inv false b) (fun b => inv true b) einv
+      ⦃measure.EvalsTo b n ⊓ inv false b⦄ forIn l b f ⦃fun b => inv true b; einv⦄
     from (key minit (measure.wf.apply minit) init).le_wp
   intro n hacc
   induction hacc with
   | intro n _ ih =>
     intro b
-    rw [forIn_eq]
+    rw [FixLoop.forIn_eq]
     refine Triple.bind (f := fun r => match r with
       | .done val => Pure.pure val
-      | .yield val => l.forIn val f)
+      | .yield val => forIn l val f)
       (f () b) (fun r => match r with
         | .yield b' => measure.EvalsBelow b' n ⊓ inv false b'
         | .done b' => inv true b')
@@ -148,9 +144,37 @@ theorem Spec.forIn_fixLoop [∀ P : Pred, PreservesSup (meet P)] {l : FixLoop} {
       rw [meet_comm (P := measure.EvalsTo b' mb'), meet_assoc]
       exact CompleteLattice.ofProp_meet_le fun hlt => (ih mb' hlt b').le_wp
 
+@[spec default+10]
+theorem Spec.forIn_fixLoop_earlyReturn [∀ P : Pred, PreservesSup (meet P)] {γ δ : Type u}
+    {l : FixLoop} {init : β} {f : Unit → Option γ × β → m (ForInStep (Option γ × β))}
+    {kRet : Option γ × β → γ → m δ} {k : Option γ × β → m δ} {post : δ → Pred}
+    (measure : Variant (Option γ × β) Pred) (inv : WhileInvariant β Pred) (einv : EPosts)
+    (step : ∀ b (mb : measure.γ),
+      ⦃measure.EvalsTo (none, b) mb ⊓ inv false b⦄ f () (none, b)
+      ⦃fun r => match r with
+        | .yield (none, b') => measure.EvalsBelow (none, b') mb ⊓ inv false b'
+        | .done (none, b') => inv true b'
+        | .done (some x, b') => wp (kRet (some x, b') x) post einv
+        | .yield (some _, _) => ⊥; einv⦄)
+    (exit : ∀ b, ⦃inv true b⦄ k (none, b) ⦃post; einv⦄) :
+    ⦃inv false init⦄
+    (forIn l (none, init) f >>= fun s =>
+      Break.runK.match_1 (fun _ => m δ) s.fst (fun x => kRet s x) (fun _ => k s))
+    ⦃post; einv⦄ := by
+  let inv' : WhileInvariant (Option γ × β) Pred := WhileInvariant.mk fun exit s =>
+    match s.1, exit with
+    | none, _ => inv exit s.2
+    | some x, true => wp (kRet s x) post einv
+    | some _, false => ⊥
+  refine Triple.bind_earlyReturn (mid := fun s => inv' true s)
+    (Spec.forIn_fixLoop measure inv' einv ?_) (fun _ _ => PartialOrder.rel_refl) exit
+  rintro ⟨_ | x, b⟩ mb
+  · refine ⟨Triple.entails_wp_of_post (step b mb) ?_⟩
+    rintro (⟨_ | x, b'⟩ | ⟨_ | x, b'⟩) <;> first | exact PartialOrder.rel_refl | exact bot_le _
+  · exact ⟨PartialOrder.rel_trans (meet_le_right _ _) (bot_le _)⟩
+
 end
 
-end FixLoop
 
 /-- `repeat'` is `repeat` over `FixLoop`. -/
 syntax "repeat' " doSeq : doElem

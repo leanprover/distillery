@@ -35,7 +35,7 @@ variable {α : Type}
 
 noncomputable def prog (b₀ : Bool) (n : Nat) : BlockM CS Unit :=
   if b₀ then throw .exit
-  else FixLoop.mk.forIn 0 (fun _ c => if c = n then throw .exit else pure (ForInStep.yield (c + 1))) >>=
+  else forIn FixLoop.mk 0 (fun _ c => if c = n then throw .exit else pure (ForInStep.yield (c + 1))) >>=
     fun _ => pure ()
 
 distill_def progA (b₀ : Bool) (n : Nat) : StateT (BitVec 64) Demonic Unit from
@@ -49,14 +49,14 @@ info: def Distillery.Blocks.ExitLoop.progA : Bool → Nat → StateT (BitVec 64)
 fun b₀ n =>
   if b₀ = true then pure PUnit.unit
   else do
-    let _ ← { }.forIn 0 fun x i => if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
+    let _ ← forIn { } 0 fun x i => if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
     pure PUnit.unit
 -/
 #guard_msgs in
 #print progA
 
 noncomputable def sum (n : Nat) : BlockM Nat Unit :=
-  FixLoop.mk.forIn 0 (fun _ c => do
+  forIn FixLoop.mk 0 (fun _ c => do
     modify (· + 1)
     if c = n then throw .exit else pure (ForInStep.yield (c + 1))) >>= fun _ => pure ()
 
@@ -70,7 +70,7 @@ distill_def sumA (n : Nat) : StateT Nat Demonic Unit from
 info: def Distillery.Blocks.ExitLoop.sumA : Nat → StateT Nat Demonic Unit :=
 fun n => do
   let _ ←
-    { }.forIn 0 fun x i => do
+    forIn { } 0 fun x i => do
         modify fun x => x + 1
         if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
   pure PUnit.unit

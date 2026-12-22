@@ -29,13 +29,13 @@ def Idx (p c : BitVec 64) (j : Nat) : Prop := c = p + BitVec.ofNat 64 j
 
 distill_def lp (p : BitVec 64) : BlockM (BitVec 64) Nat from
   ⦃fun t => PureRefinement t.r 0 True (Idx p)⦄
-    (FixLoop.mk.forIn () fun _ _ => do setC (p + 1); pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
+    (forIn FixLoop.mk () fun _ _ => do setC (p + 1); pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (0 : Nat)]
   invariants
   · fun _ t a => PureRefinement t.r a True (Idx p)
 
-example (p : BitVec 64) : lp p = FixLoop.mk.forIn 0 fun _ _ =>
+example (p : BitVec 64) : lp p = forIn FixLoop.mk 0 fun _ _ =>
     (do modifyIf (fun _ => True) fun _ => p + 1; pure (ForInStep.yield 1)) := rfl
 
 end Distillery.Blocks.RuleBacktrack

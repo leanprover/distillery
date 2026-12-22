@@ -77,7 +77,7 @@ sym_simp_def memmoveLoops [Host] [Embeds memmove] (r₀ : BitVec 64) (ra : Int64
     ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.modifyIf, ThrowsOnly.peek,
     ThrowsOnly.exitIf, ThrowsOnly.branch, ThrowsOnly.condState, ne_eq, not_false_eq_true, and_true,
     implies_true, forall_const, or_true, true_or, or_false, false_or, ite_true, ite_false, ite_self,
-    ExceptT.throw_bind, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map,
+    ExceptT.bind_throw, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map, condState_map,
     throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf, map_bind_exitIf,
     condState_bind_exitIf_map, condState_map_bind_exitIf, FixLoop.forIn_map_done, forIn_exitIf,
     forIn_bind_exitIf, forIn_bind_exitIf_eta, FixLoop.forIn_throw, bind_assoc, condState_true,
@@ -104,7 +104,7 @@ fun r₀ ra => do
             do
             modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.rdx.toBitVec)
             modifyIf (fun s => stayIn r₀ s = true) id
-            { }.forIn PUnit.unit fun x x_1 => do
+            forIn { } PUnit.unit fun x x_1 => do
                 let z ← peek fun st => st.regs.rcx.toBitVec - 1#64 == 0#64
                 modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => st.regs.rcx.toBitVec - 1#64)
                 modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rdx (-1)))
@@ -126,7 +126,7 @@ fun r₀ ra => do
         do
         modifyIf (fun x => True) (setReg64 Reg64.rcx fun st => 0#64)
         modifyIf (fun s => stayIn r₀ s = true) id
-        { }.forIn PUnit.unit fun x x_1 => do
+        forIn { } PUnit.unit fun x x_1 => do
             modifyIf (loadOk 1 (sib 1 Reg64.rsi Reg64.rcx 0))
                 (loadReg 1 Reg64.rdi (sib 1 Reg64.rsi Reg64.rcx 0) fun w x => w)
             modifyIf (storeOk 1 (sib 1 Reg64.rax Reg64.rcx 0))

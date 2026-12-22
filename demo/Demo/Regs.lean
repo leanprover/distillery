@@ -805,8 +805,8 @@ theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa
       wrp (ofStateRepr view) (throw ec : BlockM σc Unit) (ka i) Q E)
     (hk : ∀ c i, (fun t => D c t i) ⊑
       wrp (ofStateRepr view) (Pure.pure c : BlockM σc Unit) (ka i) Q E) :
-    (fun t => R () t ab) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn PUnit.unit fc)
-      (FixLoop.mk.forIn ab (fun _ i => fa i) >>= ka) Q E := by
+    (fun t => R () t ab) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk PUnit.unit fc)
+      (forIn FixLoop.mk ab (fun _ i => fa i) >>= ka) Q E := by
   haveI : Nonempty βa := ⟨ab⟩
   have hl := RefSpec.forIn_fixLoop_exit (CM := BlockM σc) (AM := StateT σa Demonic)
     (γ := ofStateRepr view) (fa := fun _ i => fa i) (cinit := PUnit.unit) (ainit := ab)
@@ -814,8 +814,8 @@ theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa
     (Q := fun c a t => D c t a) (E := ((fun ec a t => X ec t a), estack⟨⟩))
     fun c a => PartialOrder.rel_trans (hbody c a)
       (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))
-  · have hb := wrp_bind_of_le (γ := ofStateRepr view) (c₁ := FixLoop.mk.forIn PUnit.unit fc)
-      (a₁ := FixLoop.mk.forIn ab (fun _ i => fa i)) (c₂ := Pure.pure) (a₂ := ka) (Q := Q) (E := E)
+  · have hb := wrp_bind_of_le (γ := ofStateRepr view) (c₁ := forIn FixLoop.mk PUnit.unit fc)
+      (a₁ := forIn FixLoop.mk ab (fun _ i => fa i)) (c₂ := Pure.pure) (a₂ := ka) (Q := Q) (E := E)
       (E₁ := (((fun ec a t => X ec t a) : Int64 → βa → σc → Prop), estack⟨⟩)) fun Qa Ea => ?_
     · rw [bind_pure] at hb
       exact PartialOrder.rel_trans hl (PartialOrder.rel_trans (wrp_mono_post fun c a => hk c a) hb)
@@ -840,8 +840,8 @@ theorem wrp_forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : 
         | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
         | .done _ => Q () () t ∧ ra = .done i)
         ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)) :
-    (fun t => R () t ab) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn PUnit.unit fc)
-      (FixLoop.mk.forIn ab (fun _ i => fa i) >>= fun _ => pure ()) Q E := by
+    (fun t => R () t ab) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk PUnit.unit fc)
+      (forIn FixLoop.mk ab (fun _ i => fa i) >>= fun _ => pure ()) Q E := by
   refine wrp_forIn_exit_bind R (fun ec t _ => E.1 ec () t) (fun _ t _ => Q () () t) ab
     (fun c i => PartialOrder.rel_trans (hbody c i)
       (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_)))
@@ -877,8 +877,8 @@ theorem wrp_forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvarian
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
         | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E)
     (hk : ∀ c a, (fun t => D c t a) ⊑ wrp (ofStateRepr view) (kc c) (ka a) Q E) :
-    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (FixLoop.mk.forIn cinit fc >>= kc)
-      ((FixLoop.mk.forIn ainit fun _ a => fa a) >>= ka) Q E := by
+    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk cinit fc >>= kc)
+      ((forIn FixLoop.mk ainit fun _ a => fa a) >>= ka) Q E := by
   haveI : Nonempty βa := ⟨ainit⟩
   refine PartialOrder.rel_trans ?_ RefSpec.bind
   refine PartialOrder.rel_trans (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
@@ -896,8 +896,8 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
         | .done _ => Q () () t ∧ ra = .done i) E) :
     (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view)
-      (FixLoop.mk.forIn cinit fc >>= fun _ => pure ())
-      (FixLoop.mk.forIn ainit (fun _ v => fa v) >>= fun _ => pure ()) Q E := by
+      (forIn FixLoop.mk cinit fc >>= fun _ => pure ())
+      (forIn FixLoop.mk ainit (fun _ v => fa v) >>= fun _ => pure ()) Q E := by
   refine wrp_forIn_lockstep_bind R (fun _ t _ => Q () () t) cinit ainit
     (fun c i => PartialOrder.rel_trans (hbody c i) (wrp_mono_post fun rc ra t h => ?_))
     fun _ _ => wrp_pure (Q := Q) (E := E) () ()

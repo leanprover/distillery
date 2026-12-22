@@ -134,7 +134,7 @@ fun r₀ ra =>
     do
     modifyIf (fun x => True) (setReg64 Reg64.rax fun st => 0#64)
     modifyIf (fun s => stayIn r₀ s = true) id
-    { }.forIn PUnit.unit fun x x_1 => do
+    forIn { } PUnit.unit fun x x_1 => do
         modifyIf (loadOk 8 (sib 8 Reg64.rsi Reg64.rax 0))
             (loadReg 8 Reg64.r8 (sib 8 Reg64.rsi Reg64.rax 0) fun w x => w)
         modifyIf (loadOk 8 (sib 8 Reg64.rdi Reg64.rax 0))
@@ -218,7 +218,7 @@ info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →
 fun rdi rsi rdx rcx rsp =>
   St.condState (fun x => CondCode.le.cmp (rcx &&& rcx) 0#64) (pure PUnit.unit) do
     let _ ←
-      { }.forIn 0#64 fun x i => do
+      forIn { } 0#64 fun x i => do
           let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
           let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
           St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
@@ -308,7 +308,7 @@ info: @zipWithAddPure_spec : ∀ {n : Nat} {a b o : Array (BitVec 64)},
 
 /-! ## 8. Back to the machine code
 
-`Refinement.comp_le` composes the refinements of the layers into one refinement from the x64 text to
+`Refinement.comp` composes the refinements of the layers into one refinement from the x64 text to
 the program without state: -/
 
 #check @zipWithAdd_refines_Pure

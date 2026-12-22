@@ -8,8 +8,8 @@ import Distillery.WPCont
 program `c` refines the abstract program `a`. The notation is `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`, and
 `⦃P⦄ c ⪯[γ] a ⦃Q⦄` sets `E := ⊥`.
 
-`Refinement.transport` turns a Hoare triple `Triple a Pa Qa Ea` about the abstract program into
-the Hoare triple `Triple c (P ⊓ γ.pred Pa) (γ.post Q Qa) (ePosts γ E Ea)` about the concrete
+`Refinement.transport` turns a Hoare triple `⦃Pa⦄ a ⦃Qa; Ea⦄` about the abstract program into
+the Hoare triple `⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; ePosts γ E Qa Ea⦄` about the concrete
 program.
 
 `Refinement.bind` composes a triple for the first program, with the return relation `R`, and
@@ -69,8 +69,8 @@ theorem Refinement.le_wrp_of_pre {P' : CPred} (h : ⦃P'⦄ c ⪯[γ] a ⦃Q; E�
   PartialOrder.rel_trans hP h.le_wrp
 
 theorem Refinement.transport [Heyting CPred] {Pa : APred} {Qa : AVal → APred} {Ea : AEPosts}
-    (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (ha : Triple a Pa Qa Ea) :
-    Triple c (P ⊓ γ.pred Pa) (γ.post Q Qa) (EPostsConcretization.ePosts γ E Qa Ea) :=
+    (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (ha : ⦃Pa⦄ a ⦃Qa; Ea⦄) :
+    ⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; EPostsConcretization.ePosts γ E Qa Ea⦄ :=
   ⟨PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha.le_wp)) (wrp_transport h.le_wrp Qa Ea)⟩
 
 end
@@ -148,7 +148,7 @@ variable {CProg BProg AProg : Type _} {CVal BVal AVal : Type _}
   [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
   [Heyting BPred] [Heyting CPred]
 
-theorem Refinement.comp_le
+theorem Refinement.comp
     {γ₁ : Concretization CPred BPred} {γ₂ : Concretization BPred APred}
     {Q₁ : CVal → BVal → CPred} {Q₂ : BVal → AVal → BPred} {Q : CVal → AVal → CPred}
     {E₁ : ERels₁} {E₂ : ERels₂} {E : ERels} {P : CPred} {P_B : BPred}

@@ -53,7 +53,7 @@ sym_simp_def reverseLoops [Host] [Embeds reverse] [Embeds swap] (r₀ : BitVec 6
     ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.modifyIf,
     ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch, ThrowsOnly.condState, ne_eq,
     not_false_eq_true, and_true, implies_true, forall_const, or_true, true_or, or_false, false_or,
-    ite_true, ite_false, ite_self, ExceptT.throw_bind, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map,
+    ite_true, ite_false, ite_self, ExceptT.bind_throw, AInstr.exitIf_bind, pure_done_eq, BlockLoop.bind_map,
     condState_map, throw_label_step, map_exitIf, condState_exitIf_map, condState_map_exitIf,
     map_bind_exitIf, condState_bind_exitIf_map, condState_map_bind_exitIf, FixLoop.forIn_map_done,
     forIn_exitIf, forIn_bind_exitIf, forIn_bind_bind_exitIf, forIn_bind3_exitIf, forIn_bind4_exitIf,
@@ -99,7 +99,7 @@ fun r₀ ra => do
       modifyIf (fun x => True) (setReg64 Reg64.rbx fun st => st.regs.rbx.toBitVec - 1#64)
       modifyIf (fun x => True) (setReg64 Reg64.r12 fun x => 1#64)
       modifyIf (fun s => stayIn r₀ s = true) id
-      { }.forIn PUnit.unit fun x x_1 => do
+      forIn { } PUnit.unit fun x x_1 => do
           modifyIf (fun x => True) (setReg64 Reg64.rdi fun st => st.regs.r14.toBitVec)
           modifyIf (fun x => True) (setReg64 Reg64.rsi fun st => st.regs.r15.toBitVec)
           callInstr swapLoops

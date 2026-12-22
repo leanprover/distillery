@@ -57,7 +57,7 @@ theorem forIn_fixLoop_lockstep [Heyting CPred] {βc βa : Type w} [Nonempty βa]
     (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
       Refinement.admissible hγ _ _ _ _)
     (fun g ih bc ba => ?_) cinit ainit).le_wrp
-  rw [FixLoop.forIn_eq_forIn, FixLoop.forIn_eq, FixLoop.step]
+  rw [FixLoop.forIn_eq, FixLoop.step]
   refine Refinement.bind ⟨hbody bc ba⟩ fun rc ra => ?_
   cases rc <;> cases ra
   · exact Refinement.pure_pure PartialOrder.rel_refl
@@ -109,7 +109,7 @@ theorem forIn_fixLoop_exit [Heyting CPred] {βc βa : Type w} [Nonempty βa] [WP
     (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
       Refinement.admissible hγ _ _ _ _)
     (fun g ih bc ba => ?_) cinit ainit).le_wrp
-  rw [FixLoop.forIn_eq_forIn, FixLoop.forIn_eq, FixLoop.step]
+  rw [FixLoop.forIn_eq, FixLoop.step]
   refine ⟨PartialOrder.rel_trans (hbody bc ba) ?_⟩
   refine PartialOrder.rel_trans ?_ (wrp_bind_of_le
     (E₁ := ((fun ec ra => match ra with

@@ -13,7 +13,7 @@ mutable variables `i` for the index and `o` for the array.
 one invariant and one measure per loop. The backward loop keeps the cells at and above `i`, the
 forward loop the cells below `i`.
 
-`Refinement.comp_le` composes the refinements of the layers into `memmove_refines_Pure`, from the
+`Refinement.comp` composes the refinements of the layers into `memmove_refines_Pure`, from the
 x64 text to `memmovePure` on the source bytes. `memmove_correct` is one `Refinement.transport` of
 the composition and `memmovePure_spec`, with the destination array read back as memory bytes.
 -/
@@ -125,7 +125,7 @@ theorem memmoveRegs₀_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (Bi
       ⪯[(ofStateRepr (FState.split (Fr r₀ 0 0))).comp (ofStateRepr fun s : FState => outView 1 8 O n s.dmem)]
       (memmoveArrays n a back)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (memmoveArrays.refines O S r₀ n a back)
+  Refinement.comp (by grind) (by grind) (by grind) (memmoveArrays.refines O S r₀ n a back)
     ⟨(memmoveFrame.refines O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitVec 8)} {back : Bool} :
@@ -139,7 +139,7 @@ theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitV
       (memmoveArrays n a back)
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rax = O ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         v = (), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (memmoveRegs₀_refines_Arrays r₀ ra)
+  Refinement.comp (by grind) (by grind) (by grind) (memmoveRegs₀_refines_Arrays r₀ ra)
     ⟨(memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a o : Array (BitVec 8)} {back : Bool} :
@@ -152,7 +152,7 @@ theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a o : Array (BitV
       (memmoveLoops r₀ ra) ⪯[memToArray 1 8 r₀ O 0 n] (memmovePure n a back o)
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rax = O ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 1 8 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (memmovePure.synth_spec n a back o)
+  Refinement.comp (by grind) (by grind) (by grind) (memmovePure.synth_spec n a back o)
     ⟨(memmoveLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => ⟨h.1, h.2.1⟩⟩
 
 end
@@ -175,7 +175,7 @@ theorem memmove_refines_Pure {O S : BitVec 64} {n : Nat}
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  exact Refinement.comp_le (by grind) (by grind) (by grind)
+  exact Refinement.comp (by grind) (by grind) (by grind)
     (memmoveLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (S := S) (back := CondCode.nc.cmp O S))
     ⟨(memmoveLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩

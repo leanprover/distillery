@@ -10,7 +10,7 @@ import Demo.Reverse.Arrays
 states that the cells below `i` and above `n - 1 - i` hold the reversed values, and that the cells
 between hold the input. The measure is `n - 1 - 2 * i`.
 
-`Refinement.comp_le` composes the refinements of the layers into `reverse_refines_Pure`, from the
+`Refinement.comp` composes the refinements of the layers into `reverse_refines_Pure`, from the
 x64 text to `reversePure` on the input array. `reverse_correct` is one `Refinement.transport` of the
 composition and `reversePure_spec`, with the output array read back as memory words.
 -/
@@ -102,7 +102,7 @@ theorem reverseRegs_refines_Arrays {rdi rax rbx r12 r14 r15 : BitVec 64} {n : Na
       ⪯[(ofStateRepr (FState.split (Fr rsp 6 0))).comp (ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem)]
       (reverseArrays n)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind)
+  Refinement.comp (by grind) (by grind) (by grind)
     (reverseArrays.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp n)
     ⟨(reverseFrame.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
@@ -118,7 +118,7 @@ theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64
         (ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem))]
       (reverseArrays n)
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧ v = (), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (reverseRegs_refines_Arrays rsp ra)
+  Refinement.comp (by grind) (by grind) (by grind) (reverseRegs_refines_Arrays rsp ra)
     ⟨(reverseRegs.refines rdi (BitVec.ofNat 64 n) rax rbx rbp r12 r13 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} {n : Nat}
@@ -135,7 +135,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
       (reversePure n a)
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
         outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (reversePure.synth_spec n a)
+  Refinement.comp (by grind) (by grind) (by grind) (reversePure.synth_spec n a)
     ⟨(reverseLoops_refines_Arrays rsp ra).le_wrp_of_pre fun _ h => h.1⟩
 
 end
@@ -155,7 +155,7 @@ theorem reverse_refines_Pure (hg : FunDecls.at (label "_swap") = some ⟨swap⟩
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  exact Refinement.comp_le (by grind) (by grind) (by grind)
+  exact Refinement.comp (by grind) (by grind) (by grind)
     (reverseLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (rdi := A)
       (rax := (s.push64 ra).regs.get64 .rax) (rbx := (s.push64 ra).regs.get64 .rbx)
       (rbp := (s.push64 ra).regs.get64 .rbp) (r12 := (s.push64 ra).regs.get64 .r12)

@@ -49,7 +49,7 @@ theorem zipWithAddBinary_refines_Pure (h : Binary.Assembles zipWithAdd zipWithAd
       ⦃fun _ _ _ => True; fun a av t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
         outView 8 64 O n (FState.split (Fr ((s.push64 ra).regs.get64 .rsp) 0 0) t.dmem).dmem = av⦄ :=
   let _ : Embeds zipWithAdd := h.embeds
-  Refinement.comp_le (by grind) (by grind) (by grind)
+  Refinement.comp (by grind) (by grind) (by grind)
     (zipWithAdd_refines_Pure s ra hrdi hrsi hrdx hrcx hmem) (zipWithAddBinary_refines_zipWithAdd h _)
 
 theorem zipWithAddBinary_correct (hasm : Binary.Assembles zipWithAdd zipWithAddBinary) {A B O : BitVec 64}

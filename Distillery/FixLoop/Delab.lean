@@ -4,9 +4,9 @@ import Lean.PrettyPrinter.Delaborator.Builtins
 /-!
 # Printing `FixLoop` loops in `do` notation
 
-`FixLoop.mk.forIn init fun _ v => body`, and `ForIn.forIn` over `FixLoop.mk`, print as the
-`repeat'` or `while'` statement that elaborates to it. The `do` elaborator encodes the mutable
-variables `i` and `o` of a loop as the loop value `(i, o)`. The body and the continuation of the loop
+`forIn FixLoop.mk init fun _ v => body` prints as the `repeat'` or `while'` statement that
+elaborates to it. The `do` elaborator encodes the mutable variables `i` and `o` of a loop as the
+loop value `(i, o)`. The body and the continuation of the loop
 start by reading the variables from the value `__s`, and an assignment is a `have` of the same name:
 
 ```
@@ -266,8 +266,7 @@ private def isPureUnit (e : Expr) : Bool :=
   e.isAppOfArity ``Pure.pure 4 && (e.appArg!.isConstOf ``PUnit.unit || e.appArg!.isConstOf ``Unit.unit)
 
 private def loopArgs? (e : Expr) : Option (Nat × Nat × Nat) :=
-  if e.isAppOfArity ``FixLoop.forIn 7 then some (3, 5, 6)
-  else if e.isAppOfArity ``ForIn.forIn 8 && (e.getArg! 1).isConstOf ``FixLoop then some (4, 6, 7)
+  if e.isAppOfArity ``ForIn.forIn 8 && (e.getArg! 1).isConstOf ``FixLoop then some (4, 6, 7)
   else none
 
 private def isDoneOf (cur : Array Expr) (v : Expr) (e : Expr) : Bool :=
@@ -346,7 +345,7 @@ private def toDo (elems : Array (TSyntax `doElem)) : DelabM Term := do
   let items ← elems.mapM fun i => `(doSeqItem| $i:doElem)
   `(do $items:doSeqItem*)
 
-@[delab app.Distillery.FixLoop.forIn, delab app.ForIn.forIn]
+@[delab app.ForIn.forIn]
 def delabForIn : Delab := whenNotPPOption getPPExplicit do
   let (elems, vs) ← delabLoopElems none none
   toDo (elems ++ (← loopResult vs))

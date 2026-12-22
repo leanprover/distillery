@@ -12,7 +12,7 @@ state is `()`, and the abstract loop value `(lo, hi, res)` holds the bounds and 
 sorted `a`, or `none` when `a` holds no `key`. `vcgen` proves it with the invariant "every word below
 `lo` is less than `key`, and every word from `hi` is greater than `key`" and the measure `hi - lo`.
 
-`Refinement.comp_le` composes the refinements of the layers into `bsearch_refines_Pure`, from the x64
+`Refinement.comp` composes the refinements of the layers into `bsearch_refines_Pure`, from the x64
 text to `bsearchPure` on the words at `A`. `bsearch_correct` is one `Refinement.transport` of the
 composition and `bsearchPure_spec`.
 -/
@@ -117,7 +117,7 @@ theorem bsearchRegs₀_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Arr
       ⪯[(ofStateRepr (FState.split (Fr r₀ 0 0))).comp (ofStateRepr fun _ : FState => ())]
       (bsearchArrays key n a)
       ⦃fun v o _ => PureRefinement v o True IdxWord; estack⟨⟩⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (bsearchArrays.refines A key rax r₀ n a)
+  Refinement.comp (by grind) (by grind) (by grind) (bsearchArrays.refines A key rax r₀ n a)
     ⟨(bsearchFrame.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem bsearchLoops_refines_Arrays [Host] [Embeds bsearch] {A key rax : BitVec 64} {n : Nat}
@@ -133,7 +133,7 @@ theorem bsearchLoops_refines_Arrays [Host] [Embeds bsearch] {A key rax : BitVec 
       (bsearchArrays key n a)
       ⦃fun _ _ _ => True; (fun l o t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         t.regs.get64 .rax = encodeIdx o, estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (bsearchRegs₀_refines_Arrays r₀ ra)
+  Refinement.comp (by grind) (by grind) (by grind) (bsearchRegs₀_refines_Arrays r₀ ra)
     ⟨(bsearchRegs₀.synth_spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem bsearchLoops_refines_Pure [Host] [Embeds bsearch] {A key rax : BitVec 64} {n : Nat}
@@ -149,7 +149,7 @@ theorem bsearchLoops_refines_Pure [Host] [Embeds bsearch] {A key rax : BitVec 64
       (bsearchPure key n a)
       ⦃fun _ _ _ => True; (fun l o t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         t.regs.get64 .rax = encodeIdx o, estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (bsearchPure.synth_spec key n a)
+  Refinement.comp (by grind) (by grind) (by grind) (bsearchPure.synth_spec key n a)
     ⟨(bsearchLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 end
@@ -172,7 +172,7 @@ theorem bsearch_refines_Pure {A key : BitVec 64} {n : Nat}
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  exact Refinement.comp_le (by grind) (by grind) (by grind [words_split, Mapped.split])
+  exact Refinement.comp (by grind) (by grind) (by grind [words_split, Mapped.split])
     (bsearchLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
       (rax := (s.push64 ra).regs.get64 .rax))
     ⟨(bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by

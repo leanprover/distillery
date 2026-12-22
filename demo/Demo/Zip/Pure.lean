@@ -16,7 +16,7 @@ assignment `o := o.set! i w`, and the value solver abstracts `v` to `w`.
 `vcgen` proves it with the loop invariant "the first `i` cells hold the sums" and the measure `n - i`,
 and `finish` closes the verification conditions.
 
-`Refinement.comp_le` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
+`Refinement.comp` composes the refinements of the layers into `zipWithAdd_refines_Pure`, from the
 x64 text to `zipWithAddPure` on the input arrays. `grind` closes the side conditions of each
 composition: the concretization lemmas are `grind norm` rules, and the facts that the next layer
 assumes, such as `ZipArrays.layout`, are `grind` rules next to their definitions.
@@ -106,7 +106,7 @@ theorem zipWithAddRegs₀_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Ar
       ⪯[(ofStateRepr (FState.split (Fr r₀ 0 0))).comp (ofStateRepr fun s : FState => outView 8 64 O n s.dmem)]
       (zipWithAddArrays n a b)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddArrays.refines A B O r₀ n a b)
+  Refinement.comp (by grind) (by grind) (by grind) (zipWithAddArrays.refines A B O r₀ n a b)
     ⟨(zipWithAddFrame.refines A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)} :
@@ -121,7 +121,7 @@ theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Arra
         (ofStateRepr fun s : FState => outView 8 64 O n s.dmem))]
       (zipWithAddArrays n a b)
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddRegs₀_refines_Arrays r₀ ra)
+  Refinement.comp (by grind) (by grind) (by grind) (zipWithAddRegs₀_refines_Arrays r₀ ra)
     ⟨(zipWithAddRegs₀.synth_spec A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
 
 theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b o : Array (BitVec 64)} :
@@ -137,7 +137,7 @@ theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b o : Arra
       (zipWithAddPure n a b o)
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
-  Refinement.comp_le (by grind) (by grind) (by grind) (zipWithAddPure.synth_spec n a b o)
+  Refinement.comp (by grind) (by grind) (by grind) (zipWithAddPure.synth_spec n a b o)
     ⟨(zipWithAddLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => ⟨h.1, h.2.1⟩⟩
 
 end
@@ -159,7 +159,7 @@ theorem zipWithAdd_refines_Pure {A B O : BitVec 64} {n : Nat}
     have h := MachineData.retAddr_push64 s ra
     rw [MachineData.retAddr_eq] at h
     exact h
-  exact Refinement.comp_le (by grind) (by grind) (by grind)
+  exact Refinement.comp (by grind) (by grind) (by grind)
     (zipWithAddLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (B := B))
     ⟨(zipWithAddLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
       subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩

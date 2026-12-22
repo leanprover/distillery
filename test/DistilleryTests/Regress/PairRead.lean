@@ -22,7 +22,7 @@ namespace Distillery.Blocks.PairRead
 @[local distill_pure] distill_congr abs_pair Prod.mk
 
 noncomputable def prog : BlockM CS Nat :=
-  FixLoop.mk.forIn ((0 : Nat), (0 : Nat), (1 : Nat)) (fun _ p =>
+  forIn FixLoop.mk ((0 : Nat), (0 : Nat), (1 : Nat)) (fun _ p =>
     have i := p.fst; have __s := p.snd; have s := __s.fst; have o := __s.snd
     setC 7 >>= fun _ =>
     have s := s + i; have o := o + s; have i := i + 1
@@ -47,7 +47,7 @@ distill_def progA : BlockM (BitVec 64) Nat from
 info: def Distillery.Blocks.PairRead.progA : BlockM (BitVec 64) Nat :=
 do
   let a ←
-    { }.forIn (0, 0, 1) fun x a => do
+    forIn { } (0, 0, 1) fun x a => do
         modifyIf (fun x => True) fun x => 7
         have s : Nat := a.snd.fst + a.fst
         have o : Nat := a.snd.snd + s

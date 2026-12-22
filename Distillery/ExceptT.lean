@@ -4,7 +4,7 @@
 In `ExceptT κ m` for a lawful monad `m`, five laws and the monad laws determine `tryCatch`: a
 handler applies to a `throw` (`tryCatch_throw`), passes a `pure` (`tryCatch_pure`), composes with an
 inner handler (`tryCatch_tryCatch`) and moves into the continuation of a lifted computation
-(`tryCatch_lift_bind`), and a `throw` discards its continuation (`throw_bind`).
+(`tryCatch_lift_bind`), and a `throw` discards its continuation (core's `ExceptT.bind_throw`).
 `monotone_tryCatch` lets `partial_fixpoint` define a loop that recurses in a handler.
 -/
 
@@ -18,10 +18,6 @@ variable {κ α β : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
 theorem tryCatch_throw (l : κ) (h : κ → ExceptT κ m α) : tryCatch (throw l : ExceptT κ m α) h = h l := by
   apply ExceptT.ext
   simp [ExceptT.run_tryCatch]
-
-theorem throw_bind (l : κ) (k : α → ExceptT κ m β) : ((throw l : ExceptT κ m α) >>= k) = throw l := by
-  apply ExceptT.ext
-  simp
 
 theorem tryCatch_pure (a : α) (h : κ → ExceptT κ m α) : tryCatch (pure a) h = pure a := by
   apply ExceptT.ext

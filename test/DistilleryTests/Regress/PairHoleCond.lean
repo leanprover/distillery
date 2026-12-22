@@ -29,7 +29,7 @@ variable {α : Type}
 @[local distill_pure] distill_congr abs_pair Prod.mk
 
 noncomputable def prog (n : Nat) : BlockM CS (Nat × Nat) :=
-  FixLoop.mk.forIn (0, 0) fun _ p =>
+  forIn FixLoop.mk (0, 0) fun _ p =>
     if p.1 = n then pure (ForInStep.done p) else pure (ForInStep.yield (p.1 + 1, p.2 + p.1))
 
 distill_def progA (n : Nat) : BlockM (BitVec 64) (Nat × Nat) from
@@ -42,7 +42,7 @@ distill_def progA (n : Nat) : BlockM (BitVec 64) (Nat × Nat) from
 /--
 info: def Distillery.Blocks.PairHoleCond.progA : Nat → BlockM (BitVec 64) (Nat × Nat) :=
 fun n =>
-  { }.forIn (0, 0) fun x a =>
+  forIn { } (0, 0) fun x a =>
     if a.fst = n then pure (ForInStep.done (a.fst, a.snd)) else pure (ForInStep.yield (a.fst + 1, a.snd + a.fst))
 -/
 #guard_msgs in

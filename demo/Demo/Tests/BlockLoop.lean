@@ -27,7 +27,7 @@ abbrev M := ExceptT Nat (StateT Bool Demonic)
 
 def loopAB : Table Nat (M Unit) := [(0, throw 1), (1, throw 0)]
 
-example : cfgLoop (fun _ => true) loopAB 0 = condState (fun _ => true) (FixLoop.mk.forIn PUnit.unit (fun _ _ =>
+example : cfgLoop (fun _ => true) loopAB 0 = condState (fun _ => true) (forIn FixLoop.mk PUnit.unit (fun _ _ =>
     tryCatch (tryCatch (throw 1) (cfgLoop (fun _ => true) (loopAB.erase 0)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = 0 then condState (fun _ => true) (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))) (throw 0) :=
@@ -37,7 +37,7 @@ def header : M Unit := get >>= fun b => if b then throw 1 else throw 2
 
 def twoBack : Table Nat (M Unit) := [(0, header), (1, throw 0), (2, throw 0)]
 
-example : cfgLoop (fun _ => true) twoBack 0 = condState (fun _ => true) (FixLoop.mk.forIn PUnit.unit (fun _ _ =>
+example : cfgLoop (fun _ => true) twoBack 0 = condState (fun _ => true) (forIn FixLoop.mk PUnit.unit (fun _ _ =>
     tryCatch (tryCatch header (cfgLoop (fun _ => true) (twoBack.erase 0)) >>= fun _ => pure (ForInStep.done PUnit.unit))
       (fun l' => if l' = 0 then condState (fun _ => true) (pure (ForInStep.yield PUnit.unit)) (throw l')
         else throw l'))) (throw 0) :=
@@ -48,7 +48,7 @@ register_sym_simp blockLoopM where
   pre := beta >> proj >> reduce_control >> rewrite block_loop_sym_simp with self
   post := ground >> ctor_eq >> rewrite sym_simp >> rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
     Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-    ExceptT.throw_bind, FixLoop.forIn_throw, FixLoop.forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
+    ExceptT.bind_throw, FixLoop.forIn_throw, FixLoop.forIn_bind_done, bind_pure_unit, ThrowsOnly.pure,
     ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.forIn, ThrowsOnly.tryCatch, ThrowsOnly.condState,
     condState_true, ne_eq, not_false_eq_true, implies_true, forall_const, or_true, true_or] with self
   discharger := self
@@ -70,7 +70,7 @@ sym_simp_def cycleS : M Unit from cfgLoop (fun _ => true) cycle 0
   using blockLoopM [cycle]
 
 /-- info: def Distillery.BlockLoopTest.cycleS : M Unit :=
-{ }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
+forIn { } PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
 #guard_msgs in
 #print cycleS
 
@@ -83,7 +83,7 @@ sym_simp_def nestedS : M Unit from cfgLoop (fun _ => true) nested 0
   using blockLoopM [nested]
 
 /-- info: def Distillery.BlockLoopTest.nestedS : M Unit :=
-{ }.forIn PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
+forIn { } PUnit.unit fun x x_1 => pure (ForInStep.yield PUnit.unit) -/
 #guard_msgs in
 #print nestedS
 
@@ -103,7 +103,7 @@ register_sym_simp blockLoopN where
   post := ground >> ctor_eq >> rewrite sym_simp >>
     rewrite [Table.get?_cons, Table.get?_nil, Table.erase_cons, Table.erase_nil,
       Option.isSome_some, Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw,
-      ExceptT.throw_bind, bind_assoc, FixLoop.forIn_bind_throw, FixLoop.forIn_throw, condState_condState_left,
+      ExceptT.bind_throw, bind_assoc, FixLoop.forIn_bind_throw, FixLoop.forIn_throw, condState_condState_left,
       condState_condState_right, Nat.reduceBEq, Nat.reduceEqDiff, Bool.false_eq_true, ite_false,
       ite_true, reduceIte] with self
   discharger := self
@@ -115,7 +115,7 @@ sym_simp_def retS : N Unit from cfgLoop (· == 0) ret 0 using blockLoopN [ret]
 
 /-- info: def Distillery.BlockLoopTest.retS : N Unit :=
 condState (fun x => x == 0)
-  ({ }.forIn PUnit.unit fun x x_1 =>
+  (forIn { } PUnit.unit fun x x_1 =>
     condState (fun x => x == 0)
       (do
         set 1

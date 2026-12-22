@@ -40,7 +40,7 @@ info: def Distillery.Kraken.bsearchFrame : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp => do
   let a ←
-    { }.forIn (0#64, rsi, rax) fun x a =>
+    forIn { } (0#64, rsi, rax) fun x a =>
         St.condState (fun x => CondCode.be.cmp a.snd.fst a.fst)
           (pure (ForInStep.done (a.fst, a.snd.fst, 18446744073709551615#64))) do
           let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)

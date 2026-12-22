@@ -112,7 +112,7 @@ theorem tryCatch_map_condState {γ δ : Type} (f : γ → δ) (c : σ → Bool) 
 
 theorem tryCatch_map_throw {γ δ : Type} (f : γ → δ) (l : Int64) (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> (throw l : BlockM σ γ)) h = h l := by
-  rw [map_eq_pure_bind, ExceptT.throw_bind, ExceptT.tryCatch_throw]
+  rw [map_eq_pure_bind, ExceptT.bind_throw, ExceptT.tryCatch_throw]
 
 theorem tryCatch_map_pure {γ δ : Type} (f : γ → δ) (a : γ) (h : Int64 → BlockM σ δ) :
     tryCatch (f <$> (pure a : BlockM σ γ)) h = f <$> (pure a : BlockM σ γ) := by
@@ -127,7 +127,7 @@ theorem tryCatch_map_modifyIf {δ : Type} (f : Unit → δ) (g : σ → Prop) (u
 theorem throw_label_step [Host] (s : Label) :
     (throw (label s) : BlockM σ (ForInStep PUnit))
       = ForInStep.done <$> (throw (label s) : BlockM σ PUnit) := by
-  rw [map_eq_pure_bind, ExceptT.throw_bind]
+  rw [map_eq_pure_bind, ExceptT.bind_throw]
 
 theorem condState_exitIf_map {γ δ : Type} (c : σ → Bool) (g : σ → Prop) (h : σ → σ) (l : Int64)
     (f : γ → δ) (y : BlockM σ γ) :
@@ -164,19 +164,19 @@ theorem condState_map_bind_exitIf {α γ δ : Type} (c : σ → Bool) (x : Block
 
 theorem forIn_bind_exitIf {α β : Type} (b : β) (x : BlockM σ α) (g : σ → Prop) (h : σ → σ)
     (l : α → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x >>= fun a => (AInstr.exitIf g h (l a) : BlockM σ (ForInStep β)))
+    forIn FixLoop.mk b (fun _ _ => x >>= fun a => (AInstr.exitIf g h (l a) : BlockM σ (ForInStep β)))
       = x >>= fun a => AInstr.exitIf g h (l a) := by
   rw [FixLoop.forIn_eq, bind_assoc]
   simp only [AInstr.exitIf_bind]
 
 theorem forIn_bind_exitIf_eta {β : Type} (b : β) (x : BlockM σ Int64) (g : σ → Prop) (h : σ → σ) :
-    FixLoop.mk.forIn b (fun _ _ => x >>= (AInstr.exitIf g h : Int64 → BlockM σ (ForInStep β)))
+    forIn FixLoop.mk b (fun _ _ => x >>= (AInstr.exitIf g h : Int64 → BlockM σ (ForInStep β)))
       = x >>= AInstr.exitIf g h :=
   forIn_bind_exitIf b x g h id
 
 theorem forIn_bind_bind_exitIf {α γ β : Type} (b : β) (x : BlockM σ α) (y : α → BlockM σ γ)
     (g : σ → Prop) (h : σ → σ) (l : γ → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x >>= fun a => y a >>= fun c =>
+    forIn FixLoop.mk b (fun _ _ => x >>= fun a => y a >>= fun c =>
         (AInstr.exitIf g h (l c) : BlockM σ (ForInStep β)))
       = x >>= fun a => y a >>= fun c => AInstr.exitIf g h (l c) := by
   rw [FixLoop.forIn_eq, bind_assoc]
@@ -184,7 +184,7 @@ theorem forIn_bind_bind_exitIf {α γ β : Type} (b : β) (x : BlockM σ α) (y 
 
 theorem forIn_bind3_exitIf {β : Type} {γ1 γ2 : Type} (x1 : BlockM σ γ1) (x2 : γ1 → BlockM σ γ2) (b : β) (g : σ → Prop) (h : σ → σ)
     (l : γ2 → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 =>
+    forIn FixLoop.mk b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 =>
         (AInstr.exitIf g h (l a2) : BlockM σ (ForInStep β)))
       = x1 >>= fun a1 => x2 a1 >>= fun a2 => AInstr.exitIf g h (l a2) := by
   rw [FixLoop.forIn_eq]
@@ -192,7 +192,7 @@ theorem forIn_bind3_exitIf {β : Type} {γ1 γ2 : Type} (x1 : BlockM σ γ1) (x2
 
 theorem forIn_bind4_exitIf {β : Type} {γ1 γ2 γ3 : Type} (x1 : BlockM σ γ1) (x2 : γ1 → BlockM σ γ2) (x3 : γ2 → BlockM σ γ3) (b : β) (g : σ → Prop) (h : σ → σ)
     (l : γ3 → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 =>
+    forIn FixLoop.mk b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 =>
         (AInstr.exitIf g h (l a3) : BlockM σ (ForInStep β)))
       = x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => AInstr.exitIf g h (l a3) := by
   rw [FixLoop.forIn_eq]
@@ -200,7 +200,7 @@ theorem forIn_bind4_exitIf {β : Type} {γ1 γ2 γ3 : Type} (x1 : BlockM σ γ1)
 
 theorem forIn_bind5_exitIf {β : Type} {γ1 γ2 γ3 γ4 : Type} (x1 : BlockM σ γ1) (x2 : γ1 → BlockM σ γ2) (x3 : γ2 → BlockM σ γ3) (x4 : γ3 → BlockM σ γ4) (b : β) (g : σ → Prop) (h : σ → σ)
     (l : γ4 → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 =>
+    forIn FixLoop.mk b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 =>
         (AInstr.exitIf g h (l a4) : BlockM σ (ForInStep β)))
       = x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 => AInstr.exitIf g h (l a4) := by
   rw [FixLoop.forIn_eq]
@@ -208,14 +208,14 @@ theorem forIn_bind5_exitIf {β : Type} {γ1 γ2 γ3 γ4 : Type} (x1 : BlockM σ 
 
 theorem forIn_bind6_exitIf {β : Type} {γ1 γ2 γ3 γ4 γ5 : Type} (x1 : BlockM σ γ1) (x2 : γ1 → BlockM σ γ2) (x3 : γ2 → BlockM σ γ3) (x4 : γ3 → BlockM σ γ4) (x5 : γ4 → BlockM σ γ5) (b : β) (g : σ → Prop) (h : σ → σ)
     (l : γ5 → Int64) :
-    FixLoop.mk.forIn b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 => x5 a4 >>= fun a5 =>
+    forIn FixLoop.mk b (fun _ _ => x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 => x5 a4 >>= fun a5 =>
         (AInstr.exitIf g h (l a5) : BlockM σ (ForInStep β)))
       = x1 >>= fun a1 => x2 a1 >>= fun a2 => x3 a2 >>= fun a3 => x4 a3 >>= fun a4 => x5 a4 >>= fun a5 => AInstr.exitIf g h (l a5) := by
   rw [FixLoop.forIn_eq]
   simp only [bind_assoc, AInstr.exitIf_bind]
 
 theorem forIn_exitIf {β : Type} (b : β) (g : σ → Prop) (h : σ → σ) (l : Int64) :
-    FixLoop.mk.forIn b (fun _ _ => (AInstr.exitIf g h l : BlockM σ (ForInStep β))) = AInstr.exitIf g h l := by
+    forIn FixLoop.mk b (fun _ _ => (AInstr.exitIf g h l : BlockM σ (ForInStep β))) = AInstr.exitIf g h l := by
   rw [FixLoop.forIn_eq, AInstr.exitIf_bind]
 
 end

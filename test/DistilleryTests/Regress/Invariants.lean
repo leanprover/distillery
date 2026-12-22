@@ -16,13 +16,13 @@ namespace Distillery.Blocks.Invariants
 
 distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
-    (FixLoop.mk.forIn () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
+    (forIn FixLoop.mk () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
   invariants
   · fun _ t a => PureRefinement t.r a True Eq
 
-example (v : BitVec 64) : lp v = FixLoop.mk.forIn v fun _ _ =>
+example (v : BitVec 64) : lp v = forIn FixLoop.mk v fun _ _ =>
     (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield 7)) := rfl
 
 end Distillery.Blocks.Invariants

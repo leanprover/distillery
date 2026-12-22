@@ -30,7 +30,7 @@ variable {α : Type}
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 noncomputable def prog (n : Nat) : BlockM CS Nat :=
-  FixLoop.mk.forIn 0 fun _ i => do
+  forIn FixLoop.mk 0 fun _ i => do
     setC 7
     if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
 
@@ -43,7 +43,7 @@ distill_def progA (n : Nat) : BlockM (BitVec 64) Nat from
 /--
 info: def Distillery.Blocks.LoopValueScope.progA : Nat → BlockM (BitVec 64) Nat :=
 fun n =>
-  { }.forIn 0 fun x a => do
+  forIn { } 0 fun x a => do
     modifyIf (fun x => True) fun x => 7
     if a = n then pure (ForInStep.done a) else pure (ForInStep.yield (a + 1))
 -/

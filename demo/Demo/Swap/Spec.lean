@@ -37,7 +37,7 @@ theorem swap_refines_L (hs : FunDecls.at (label "_swap") = some ⟨swap⟩) {p q
       ⦃fun _ _ _ => False; fun a _ t => a = ra ∧ t.regs.get64 .rsp = s.regs.get64 .rsp ∧
         RegsRel [(.rbx, s.regs.get64 .rbx), (.rbp, s.regs.get64 .rbp), (.r12, s.regs.get64 .r12),
           (.r13, s.regs.get64 .r13), (.r14, s.regs.get64 .r14), (.r15, s.regs.get64 .r15)] t⦄ := by
-  exact Refinement.comp_le (by grind) (by grind) (by grind)
+  exact Refinement.comp (by grind) (by grind) (by grind)
     (swapRegs.refines p q (s.regs.get64 .rbx) (s.regs.get64 .rbp)
       (s.regs.get64 .r12) (s.regs.get64 .r13) (s.regs.get64 .r14) (s.regs.get64 .r15)
       ((s.push64 ra).regs.get64 .rsp) ra)

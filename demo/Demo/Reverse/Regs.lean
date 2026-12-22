@@ -48,7 +48,7 @@ fun rdi rsi rax rbx r12 r14 r15 rsp ra =>
     St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) rax
     StateT.assert fun x => stayAt rsp (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) = true
     let _ ←
-      { }.forIn (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64) fun x a => do
+      forIn { } (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64) fun x a => do
           callRegs (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
               (swapRegs a.fst a.snd.fst (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64))
           St.condState (fun x => CondCode.c.cmp a.snd.snd.snd (a.snd.snd.fst - 1#64))

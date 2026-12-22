@@ -53,7 +53,7 @@ fun rdi rsi rax rbx r12 r14 r15 rsp =>
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64) rbx)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) rax)
     let _ ←
-      { }.forIn (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64) fun x a => do
+      forIn { } (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64) fun x a => do
           let _ ← pushUnknownFrame (Fr rsp 6 0) (Region.frame, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
           let x ← St.loadIn (Fr rsp 6 0) Region.dmem 8 a.fst
           let x_1 ← St.loadIn (Fr rsp 6 0) Region.dmem 8 a.snd.fst
