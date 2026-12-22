@@ -6,13 +6,9 @@ import Std.WP
 A `Concretization CPred APred` is a monotone map `pred : APred → CPred` from abstract assertions
 to concrete assertions.
 
-Example. `ofStateRepr st` for `st : Cσ → Aσ` has `pred P cs = P (st cs)`. Under it the abstract
-assertion `fun as => as.1 < 10` becomes `fun cs => (st cs).1 < 10`.
-
-`post` extends `pred` to postconditions on values. For a return relation `Q : CVal → AVal → CPred`
-and an abstract postcondition `Qa : AVal → APred`, `post Q Qa cv = ⨆ av, Q cv av ⊓ pred (Qa av)`:
-some abstract value is related to `cv` and satisfies `Qa`. For a functional return relation
-`⌜f cv = av⌝` this is `pred (Qa (f cv))` (`post_eq`).
+Example. `ofStateRepr st` for `st : Nat × Nat → Nat` has `pred P cs = P (st cs)`. For
+`st cs = cs.1 + cs.2`, the abstract assertion `fun as => as < 10` becomes the concrete assertion
+`fun cs => cs.1 + cs.2 < 10`.
 -/
 
 open Std.WP Lean.Order

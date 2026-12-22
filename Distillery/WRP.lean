@@ -5,7 +5,7 @@ import Distillery.PureRefinement.Basic
 /-!
 # The weakest refinement precondition
 
-`wrp γ c a Q E` is the weakest concrete assertion under which the concrete program `c` refines
+`wrp γ c a Q E` is the weakest precondition under which the concrete program `c` refines
 the abstract program `a`:
 
 ```
@@ -18,17 +18,9 @@ them, then `c` establishes their concretization. The return relation
 `Q : CVal → AVal → CPred` relates returned values, and the exception relation `E` relates thrown
 values.
 
-The specs of `wrp` follow the laws of `wp`, one spec for each operation. `RefSpec.pure` consumes `Q`,
-and `RefSpec.bind` rebinds `Q` with the `wrp` of the continuations. `RefSpec.throw_ExceptT` consumes `E`,
-and `RefSpec.tryCatch_ExceptT` rebinds `E` with the `wrp` of the handlers. `RefSpec.throw_Except` and
-`RefSpec.tryCatch_Except` are the same specs for `Except`. The premise `PureRefinement cv av P R` of
-`RefSpec.pure` chooses the abstract value `av` of `pure cv` in a run of `distill`, and `P` becomes a
-verification condition. `wrp_pure cv av` is the same law without the premise, for hand proofs.
-`RefSpec.pure_forInStep` is `wrp_pure` for a step of a loop body. The return relation of the body
-assigns its abstract step. `distill` registers `RefSpec.pure` and `RefSpec.pure_forInStep`.
-
-The rules `wrp_intro`, `wrp_transport`, `wrp_mono_post`, `wrp_mono_epost` and `wrp_bind_assoc`
-hold for every concrete program.
+`wrp_intro` proves `P ⊑ wrp γ c a Q E` from the transport of every `wp` fact of `a` to `c` under
+`P`. `wrp_transport` transports a `wp` fact of `a` to `c`. The specs `RefSpec.*` follow the laws
+of `wp`, one spec for each operation.
 -/
 
 open Std.WP Lean.Order

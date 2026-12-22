@@ -3,42 +3,18 @@ import Distillery.Concretization
 /-!
 # Concretization of exception postconditions
 
-The return relation `Q : CVal → AVal → CPred` relates the values that a concrete and an abstract
-program return. The exception relation `E : ERels` relates the values that they throw. `ERels`
-mirrors the concrete exception stack, one component per concrete layer:
+A refinement of programs that throw relates the thrown values by an exception relation
+`E : ERels`, as the return relation `Q` relates the returned values. `EPostsConcretization`
+computes the type `ERels` from the exception stacks of the two programs, one component for each
+concrete layer. For `c : ExceptT String (StateT Nat Demonic) Unit` and
+`a : ExceptT Bool (StateT Nat Demonic) Unit`, `ERels` is `(String → Bool → Nat → Prop) × EStack⟨⟩`,
+and `E.1 ec ea s` relates the thrown values `ec` and `ea` in the concrete state `s`. A layer that
+only the concrete program has is an exit layer: its relation relates the thrown value to an
+abstract return value.
 
-| `CEPosts` | `AEPosts` | `ERels` |
-|---|---|---|
-| `EStack⟨⟩` | `EStack⟨⟩` | `EStack⟨⟩` |
-| `εc → CPred` | `εa → APred` | `εc → εa → CPred` |
-| `εc → CPred` | `EStack⟨⟩` | `εc → AVal → CPred` |
-| `(εc → CPred) × C` | `(εa → APred) × A` | `(εc → εa → CPred) × ERels'` |
-| `(εc → CPred) × C` | `A` | `(εc → AVal → CPred) × ERels'` |
-
-A layer that both programs have carries a relation `R`, and `R ec ea` states that the concrete
-thrown value `ec` corresponds to the abstract thrown value `ea`. A layer that only the concrete
-program has is an exit layer: its relation `X ec av` states that the concrete thrown value `ec`
-corresponds to the abstract return value `av`. Layers align from the outside in.
-
-`EPostsConcretization.ePosts γ E Qa Ea` is the concrete exception postcondition for the abstract
-postcondition `Qa` and the abstract exception postconditions `Ea`. On an aligned layer it is
-`γ.post R Ea`, and on an exit layer it is `γ.post X Qa`, as `γ.post Q Qa` is on returned values.
-Example: under `Concretization.dropState`, the exit relation `fun l av o => l = ra ∧ o = av` gives
-the postcondition `fun l o => l = ra ∧ Qa o`: the program exits at `ra`, and its final state
-satisfies the abstract postcondition.
-
-`EPostsConcretization.PostFree E` states that `ePosts γ E` ignores `Qa` and the abstract value
-type. The empty stack and the aligned layers satisfy it for every `E`, and an exit layer for the
-relation `⊥` at the exit layer, at one abstract value type. `RefSpec.bind` needs it, and
-`RefSpec.bind_exit` binds over an exit layer with any relation.
-
-An `ExceptT` below a `ReaderT` or a `StateT` has the predicates of its own depth. In
-`ExceptT String (ReaderT String (ExceptT Nat (StateT Nat Demonic)))`, the outer layer is
-`String → (String → Nat → Prop)` and the inner one `Nat → (Nat → Prop)`. The layers of a product
-stack therefore take any predicate types `P` and `P'`, and an aligned layer concretizes by
-`LayerConcretization.layer γ : Concretization P P'`: `γ` itself at the depth of `γ`, and the
-identity on a predicate type that both programs share. An exit layer has the predicates `CPred`
-of the programs, since `γ.post X Qa` has the type `εc → CPred`.
+The instances of this module cover the empty stack, the layers that both programs have, and the
+exit layers. For other layers, such as two concrete layers `ε₁` and `ε₂` and one abstract layer
+`ε₁ ⊕ ε₂`, declare an instance of `EPostsConcretization`.
 -/
 
 open Std.WP Lean.Order

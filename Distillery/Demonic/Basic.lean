@@ -3,22 +3,21 @@ import Std.WP
 /-!
 # The `Demonic` effect
 
-A program in `Demonic α` is a predicate transformer `PredTrans Prop EStack⟨⟩ α` that is
-`PredTrans.IsConjunctive`: `wp x Q E` holds if every run of `x` ends in a value that satisfies `Q`,
-`wp x` is monotone, and it preserves binary conjunctions of postconditions. Every such
-transformer is `fail` (undefined behaviour, `wp = ⊥`) or the filter `{Q | wp x Q E}` on `α`
-(`selectFilter`). The principal filter of `p` is `select p` (any value satisfying `p`,
-`wp Q = ∀ a, p a → Q a`): a singleton `p` is determined behaviour, and a larger `p` unspecified
-behaviour. A `bind` fails if its first program fails or if the continuation fails on a set of
-values whose complement is outside the filter of the first program.
+`Demonic α` is the effect of abstract programs. It states a specification in the way of a
+programming language standard, which leaves some behaviour undefined and some values unspecified.
+A program `x : Demonic α` is its weakest precondition, a predicate transformer
+`PredTrans Prop EStack⟨⟩ α` that preserves conjunctions of postconditions: `wp x Q E` holds if
+every run of `x` ends in a value that satisfies `Q`. The choice between the runs is demonic: `x`
+satisfies `Q` only if every run does.
 
-`assert g` continues if `g` holds and fails otherwise. `unknown` returns any value. An abstract
-program carries the side conditions of the concrete program, such as mapped memory, as `assert`s,
-and it states the values that the concrete program leaves unspecified with `unknown` or `select`.
+`select p` returns any value that satisfies `p`, and `wp (select p) Q E = ∀ a, p a → Q a`. For
+example, `wp (select (· < 4) : Demonic Nat) (· < 10) E` holds. `fail` is undefined behaviour, with
+`wp fail Q E = ⊥`. `assert g` continues if `g` holds and fails otherwise, and `unknown` returns any
+value. An abstract program states the side conditions of a concrete program, such as mapped
+memory, with `assert`, and the values that the concrete program leaves unspecified with `select`.
 
-Programs are equal if their `wp`s are (`Demonic.ext`). A Mathlib `Filter` gives a program through
-`selectFilter`. The intersection of the sets of a filter can be empty, as for the filter of large
-enough numbers, so proofs about runs use `wp` and `meet`, not outcome sets.
+Every program is `fail` or a `select` from a filter of postconditions (`selectFilter`). Programs
+are equal if their `wp`s are equal (`Demonic.ext`).
 -/
 
 open Std.WP Lean.Order

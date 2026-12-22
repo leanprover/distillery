@@ -17,7 +17,7 @@ wp (CCPO.csup hch) Q E ⊑ ⨆ x : {x // ch x}, wp x.1 Q E
 ```
 
 A `partial_fixpoint` definition is the supremum of a chain of its finite unfoldings, so fixpoint
-induction over it needs this fact. `StateT`, `ExceptT` and `OptionT` lift `WPCont` from the base
+induction over it needs this fact. `StateT` and `ExceptT` lift `WPCont` from the base
 program type.
 -/
 

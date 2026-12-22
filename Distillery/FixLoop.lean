@@ -5,9 +5,11 @@ import Std.WP.Triple.SpecLemmas
 # Loops as least fixed points
 
 `FixLoop` is the collection of a loop that runs until its body breaks. Its `ForIn` instance is the
-least fixed point of one iteration, so `do` notation with `let mut`, `break` and `continue` works
-over it as over `Lean.Loop`, and fixpoint induction applies to the loop. The macros `repeat'` and
-`while'` are `repeat` and `while` over `FixLoop`:
+least fixed point of one iteration. A proof by fixpoint induction over a loop (`FixLoop.forIn_induct`)
+needs the least fixed point. `Lean.Loop.forIn` is `repeatM`, an arbitrary fixed point, so
+fixpoint induction applies only to `FixLoop`.
+
+The macros `repeat'` and `while'` are `repeat` and `while` over `FixLoop`:
 
 ```
 do
@@ -18,9 +20,8 @@ do
 
 elaborates to `forIn FixLoop.mk 0 fun _ i => if i < n then … pure (.yield (i + 1)) else pure (.done i)`.
 `FixLoop.forIn_eq` unfolds one iteration, as `Lean.Loop.forIn_eq_of_monadTail` does for `repeat`.
-`FixLoop.wp_forIn_eq` unfolds one iteration under `wp`.
-`Spec.forIn_fixLoop` is the `vcgen` specification of the loop, with an invariant and a
-measure as for `repeat`.
+`Spec.forIn_fixLoop` and `Spec.forIn_fixLoop_earlyReturn` are the `vcgen` specs of the loop, as
+`Spec.forIn_loop` and `Spec.forIn_loop_earlyReturn` are for `repeat`.
 -/
 
 open Lean.Order Std.WP

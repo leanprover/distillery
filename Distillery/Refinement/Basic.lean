@@ -3,17 +3,15 @@ import Distillery.WRP
 /-!
 # Refinement
 
-`Refinement c a γ P Q E` states `P ⊑ wrp γ c a Q E`: under the precondition `P`, the concrete
-program `c` refines the abstract program `a`. The notation is `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`, and
-`⦃P⦄ c ⪯[γ] a ⦃Q⦄` sets `E := ⊥`.
+`⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P`, the concrete program `c` refines the
+abstract program `a`, relating returned values by `Q` and thrown values by `E`.
+`⦃P⦄ c ⪯[γ] a ⦃Q⦄` sets `E := ⊥`. The triple is `P ⊑ wrp γ c a Q E`, where `wrp` is defined by `wp`
+of `Std.WP`: every Hoare triple of `a` transports to `c`.
 
-`Refinement.transport` turns a Hoare triple `⦃Pa⦄ a ⦃Qa; Ea⦄` about the abstract program into
-the Hoare triple `⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; ePosts γ E Qa Ea⦄` about the concrete
-program.
-
-`Refinement.bind` composes a triple for the first program, with the return relation `R`, and
-triples for the continuations under `R`. `Refinement.pure_pure` relates `pure cv` to `pure av` under
-every precondition that entails `Q cv av`.
+`Refinement.transport` turns the triple `⦃Pa⦄ a ⦃Qa; Ea⦄` into
+`⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; ePosts γ E Qa Ea⦄`. `Refinement.bind` composes the refinements of
+the two programs of a bind, and `Refinement.comp` composes `c ⪯[γ₁] b` and `b ⪯[γ₂] a` to
+`c ⪯[γ₁.comp γ₂] a`.
 -/
 
 open Std.WP Lean.Order
