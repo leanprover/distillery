@@ -70993,7 +70993,6 @@ date,commit,family,size,phase,instructions,ms
 2026-12-22,baa8009,WordAbsValR,360,share,91269716,16
 2026-12-22,baa8009,WordAbsValR,360,kernel,581588149,77
 2026-12-22,baa8009,WordAbsValR,360,total,2891113257,612
-||||||| parent of 8157111 (Record the bench of 4fb4098)
 2026-12-22,4fb4098,AdcChain,150,unfold,81591454,13
 2026-12-22,4fb4098,AdcChain,150,solve,557970409,123
 2026-12-22,4fb4098,AdcChain,150,finish,0,0
