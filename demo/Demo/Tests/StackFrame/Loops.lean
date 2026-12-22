@@ -52,10 +52,10 @@ distill_def pushPopInstr [Host] [FunDecls] [Embeds pushPop] (r₀ : BitVec 64) (
 
 sym_simp_def pushPopLoops [Host] [Embeds pushPop] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from pushPopInstr r₀ ra
   using kraken [pushPopInstr, pushPop, Program.loop, Program.entryNext, Program.table,
-    Program.entries, Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil,
-    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
-    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+    Program.entries, Program.blocks_eq, Option.some.injEq, reduceCtorEq, jumpTo_none,
+    cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc, tryCatch_modifyIf_bind,
+    tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, implies_true,
+    bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.pushPopLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -112,10 +112,10 @@ distill_def localsInstr [Host] [FunDecls] [Embeds locals] (r₀ : BitVec 64) (ra
 
 sym_simp_def localsLoops [Host] [Embeds locals] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from localsInstr r₀ ra
   using kraken [localsInstr, locals, Program.loop, Program.entryNext, Program.table,
-    Program.entries, Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil,
-    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
-    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+    Program.entries, Program.blocks_eq, Option.some.injEq, reduceCtorEq, jumpTo_none,
+    cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc, tryCatch_modifyIf_bind,
+    tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, implies_true,
+    bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.localsLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -164,10 +164,10 @@ distill_def bytesInstr [Host] [FunDecls] [Embeds bytes] (r₀ : BitVec 64) (ra :
 
 sym_simp_def bytesLoops [Host] [Embeds bytes] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from bytesInstr r₀ ra
   using kraken [bytesInstr, bytes, Program.loop, Program.entryNext, Program.table, Program.entries,
-    Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil, Option.some.injEq,
-    reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc,
-    tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT,
-    Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+    Program.blocks_eq, Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw,
+    List.foldr_nil, tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop,
+    stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc,
+    AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.bytesLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -218,10 +218,10 @@ distill_def halvesInstr [Host] [FunDecls] [Embeds halves] (r₀ : BitVec 64) (ra
 
 sym_simp_def halvesLoops [Host] [Embeds halves] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from halvesInstr r₀ ra
   using kraken [halvesInstr, halves, Program.loop, Program.entryNext, Program.table,
-    Program.entries, Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil,
-    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
-    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+    Program.entries, Program.blocks_eq, Option.some.injEq, reduceCtorEq, jumpTo_none,
+    cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc, tryCatch_modifyIf_bind,
+    tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, implies_true,
+    bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.halvesLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=
@@ -273,10 +273,10 @@ distill_def redZoneInstr [Host] [FunDecls] [Embeds redZone] (r₀ : BitVec 64) (
 
 sym_simp_def redZoneLoops [Host] [Embeds redZone] (r₀ : BitVec 64) (ra : Int64) : BlockM MachineData Unit from redZoneInstr r₀ ra
   using kraken [redZoneInstr, redZone, Program.loop, Program.entryNext, Program.table,
-    Program.entries, Program.blocks_eq, List.filterMap_cons, List.filterMap_nil, List.reverse_nil,
-    Option.some.injEq, reduceCtorEq, jumpTo_none, cfgLoop_eq_throw, List.foldr_nil,
-    tryCatch_bind_assoc, tryCatch_modifyIf_bind, tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp,
-    BitVec.reduceSLT, Bool.not_true, implies_true, bind_assoc, AInstr.exitIf_bind]
+    Program.entries, Program.blocks_eq, Option.some.injEq, reduceCtorEq, jumpTo_none,
+    cfgLoop_eq_throw, List.foldr_nil, tryCatch_bind_assoc, tryCatch_modifyIf_bind,
+    tryCatch_exitIf_cfgLoop, stayIn_setReg64_rsp, BitVec.reduceSLT, Bool.not_true, implies_true,
+    bind_assoc, AInstr.exitIf_bind]
 
 /--
 info: def Distillery.Kraken.Tests.StackFrame.redZoneLoops : BitVec 64 → Int64 → BlockM MachineData Unit :=

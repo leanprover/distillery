@@ -17,9 +17,8 @@ namespace Distillery.Kraken
 sym_simp_def swapLoops [Host] [Embeds swap] (r₀ : BitVec 64) (ra : Int64) :
     BlockM MachineData Unit from swapInstr r₀ ra
   using kraken [swapInstr, swap, Program.loop, Program.entryNext, Program.table, Program.entries,
-    List.filterMap_cons, List.filterMap_nil, Option.map_some, Option.map_none, List.reverse_cons,
-    List.reverse_nil, List.nil_append, List.cons_append, Option.some.injEq, reduceCtorEq,
-    jumpTo_none, jumpTo_some, List.foldr_cons, List.foldr_nil, Option.isSome_some,
+    Option.map_some, Option.map_none, List.nil_append, List.cons_append, Option.some.injEq,
+    reduceCtorEq, jumpTo_none, jumpTo_some, List.foldr_cons, List.foldr_nil, Option.isSome_some,
     Option.isSome_none, Option.getD_some, cfgLoop_header, cfgLoop_eq_throw, ThrowsOnly.pure,
     ThrowsOnly.throw, ThrowsOnly.bind, ThrowsOnly.map, ThrowsOnly.forIn, ThrowsOnly.tryCatch,
     ThrowsOnly.modifyIf, ThrowsOnly.peek, ThrowsOnly.exitIf, ThrowsOnly.branch,

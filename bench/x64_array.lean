@@ -22,11 +22,10 @@ def mk (n : Nat) : MetaM Problem := return {
 
 def loopsPost : List Name := [``copy, ``copyFrom, ``Program.loop, ``Program.entryNext,
   ``Program.firstLabel_nil, ``Program.firstLabel_cons, ``Program.table, ``Program.entries,
-  ``Program.blocks_eq, ``List.filterMap_cons, ``List.filterMap_nil, ``List.reverse_nil,
-  ``Option.some.injEq, ``reduceCtorEq, ``jumpTo_none, ``cfgLoop_eq_throw, ``List.foldr_nil,
-  ``tryCatch_bind_assoc, ``tryCatch_modifyIf_bind, ``tryCatch_exitIf_cfgLoop, ``stayIn_setReg64_rsp,
-  ``BitVec.reduceSLT, ``Bool.not_true, ``eq_self_iff_true, ``implies_true, ``bind_assoc,
-  ``AInstr.exitIf_bind, ``bind_pure_unit, ``pure_bind]
+  ``Program.blocks_eq, ``Option.some.injEq, ``reduceCtorEq, ``jumpTo_none, ``cfgLoop_eq_throw,
+  ``List.foldr_nil, ``tryCatch_bind_assoc, ``tryCatch_modifyIf_bind, ``tryCatch_exitIf_cfgLoop,
+  ``stayIn_setReg64_rsp, ``BitVec.reduceSLT, ``Bool.not_true, ``eq_self_iff_true, ``implies_true,
+  ``bind_assoc, ``AInstr.exitIf_bind, ``bind_pure_unit, ``pure_bind]
 
 def solve (n : Nat) (goal : MVarId) : MetaM (List MVarId) := do
   solveUsingTactic goal (← `(tactic| distill [refines_cfg (p := copy $(quote n)) (habs := abs_regs)]))

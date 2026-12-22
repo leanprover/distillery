@@ -154,18 +154,21 @@ noncomputable def jumpTo [Host] {σ : Type} (s : σ → Bool) : Option Label →
 @[distill_simp, kraken_sym_simp] theorem jumpTo_some [Host] {σ : Type} (s : σ → Bool) (l : Label) :
     (jumpTo s (some l) : BlockM σ Unit) = AInstr.branch s (fun _ => true) (label l) := rfl
 
-/-- The entries of a text: the address of each label with the cell of the label followed by the
-fall through to its successor. A later label comes first. -/
-noncomputable def Program.entries [Host] (p : Program) (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
-    List (Int64 × BlockM MachineData Unit) :=
-  ((Program.blocks p).filterMap fun blk =>
-    blk.label.map fun l => (label l, cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next)).reverse
+/-- The entries of a list of blocks: the address of each label with the cell of the label followed
+by the fall through to its successor. A later label comes first. -/
+noncomputable def Program.entries [Host] (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
+    List Program.Block → List (Int64 × BlockM MachineData Unit)
+  | [] => []
+  | ⟨none, _, _, _⟩ :: bs => Program.entries r₀ cell bs
+  | ⟨some l, _, _, next⟩ :: bs =>
+    Program.entries r₀ cell bs ++ [(label l, cell (some l) >>= fun _ => jumpTo (stayIn r₀) next)]
 
 /-- The blocks of a text by address: the first entry at the address. So of two labels at one
 address the later one runs. -/
 noncomputable def Program.table [Host] (p : Program) (r₀ : BitVec 64) (cell : Option Label → BlockM MachineData Unit) :
     Int64 → Option (BlockM MachineData Unit) :=
-  (Program.entries p r₀ cell).foldr (fun e T a => if a = e.1 then some e.2 else T a) fun _ => none
+  (Program.entries r₀ cell (Program.blocks p)).foldr (fun e T a => if a = e.1 then some e.2 else T a)
+    fun _ => none
 
 def Program.entryNext (p : Program) : Option Label := Program.firstLabel (Program.view p).2
 
@@ -370,16 +373,15 @@ theorem List.lookup_eq_none {κ β : Type} [DecidableEq κ] :
 section
 variable [Host] {p : Program} {r₀ : BitVec 64} {cell : Option Label → BlockM MachineData Unit}
 
-theorem Program.mem_entries {a : Int64} {b : BlockM MachineData Unit} :
-    (a, b) ∈ Program.entries p r₀ cell ↔ ∃ blk ∈ Program.blocks p, ∃ l, blk.label = some l ∧
+theorem Program.mem_entries {bs : List Program.Block} {a : Int64} {b : BlockM MachineData Unit} :
+    (a, b) ∈ Program.entries r₀ cell bs ↔ ∃ blk ∈ bs, ∃ l, blk.label = some l ∧
       label l = a ∧ b = (cell blk.label >>= fun _ => jumpTo (stayIn r₀) blk.next) := by
-  simp only [Program.entries, List.mem_reverse, List.mem_filterMap, Option.map_eq_some_iff,
-    Prod.mk.injEq]
-  constructor
-  · rintro ⟨blk, hblk, l, hl, ha, hb⟩
-    exact ⟨blk, hblk, l, hl, ha, hb.symm⟩
-  · rintro ⟨blk, hblk, l, hl, ha, hb⟩
-    exact ⟨blk, hblk, l, hl, ha, hb.symm⟩
+  induction bs with
+  | nil => simp [Program.entries]
+  | cons blk bs ih =>
+    obtain ⟨_ | l, i, body, next⟩ := blk
+    · simp [Program.entries, ih]
+    · simp [Program.entries, ih, or_comm, eq_comm (a := a)]
 
 theorem Program.table_label [Embeds p] (hs : Program.Separated p = true) {blk : Program.Block}
     {l : Label} (hblk : blk ∈ Program.blocks p) (hl : blk.label = some l) :
