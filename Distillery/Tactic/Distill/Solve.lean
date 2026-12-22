@@ -1098,6 +1098,17 @@ def mkBackwardRuleForConsequence (info : WRPApp) : MetaM BackwardRule := do
   let res ← abstractMVars (← instantiateMVars prf)
   mkBackwardRuleFromExpr res.expr res.paramNames.toList
 
+/-- The rules of consequence of the run, keyed by `(instWP, excessArgs.size)`. -/
+initialize consequenceRuleCacheExt : SymExtension (Std.HashMap (ExprPtr × Nat) BackwardRule) ←
+  registerSymExtension (pure {})
+
+def mkBackwardRuleForConsequenceCached (info : WRPApp) : VCGenM BackwardRule := do
+  let key := (ExprPtr.mk info.instWP, info.excessArgs.size)
+  if let some rule := (← consequenceRuleCacheExt.getState)[key]? then return rule
+  let rule ← (← withNewMCtxDepth <| liftMetaM <| mkBackwardRuleForConsequence info).shareCommon
+  consequenceRuleCacheExt.modifyState (·.insert key rule)
+  return rule
+
 /-- The postconditions that `wpWeakenPost?` weakened: the hypothesis `?H` of each, with its join
 point. -/
 initialize postJoinPointsExt : SymExtension (Std.HashMap MVarId JoinPoint) ←
@@ -1124,14 +1135,7 @@ def wpWeakenPost? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)
   let n := info.excessArgs.size
   let isPropBase ← forallBoundedTelescope info.Pred n fun _ B => return B.isProp
   unless isPropBase do return none
-  let cacheKey := (``Distillery.wrp_mono_post_le, ExprPtr.mk info.instWP, n)
-  let rule ← match (← get).wpSplitBackwardRuleCache[cacheKey]? with
-    | some rule => pure rule
-    | none =>
-      let rule ← (← withNewMCtxDepth <| liftMetaM <| mkBackwardRuleForConsequence info).shareCommon
-      modify fun st =>
-        { st with wpSplitBackwardRuleCache := st.wpSplitBackwardRuleCache.insert cacheKey rule }
-      pure rule
+  let rule ← mkBackwardRuleForConsequenceCached info
   let saved ← (saveState : MetaM Meta.SavedState)
   let .goals gs ← rule.apply goal | return none
   -- The goal of the split and the goal `post ⊑ Q`, whose `post` is the weakened postcondition.
