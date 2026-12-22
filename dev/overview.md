@@ -85,8 +85,8 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/Spec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
   `modify` through a concrete-only exception layer.
 * `Distillery/PureRefinement/Basic.lean`: `PureRefinement`, the
-  refinement of a pure concrete value by an abstract value under a guard, and its congruence lemmas
-  `PureRefinement.congrₙ` and `PureRefinement.congrₙ_of` for `n ≤ 3`. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+  refinement of a pure concrete value by an abstract value under a guard, and the lemmas
+  `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: two laws of Heyting
   lattices, continuity of `wp` along chains, and loops as least fixed points.

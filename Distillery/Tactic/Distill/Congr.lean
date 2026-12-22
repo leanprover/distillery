@@ -5,7 +5,7 @@ import Distillery.Tactic.Distill.Command
 
 `distill_congr n t` declares the theorem `n`, a `PureRefinement` rule that abstracts an application
 of a function to the same application on the abstract values. The term `t` is a function
-`fun a₁ … aₙ => e` with `1 ≤ n ≤ 3`. It is written with `fun`, with `·`, or as a constant `c`, which
+`fun a₁ … aₙ => e` with `1 ≤ n`. It is written with `fun`, with `·`, or as a constant `c`, which
 stands for the function of the explicit arguments of `c`. The binders `a₁ … aₙ` are the abstracted
 positions. For example, `@[distill_pure] distill_congr abs_ushiftRight (BitVec.ushiftRight · k)`
 with `variable {w k : Nat}` declares
@@ -21,11 +21,11 @@ In general, the rule takes the premises `hᵢ : PureRefinement aᵢ xᵢ Pᵢ R�
 and `w` above, are implicit parameters of the rule. For a constant `c`, the implicit and instance
 arguments of `c` are such parameters too. The head of `e` is a constant, and `t` has no holes.
 
-* `distill_congr n t` relates every argument and the result by `Eq`. The proof is
-  `PureRefinement.congrₙ t h₁ … hₙ`.
+* `distill_congr n t` relates every argument and the result by `Eq`.
 * `distill_congr n t : R₁ → … → Rₙ → R := h` relates the argument `i` by `Rᵢ` and the result by `R`.
-  The proof `h` has the type `∀ a₁ x₁ … aₙ xₙ, R₁ a₁ x₁ → … → Rₙ aₙ xₙ → R e[a] e[x]`, and the
-  rule is `PureRefinement.congrₙ_of t h h₁ … hₙ`.
+  The proof `h` has the type `∀ a₁ x₁ … aₙ xₙ, R₁ a₁ x₁ → … → Rₙ aₙ xₙ → R e[a] e[x]`.
+
+The proof of the rule applies `PureRefinement.bind` to `h₁ … hₙ₋₁` and `PureRefinement.map` to `hₙ`.
 
 The command takes the declaration modifiers of `theorem`. The attribute `@[distill_pure]` registers
 the rule, with its kind and priority: `@[local distill_pure high] distill_congr n t`. Without an
@@ -82,8 +82,8 @@ def congrDecl (vars : Array Expr) (t : Term) (rel? : Option (Term × Term)) :
         throwError "distill_congr: the type{indentExpr ty}\ndepends on an argument of the function"
     return (tys, B)
   let n := tys.size
-  unless 1 ≤ n ∧ n ≤ 3 do
-    throwError "distill_congr: the function has {n} arguments. The command supports 1 to 3."
+  unless 1 ≤ n do
+    throwError "distill_congr: the function has no arguments"
   let rels ← match rel? with
     | none => (tys.push B).mapM fun ty => return mkApp (mkConst ``Eq [← getLevel ty]) ty
     | some (rs, _) => do
@@ -109,17 +109,29 @@ def congrDecl (vars : Array Expr) (t : Term) (rel? : Option (Term × Term)) :
     let cv := (mkAppN fn as).headBeta
     let av := (mkAppN fn xs).headBeta
     let concl ← mkAppM ``Distillery.PureRefinement #[cv, av, mkAndN Ps.toList, rels[n]!]
-    let proof ← match rel? with
-      | none => mkAppM (`Distillery.PureRefinement ++ subscriptName "congr" n) (#[fn] ++ hs)
-      | some (_, hStx) => do
-        let prems := (Array.range n).map fun i => (mkApp2 rels[i]! as[i]! xs[i]!).headBeta
-        let hType := mapBinderInfos (fun _ => .default) (2 * n)
-          (← mkForallFVars ys[:2 * n] (← mkArrowN prems (mkApp2 rels[n]! cv av).headBeta))
-        let h ← elabTermEnsuringType hStx hType
-        synthesizeSyntheticMVarsNoPostponing
-        let h ← instantiateMVars h
-        mkAppM (`Distillery.PureRefinement ++ (subscriptName "congr" n).appendAfter "_of")
-          (#[fn, h] ++ hs)
+    let h? ← rel?.mapM fun (_, hStx) => do
+      let prems := (Array.range n).map fun i => (mkApp2 rels[i]! as[i]! xs[i]!).headBeta
+      let hType := mapBinderInfos (fun _ => .default) (2 * n)
+        (← mkForallFVars ys[:2 * n] (← mkArrowN prems (mkApp2 rels[n]! cv av).headBeta))
+      let h ← elabTermEnsuringType hStx hType
+      synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars h
+    let rTypes := (Array.range n).map fun i => (subscriptName "r" (i + 1), fun _ : Array Expr =>
+      pure (mkApp2 rels[i]! as[i]! xs[i]!))
+    let proof ← withLocalDeclsD rTypes fun rs => do
+      let inner ← match h? with
+        | none => rs[1:].foldlM (init := ← mkCongrArg fn rs[0]!) fun p r => mkCongr p r
+        | some h => pure (mkAppN h (ys[:2 * n].toArray ++ rs))
+      (Array.range n).foldrM (init := inner) fun i acc => do
+        let k ← mkLambdaFVars #[rs[i]!] acc
+        let common := #[some tys[i]!, some tys[i]!, some B, some B, some as[i]!, some xs[i]!]
+        if i + 1 == n then
+          mkAppOptM ``Distillery.PureRefinement.map
+            (common ++ #[some Ps[i]!, some rels[i]!, some cv, some av, some rels[n]!, some hs[i]!, some k])
+        else
+          mkAppOptM ``Distillery.PureRefinement.bind (common ++ #[some Ps[i]!,
+            some (mkAndN Ps[i + 1:].toArray.toList), some rels[i]!, some cv, some av, some rels[n]!,
+            some hs[i]!, some k])
     let type ← mkForallFVars ys concl
     let value ← mkLambdaFVars ys proof
     let used ← usedBinders (vars ++ fixed) #[type, value]
