@@ -86,20 +86,12 @@ partial def ePostsInstAt? (inst v : Expr) : MetaM (Option Expr) := do
     return some (mkAppN inst.getAppFn args')
 
 /-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type `?v`,
-the abstract `WP` instance, the abstract program, and the `EPostsConcretization` instance at `?v`.
-The abstract program type `m α` of the goal becomes `m ?v`.
-
-The goal's `WP` instance `instWPOfMonadicWP m APred AEPosts po' epo' inst α` becomes
-`instWPOfMonadicWP m APred AEPosts po epo inst ?v`. The orders `po` and `epo` are the orders of the
-complete lattices of the goal, so that the instance of a rule matches the instance of a goal
-syntactically. Every other `WP` instance becomes a metavariable, which the unification with the
-spec assigns. The `EPostsConcretization` instance at `?v` comes from `ePostsInstAt?`, and the type
-`ERels` follows it when it depends on `?v`, as for the exit layer. Without such an instance, it is a
-metavariable as well.
-
-The concrete side stays as the goal spells it. A rule built from it is specific to the goal's
-concrete program type and to the abstract monad, and `abstractMVars` turns the metavariables into
-rule parameters. An abstract program type that is not of the form `m AVal` is kept whole. -/
+the abstract program of type `m ?v`, and its instances. The goal's `WP` instance
+`instWPOfMonadicWP m APred AEPosts po' epo' inst α` becomes
+`instWPOfMonadicWP m APred AEPosts po epo inst ?v`, with the orders `po` and `epo` of the complete
+lattices of the goal. Every other `WP` instance becomes a metavariable that the unification with
+the spec assigns. `ePostsInstAt?` rebuilds the `EPostsConcretization` instance at `?v`. The
+concrete side stays, and `abstractMVars` turns the metavariables into rule parameters. -/
 def schematic (info : WRPApp) : MetaM WRPApp :=
     Profile.measure (fun _ => "rule construction: schematic") do
   let mut args := info.args
