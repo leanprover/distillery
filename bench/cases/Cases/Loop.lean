@@ -1,5 +1,5 @@
 import Cases.Setup.Blocks
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
 
 /-!
 # `Loop`: one lockstep loop with a long body

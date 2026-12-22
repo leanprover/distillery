@@ -1,5 +1,5 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
 
 /-!
 # A condition on a component of a pair loop value at the start of the body

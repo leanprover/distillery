@@ -1,5 +1,5 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
 
 /-!
 # Holes applied to a closed argument and a variable, or to a pair of variables

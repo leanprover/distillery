@@ -1,5 +1,5 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
 
 /-!
 # A given abstract value and a given precondition that both differ from the solution

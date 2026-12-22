@@ -1,5 +1,5 @@
 import Demo.Cfg
-import Distillery.PureRefinement
+import Distillery.Demonic
 import Demo.Kraken.WP
 
 /-!

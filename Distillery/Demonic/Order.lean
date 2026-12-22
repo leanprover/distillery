@@ -1,5 +1,6 @@
-import Distillery.Demonic
+import Distillery.Demonic.Basic
 import Distillery.WPCont
+import Init.Internal.Order.MonadTail
 
 /-!
 # The flat order of `Demonic`
@@ -48,8 +49,19 @@ instance : MonoBind Demonic where
     · rw [Demonic.bind_of_fail hab]
       exact FlatOrder.rel.bot
 
+instance : MonadTail Demonic where
+  instCCPO _ := inferInstance
+  bind_mono_right h := MonoBind.bind_mono_right h
+
 instance {α : Type} : WPCont (Demonic α) where
   wp_csup_le {ch} hch Q E {R} h := admissible_flatOrder (b := (Demonic.fail : Demonic α))
     (fun u => wp (show Demonic α from u) Q E → R) (fun h => h.elim) ch hch h
+
+theorem admissible_wp_imp {ε σ α : Type} (Q : α → σ → Prop) (E : (ε → σ → Prop) × EStack⟨⟩)
+    (s : σ) (R : Prop) : admissible fun u : ExceptT ε (StateT σ Demonic) α => wp u Q E s → R := by
+  intro ch hch hall hw
+  obtain ⟨u, hu, hwu⟩ := WPCont.wp_csup_le (Prog := ExceptT ε (StateT σ Demonic) α) hch Q E
+    (R := fun s => ∃ u, ch u ∧ wp u Q E s) (fun u hu s hwu => ⟨u, hu, hwu⟩) s hw
+  exact hall u hu hwu
 
 end Distillery

@@ -1,5 +1,5 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Refinement.Lockstep
+import Distillery.Demonic.Lockstep
 
 /-!
 # A rule that fails after it assigned the holes of the goal

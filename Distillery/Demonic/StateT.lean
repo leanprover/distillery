@@ -1,4 +1,4 @@
-import Distillery.Demonic
+import Distillery.Demonic.Basic
 
 /-!
 # `wp` lemmas for `StateT σ Demonic`

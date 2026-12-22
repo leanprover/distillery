@@ -101,6 +101,13 @@ theorem ofStateRel_pred_iSup {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) {ι :
   obtain ⟨i, hi⟩ := hX
   exact ⟨i, as, hJ, hi⟩
 
+theorem ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
+    (X : ι → Aσ → Prop) :
+    (ofStateRepr f).pred (iSup X) ⊑ iSup fun i => (ofStateRepr f).pred (X i) := by
+  intro cs h
+  simp only [ofStateRepr_pred, iSup_apply, iSup_prop_eq_exists] at h ⊢
+  exact h
+
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
 def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
     (r₂ : Concretization BPred APred) : Concretization CPred APred where

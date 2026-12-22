@@ -58,38 +58,36 @@ of the `Sym` unifier for the spec rules.
 
 ## Modules
 
-* `Distillery/Demonic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
+* `Distillery/Demonic/Basic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
   of abstract programs, the predicate transformers `PredTrans` that are `PredTrans.IsConjunctive`, where undefined
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
   and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.
+* `Distillery/Demonic/Refinement.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
+  `Refinement.pure_rel` of `PureRefinement` in `Demonic`, the stutter and read rules of
+  `ofStateRepr`, and the lockstep specs of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under
+  `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
+  `Distillery/Demonic.lean` imports the five modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstractions `ofStateRepr` and `ofStateRel`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,
   `RefSpec.pure_forInStep`, `RefSpec.bind`, `RefSpec.throw_ExceptT` and `RefSpec.tryCatch_ExceptT`.
-* `Distillery/Refinement.lean`: `Refinement`, its notation, the consequence lemmas
-  `Refinement.le_wrp_of_pre`, `Refinement.le_wrp_of_post` and `Refinement.le_wrp_of_pre_post`, the
-  triple forms of the specs, composition of refinements, and `Refinement.dropState` for a write-once program.
-* `Distillery/Spec/Loop.lean`, `Distillery/Spec/State.lean`: the lockstep spec
+* `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
+  `Refinement.le_wrp_of_pre`, the triple forms of the specs, and composition of refinements.
+* `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec
   `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
-  the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception
-  layer, `RefSpec.ofStateRel.get_StateT`, and the spec `RefSpec.ofStateRepr.modify_exit` of
+  and the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception
+  layer. `Distillery/Refinement.lean` imports both modules.
+* `Distillery/Spec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
   `modify` through a concrete-only exception layer.
-* `Distillery/Refinement/WhileLoop.lean`: fixpoint induction over `FixLoop` loops, and the lockstep
-  rule for `while'` loops in `StateT σ Demonic`.
-* `Distillery/Refinement/Lockstep.lean`, `Distillery/Refinement/StateRepr.lean`: the lockstep specs
-  of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under `ofStateRepr`, also to a loop in
-  `StateT σ Demonic` whose body exit stops the abstract loop, and the stutter and read
-  rules of `ofStateRepr` and `ofStateRel`.
-* `Distillery/PureRefinement/Basic.lean`, `Distillery/PureRefinement.lean`: `PureRefinement`, the
-  refinement of a pure concrete value by an abstract value under a guard, its congruence lemmas
-  `PureRefinement.congrₙ` and `PureRefinement.congrₙ_of` for `n ≤ 3`, and its triple form in
-  `Demonic`. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+* `Distillery/PureRefinement/Basic.lean`: `PureRefinement`, the
+  refinement of a pure concrete value by an abstract value under a guard, and its congruence lemmas
+  `PureRefinement.congrₙ` and `PureRefinement.congrₙ_of` for `n ≤ 3`. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
-* `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: continuity of `wp` along chains, and loops as
-  least fixed points.
+* `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop.lean`: two laws of Heyting
+  lattices, continuity of `wp` along chains, and loops as least fixed points.
 * `Distillery/Table.lean`: tables of cells, finite maps from keys to programs that a run of
   `distill` fills one key at a time.
 * `Distillery/ExceptT.lean`: the `tryCatch` laws of `ExceptT κ m` for a lawful monad `m`, and the

@@ -1,4 +1,5 @@
 import Distillery.EPostsConcretization
+import Distillery.Order
 import Distillery.PureRefinement.Basic
 
 /-!
@@ -35,13 +36,6 @@ open Std.WP Lean.Order
 namespace Distillery
 
 universe u u' v w w'
-
-theorem meet_iSup_le {l : Type w} [CompleteLattice l] [Heyting l] {ι : Sort _} (x : l) (f : ι → l) :
-    x ⊓ iSup f ⊑ iSup fun i => x ⊓ f i :=
-  PartialOrder.rel_trans
-    (meet_mono_right (iSup_le _ _ fun i =>
-      le_himp_of_meet_le_left (le_iSup (fun i => x ⊓ f i) i)))
-    meet_himp_le
 
 section
 variable {CProg AProg : Type _} {CVal AVal : Type _}
@@ -83,12 +77,6 @@ theorem wrp_transport [Heyting CPred] (h : P ⊑ wrp γ c a Q E)
     P ⊓ γ.pred (wp a Qa Ea) ⊑ wp c (γ.post Q Qa) (EPostsConcretization.ePosts γ E Qa Ea) :=
   meet_le_of_le_himp
     (PartialOrder.rel_trans h (PartialOrder.rel_trans (iInf_le _ Qa) (iInf_le _ Ea)))
-
-theorem himp_mono_right_of_le {l : Type w} [CompleteLattice l] {p q q' : l} (h : q ⊑ q') :
-    p ⇨ q ⊑ p ⇨ q' :=
-  (PreservesSup.upperAdjoint_spec (meet p) q _).mpr fun y hy =>
-    (PreservesSup.upperAdjoint_spec (meet p) q' _).mp PartialOrder.rel_refl y
-      (PartialOrder.rel_trans hy h)
 
 theorem wrp_mono_post {Q' : CVal → AVal → CPred}
     (hQ : ∀ cv av, Q cv av ⊑ Q' cv av) : wrp γ c a Q E ⊑ wrp γ c a Q' E := by

@@ -1,4 +1,3 @@
-import Distillery.Demonic.Order
 import Init.Internal.Order.MonadTail
 import Std.WP.Triple.SpecLemmas
 
@@ -27,10 +26,6 @@ measure as for `repeat`.
 open Lean.Order Std.WP
 
 namespace Distillery
-
-instance : MonadTail Demonic where
-  instCCPO _ := inferInstance
-  bind_mono_right h := MonoBind.bind_mono_right h
 
 /-- The collection of a loop that runs until its body breaks. -/
 structure FixLoop where

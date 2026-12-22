@@ -1,5 +1,5 @@
 import Distillery.Refinement
-import Distillery.PureRefinement
+import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
 
 /-!

@@ -1,4 +1,5 @@
-import Distillery.Refinement.WhileLoop
+import Distillery.Demonic
+import Distillery.Spec.State
 import Distillery.Tactic.Distill.Command
 
 /-!

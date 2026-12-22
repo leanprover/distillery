@@ -1,4 +1,4 @@
-import Distillery.PureRefinement
+import Distillery.Demonic
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Frontend
 

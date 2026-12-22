@@ -1,5 +1,6 @@
 import Distillery.FixLoop
-import Distillery.Refinement
+import Distillery.Refinement.Basic
+import Distillery.WPCont
 
 /-!
 # Lockstep spec of `FixLoop` loops
@@ -19,16 +20,31 @@ open Std.WP Lean.Order
 
 namespace Distillery
 
-theorem Concretization.ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
-    (X : ι → Aσ → Prop) :
-    (ofStateRepr f).pred (iSup X) ⊑ iSup fun i => (ofStateRepr f).pred (X i) := by
-  intro cs h
-  simp only [ofStateRepr_pred, iSup_apply, iSup_prop_eq_exists] at h ⊢
-  exact h
+universe u v w w'
+
+section
+variable {CProg : Type _} {AProg : Type v} {CVal AVal : Type _}
+  {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [WP CProg CVal CPred CEPosts] [CCPO AProg] [WP AProg AVal APred AEPosts] [WPCont AProg]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred}
+
+theorem Refinement.admissible [Heyting CPred]
+    (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
+    (P : CPred) (c : CProg) (Q : CVal → AVal → CPred) (E : ERels) :
+    admissible fun a : AProg => ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ := by
+  intro ch hch hall
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono (WPCont.wp_csup hch Qa Ea))) ?_
+  refine PartialOrder.rel_trans (meet_mono_right (hγ _ _)) ?_
+  refine PartialOrder.rel_trans (meet_iSup_le _ _) ?_
+  exact iSup_le _ _ fun a => wrp_transport (hall a.1 a.2).le_wrp Qa Ea
+
+end
 
 namespace RefSpec
-
-universe u v w w'
 
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u}
@@ -77,8 +93,6 @@ abstract step `.done a` by the exit relation `E.1 ec a` of the loop (`RefSpec.fo
 exit of the body to `.done a` for every `a` by `E.1 ec av₂`. -/
 
 namespace RefSpec
-
-universe u v w w'
 
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'} {A : Type (max w w')}
   {ERels : Type u} {εc : Type w}

@@ -2,7 +2,7 @@ import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Elab.Tactic.VCGen.Entails
 import Lean.Meta.Sym.Grind
-import Distillery.PureRefinement
+import Distillery.PureRefinement.Basic
 
 /-!
 # The `PureRefinement` solver
