@@ -50,6 +50,7 @@ unification.
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
 | `scripts/refresh-patch.py` | rewrites one patch of the series from the committed tree |
+| `scripts/rebase-series.py` | rewrites every patch of the series onto a changed translation table |
 
 `scripts/sync-vcgen.py` copies the source files of the translated modules from the pinned toolchain,
 applies `T1` to `T6`, and then applies the patches in `series`. With `--check`, it fails if its
@@ -105,10 +106,14 @@ qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` 
 the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
 `Lean.Elab.Tactic.VCGen.State`.
 
-`T2`. Module headers. `module` and `prelude` are removed. `public import` and `meta import` become
-`import`. The modifier `public` of a section or a declaration is removed. Each translated module
-imports `Distillery.Tactic.Distill.Shim`, and an import of a translated sibling imports the
-translated module as well.
+`T2`. Module headers. A translated module is a module of the module system, as its source.
+`prelude` is removed. The line `module`, the imports and the modifiers `public` and `meta` stay.
+After the imports and the module doc, `public section` makes every declaration public, also a
+declaration that a patch adds. `Frontend` holds only code that runs at elaboration time, such as
+the elaborator of the tactic: its imports become `public meta import`, and its section is
+`public meta section`. Each translated module imports `Distillery.Tactic.Distill.Shim`, and an
+import of a translated sibling imports the translated module as well, with the modifiers of the
+import of the sibling.
 
 `T3`. Goal metadata. `WPApp` becomes `WRPApp`, and `isWPApp?` becomes `isWRPApp?`, which
 recognizes `wrp` with its 22 arguments followed by the excess state arguments. The accessors keep
@@ -184,7 +189,10 @@ become their counterparts: `vcgenSimpExt` becomes `distillSimpExt`, `getRIntros`
 - of `Lean/Elab/Tactic/VCGen/Util.lean`, `BackwardRule.applyChecked`.
 
 The module keeps the header, the imports, the module doc and the namespace of `Pattern.lean`. It
-imports the three source files and the imports of the other two. A change of the toolchain outside
+imports the three source files and the imports of the other two, and the modules
+`UNIFIER_IMPORTS` of the names that `T6` qualifies, `Sym.inferType` and `Sym.isOffset?`. A
+module that two source files import is imported once, at its first place, and publicly if one of
+the source files imports it publicly. A change of the toolchain outside
 the named declarations does not change the module. If the toolchain has no declaration of the
 list, the script fails. The namespace `Lean.Meta.Sym` becomes `Distillery.Tactic.Distill.SymUnify`,
 which opens `Lean Meta Sym`. Core resolves some names through its namespace or by dot notation, and
@@ -637,6 +645,9 @@ On a toolchain update:
    If the script names a declaration that the toolchain does not have, update the list
    `UNIFIER_SOURCES` of `T6` from the toolchain sources.
 3. If a deviation is now in `vcgen`, delete its patch and its entry.
+   If the translation table changes, run `scripts/rebase-series.py <rev>` with the last commit
+   `<rev>` of the old table. The script merges each patch onto the new translation, and it stops at
+   a conflict that it cannot resolve.
 4. Build the four targets of `AGENTS.md` (library, tests, demo, bench), and run
    `scripts/sync-vcgen.py --check`. Record the bench with `scripts/bench-record.py` and compare it
    with the last recorded commit. The bench must not regress.

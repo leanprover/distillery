@@ -1,4 +1,6 @@
-import Distillery.WRP
+module
+
+public import Distillery.WRP
 
 /-!
 # Refinement
@@ -13,6 +15,8 @@ of `Std.WP`: every Hoare triple of `a` transports to `c`.
 the two programs of a bind, and `Refinement.comp` composes `c ⪯[γ₁] b` and `b ⪯[γ₂] a` to
 `c ⪯[γ₁.comp γ₂] a`.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -46,7 +50,7 @@ scoped macro_rules
   | `(⦃ $P ⦄ $c ⪯[$γ] $a ⦃ $Q ⦄) => `(Refinement $c $a $γ $P $Q Lean.Order.bot)
   | `(⦃ $P ⦄ $c ⪯[$γ] $a ⦃ $Q; $E ⦄) => `(Refinement $c $a $γ $P $Q $E)
 
-@[scoped app_unexpander Refinement] def unexpandRefinement : Lean.PrettyPrinter.Unexpander
+@[scoped app_unexpander Refinement] meta def unexpandRefinement : Lean.PrettyPrinter.Unexpander
   | `($_ $c $a $γ $P $Q $E) => `(⦃ $P ⦄ $c ⪯[$γ] $a ⦃ $Q; $E ⦄)
   | _ => throw ()
 

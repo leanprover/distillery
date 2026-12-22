@@ -4,13 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/SpecDB.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.Do.Attr
-import Lean.Meta.Sym.Pattern
-import Lean.Meta.DiscrTree.Util
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.Do.Attr
+public import Lean.Meta.Sym.Pattern
+public import Lean.Meta.DiscrTree.Util
 import Lean.Meta.Sym.Simp.DiscrTree
 import Lean.Meta.Sym.Util
+
+public section
 
 open Lean Meta Elab Tactic Sym
 
@@ -40,7 +43,7 @@ This method applies `congrFun` for each leading forall to reduce the equation to
 values of type `m α`, introducing fresh metavariables for the extra arguments.
 The number of extra args is stored in `SpecTheoremKind.simp etaArgs`.
 -/
-def SpecAttr.SpecTheorem.instantiate (specThm : SpecTheorem) :
+public def SpecAttr.SpecTheorem.instantiate (specThm : SpecTheorem) :
     MetaM (Array Expr × Array BinderInfo × Expr × Expr) := do
   let (xs, bs, prf, type) ← specThm.proof.instantiate
   let .simp etaArgs := specThm.kind
@@ -57,7 +60,7 @@ def SpecAttr.SpecTheorem.instantiate (specThm : SpecTheorem) :
   return (xs ++ extraXs, bs ++ extraBs, prf, type)
 
 /-- The declaration name of a global spec theorem, `none` for local/syntactic specs. -/
-def SpecAttr.SpecTheorem.global? (specThm : SpecTheorem) : Option Name :=
+public def SpecAttr.SpecTheorem.global? (specThm : SpecTheorem) : Option Name :=
   match specThm.proof with | .global decl => some decl | _ => none
 
 
@@ -68,7 +71,7 @@ Extend the spec `database` with the specs a `vcgen [...]` call's simp-style argu
 Hoare triple and `⊑ wp` specs are already in `database`: the attribute stores them pattern-keyed
 at annotation time.
 -/
-def addSimpSpecs (database : SpecTheorems) (simpThms : SimpTheorems) :
+public def addSimpSpecs (database : SpecTheorems) (simpThms : SimpTheorems) :
     MetaM SpecTheorems := do
   let mut specs := database.specs
   -- Erased entries are still inserted into `specs` below; `findSpecs` filters them out
@@ -94,7 +97,7 @@ def addSimpSpecs (database : SpecTheorems) (simpThms : SimpTheorems) :
 Look up `SpecTheorem`s in the `@[spec]` database.
 Takes all specs the discrimination tree holds for the program `e` and sorts by descending priority.
 -/
-def SpecAttr.SpecTheorems.findSpecs (database : SpecTheorems) (e : Expr) :
+public def SpecAttr.SpecTheorems.findSpecs (database : SpecTheorems) (e : Expr) :
     SymM (Array SpecTheorem) := do
   let e ← instantiateMVars e
   let e ← shareCommon e

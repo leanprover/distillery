@@ -4,15 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/RuleCache.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.Do.VCGen.Split
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.RuleConstruction
-import Distillery.Tactic.Distill.RuleConstruction
-import Lean.Elab.Tactic.VCGen.LatticeOp
-import Lean.Elab.Tactic.VCGen.Util
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.Do.VCGen.Split
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.RuleConstruction
+public import Distillery.Tactic.Distill.RuleConstruction
+public import Lean.Elab.Tactic.VCGen.LatticeOp
+public import Lean.Elab.Tactic.VCGen.Util
 import Lean.Meta.Sym.InferType
+
+public section
 
 open Lean Meta Elab Tactic Sym
 open Lean.Elab.Tactic.VCGen.SpecAttr
@@ -36,7 +39,7 @@ an equality spec to `⊑ wp` form using the supplied `wp` metadata before buildi
 
 Cache key: `(proof key, instWP, excessArgs.size)`.
 -/
-def mkBackwardRuleFromSpecCached (specThm : SpecTheorem) (info : WRPApp) :
+public def mkBackwardRuleFromSpecCached (specThm : SpecTheorem) (info : WRPApp) :
     OptionT VCGenM BackwardRule := do
   let key := (specThm.proof.key, ExprPtr.mk info.instWP, info.excessArgs.size)
   let s := (← get).specBackwardRuleCache
@@ -54,7 +57,7 @@ Cached version of `mkBackwardRuleForSplit`.
 
 Cache key: `(splitter name, instWP, excessArgs.size)`.
 -/
-def mkBackwardRuleForSplitCached (splitInfo : SplitInfo) (info : WRPApp) :
+public def mkBackwardRuleForSplitCached (splitInfo : SplitInfo) (info : WRPApp) :
     VCGenM BackwardRule := do
   let key := (splitInfo.splitterName, ExprPtr.mk info.instWP, info.excessArgs.size)
   let s := (← get).wpSplitBackwardRuleCache
@@ -71,7 +74,7 @@ Cached version of `mkBackwardRuleForAssertionSplit`.
 
 Cache key: `(splitter name, inPre, inst, numStates)`.
 -/
-def mkBackwardRuleForAssertionSplitCached (splitInfo : SplitInfo) (rel : Expr)
+public def mkBackwardRuleForAssertionSplitCached (splitInfo : SplitInfo) (rel : Expr)
     (numStates : Nat) (inPre : Bool) : VCGenM BackwardRule := do
   let key := (splitInfo.splitterName, inPre, ExprPtr.mk (rel.getArg! 1), numStates)
   if let some rule := (← get).assertionSplitBackwardRuleCache[key]? then return rule
@@ -89,7 +92,7 @@ contributions (`fp?`); a cache hit skips that work.
 Cache key: the `head … cₙ` prefix built from the constant arguments (which the rule bakes in verbatim)
 and the argument count (which fixes the schematic operand and state count).
 -/
-def mkLatticeOpRuleCached (rhs : Expr) (op : LatticeOp) :
+public def mkLatticeOpRuleCached (rhs : Expr) (op : LatticeOp) :
     VCGenM BackwardRule := do
   let key := (ExprPtr.mk (rhs.getAppPrefix op.numConst), rhs.getAppNumArgs)
   if let some rule := (← get).latticeBackwardRuleCache[key]? then return rule
@@ -103,7 +106,7 @@ the `e.numPremises` premises and matches the conclusion of `e`.
 
 Cache key: the declaration name of `e`.
 -/
-def mkBackwardRuleForRIntroCached (e : RIntroEntry) : VCGenM BackwardRule := do
+public def mkBackwardRuleForRIntroCached (e : RIntroEntry) : VCGenM BackwardRule := do
   if let some rule := (← get).rintroBackwardRuleCache[e.declName]? then return rule
   let rule ← (← liftMetaM <| mkBackwardRuleFromDecl e.declName (some e.numPremises)).shareCommon
   modify fun st => { st with rintroBackwardRuleCache := st.rintroBackwardRuleCache.insert e.declName rule }

@@ -1,10 +1,12 @@
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Util
-import Lean.Meta.Sym.AlphaShareBuilder
-import Lean.Meta.Sym.InstantiateS
-import Distillery.Refinement
-import Distillery.Tactic.Distill.WRPApp
-import Distillery.Tactic.Distill.PureRefinement
+module
+
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Util
+public import Lean.Meta.Sym.AlphaShareBuilder
+public import Lean.Meta.Sym.InstantiateS
+public import Distillery.Refinement
+public import Distillery.Tactic.Distill.WRPApp
+public import Distillery.Tactic.Distill.PureRefinement
 
 /-!
 # The `wrp` counterparts of the `vcgen` lemmas and helpers
@@ -24,6 +26,8 @@ core's `solve`, and its field `pureEnv` is the environment of the value solver. 
 core's `solve` collects local specs, `Scope.collectLocalSpecs` turns a local `Refinement` or
 `pre ⊑ wrp …` hypothesis into a spec, and the `PureRefinement` hypotheses into entries.
 -/
+
+public section
 
 open Lean Meta Sym Sym.Internal Std.WP Lean.Order Distillery
 

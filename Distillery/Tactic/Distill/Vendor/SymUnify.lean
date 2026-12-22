@@ -5,22 +5,25 @@ Modified from `Lean/Meta/Sym/Pattern.lean`, `Lean/Meta/Sym/Apply.lean` and
 `Lean/Elab/Tactic/VCGen/Util.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Leonardo de Moura
 -/
-import Lean.Meta.Sym.Pattern
-import Lean.Meta.Sym.Apply
-import Lean.Elab.Tactic.VCGen.Util
+module
+public import Lean.Meta.Sym.Pattern
+public import Lean.Meta.Sym.Apply
+public import Lean.Elab.Tactic.VCGen.Util
+public import Lean.Meta.Sym.InferType
+public import Lean.Meta.Sym.Offset
 import Lean.Util.FindMVar
 import Init.Data.Range.Polymorphic.Iterators
-import Lean.Meta.Tactic.Grind.Main
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Reduce
-import Lean.Meta.Sym.AlphaShareBuilder
-import Lean.Meta.Sym.InstantiateMVarsS
-import Lean.Meta.Sym.Intro
-import Lean.Meta.Sym.Simp.Goal
-import Lean.Meta.Sym.Simp.Telescope
-import Lean.Meta.Sym.Util
-import Lean.Meta.Sym.SymM
-import Lean.Data.AssocList
+public import Lean.Meta.Tactic.Grind.Main
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Reduce
+public import Lean.Meta.Sym.AlphaShareBuilder
+public import Lean.Meta.Sym.InstantiateMVarsS
+public import Lean.Meta.Sym.Intro
+public import Lean.Meta.Sym.Simp.Goal
+public import Lean.Meta.Sym.Simp.Telescope
+public import Lean.Meta.Sym.Util
+public import Lean.Meta.Sym.SymM
+public import Lean.Data.AssocList
 import Lean.Meta.SynthInstance
 import Lean.Meta.Sym.InstantiateS
 import Lean.Meta.Sym.AbstractS
@@ -28,13 +31,14 @@ import Lean.Meta.Sym.IsClass
 import Lean.Meta.Sym.MaxFVar
 import Lean.Meta.Sym.OccursCheck
 import Lean.Meta.Sym.ProofInstInfo
-import Lean.Meta.Sym.Offset
 import Lean.Meta.Sym.Eta
 import Lean.Meta.HasAssignableMVar
 import Init.Data.List.MapIdx
 import Init.Data.Nat.Internal.Linear
 import Std.Do.Triple.Basic
-import Distillery.Tactic.Distill.Profile
+public import Distillery.Tactic.Distill.Profile
+
+public section
 namespace Distillery.Tactic.Distill.SymUnify
 open Lean Meta Sym
 open Lean.Meta.Sym.Internal
@@ -872,7 +876,7 @@ reported in `MatchUnifyResult.unresolvedInsts` rather than silently left as loos
 Metavariables of `e` may be assigned even if unification fails. Callers that discard the result must
 restore the metavariable context (see `BackwardRule.apply`).
 -/
-def Pattern.unify? (p : Pattern) (e : Expr) (zetaDelta := true) : SymM (Option (MatchUnifyResult)) :=
+public def Pattern.unify? (p : Pattern) (e : Expr) (zetaDelta := true) : SymM (Option (MatchUnifyResult)) :=
   main p e (unify := true) (zetaDelta := zetaDelta)
 
 /--
@@ -916,7 +920,7 @@ Applies a backward rule to a goal, returning new subgoals.
 Returns `.failed` if unification fails, or if an instance argument could not be synthesized.
 When returning `.failed`, the metavariable context is restored.
 -/
-def BackwardRule.apply (mvarId : MVarId) (rule : BackwardRule) : SymM ApplyResult := mvarId.withContext do
+public def BackwardRule.apply (mvarId : MVarId) (rule : BackwardRule) : SymM ApplyResult := mvarId.withContext do
   let decl ← mvarId.getDecl
   let mctx ← getMCtx
   if let some result ← Pattern.unify? rule.pattern decl.type then
@@ -952,7 +956,7 @@ constant rule. Pass a custom message for dynamically-built rules.
 Designed for dot notation: `rule.applyChecked goal`. Requires
 `open Lean.Elab.Tactic.VCGen` in scope so that the dot lookup resolves.
 -/
-def BackwardRule.applyChecked (rule : BackwardRule) (goal : MVarId)
+public def BackwardRule.applyChecked (rule : BackwardRule) (goal : MVarId)
     (ruleDesc? : Option MessageData := none) : VCGenM ApplyResult := do
   let r ← BackwardRule.apply goal rule
   match r with

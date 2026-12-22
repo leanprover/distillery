@@ -1,5 +1,8 @@
-import Distillery.FixLoop
-import Lean.PrettyPrinter.Delaborator.Builtins
+module
+
+public meta import Distillery.FixLoop
+public meta import Lean.PrettyPrinter.Delaborator.Builtins
+public meta import Lean
 
 /-!
 # Printing `FixLoop` loops in `do` notation
@@ -64,6 +67,8 @@ mentions another variable of that name, the variable gets the name with a suffix
 loop whose body mentions `ForInStep` anywhere else prints as a term, and so does every loop under
 `pp.explicit`.
 -/
+
+public meta section
 
 namespace Distillery.FixLoop
 

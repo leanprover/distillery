@@ -1,6 +1,8 @@
-import Distillery.Demonic.Basic
-import Distillery.WPCont
-import Init.Internal.Order.MonadTail
+module
+
+public import Distillery.Demonic.Basic
+public import Distillery.WPCont
+public import Init.Internal.Order.MonadTail
 
 /-!
 # The flat order of `Demonic`
@@ -9,6 +11,8 @@ import Init.Internal.Order.MonadTail
 `fail`, so its `wp` is `⊥`. Bind is monotone in this order (`MonoBind Demonic`), and the order
 satisfies `WPCont`, so fixpoint induction applies to loops in `Demonic` and in the monads over it.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -40,7 +44,8 @@ theorem Demonic.bind_of_fail {α β : Type} {x : Demonic α} {f : α → Demonic
 instance : MonoBind Demonic where
   bind_mono_left h := by
     cases h
-    · exact FlatOrder.rel.bot
+    · rw [Demonic.fail_bind]
+      exact FlatOrder.rel.bot
     · exact FlatOrder.rel.refl
   bind_mono_right {_ _ a f₁ f₂} h := by
     open Classical in
@@ -54,12 +59,12 @@ instance : MonadTail Demonic where
   bind_mono_right h := MonoBind.bind_mono_right h
 
 instance {α : Type} : WPCont (Demonic α) where
-  wp_csup_le {ch} hch Q E {R} h := admissible_flatOrder (b := (Demonic.fail : Demonic α))
-    (fun u => wp (show Demonic α from u) Q E → R) (fun h => h.elim) ch hch h
+  wp_csup_le {ch} hch Q E {R} h := admissible_iff.mp (admissible_flatOrder (b := (Demonic.fail : Demonic α))
+    (fun u => wp (show Demonic α from u) Q E → R) (fun h => by simp only [Demonic.wp_fail_eq, bot_prop_eq] at h)) ch hch h
 
 theorem admissible_wp_imp {ε σ α : Type} (Q : α → σ → Prop) (E : (ε → σ → Prop) × EStack⟨⟩)
     (s : σ) (R : Prop) : admissible fun u : ExceptT ε (StateT σ Demonic) α => wp u Q E s → R := by
-  intro ch hch hall hw
+  refine admissible_iff.mpr fun ch hch hall hw => ?_
   obtain ⟨u, hu, hwu⟩ := WPCont.wp_csup_le (Prog := ExceptT ε (StateT σ Demonic) α) hch Q E
     (R := fun s => ∃ u, ch u ∧ wp u Q E s) (fun u hu s hwu => ⟨u, hu, hwu⟩) s hw
   exact hall u hu hwu

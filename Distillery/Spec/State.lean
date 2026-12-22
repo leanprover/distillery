@@ -1,6 +1,8 @@
-import Distillery.Refinement
-import Distillery.Spec.Basic
-import Distillery.Tactic.Distill.Command
+module
+
+public import Distillery.Refinement
+public import Distillery.Spec.Basic
+public import Distillery.Tactic.Distill.Command
 
 /-!
 # Specs of `get` and `modify` under the state relations
@@ -13,6 +15,8 @@ two results are the two states, and `J` relates them.
 `StateT σ AM` under `ofStateRepr id`, for every pair of base monads `CM` and `AM` with the same
 assertions `L`. The layer `εc` is an exit layer that only the concrete program has.
 -/
+
+public section
 
 open Std.WP Lean.Order
 open Distillery.Concretization (ofStateRel ofStateRel_pred ofStateRepr ofStateRepr_pred)
@@ -45,8 +49,7 @@ variable {CM AM : Type → Type} {L CEPosts AEPosts ERels : Type} {εc σ : Type
   refine wrp_intro fun Qa Ea => ?_
   intro t
   have ha : wp (modify f : StateT σ AM PUnit) Qa Ea t = Qa () (f t) := by
-    show wp (Pure.pure ((), f t) : AM (PUnit × σ)) (fun x => Qa x.1 x.2) Ea = _
-    rw [MonadicWP.wp_pure_eq]
+    rw [StateT.wp_apply_eq, StateT.run_modify, MonadicWP.wp_pure_eq]
   refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_monadLift_ExceptT_apply
     (m := StateT σ CM) (modify f) _ _ t)
   refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_modifyGet_StateT_apply (m := CM) _ _ _ t)

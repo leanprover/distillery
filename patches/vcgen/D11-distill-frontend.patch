@@ -1,9 +1,9 @@
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:48:33.217998150 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:48:33.219730716 +0000
-@@ -21,20 +21,37 @@
- import Lean.Elab.Tactic.Grind.Basic
- import Lean.Meta.Sym.ProofInstInfo
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.708569557 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.776823938 +0000
+@@ -22,22 +22,39 @@
+ public meta import Lean.Elab.Tactic.Grind.Basic
+ public meta import Lean.Meta.Sym.ProofInstInfo
  
 +/-!
 +# The `distill` tactic
@@ -23,6 +23,8 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 +`distill` is also a step of `sym => …` blocks.
 +-/
 +
+ public meta section
+ 
  open Lean Parser Meta Elab Tactic Sym
  open Lean.Elab.Tactic.Do Lean.Elab.Tactic.VCGen.SpecAttr
  
@@ -44,7 +46,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
-@@ -55,12 +72,6 @@
+@@ -58,12 +75,6 @@
  
  end Grind
  
@@ -57,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  /-- A local helper for running config elaborators in TermElabM. -/
  def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=
    x.run { elaborator := `distill } |>.run' { goals }
-@@ -205,23 +216,23 @@
+@@ -208,23 +219,23 @@
    try return (← synthInstanceOpt? ``Std.WP.MonadicWP #[some m]).isSome
    catch _ => return false
  
@@ -72,7 +74,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 +`pre ⊑ wrp …` entailment.
 +When the program type is `m α` with `m` a `MonadicWP` monad, the monad `m` is returned, otherwise
 +the whole program type. `none` when the goal exposes no program. -/
- def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
+ public def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
    forallTelescopeReducing goalType fun _ body => do
      let body := body.consumeMData
 -    let progTy? : Option Expr :=
@@ -92,7 +94,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      let some progTy := progTy? | return none
      let progTy ← whnf progTy
      if progTy.isApp then
-@@ -373,10 +384,6 @@
+@@ -376,10 +387,6 @@
  
  /-- Parse `vcgen` arguments. -/
  def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
@@ -103,7 +105,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let config ← runTacticM <| elabConfig stx[1]
    warnIgnoredConfig config
    -- `elimLets` defaults to `false` in `vcgen` (vs. `true` in upstream `mvcgen`):
-@@ -385,18 +392,17 @@
+@@ -388,18 +395,17 @@
    -- explicit `(elimLets := true)` at the syntax level (upstream `Config` can't
    -- distinguish "default true" from "user-set true"); not yet wired.
    let (ctx, scope) ← mkContext stx[2] goal

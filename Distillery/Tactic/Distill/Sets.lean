@@ -1,5 +1,7 @@
-import Lean.Elab.Tactic.VCGen.SimpAttr
-import Lean.Elab.Tactic.VCGen.RIntroAttr
+module
+
+public import Lean.Elab.Tactic.VCGen.SimpAttr
+public import Lean.Elab.Tactic.VCGen.RIntroAttr
 
 /-!
 # The rule sets of `distill`
@@ -12,6 +14,8 @@ import Lean.Elab.Tactic.VCGen.RIntroAttr
 `Distillery.Tactic.Distill.SetsInit` adds the theorems of `@[vcgen_simp]` to `@[distill_simp]`, and
 the rules of `@[vcgen_rintro]` to `@[distill_rintro]`.
 -/
+
+public section
 
 open Lean Meta Elab.Tactic.VCGen
 

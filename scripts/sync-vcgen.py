@@ -46,6 +46,9 @@ UNIFIER_SOURCES = [
     ("Lean/Elab/Tactic/VCGen/Util.lean", ["Lean.Meta.Sym.BackwardRule.applyChecked"]),
 ]
 
+# The modules of the names that `T6` qualifies.
+UNIFIER_IMPORTS = ["Lean.Meta.Sym.InferType", "Lean.Meta.Sym.Offset"]
+
 # The source of the syntax of `Frontend`, and its declarations.
 SYNTAX_SOURCE = ("Std/WP/Tactic.lean", ["vcgen"])
 
@@ -62,14 +65,11 @@ NAME_RULES = [
     (r"\binitState : State\b", "initState : Lean.Elab.Tactic.VCGen.State"),
 ]
 HEADER_RULES = [
-    # T2. Module headers.
-    (r"^module\n", ""),
+    # T2. Module headers. The rest of `T2` is `module_section`.
     (r"^prelude\n", ""),
-    (r"^(public )?(meta )?import ", "import "),
-    (r"^(\s*)public (section|def|partial def|structure|inductive|abbrev|instance|theorem)\b",
-     r"\1\2"),
-    (r"^(@\[[^\]]*\] )public ", r"\1"),
 ]
+# The modules whose declarations run at elaboration time only.
+META_MODULES = ["Frontend"]
 GOAL_RULES = [
     # T3. Goal metadata.
     (r"(?<!VCGen\.)\bWPApp\b", "WRPApp"),
@@ -106,8 +106,8 @@ FRONTEND_RULES = [
     (r"\bgetSpecTheorems\b", "getDistillSpecTheorems"),
     (r"(?<=: )Context\b", "Lean.Elab.Tactic.VCGen.Context"),
     (r"\(Context ×", "(Lean.Elab.Tactic.VCGen.Context ×"),
-    (r"^import Lean\.Elab\.Tactic\.VCGen\.SimpAttr$",
-     "import Lean.Elab.Tactic.VCGen.SimpAttr\nimport Distillery.Tactic.Distill.SetsInit"),
+    (r"^((?:public )?(?:meta )?import )Lean\.Elab\.Tactic\.VCGen\.SimpAttr$",
+     r"\1Lean.Elab.Tactic.VCGen.SimpAttr\n\1Distillery.Tactic.Distill.SetsInit"),
 ]
 SYNTAX_RULES = [
     (r"^namespace Lean\.Parser\n\nnamespace Tactic\n\n", ""),
@@ -125,12 +125,13 @@ UNIFIER_RULES = [
     (r"\bpattern\.isInstance ", "Pattern.isInstance pattern "),
     (r"\brule\.pattern\.unify\? ", "Pattern.unify? rule.pattern "),
     (r"← rule\.apply (\S+)", r"← BackwardRule.apply \1 rule"),
-    (r"(?s)^(/--(?:(?!-/).)*?-/\n)def Lean\.Meta\.Sym\.BackwardRule\.applyChecked\b",
-     r"open Lean.Elab.Tactic.VCGen in\n\1def BackwardRule.applyChecked"),
+    (r"(?s)^(/--(?:(?!-/).)*?-/\n)(public )?def Lean\.Meta\.Sym\.BackwardRule\.applyChecked\b",
+     r"open Lean.Elab.Tactic.VCGen in\n\1\2def BackwardRule.applyChecked"),
 ]
 
 # Imports of a translated sibling import the translated module as well as the original.
-SIBLING_IMPORT = re.compile(r"^import Lean\.Elab\.Tactic\.VCGen\.(\w+)$", re.M)
+SIBLING_IMPORT = re.compile(r"^((?:public )?(?:meta )?import )Lean\.Elab\.Tactic\.VCGen\.(\w+)$", re.M)
+IMPORT_LINE = re.compile(r"^(?:public )?(?:meta )?import .*\n", re.M)
 
 # A command starts in column 0 after a blank line, outside of a comment.
 CONTINUATION = re.compile(r"^(where\b|\||deriving\b|termination_by\b|decreasing_by\b)")
@@ -139,6 +140,24 @@ DECL_NAME = re.compile(
     r"(?:(?:def|abbrev|structure|inductive|opaque|theorem|instance|class) ([^\s(:]+)"
     r"|syntax \(name := ([^)\s]+)\)|declare_syntax_cat (\S+))", re.M)
 SCOPE = re.compile(r"^(namespace|end|section) ?(\S*)\s*$")
+
+
+def header_end(text: str) -> int:
+    # The offset after the imports and the module doc that follows them.
+    pos = 0
+    for m in IMPORT_LINE.finditer(text):
+        pos = m.end()
+    m = re.match(r"\s*/-!.*?-/\n", text[pos:], re.S)
+    return pos + m.end() if m else pos
+
+
+def module_section(text: str, meta: bool) -> str:
+    # T2. Every declaration is public. A module of `META_MODULES` runs at elaboration time only.
+    if meta:
+        text = re.sub(r"^(public )?(meta )?import ", "public meta import ", text, flags=re.M)
+    pos = header_end(text)
+    section = "public meta section" if meta else "public section"
+    return text[:pos] + "\n" + section + "\n" + text[pos:]
 
 
 def apply_rules(rules, text: str) -> str:
@@ -219,21 +238,24 @@ def translate(mod: str, text: str, src: pathlib.Path) -> str:
 
     def sibling(m: re.Match) -> str:
         line = m.group(0)
-        if m.group(1) in MODULES:
-            return line + "\nimport Distillery.Tactic.Distill." + m.group(1)
+        if m.group(2) in MODULES:
+            return line + "\n" + m.group(1) + "Distillery.Tactic.Distill." + m.group(2)
         return line
 
     text = SIBLING_IMPORT.sub(sibling, text)
     # Every translated module sees the hand-written metadata and lemmas.
-    return text.replace("\nimport ", "\nimport Distillery.Tactic.Distill.Shim\nimport ", 1)
+    first = IMPORT_LINE.search(text).start()
+    text = text[:first] + "public import Distillery.Tactic.Distill.Shim\n" + text[first:]
+    return module_section(text, mod in META_MODULES)
 
 
 def unifier(src: pathlib.Path) -> str:
     (main, names), *rest = UNIFIER_SOURCES
     cmds = commands((src / main).read_text())
-    imports = [f"import {p[:-len('.lean')].replace('/', '.')}" for p, _ in UNIFIER_SOURCES]
+    imports = [f"public import {p[:-len('.lean')].replace('/', '.')}" for p, _ in UNIFIER_SOURCES]
+    imports += [f"public import {m}" for m in UNIFIER_IMPORTS]
     for path, _ in rest:
-        imports += [l for l in (src / path).read_text().splitlines() if re.match(r"^(public )?import ", l)]
+        imports += [l for l in (src / path).read_text().splitlines() if IMPORT_LINE.match(l + "\n")]
     text = ""
     for name, cmd in cmds:
         if name is not None and name not in names:
@@ -248,15 +270,21 @@ def unifier(src: pathlib.Path) -> str:
         sys.exit(f"sync-vcgen: the toolchain has no declaration {sorted(missing)}")
     text = notice(text, [p for p, _ in UNIFIER_SOURCES])
     text = apply_rules(HEADER_RULES, text)
+    # An import of a module that is imported twice stays at its first place, and it is public if
+    # one of the imports is public.
+    public = {m.group(1) for m in re.finditer(r"^public (?:meta )?import (\S+)$", text, re.M)}
     seen: set[str] = set()
     lines = []
     for line in text.splitlines(keepends=True):
-        if line.startswith("import "):
-            if line in seen:
+        m = re.match(r"^(?:public )?(meta )?import (\S+)$", line)
+        if m:
+            if m.group(2) in seen:
                 continue
-            seen.add(line)
+            seen.add(m.group(2))
+            if m.group(2) in public:
+                line = f"public {m.group(1) or ''}import {m.group(2)}\n"
         lines.append(line)
-    return apply_rules(UNIFIER_RULES, "".join(lines))
+    return module_section(apply_rules(UNIFIER_RULES, "".join(lines)), False)
 
 
 def generate(dest: pathlib.Path, patches: bool = True) -> None:

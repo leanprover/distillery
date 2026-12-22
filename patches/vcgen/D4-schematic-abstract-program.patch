@@ -1,6 +1,7 @@
---- a/Distillery/Tactic/Distill/RuleConstruction.lean
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean
-@@ -313,7 +313,8 @@
+diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.140898743 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.148526614 +0000
+@@ -308,7 +308,8 @@
    /- proof of the original theorem with abstracted `post` and `eposts` specialized to the excess state arguments -/
    specApplied := mkAppN specApplied ss
    /- `wp prog postAbstract epostsAbstract s₁ ... sₙ` -/
@@ -10,7 +11,7 @@
    let specAppliedTy ← mkAppM ``PartialOrder.rel #[preApplied, wpTy]
    /- later when the whole proof is type checked, we want to help the kernel by providing the expected type -/
    specApplied ← mkExpectedTypeHint specApplied specAppliedTy
-@@ -352,7 +353,7 @@
+@@ -347,7 +348,7 @@
    -- are read-only there.
    guard <| ← withReducible <| approxDefEq <| isDefEqGuarded eqα info.Prog
    -- `post`/`eposts` are schematic metavariables (their VCs collapse downstream).

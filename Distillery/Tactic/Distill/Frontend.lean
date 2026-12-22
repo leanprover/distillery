@@ -4,22 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/Frontend.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.Do.VCGen
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Driver
-import Distillery.Tactic.Distill.Driver
-import Lean.Elab.Tactic.VCGen.SimpAttr
-import Distillery.Tactic.Distill.SetsInit
-import Lean.Meta.Sym.Simp.EvalGround
-import Lean.Meta.Sym.Simp.Reduce
-import Lean.Meta.Sym.Simp.ControlFlow
-import Lean.Meta.Sym.Simp.Rewrite
-import Lean.Meta.Sym.Simp.Simproc
-import Lean.Elab.Tactic.Grind.Main
-import Lean.Elab.Tactic.Grind.Basic
-import Lean.Meta.Sym.ProofInstInfo
+public meta import Distillery.Tactic.Distill.Shim
+public meta import Lean.Elab.Tactic.Do.VCGen
+public meta import Lean.Elab.Tactic.VCGen.Context
+public meta import Lean.Elab.Tactic.VCGen.Driver
+public meta import Distillery.Tactic.Distill.Driver
+public meta import Lean.Elab.Tactic.VCGen.SimpAttr
+public meta import Distillery.Tactic.Distill.SetsInit
+public meta import Lean.Meta.Sym.Simp.EvalGround
+public meta import Lean.Meta.Sym.Simp.Reduce
+public meta import Lean.Meta.Sym.Simp.ControlFlow
+public meta import Lean.Meta.Sym.Simp.Rewrite
+public meta import Lean.Meta.Sym.Simp.Simproc
+public meta import Lean.Elab.Tactic.Grind.Main
+public meta import Lean.Elab.Tactic.Grind.Basic
+public meta import Lean.Meta.Sym.ProofInstInfo
 
 /-!
 # The `distill` tactic
@@ -38,6 +39,8 @@ import Lean.Meta.Sym.ProofInstInfo
 
 `distill` is also a step of `sym => …` blocks.
 -/
+
+public meta section
 
 open Lean Parser Meta Elab Tactic Sym
 open Lean.Elab.Tactic.Do Lean.Elab.Tactic.VCGen.SpecAttr
@@ -102,7 +105,7 @@ spec theorems and simp lemmas. Follows the same approach as
 `Lean.Elab.Tactic.Do.VCGen.mkContext`: each entry is first tried as a spec theorem,
 and on failure falls back to a simp/unfold lemma processed via `mkSimpContext`.
 -/
-def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
+public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
     TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do
   let mut specThms ← getDistillSpecTheorems
   let mut coreSpecThms ← getSpecTheorems
@@ -221,7 +224,7 @@ binders, then reads the concrete program type from a bare `wrp …` target, a `R
 `pre ⊑ wrp …` entailment.
 When the program type is `m α` with `m` a `MonadicWP` monad, the monad `m` is returned, otherwise
 the whole program type. `none` when the goal exposes no program. -/
-def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
+public def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
   forallTelescopeReducing goalType fun _ body => do
     let body := body.consumeMData
     let progTy? : Option Expr ←
@@ -518,7 +521,7 @@ without `withProtectedMCtx`, so leftover `Grind.Goal`s flow back as the new tact
 goals. The optional `with $g:grind` clause runs as `<;> $g` and lets the user-supplied
 grind step share an internalised E-graph with `vcgen`. -/
 @[tactic distillTac]
-def elabDistill : Tactic := fun stx => withMainContext do
+public def elabDistill : Tactic := fun stx => withMainContext do
   let `(tactic| distill%$tk $cfg:optConfig $[[$lems,*]]? $[until $u:term]? $(invs)?
         $[simp [$simpArgs,*]]? $[with $w:vcgenDischarge]?) := stx
     | throwUnsupportedSyntax

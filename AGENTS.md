@@ -116,3 +116,7 @@ them in `bench/results.csv` and compares two commits (`dev/bench.md`, section "R
 - In `SymM` code, build goal and proposition terms with the `SymM` builders (`mkAppNS`,
   `mkConstS`, `shareCommon`, …), never with `Meta.mkAppM` and similar.
 - Avoid `decide`, except `decide +kernel`.
+- Every file of `Distillery/` is a module of the module system. A hand-written module opens
+  `public section` after its imports. A definition is `@[expose]` if a `rfl` statement, an exposed
+  definition or another module unfolds it. Code that an attribute runs at elaboration time, such as
+  an elaborator or an unexpander, is `meta`.

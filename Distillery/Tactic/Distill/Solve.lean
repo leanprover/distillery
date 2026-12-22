@@ -4,23 +4,28 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/Solve.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.RuleCache
-import Distillery.Tactic.Distill.RuleCache
-import Distillery.Tactic.Distill.PureRefinement
-import Lean.Elab.Tactic.VCGen.Entails
-import Lean.Elab.Tactic.VCGen.JoinPoint
-import Distillery.Tactic.Distill.JoinPoint
-import Distillery.Tactic.Distill.Vendor.SymUnify
-import Lean.Elab.Tactic.VCGen.BinderName
-import Lean.Meta.Sym.InstantiateS
-import Lean.Meta.Sym.Simp.App
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.RuleCache
+public import Distillery.Tactic.Distill.RuleCache
+public import Distillery.Tactic.Distill.PureRefinement
+public import Lean.Elab.Tactic.VCGen.Entails
+public import Lean.Elab.Tactic.VCGen.JoinPoint
+public import Distillery.Tactic.Distill.JoinPoint
+public import Distillery.Tactic.Distill.Vendor.SymUnify
+public import Lean.Elab.Tactic.VCGen.BinderName
+public import Lean.Meta.Sym.InstantiateS
+public import Lean.Meta.Sym.Simp.App
+public import Lean.Meta.Sym.AbstractS
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.LitValues
 import Lean.Meta.Sym.InstantiateMVarsS
-import Lean.Meta.Tactic.Grind.NormSymProcs
+public import Lean.Meta.Tactic.Grind.NormSymProcs
+public import Lean.Meta.Sym.Simp.Simproc
+
+public section
 
 open Lean Meta Elab Tactic Sym Sym.Internal
 open Lean.Elab.Tactic.VCGen.SpecAttr
@@ -39,7 +44,7 @@ progress is possible (`SolveResult`).
 
 
 /-- The reason why no further VC generation progress is possible on the current goal. -/
-inductive SolveResult.StopReason where
+public inductive SolveResult.StopReason where
   /-- Out of fuel. -/
   | outOfFuel
   /-- `until <pat>` matched. -/
@@ -53,7 +58,7 @@ inductive SolveResult.StopReason where
   | noSpecFound (e : Expr) (monad : Expr) (thms : Array SpecTheorem)
 
 /-- The result of one `solve` step of VC generation. -/
-inductive SolveResult where
+public inductive SolveResult where
   /-- Successfully decomposed the goal. These are the subgoals, sharing `scope`. -/
   | goals (scope : Scope) (subgoals : List MVarId)
   /-- No further progress possible; emit the current goal as a VC. -/
@@ -1624,7 +1629,7 @@ The function performs the following steps in order:
     introduce/zeta program-head lets, split `ite`/`dite`/match, zeta-unfold fvar program heads,
     reduce projection heads, and finally apply a registered `@[spec]` theorem.
 -/
-def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withContext do
+public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.withContext do
   checkSystem "vcgen"
   if ← outOfFuel then return .stop .outOfFuel
   let target ← goal.getType

@@ -1,6 +1,8 @@
-import Distillery.Refinement.Loop
-import Distillery.Demonic.Order
-import Distillery.Demonic.StateT
+module
+
+public import Distillery.Refinement.Loop
+public import Distillery.Demonic.Order
+public import Distillery.Demonic.StateT
 
 /-!
 # Lockstep loops over `ExceptT ε (StateT σ Demonic)`
@@ -28,12 +30,14 @@ Abstract values come from witnesses and value rules: the loop leaves `pure (.yie
 `pure (.done c)` refine `pure ra` for any abstract step `ra` (`RefSpec.pure_forInStep`).
 -/
 
+public section
+
 open Std.WP Lean.Order Distillery
 open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 
 namespace Distillery
 
-@[spec_invariant_type, simp, grind =]
+@[expose, spec_invariant_type, simp, grind =]
 def LockstepInvariant (βc σ βa : Type) := βc → σ → βa → Prop
 
 theorem stepRel_iff {βc βa σ : Type} (R : βc → σ → βa → Prop) (Q : βc → βa → σ → Prop)

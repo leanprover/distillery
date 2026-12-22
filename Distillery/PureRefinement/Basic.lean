@@ -1,3 +1,5 @@
+module
+
 /-!
 # Pure refinement
 
@@ -6,6 +8,8 @@ abstract value `av`: under the precondition `P`, the values are related by `Q`. 
 `@[distill_pure]` rules derive it by recursion over `cv`, and each bind of a concrete value `c` to
 an abstract value `x` contributes the hypothesis `PureRefinement c x True Q`.
 -/
+
+public section
 
 namespace Distillery
 
@@ -16,7 +20,7 @@ def FunRel (f : α → β) : α → β → Prop := fun a b => f a = b
 
 /-- Under the precondition `P`, the concrete value `cv` and the abstract value `av` are related
 by `Q`. -/
-def PureRefinement {CV : Type u} {AV : Type v} (cv : CV) (av : AV) (P : Prop) (Q : CV → AV → Prop) :
+@[expose] def PureRefinement {CV : Type u} {AV : Type v} (cv : CV) (av : AV) (P : Prop) (Q : CV → AV → Prop) :
     Prop :=
   P → Q cv av
 

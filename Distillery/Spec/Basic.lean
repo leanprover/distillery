@@ -1,6 +1,8 @@
-import Distillery.WRP
-import Distillery.PureRefinement.Basic
-import Distillery.Tactic.Distill.Shim
+module
+
+public import Distillery.WRP
+public import Distillery.PureRefinement.Basic
+public import Distillery.Tactic.Distill.Shim
 
 /-!
 # Specs of the monad operations
@@ -8,6 +10,8 @@ import Distillery.Tactic.Distill.Shim
 The module registers the `@[distill]` specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` from
 `Distillery.WRP`, and the `@[distill_pure]` rule `PureRefinement.punit` of the value `PUnit.unit`.
 -/
+
+public section
 
 attribute [distill low] Distillery.RefSpec.pure
 attribute [distill] Distillery.RefSpec.pure_forInStep

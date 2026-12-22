@@ -1,6 +1,8 @@
-import Distillery.FixLoop
-import Distillery.Refinement.Basic
-import Distillery.WPCont
+module
+
+public import Distillery.FixLoop
+public import Distillery.Refinement.Basic
+public import Distillery.WPCont
 
 /-!
 # Lockstep spec of `FixLoop` loops
@@ -15,6 +17,8 @@ Example. `ofStateRepr f` and `ofStateRel J` preserve suprema (`ofStateRepr_pred_
 `Concretization.ofStateRel_pred_iSup`), so the spec holds for both over every pair of monads with a
 `FixLoop` loop.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -35,7 +39,7 @@ theorem Refinement.admissible [Heyting CPred]
     (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
     (P : CPred) (c : CProg) (Q : CVal → AVal → CPred) (E : ERels) :
     admissible fun a : AProg => ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ := by
-  intro ch hch hall
+  refine admissible_iff.mpr fun ch hch hall => ?_
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono (WPCont.wp_csup hch Qa Ea))) ?_
   refine PartialOrder.rel_trans (meet_mono_right (hγ _ _)) ?_

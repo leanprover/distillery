@@ -1,3 +1,5 @@
+module
+
 /-!
 # The `tryCatch` laws of `ExceptT`
 
@@ -7,6 +9,8 @@ inner handler (`tryCatch_tryCatch`) and moves into the continuation of a lifted 
 (`tryCatch_lift_bind`), and a `throw` discards its continuation (core's `ExceptT.bind_throw`).
 `monotone_tryCatch` lets `partial_fixpoint` define a loop that recurses in a handler.
 -/
+
+public section
 
 open Lean.Order
 

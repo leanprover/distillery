@@ -4,10 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/JoinPoint.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.WPApp
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.WPApp
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.SynthInstance
 import Lean.Meta.Sym.InstantiateMVarsS
@@ -18,6 +19,8 @@ import Lean.Meta.Sym.MaxFVar
 import Lean.Meta.Sym.ExprPtr
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Elab.Tactic.VCGen.Reduce
+
+public section
 
 open Lean Meta Sym Sym.Internal
 open Lean.Order
@@ -90,7 +93,7 @@ so `s.1 = a` follows without a case split.
 /-- Whether `n` names a join point: `__do_jp`, which the do-elaborator binds, or `__vcgen_jp`, which
 a program or a specification binds to share a continuation. Either name can carry a decimal suffix,
 as in `__vcgen_jp2`, so that one scope can bind several join points by name. -/
-def isJoinPointName (n : Name) : Bool :=
+public def isJoinPointName (n : Name) : Bool :=
   match n.eraseMacroScopes with
   | .str .anonymous s => ["__do_jp", "__vcgen_jp"].any fun p =>
       s.startsWith p && (s.drop p.length).all Char.isDigit
@@ -130,7 +133,7 @@ partial def latticeOfOrder? (instPO : Expr) : SymM (Option Expr) := do
 /-- Register the join point `jp := val` that the goal `goal : pre ⊑ wp⟦…⟧ post eposts ss` binds, so
 that the jumps below `goal` share one proof of `val`. Returns the new scope and the goals for the
 program of `goal` and for `val`, or `none` if `jp` is no join point under `+jp` or the goal's order has no lattice. -/
-def registerJoinPoint (scope : Scope) (goal : MVarId) (jp : FVarId) (val : Expr)
+public def registerJoinPoint (scope : Scope) (goal : MVarId) (jp : FVarId) (val : Expr)
     (info : WRPApp) : VCGenM (Option (Scope × List MVarId)) := goal.withContext do
   unless (← read).useJP && isJoinPointName (← jp.getUserName) && val.isLambda do
     return none
@@ -173,7 +176,7 @@ def registerJoinPoint (scope : Scope) (goal : MVarId) (jp : FVarId) (val : Expr)
 /-- Close the goal `⊤ ⊑ wp⟦jp args⟧ post eposts ss` of a jump to a join point of `scope` with
 `__do_jp_spec args ss ?pf`, where `finalizeJoinPoint` assigns `?pf : ?H args ss`. A jump with a
 precondition other than `⊤` unfolds `jp` instead. -/
-def wpJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+public def wpJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) := do
   let some fv := info.prog.getAppFn.fvarId? | return none
   let some jp := scope.joinPoints.get? fv | return none
@@ -495,7 +498,7 @@ reaches `jp`, and each jump's `?pf` its proof, and return `goal` with its binder
 Otherwise return `goal`. The values in the leaves are in `simp` normal form, so the RHS goal
 introduces `?H xs` without `simp`. `vcgen` processes the RHS goal after all goals below the
 registration, so every jump is known by then. -/
-def finalizeJoinPoint (goal : MVarId) : VCGenM MVarId := do
+public def finalizeJoinPoint (goal : MVarId) : VCGenM MVarId := do
   let some (jp, jumps) := (← get).pendingJoinPoints[goal]? | return goal
   modify fun st => { st with pendingJoinPoints := st.pendingJoinPoints.erase goal }
   let jumpsLocals ← jumps.mapM fun jump => return (jump, ← jumpLocals jp jump)

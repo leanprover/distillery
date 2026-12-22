@@ -1,5 +1,7 @@
-import Distillery.Refinement.Basic
-import Distillery.Demonic.StateT
+module
+
+public import Distillery.Refinement.Basic
+public import Distillery.Demonic.StateT
 
 /-!
 # Refinement in `Demonic`
@@ -15,6 +17,8 @@ abstracts to `pure av` when the read leaves the abstract view unchanged (`wrp_re
 `ofStateRepr f`). The specs of the `@[distill]` database are instances of these lemmas.
 -/
 
+public section
+
 open Std.WP Lean.Order Distillery Distillery.Concretization
 
 namespace Distillery
@@ -23,7 +27,8 @@ theorem Refinement.fail {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStac
     [MonadicWP.IsLaxDistrib CM] {CV AV : Type}
     {P : Prop} {Q : CV → AV → Prop} {E : EStack⟨⟩} (c : CM CV) :
     ⦃P⦄ c ⪯[Concretization.id] (Demonic.fail : Demonic AV) ⦃Q; E⦄ :=
-  ⟨wrp_intro fun _ _ => PartialOrder.rel_trans (meet_le_right _ _) False.elim⟩
+  ⟨wrp_intro fun _ _ => PartialOrder.rel_trans (meet_le_right _ _) fun h => by
+    simp only [Concretization.id_pred, Demonic.wp_fail_eq, bot_prop_eq] at h⟩
 
 theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
     [MonadicWP.IsLaxDistrib CM]

@@ -1,7 +1,15 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-21 11:06:11.807330786 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-21 11:06:11.816752484 +0000
-@@ -38,14 +38,15 @@
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:18.312553893 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:18.323717010 +0000
+@@ -16,6 +16,7 @@
+ import Lean.Elab.Tactic.VCGen.ExcessArgsFrame
+ public import Lean.Meta.Sym.Apply
+ public import Lean.Meta.Sym.Util
++public import Lean.Meta.Sym.ProofInstInfo
+ meta import Std.WP.Frame
+ 
+ public section
+@@ -42,14 +43,15 @@
      on the premise and are later introduced with the right user-facing names. -/
  def mkPostPointwisePremise (postSpec postTarget postTy : Expr) (ssTypes : Array Expr)
      (stateArgNames : Array Name := #[]) : MetaM Expr := do
@@ -23,7 +31,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  
  /-- Reduce a projection of a constructor application, e.g. `(⟨R⟩ : Thrown).onThrow` to `R`.
  Return any other term unchanged. -/
-@@ -57,6 +58,16 @@
+@@ -61,6 +63,16 @@
    let some f ← projectCore? s.consumeMData info.i | return e
    return mkAppN f (args.extract (info.numParams + 1)) |>.headBeta
  
@@ -40,7 +48,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  /-- Recursively decompose `epostsSpec ⊑ epostsAbstract` into per-component proofs.
      - `(head, tail)` → mvar for `head ⊑ epostsAbstract.fst`, recurse on `tail`
      - Otherwise, if `EPosts` is a product, project `epostsSpec.fst`/`.snd` and decompose those
-@@ -65,13 +76,13 @@
+@@ -69,13 +81,13 @@
      - Otherwise, if `EPosts` has a `ToEStack` instance, decompose the entailment between the
        stacks and reflect it via `ToEStack.le_of_toEStack_le`
      - Otherwise → single mvar for `epostsSpec ⊑ epostsAbstract` -/
@@ -56,7 +64,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
      -- The components of a `toEStack` image are projections such as `(⟨R⟩ : Thrown).onThrow`.
      let head ← reduceProjOfCtor head
      /- Sometimes, even though `eposts` is not schematic itself, its components might be schematic.
-@@ -83,10 +94,8 @@
+@@ -87,10 +99,8 @@
        head.mvarId!.assign absHead
        mkAppM ``Prod.mk_le_snd #[tail, epostsAbstract, hTail]
      else
@@ -68,7 +76,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
        let hHead ← mkFreshExprMVar (userName := `epostsImpl) hHeadTy
        mkAppM ``Prod.mk_le #[head, tail, epostsAbstract, hHead, hTail]
    | _ =>
-@@ -98,11 +107,9 @@
+@@ -102,11 +112,9 @@
        let absHead ← mkAppM ``Prod.fst #[epostsAbstract]
        let absTail ← mkAppM ``Prod.snd #[epostsAbstract]
        let headTy ← Meta.inferType specHead
@@ -82,7 +90,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
        mkAppM ``Prod.mk_le #[specHead, specTail, epostsAbstract, hHead, hTail]
      | _ =>
        let EPostsR ← whnfR EPosts
-@@ -110,9 +117,8 @@
+@@ -114,9 +122,8 @@
        if EPostsR.isConstOf ``PUnit then
          mkAppM ``Unit.unit_le #[epostsAbstract]
        else if EPostsR.isForall then
@@ -94,7 +102,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
          let h ← mkFreshExprMVar (userName := `epostsImpl) hTy
          mkExpectedTypeHint h (← mkAppM ``PartialOrder.rel #[epostsSpec, epostsAbstract])
        else if let some (args, inst) ← synthInstanceOpt? ``ToEStack #[some EPosts] then
-@@ -122,7 +128,7 @@
+@@ -126,7 +133,7 @@
          let stackSpec := mkApp toEStack epostsSpec
          let stackAbstract := mkApp toEStack epostsAbstract
          let h ← decomposeProdRel args[1]! ((← unfoldProjInst? stackSpec).getD stackSpec)
@@ -103,7 +111,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
          withDefault <| mkAppOptM ``ToEStack.le_of_toEStack_le <|
            (args.map some) ++ #[some epostsSpec, some epostsAbstract, some h]
        else
-@@ -278,17 +284,12 @@
+@@ -282,17 +289,12 @@
      if isBot then
        /- get the proof of `pre ⊑ wp prog postAbstract epostsAbstract`, where `eposts (= ⊥)` is abstracted.
          This proof DOES NOT have a `?epostsImpl` premise -/
@@ -123,9 +131,9 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
        specApplied := mkAppN (wpLemma ``Distillery.wrp_mono_erel_le)
          #[prog, postAbstract, epostsSpec, epostsAbstract, heposts, pre, specApplied]
  
-@@ -364,6 +365,10 @@
+@@ -368,6 +370,10 @@
  -/
- def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
+ public def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
      (stateArgNames : Array Name := #[]) : OptionT MetaM BackwardRule := do
 +  -- The rule takes the concrete side of the goal verbatim, as core does. On the abstract side the
 +  -- value type, the `WP` instance and the program are replaced by metavariables that become rule
@@ -134,7 +142,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    -- Instantiate the spec theorem, creating metavars for all universally quantified params
    let (_xs, _bs, specProof, specType) ← SpecAttr.SpecTheorem.instantiate specThm
    -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
-@@ -374,11 +379,25 @@
+@@ -378,11 +384,25 @@
    let_expr PartialOrder.rel Pred' _cl' pre rhs := specType
      | throwError "target not a partial order ⊑ application {specType}"
    guard <| ← isDefEqGuarded info.Pred Pred'
@@ -165,7 +173,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    -- Synthesize the spec's remaining instance arguments, its orders and laws, once for the rule;
    -- left open, `BackwardRule.apply` synthesizes them at every application.
    let specGoal := (← mkFreshExprMVar specType).mvarId!
-@@ -392,7 +411,15 @@
+@@ -396,7 +416,15 @@
      ssTypes := ssTypes.push ty
      ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
    let res ← mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames

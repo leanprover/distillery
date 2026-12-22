@@ -1,7 +1,15 @@
-import Lean.Elab.Tactic.Grind.SimprocDSL
-import Lean.Elab.Tactic.Grind.SimprocDSLBuiltin
-import Lean.Meta.Sym.Simp.Variant
-import Lean.Meta.Tactic.Grind.NormSymProcs
+module
+
+public meta import Lean.Elab.Tactic.Grind.SimprocDSL
+public meta import Lean.Elab.Tactic.Grind.SimprocDSLBuiltin
+public meta import Lean.Meta.Sym.Simp.Variant
+public meta import Lean.Meta.Tactic.Grind.NormSymProcs
+public meta import Lean.Meta.Sym.Simp.Attr
+public meta import Lean.Meta.Sym.Simp.ControlFlow
+public meta import Lean.Meta.Sym.Simp.EvalGround
+public meta import Lean.Meta.Sym.Simp.Forall
+public meta import Lean.Meta.Sym.Simp.Reduce
+public meta import Lean.Meta.Sym.Simp.Rewrite
 
 /-!
 # `Sym.simp` variants and the tactic `sym_simp_synth`
@@ -27,6 +35,8 @@ register_sym_simp unfoldF where
   and also visits the branches of a condition that it cannot decide.
 * `ctor_eq` reduces an equation between two distinct constructors to `False`.
 -/
+
+public meta section
 
 open Lean Meta Elab
 

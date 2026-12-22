@@ -1,4 +1,6 @@
-import Distillery.Concretization
+module
+
+public import Distillery.Concretization
 
 /-!
 # Concretization of exception postconditions
@@ -16,6 +18,8 @@ The instances of this module cover the empty stack, the layers that both program
 exit layers. For other layers, such as two concrete layers `ε₁` and `ε₂` and one abstract layer
 `ε₁ ⊕ ε₂`, declare an instance of `EPostsConcretization`.
 -/
+
+public section
 
 open Std.WP Lean.Order
 

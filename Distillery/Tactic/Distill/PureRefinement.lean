@@ -1,8 +1,11 @@
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Util
-import Lean.Elab.Tactic.VCGen.Entails
-import Lean.Meta.Sym.Grind
-import Distillery.PureRefinement.Basic
+module
+
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Util
+public import Lean.Elab.Tactic.VCGen.Entails
+public import Lean.Meta.Sym.Grind
+public import Lean.Meta.Sym.InferType
+public import Distillery.PureRefinement.Basic
 
 /-!
 # The `PureRefinement` solver
@@ -29,6 +32,8 @@ The solver solves the goal at a fresh precondition `?P₀` and simplifies `?P₀
 gets `P` by the consequence rule `PureRefinement.weaken_pre`, with the verification condition
 `P_goal → P`. A verification condition `Q c x` closes by the rule `PureRefinement.rel hx`.
 -/
+
+public section
 
 open Lean Meta Sym Sym.Internal
 

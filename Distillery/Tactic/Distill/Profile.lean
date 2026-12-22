@@ -1,4 +1,6 @@
-import Lean.Elab.Command
+module
+
+public import Lean.Elab.Command
 
 /-!
 # Counters of a run of `distill`
@@ -15,6 +17,8 @@ hardware counter of `bench/ffi/instructions.c`. Without a clock, the instruction
 
 With the option off, a marked step costs one read of an `IO.Ref`.
 -/
+
+public section
 
 open Lean
 

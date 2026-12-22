@@ -1,2 +1,6 @@
-import Distillery.Refinement.Basic
-import Distillery.Refinement.Loop
+module
+
+public import Distillery.Refinement.Basic
+public import Distillery.Refinement.Loop
+
+public section

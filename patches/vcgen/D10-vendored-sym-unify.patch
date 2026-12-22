@@ -1,15 +1,15 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.661937146 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:03:18.662828942 +0000
-@@ -13,6 +13,7 @@
- import Lean.Elab.Tactic.VCGen.Entails
- import Lean.Elab.Tactic.VCGen.JoinPoint
- import Distillery.Tactic.Distill.JoinPoint
-+import Distillery.Tactic.Distill.Vendor.SymUnify
- import Lean.Elab.Tactic.VCGen.BinderName
- import Lean.Meta.Sym.InstantiateS
- import Lean.Meta.Sym.Simp.App
-@@ -1323,7 +1324,8 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.907474178 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.909726587 +0000
+@@ -14,6 +14,7 @@
+ public import Lean.Elab.Tactic.VCGen.Entails
+ public import Lean.Elab.Tactic.VCGen.JoinPoint
+ public import Distillery.Tactic.Distill.JoinPoint
++public import Distillery.Tactic.Distill.Vendor.SymUnify
+ public import Lean.Elab.Tactic.VCGen.BinderName
+ public import Lean.Meta.Sym.InstantiateS
+ public import Lean.Meta.Sym.Simp.App
+@@ -1509,7 +1510,8 @@
    let saved ← (saveState : MetaM Meta.SavedState)
    let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
    let mark ← (Profile.start : BaseIO _)
@@ -20,17 +20,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
    let .goals goals := res
 diff -ruN a/Distillery/Tactic/Distill/Vendor/SymUnify.lean b/Distillery/Tactic/Distill/Vendor/SymUnify.lean
---- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-21 15:03:18.654330658 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-21 15:03:18.663249928 +0000
-@@ -34,6 +34,7 @@
+--- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-22 19:43:28.899981007 +0000
++++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-22 19:43:28.908830825 +0000
+@@ -36,6 +36,7 @@
  import Init.Data.List.MapIdx
  import Init.Data.Nat.Internal.Linear
  import Std.Do.Triple.Basic
-+import Distillery.Tactic.Distill.Profile
++public import Distillery.Tactic.Distill.Profile
+ 
+ public section
  namespace Distillery.Tactic.Distill.SymUnify
- open Lean Meta Sym
- open Lean.Meta.Sym.Internal
-@@ -771,7 +772,10 @@
+@@ -775,7 +776,10 @@
    for (t, s) in iPending do
      let t ← instantiateLevelParamsS t pattern.levelParams us
      let t ← instantiateRevBetaS t args
@@ -42,7 +42,7 @@ diff -ruN a/Distillery/Tactic/Distill/Vendor/SymUnify.lean b/Distillery/Tactic/D
        return false
    return true
  
-@@ -810,7 +814,7 @@
+@@ -814,7 +818,7 @@
    if (← noPending) then
      return true
    else

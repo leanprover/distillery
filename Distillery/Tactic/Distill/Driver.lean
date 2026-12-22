@@ -4,15 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/Driver.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.Meta
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Solve
-import Distillery.Tactic.Distill.Solve
-import Lean.Meta.Sym.Grind
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.Meta
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Solve
+public import Distillery.Tactic.Distill.Solve
+public import Lean.Meta.Sym.Grind
 import Lean.Elab.Tactic.RenameInaccessibles
-import Lean.Elab.Tactic.VCGen.Driver
+public import Lean.Elab.Tactic.VCGen.Driver
+
+public section
 
 open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
 open Lean.Elab.Tactic.Do.SpecAttr
@@ -32,7 +35,7 @@ Elaborate the `invariants` alternative of the invariant hole `mv` with number `n
 and assign `mv`. In `| inv1 a b => e`, the names `a b` rename the inaccessible hypotheses of `mv`.
 Reports elaboration errors and returns whether `mv` is assigned.
 -/
-def elabInvariant (ctx : Lean.Elab.Tactic.VCGen.Context) (n : Nat) (mv : MVarId) : SymM Bool := do
+public def elabInvariant (ctx : Lean.Elab.Tactic.VCGen.Context) (n : Nat) (mv : MVarId) : SymM Bool := do
   let some alt := ctx.invariantAlts[n]? | return false
   let (names, rhs) ← match alt with
     | `(Lean.Parser.Tactic.invariantDotAlt| · $rhs) => pure (#[], rhs)
@@ -84,7 +87,7 @@ Invariant subgoals are handled separately by `handleInvariantSubgoals` directly 
 so they never reach this path. A condition that an entry of the value solver's environment `env`
 states closes by that entry.
 -/
-def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (env : PureEnv) (record := true) :
+public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (env : PureEnv) (record := true) :
     VCGenM Unit := do
   let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
   if ← closeByEntry env goal.mvarId then return
@@ -117,7 +120,7 @@ def isWPGoal (goal : MVarId) : MetaM Bool := do
   let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
   return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
 
-def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
+public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   let mvarId ← preprocessMVar goal.mvarId
   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
   repeat
@@ -170,7 +173,7 @@ def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       found := true
   unless found do break
 
-structure Result where
+public structure Result where
   /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
   index `i` carries tag `inv{i+1}`, so callers can treat the array index as the
   invariant number. The entries with an `invariants` alternative are assigned; the caller is
@@ -188,7 +191,7 @@ Return the VCs and invariant goals.
 
 `stepLimit?`, when `some n`, seeds the fuel counter to `n`; when `none`, fuel is unlimited.
 -/
-partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scope : Scope)
+public partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context) (scope : Scope)
     (stepLimit? : Option Nat := none) (frameDB : FrameDB := {}) :
     Grind.GrindM Result := do
   let initState : Lean.Elab.Tactic.VCGen.State :=

@@ -4,18 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Modified from `Lean/Elab/Tactic/VCGen/RuleConstruction.lean` of the Lean toolchain. See `patches/vcgen/`.
 Authors: Sebastian Graf, Vladimir Gladshtein
 -/
+module
 
-import Distillery.Tactic.Distill.Shim
-import Lean.Elab.Tactic.Do.VCGen.Split
-import Lean.Elab.Tactic.VCGen.Context
-import Lean.Elab.Tactic.VCGen.Reduce
-import Lean.Elab.Tactic.VCGen.SpecDB
-import Distillery.Tactic.Distill.SpecDB
+public import Distillery.Tactic.Distill.Shim
+public import Lean.Elab.Tactic.Do.VCGen.Split
+public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Reduce
+public import Lean.Elab.Tactic.VCGen.SpecDB
+public import Distillery.Tactic.Distill.SpecDB
 import Lean.Elab.Tactic.VCGen.Util
 import Lean.Elab.Tactic.VCGen.ExcessArgsFrame
-import Lean.Meta.Sym.Apply
-import Lean.Meta.Sym.Util
-import Std.WP.Frame
+public import Lean.Meta.Sym.Apply
+public import Lean.Meta.Sym.Util
+public import Lean.Meta.Sym.ProofInstInfo
+meta import Std.WP.Frame
+
+public section
 
 open Lean Meta Elab Tactic Sym
 open Lean.Elab.Tactic.VCGen.SpecAttr
@@ -365,7 +369,7 @@ same way.
 - `info.excessArgs`: free variables representing state args from
   `info.Pred = σ1 → ... → σn → Prop`
 -/
-def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
+public def tryMkBackwardRuleFromSpec (specThm : SpecTheorem) (info : WRPApp)
     (stateArgNames : Array Name := #[]) : OptionT MetaM BackwardRule := do
   -- The rule takes the concrete side of the goal verbatim, as core does. On the abstract side the
   -- value type, the `WP` instance and the program are replaced by metavariables that become rule
@@ -661,7 +665,7 @@ then `SplitInfo.splitWith` to build the splitting proof. Hypothesis types are
 discovered via `rwIfOrMatcher` inside the splitter telescope. An `ite`, `dite`, `cond` or matcher
 splits both programs on the same condition or discriminants: the abstract program of the conclusion
 is the same split over fresh abstract branches, one for each alternative. -/
-def mkBackwardRuleForSplit
+public def mkBackwardRuleForSplit
     (splitInfo : SplitInfo) (info : WRPApp) : MetaM BackwardRule := do
   -- The split value type is the goal's, so reuse the goal's program type and `WP` instance directly.
   let a := info.Value
@@ -735,7 +739,7 @@ open Lean.Elab.Tactic.Do hiding VCGenM in
 /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 application `splitInfo` in a goal `e s₁ … sₙ ⊑ rhs` (when `inPre`) or `pre ⊑ e s₁ … sₙ`, where
 `numStates` is `n` and `rel` is the partial application `PartialOrder.rel α inst` of the goal. -/
-def mkBackwardRuleForAssertionSplit (splitInfo : SplitInfo) (rel : Expr) (numStates : Nat)
+public def mkBackwardRuleForAssertionSplit (splitInfo : SplitInfo) (rel : Expr) (numStates : Nat)
     (inPre : Bool) : MetaM BackwardRule := do
   -- The types `σᵢ : Type ?uᵢ` of `s₁ … sₙ` are schematic, so the rule serves every state chain of
   -- length `n`. In `Type ?uᵢ`, the level of the split application normalizes to a successor that

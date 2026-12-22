@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 12:12:29.326009172 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 12:12:29.328344322 +0000
-@@ -321,6 +321,61 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:29.143906195 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:29.145819680 +0000
+@@ -332,6 +332,61 @@
      return some [g]
    return none
  
@@ -63,7 +63,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- `MatcherApp.toExpr` with the `SymM` builders, so that the application shares its parts. -/
  def _root_.Lean.Meta.MatcherApp.toExprS (m : MatcherApp) : SymM Expr := do
    mkAppNS (← mkConstS m.matcherName m.matcherLevels.toList)
-@@ -410,7 +465,7 @@
+@@ -421,7 +476,7 @@
  `⊓ ⊤`; lift an embedded `⌜φ⌝` (before state-argument introduction, which would otherwise leave
  `⌜φ⌝` applied to the introduced state); lift the guard of a `⌜φ⌝ ⊓ P`; eliminate an `iSup`;
  split an `ite`/`dite`/`cond`/match; introduce excess state arguments; drop a `True` precondition;
@@ -72,7 +72,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  Returns the updated scope, recording any lifted hypothesis. -/
  def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
      VCGenM (Option (Scope × List MVarId)) := do
-@@ -427,6 +482,8 @@
+@@ -438,6 +493,8 @@
    if let some goal' ← introsExcessArgs goal then return some (scope, [goal'])
    if let some gs ← normalizePreToTop? goal pre target then
      return some (scope, gs)

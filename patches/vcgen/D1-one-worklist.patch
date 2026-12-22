@@ -1,7 +1,15 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:34:43.029648394 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-21 15:34:43.055721654 +0000
-@@ -98,6 +98,45 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:18.167322812 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:18.193450058 +0000
+@@ -16,6 +16,7 @@
+ public import Lean.Elab.Tactic.VCGen.BinderName
+ public import Lean.Meta.Sym.InstantiateS
+ public import Lean.Meta.Sym.Simp.App
++public import Lean.Meta.Sym.AbstractS
+ import Lean.Meta.Sym.InferType
+ import Lean.Meta.Sym.LitValues
+ import Lean.Meta.Sym.InstantiateMVarsS
+@@ -101,6 +102,45 @@
      | some (xId, t) => { scope with splitEqs := scope.splitEqs.insert xId (t, d.fvarId) }
      | none => scope
  
@@ -47,7 +55,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
  `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
  the binders between two matches are introduced at once. The introduced equations `x = t` for a
-@@ -108,7 +147,7 @@
+@@ -111,7 +151,7 @@
    let oldGoal ← instantiateBinderDomains oldGoal
    let start := (← oldGoal.getDecl).lctx.numIndices
    let mut goal ← match ← simpGoalTelescope oldGoal with
@@ -56,7 +64,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      | .goal goal => pure goal
      | .noProgress => pure oldGoal
    let rintros := (← read).rintros
-@@ -322,10 +361,11 @@
+@@ -325,10 +365,11 @@
      | throwError "Failed to apply split rule for {indentExpr e}"
    let mut simpGoals := #[]
    for g in goals do
@@ -69,7 +77,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return some simpGoals.toList
  
  /-- The binder domains of the first `n` binders of `ty`, when none of them depends on an earlier
-@@ -517,6 +557,24 @@
+@@ -520,6 +561,24 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
@@ -94,7 +102,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -681,8 +739,17 @@
+@@ -684,8 +743,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -113,17 +121,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:34:43.030614460 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-21 15:34:43.052464241 +0000
-@@ -12,6 +12,7 @@
- import Distillery.Tactic.Distill.Solve
- import Lean.Meta.Sym.Grind
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:43:18.168293536 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:43:18.190478641 +0000
+@@ -13,6 +13,7 @@
+ public import Distillery.Tactic.Distill.Solve
+ public import Lean.Meta.Sym.Grind
  import Lean.Elab.Tactic.RenameInaccessibles
-+import Lean.Elab.Tactic.VCGen.Driver
++public import Lean.Elab.Tactic.VCGen.Driver
  
- open Lean Meta Elab Tactic Sym Sym.Internal Lean.Order
- open Lean.Elab.Tactic.Do.SpecAttr
-@@ -77,10 +78,12 @@
+ public section
+ 
+@@ -80,10 +81,12 @@
  Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
  `simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
  `until`, a missing spec or the step limit leaves behind keeps its program as written.
@@ -132,12 +140,12 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
  so they never reach this path.
  -/
--def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) : VCGenM Unit := do
-+def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
+-public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) : VCGenM Unit := do
++public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -96,31 +99,63 @@
+@@ -99,31 +102,63 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -156,7 +164,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +  let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
 +  return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
  
- def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
+ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
    let mvarId ← preprocessMVar goal.mvarId
    let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
 +  repeat
@@ -201,20 +209,20 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +      found := true
 +  unless found do break
  
- structure Result where
+ public structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:34:43.035762979 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-21 15:34:43.055823706 +0000
-@@ -97,6 +97,7 @@
- def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:18.174247228 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:18.193556316 +0000
+@@ -100,6 +100,7 @@
+ public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do
    let mut specThms ← getDistillSpecTheorems
 +  let mut coreSpecThms ← getSpecTheorems
    let mut simpStuff := #[]
    let mut simpTermThms : Array SimpTheorem := #[]
    let mut starArg := false
-@@ -111,12 +112,16 @@
+@@ -114,12 +115,16 @@
            if let some specThm ← mkSpecTheoremFromLocal fvar.fvarId! then
              specThms := specThms.erase specThm.proof
              erased := true
@@ -231,7 +239,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
              erased := true
        catch _ => pure ()
        unless erased do
-@@ -132,17 +137,23 @@
+@@ -135,17 +140,23 @@
            Term.elabCDotFunctionAlias? ⟨term⟩ with
        | some (.const declName _) =>
          try
@@ -261,7 +269,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
          catch _ =>
            simpStuff := simpStuff.push ⟨arg⟩
        | _ =>
-@@ -152,6 +163,8 @@
+@@ -155,6 +166,8 @@
          if let some (levelParams, proof) ← elabProofArg term then
            if let some thm ← mkSpecTheoremFromStx term proof explicitSpecPrio then
              specThms := specThms.insert thm
@@ -270,7 +278,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
            else
              let thms ← mkSimpTheoremFromExpr (.stx (← mkFreshId) arg) levelParams proof
              simpTermThms := simpTermThms ++ thms
-@@ -175,15 +188,17 @@
+@@ -178,15 +191,17 @@
    if starArg && !ignoreStarArg then
      let fvars ← getPropHyps
      for fvar in fvars do

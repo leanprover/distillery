@@ -1,6 +1,8 @@
-import Distillery.EPostsConcretization
-import Distillery.Order
-import Distillery.PureRefinement.Basic
+module
+
+public import Distillery.EPostsConcretization
+public import Distillery.Order
+public import Distillery.PureRefinement.Basic
 
 /-!
 # The weakest refinement precondition
@@ -22,6 +24,8 @@ values.
 `P`. `wrp_transport` transports a `wp` fact of `a` to `c`. The specs `RefSpec.*` follow the laws
 of `wp`, one spec for each operation.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -242,7 +246,8 @@ theorem RefSpec.throw_ExceptT (ec : εc) (ea : εa) :
     E.1 ec ea ⊑ wrp γ (throw ec : ExceptT εc CM CV) (throw ea : ExceptT εa AM AV) Q E := by
   refine wrp_intro fun Qa Ea => ?_
   have ha : wp (throw ea : ExceptT εa AM AV) Qa Ea ⊑ Ea.1 ea :=
-    PartialOrder.rel_of_eq <| MonadicWP.wp_pure_eq (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
+    PartialOrder.rel_of_eq <| (ExceptT.wp_apply_eq _ Qa Ea).trans <|
+      MonadicWP.wp_pure_eq (m := AM) (Except.error ea) (pushExcept Qa Ea.1) Ea.2
   refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
   exact PartialOrder.rel_trans (le_iSup (fun ea' => E.1 ec ea' ⊓ γ.pred (Ea.1 ea')) ea)
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)

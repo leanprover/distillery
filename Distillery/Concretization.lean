@@ -1,4 +1,6 @@
-import Std.WP
+module
+
+public import Std.WP
 
 /-!
 # Concretization
@@ -10,6 +12,8 @@ Example. `ofStateRepr st` for `st : Nat × Nat → Nat` has `pred P cs = P (st c
 `st cs = cs.1 + cs.2`, the abstract assertion `fun as => as < 10` becomes the concrete assertion
 `fun cs => cs.1 + cs.2 < 10`.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -33,7 +37,7 @@ variable {CPred APred : Type w} [CompleteLattice CPred] [CompleteLattice APred]
 
 /-- The concrete postcondition for the return relation `Q` and the abstract postcondition `Qa`:
 `post Q Qa cv = ⨆ av, Q cv av ⊓ pred (Qa av)`. -/
-noncomputable def post (r : Concretization CPred APred) {CVal AVal : Type _}
+@[expose] noncomputable def post (r : Concretization CPred APred) {CVal AVal : Type _}
     (Q : CVal → AVal → CPred) (Qa : AVal → APred) : CVal → CPred :=
   fun cv => iSup fun av => Q cv av ⊓ r.pred (Qa av)
 
@@ -72,7 +76,7 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
     meet_prop_eq_and]
 
 /-- The concretization of a state representation `st : Cσ → Aσ`: `pred P cs = P (st cs)`. -/
-def ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
+@[expose] def ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
     Concretization (Cσ → L) (Aσ → L) where
   pred P := fun cs => P (st cs)
   pred_mono h := fun cs => h (st cs)
@@ -82,7 +86,7 @@ def ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ �
 
 /-- The concretization of a state relation `J : Cσ → Aσ → Prop`:
 `pred P cs = ∃ as, J cs as ∧ P as`. -/
-def ofStateRel {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) : Concretization (Cσ → Prop) (Aσ → Prop) where
+@[expose] def ofStateRel {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) : Concretization (Cσ → Prop) (Aσ → Prop) where
   pred P := fun cs => ∃ as, J cs as ∧ P as
   pred_mono h := fun _ ⟨as, hJ, hP⟩ => ⟨as, hJ, h as hP⟩
 
@@ -105,7 +109,7 @@ theorem ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
   exact h
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
-def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
+@[expose] def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
     (r₂ : Concretization BPred APred) : Concretization CPred APred where
   pred := r₁.pred ∘ r₂.pred
   pred_mono h := r₁.pred_mono (r₂.pred_mono h)
@@ -131,7 +135,7 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
   rfl
 
 /-- The identity concretization. -/
-def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
+@[expose] def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
   pred := _root_.id
   pred_mono h := h
 
@@ -149,7 +153,7 @@ when `av = (cv, s)`: the final state becomes the second component of the abstrac
 section DropState
 
 /-- The concretization from `Prop` to `σ → Prop`: `pred φ = fun _ => φ`. -/
-noncomputable def Concretization.dropState {σ : Type} : Concretization (σ → Prop) Prop where
+@[expose] noncomputable def Concretization.dropState {σ : Type} : Concretization (σ → Prop) Prop where
   pred φ := fun _ => φ
   pred_mono h := fun _ => h
 

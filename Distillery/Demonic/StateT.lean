@@ -1,4 +1,6 @@
-import Distillery.Demonic.Basic
+module
+
+public import Distillery.Demonic.Basic
 
 /-!
 # `wp` lemmas for `StateT σ Demonic`
@@ -9,6 +11,8 @@ which continues if the state satisfies `g` and fails otherwise. For `ExceptT κ 
 `ExceptT.wp_tryCatch` compute `throw` and `tryCatch`, and `ExceptT.ext_wp` proves two programs equal
 by their `wp`s.
 -/
+
+public section
 
 open Std.WP Lean.Order
 
@@ -65,7 +69,7 @@ theorem wp_and {x : ExceptT κ (StateT σ Demonic) α} {Q₁ Q₂ : α → σ �
 
 theorem wp_throw (l : κ) (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (throw l : ExceptT κ (StateT σ Demonic) α) Q E s = E.1 l s := by
-  rw [wp_run_eq]
+  rw [wp_run_eq, ExceptT.run_throw, StateT.run_pure, Demonic.wp_pure_eq]
   rfl
 
 theorem wp_tryCatch (x : ExceptT κ (StateT σ Demonic) α) (h : κ → ExceptT κ (StateT σ Demonic) α)
@@ -76,7 +80,8 @@ theorem wp_tryCatch (x : ExceptT κ (StateT σ Demonic) α) (h : κ → ExceptT 
   funext p
   rcases p with ⟨l | a, s'⟩
   · exact (wp_run_eq (h l) Q E s').symm
-  · rfl
+  · exact (congrArg (wp · (runPost Q E) E.2) (StateT.run_pure _ s')).trans
+      (Demonic.wp_pure_eq _ _ _)
 
 theorem ext_wp {x y : ExceptT κ (StateT σ Demonic) α}
     (h : ∀ (Q : α → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) s, wp x Q E s → wp y Q E s)

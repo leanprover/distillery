@@ -1,6 +1,7 @@
---- a/Distillery/Tactic/Distill/Solve.lean
-+++ b/Distillery/Tactic/Distill/Solve.lean
-@@ -1399,6 +1399,7 @@
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.666087404 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.671508354 +0000
+@@ -1599,6 +1599,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs

@@ -1,5 +1,7 @@
-import Init.Internal.Order.MonadTail
-import Std.WP.Triple.SpecLemmas
+module
+
+public import Init.Internal.Order.MonadTail
+public import Std.WP.Triple.SpecLemmas
 
 /-!
 # Loops as least fixed points
@@ -24,6 +26,8 @@ elaborates to `forIn FixLoop.mk 0 fun _ i => if i < n then … pure (.yield (i +
 `Spec.forIn_loop` and `Spec.forIn_loop_earlyReturn` are for `repeat`.
 -/
 
+public section
+
 open Lean.Order Std.WP
 
 namespace Distillery
@@ -37,7 +41,7 @@ section
 variable {m : Type u → Type v} [Monad m] [MonadTail m] {β : Type u}
 
 /-- One iteration of the loop: run the body, continue by `recur` on `yield`, stop on `done`. -/
-def step (f : Unit → β → m (ForInStep β)) (recur : β → m β) (b : β) : m β := do
+@[expose] def step (f : Unit → β → m (ForInStep β)) (recur : β → m β) (b : β) : m β := do
   match ← f () b with
   | .done b' => pure b'
   | .yield b' => recur b'
@@ -48,12 +52,10 @@ theorem step_monotone [Nonempty β] (f : Unit → β → m (ForInStep β)) : mon
     | .yield b' => h b'
 
 /-- The loop, as the least fixed point of `step f`. -/
-private noncomputable def forIn (_ : FixLoop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
-  haveI : Nonempty β := ⟨init⟩
-  fix (step f) (step_monotone f) init
-
 noncomputable instance : ForIn m FixLoop Unit where
-  forIn := FixLoop.forIn
+  forIn {γ} _ init f :=
+    haveI : Nonempty γ := ⟨init⟩
+    fix (step f) (step_monotone f) init
 
 theorem forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
     ForIn.forIn l b f = (do

@@ -1,5 +1,7 @@
-import Distillery.Tactic.Distill.Sets
-import Std.Internal.Order.Automation
+module
+
+public meta import Distillery.Tactic.Distill.Sets
+public meta import Std.Internal.Order.Automation
 
 /-!
 # The theorems of `vcgen` in the rule sets of `distill`
@@ -10,6 +12,8 @@ of `@[vcgen_simp]`; no module of core tags `@[vcgen_rintro]`. The module adds th
 and `@[distill_rintro]`. A toolchain update brings the new theorems of core along,
 and a theorem that a later module adds to `@[vcgen_simp]` stays out.
 -/
+
+public meta section
 
 open Lean Meta Elab.Tactic.VCGen
 

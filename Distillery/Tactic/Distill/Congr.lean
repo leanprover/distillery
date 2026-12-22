@@ -1,4 +1,6 @@
-import Distillery.Tactic.Distill.Command
+module
+
+public meta import Distillery.Tactic.Distill.Command
 
 /-!
 # The `distill_congr` command
@@ -32,6 +34,8 @@ the rule, with its kind and priority: `@[local distill_pure high] distill_congr 
 attribute, the command only declares the theorem, and `attribute [distill_pure] n` registers it
 later.
 -/
+
+public meta section
 
 open Lean Meta Elab Command Term
 

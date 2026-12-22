@@ -1,6 +1,8 @@
-import Lean.Meta.Sym.SymM
-import Distillery.WRP
-import Distillery.Tactic.Distill.Profile
+module
+
+public import Lean.Meta.Sym.SymM
+public import Distillery.WRP
+public import Distillery.Tactic.Distill.Profile
 
 /-!
 # Goal metadata for `wrp` goals
@@ -10,6 +12,8 @@ accessors carry the names of the `WPApp` accessors, so the translated modules us
 `prog` is the concrete program `c`, `post` is the return relation `Q`, and `eposts` is the exception
 relation `E`.
 -/
+
+public section
 
 open Lean Meta Sym
 

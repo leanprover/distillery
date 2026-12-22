@@ -1,5 +1,7 @@
-import Distillery.Tactic.Distill.Frontend
-import Distillery.Tactic.Distill.SymSimpVariant
+module
+
+public meta import Distillery.Tactic.Distill.Frontend
+public meta import Distillery.Tactic.Distill.SymSimpVariant
 
 /-!
 # The `synth_def` command
@@ -34,6 +36,8 @@ Two macros expand to `synth_def`:
   `synth_def a xs : T from c = a by sym_simp_synth v [ts]`. The clause `using`, the variant `v` and
   the list `[ts]` are optional.
 -/
+
+public meta section
 
 open Lean Meta Elab Command Term
 

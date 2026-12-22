@@ -1,4 +1,6 @@
-import Std.WP
+module
+
+public import Std.WP
 
 /-!
 # Lattice laws
@@ -6,6 +8,8 @@ import Std.WP
 Two laws of complete Heyting lattices that the refinement laws use: `meet_iSup_le` distributes a
 meet over a supremum, and `himp_mono_right_of_le` states that `p ⇨ q` grows with `q`.
 -/
+
+public section
 
 open Lean.Order
 
