@@ -59,58 +59,75 @@ def eposts (info : WRPApp) : Expr := info.args[21]!
 `wrp` before `c`, then `a`. -/
 def lemmaPrefix (info : WRPApp) : Array Expr := (info.args.take 18).push info.args[19]!
 
-/-- The monad `m` of the program type `m α` on the concrete (`side = 0`) or abstract (`side = 1`)
-side, with its `MonadicWP m Pred EPosts` instance: read off a `WP` instance of the form
-`instWPOfMonadicWP m Pred EPosts … α`, else synthesized for the head of the program type. `none` for
-a program type that is not monadic, such as kraken's `Program`. -/
-def monadOf? (info : WRPApp) (side : Nat) : MetaM (Option (Expr × Expr)) := do
-  let inst := info.args[13 + side]!
-  if inst.isAppOfArity ``Std.WP.instWPOfMonadicWP 7 then
-    return some (inst.getAppArgs[0]!, inst.getAppArgs[5]!)
-  let prog := info.args[side]!
-  unless prog.isApp do return none
-  let m := prog.appFn!
-  let some ty ← observing? (mkAppOptM ``Std.WP.MonadicWP
-      #[m, info.args[4 + side]!, info.args[6 + side]!, none, none])
-    | return none
-  return (← Profile.measure (fun _ => "rule construction: schematic synthInstance")
-    (synthInstance? ty)).map (m, ·)
+-- The `EPostsConcretization` instance `inst` at the abstract value type `v`. Each instance head
+-- binds the abstract value type after every binder that does not depend on it
+-- (`Distillery/EPostsConcretization.lean`). For `inst = f a₁ … aₙ` with the abstract value type
+-- `aₖ`, the result is `f a₁ … aₖ₋₁ v b₁ … bⱼ`, where `bᵢ` is the instance `aₖ₊ᵢ` at `v`.
+partial def ePostsInstAt? (inst v : Expr) : MetaM (Option Expr) := do
+  let .const .. := inst.getAppFn | return none
+  let args := inst.getAppArgs
+  forallBoundedTelescope (← Meta.inferType inst.getAppFn) args.size fun xs body => do
+    unless xs.size == args.size do return none
+    let body ← whnfR body
+    unless body.isAppOfArity ``Distillery.EPostsConcretization 10 do return none
+    let some k := xs.idxOf? body.getAppArgs[2]! | return none
+    let mut args' := (args.take k).push v
+    for h : i in [k + 1:args.size] do
+      let ty := (← Meta.inferType xs[i]!).replaceFVars (xs.take i) args'
+      let ty ← whnfR ty
+      unless ty.isAppOfArity ``Distillery.EPostsConcretization 10 do return none
+      let some b ← ePostsInstAt? args[i] v | return none
+      unless (← whnfR (← Meta.inferType b)) == ty do return none
+      args' := args'.push b
+    return some (mkAppN inst.getAppFn args')
 
-/-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type, the
-abstract `WP` instance `instWPOfMonadicWP m APred AEPosts po epo inst ?α`, and the abstract program.
-The orders `po` and `epo` are the orders of the complete lattices of the goal, so that the instance
-of a rule matches the instance of a goal syntactically. The concrete side stays as the goal spells
-it. A rule built from it is specific to the goal's concrete program type and to the abstract monad,
-and `abstractMVars` turns the metavariables into rule parameters. An abstract program type that is
-not monadic is kept whole. -/
+/-- The prefix with the abstract side replaced by fresh metavariables: the abstract value type `?v`,
+the abstract `WP` instance, the abstract program, and the `EPostsConcretization` instance at `?v`.
+The abstract program type `m α` of the goal becomes `m ?v`.
+
+The goal's `WP` instance `instWPOfMonadicWP m APred AEPosts po' epo' inst α` becomes
+`instWPOfMonadicWP m APred AEPosts po epo inst ?v`. The orders `po` and `epo` are the orders of the
+complete lattices of the goal, so that the instance of a rule matches the instance of a goal
+syntactically. Every other `WP` instance becomes a metavariable, which the unification with the
+spec assigns. The `EPostsConcretization` instance at `?v` comes from `ePostsInstAt?`, and the type
+`ERels` follows it when it depends on `?v`, as for the exit layer. Without such an instance, it is a
+metavariable as well.
+
+The concrete side stays as the goal spells it. A rule built from it is specific to the goal's
+concrete program type and to the abstract monad, and `abstractMVars` turns the metavariables into
+rule parameters. An abstract program type that is not of the form `m AVal` is kept whole. -/
 def schematic (info : WRPApp) : MetaM WRPApp :=
     Profile.measure (fun _ => "rule construction: schematic") do
   let mut args := info.args
-  if let some (m, inst) ← info.monadOf? 1 then
+  let aProg := args[1]!
+  if aProg.isApp && aProg.appArg! == args[3]! then
+    let m := aProg.appFn!
     let v ← mkFreshExprMVar (← Meta.inferType args[3]!)
-    let po ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[5]!, args[10]!]
-    let epo ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[7]!, args[12]!]
-    let instWP ← mkAppOptM ``Std.WP.instWPOfMonadicWP #[m, args[5]!, args[7]!, po, epo, inst, v]
+    let inst := args[14]!
+    let instWP ← if inst.isAppOfArity ``Std.WP.instWPOfMonadicWP 7 then
+        let po ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[5]!, args[10]!]
+        let epo ← mkAppOptM ``Lean.Order.CompleteLattice.toPartialOrder #[args[7]!, args[12]!]
+        mkAppOptM ``Std.WP.instWPOfMonadicWP
+          #[m, args[5]!, args[7]!, po, epo, inst.getAppArgs[5]!, v]
+      else
+        let ty ← Meta.inferType inst
+        mkFreshExprMVar (mkAppN ty.getAppFn (ty.getAppArgs.set! 0 (mkApp m v) |>.set! 1 v))
     args := args.set! 3 v |>.set! 1 (mkApp m v) |>.set! 14 instWP
-    -- The `EPostsConcretization` instance takes the abstract value type, and so does the type
-    -- `ERels` of the exit layer. The instance at `v` is synthesized, so that a rule bakes in the
-    -- instance arguments of a spec that depend on it, such as `PostFree` of `RefSpec.bind`. An
-    -- `ERels` without `v` keeps the spelling of the goal, which the rule then matches syntactically.
     let instTy ← whnfR (← Meta.inferType args[16]!)
     if instTy.isAppOfArity ``Distillery.EPostsConcretization 10 then
-      let ers ← mkFreshExprMVar (← Meta.inferType args[8]!)
-      let clTy ← Meta.inferType args[15]!
-      let cl ← mkFreshExprMVar (mkApp clTy.appFn! ers)
-      let instArgs := instTy.getAppArgs |>.set! 2 v |>.set! 5 ers |>.set! 9 cl
-      let ty := mkAppN instTy.getAppFn instArgs
-      let inst ← match ← Profile.measure (fun _ => "rule construction: schematic synthInstance")
-          (synthInstance? ty) with
-        | some inst => pure inst
-        | none => mkFreshExprMVar ty
-      let ers ← instantiateMVars ers
-      if ers.hasMVar then
-        args := args.set! 8 ers |>.set! 15 (← instantiateMVars cl)
-      args := args.set! 16 inst
+      if let some inst ← ePostsInstAt? args[16]! v then
+        let instTy ← whnfR (← Meta.inferType inst)
+        let ers := instTy.getAppArgs[5]!
+        if ers.hasAnyMVar (· == v.mvarId!) then
+          args := args.set! 8 ers |>.set! 15 instTy.getAppArgs[9]!
+        args := args.set! 16 inst
+      else
+        let ers ← mkFreshExprMVar (← Meta.inferType args[8]!)
+        let clTy ← Meta.inferType args[15]!
+        let cl ← mkFreshExprMVar (mkApp clTy.appFn! ers)
+        let instArgs := instTy.getAppArgs |>.set! 2 v |>.set! 5 ers |>.set! 9 cl
+        args := args.set! 8 ers |>.set! 15 cl |>.set! 16
+          (← mkFreshExprMVar (mkAppN instTy.getAppFn instArgs))
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }
 

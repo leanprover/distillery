@@ -36,8 +36,8 @@ distill_def progA : BlockM (BitVec 64) Unit from
   using [prog]
 
 /--
-info: unify: distinct instance pair: 1
-apply Distillery.Blocks.InstancePair.prog.eq_1: 1
+info: apply Distillery.Blocks.InstancePair.prog.eq_1: 1
+unify: distinct instance pair: 1
 apply Distillery.RefSpec.bind: 1
 apply Distillery.Blocks.wrp_decC: 1
 apply Distillery.Blocks.wrp_setC: 1

@@ -29,7 +29,6 @@ distill_def progA : BlockM (BitVec 64) Unit from
 
 /--
 info: solve wrp: 8
-rule construction: schematic synthInstance: 4
 rule construction: schematic: 3
 rule construction: instantiate: 3
 rule construction: unify: 3
@@ -38,9 +37,9 @@ rule construction: proof: 3
 rule construction: pattern: 3
 rule construction: 3
 fill hole: 4
-unify: distinct instance pair: 1
 apply Distillery.Blocks.ProfileTest.prog.eq_1: 1
 restore hole scope: 4
+unify: distinct instance pair: 1
 apply Distillery.RefSpec.bind: 1
 apply Distillery.Blocks.wrp_setC: 2
 dead-code check: 1

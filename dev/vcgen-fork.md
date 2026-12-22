@@ -299,9 +299,10 @@ each component of the relation. A component binds the concrete exception and a s
 abstract exception for `εc → εa → σ → Prop`, and the abstract return value for the exit layer
 `εc → AVal → σ → Prop`.
 
-The schematic prefix (`WRPApp.schematic`) is the goal's prefix with three arguments of the abstract
-side replaced by metavariables, which become rule parameters: the abstract value type `AVal`, the
-abstract `WP` instance, and the abstract program. The rule cache keeps core's key, the spec proof,
+The schematic prefix (`WRPApp.schematic`) is the goal's prefix with four arguments of the abstract
+side replaced, by metavariables or by terms over them, which become rule parameters: the abstract
+value type `AVal`, the abstract `WP` instance, the `EPostsConcretization` instance, and the abstract
+program. The rule cache keeps core's key, the spec proof,
 the concrete `WP` instance and the number of state arguments, so a rule serves every goal with the
 same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
 type differs between goals of the same concrete program, and it is open when a hole such as the
@@ -310,16 +311,21 @@ continuation `?a₂ : EM ?AV` of `RefSpec.bind` is the abstract program. The abs
 argument, so it is rebuilt over `?α`. Its orders `po` and `epo` are `CompleteLattice.toPartialOrder`
 of the goal's complete lattices, so that the instance of the rule is the goal's instance
 syntactically, and the matcher does not unfold an order at each application
-(`Regress/SchematicOrder`). The other arguments of the abstract side, such as `γ` and the abstract
-assertion type, come from the goal that builds the rule. An abstract program type that is not
-monadic stays as the goal spells it.
+(`Regress/SchematicOrder`). Every other abstract `WP` instance of the goal, such as
+`StateT.wpInst`, becomes a metavariable, and the unification with the spec assigns it. Each head of
+an `EPostsConcretization` instance binds the abstract value type after the binders that do not
+depend on it, so the goal's instance is rebuilt over `?α` with the same heads. The exception
+relation type `ERels` of the exit layer depends on `?α`, and it comes from the type of the rebuilt
+instance. The other arguments of the abstract side, such as `γ` and the abstract assertion type,
+come from the goal that builds the rule. An abstract program type that is not of the form `m AVal`
+stays as the goal spells it.
 
 The rule unifies each argument of the spec's `wrp` application with the goal's schematic prefix,
 and the instances at default transparency. For a spec with the exception postcondition `⊥`, the
 rule applies `wrp_mono_bot_le` to the prefix of the goal, as the other monotonicity lemmas.
 
-The proof of the rule carries a type hint: the type of its pattern, after `Sym.preprocessType`. A
-synthesized `EPostsConcretization` instance spells the empty exception stack `Std.WP.EStackEnd`, and
+The proof of the rule carries a type hint: the type of its pattern, after `Sym.preprocessType`. An
+instance in the type of the proof can spell the empty exception stack `Std.WP.EStackEnd`, and
 the pattern and the goals spell it `PUnit`. With the hint, each application of the rule has the
 goal's spelling, and the kernel compares the two spellings once for the rule. A rule whose proof
 type is already its pattern type has no hint.

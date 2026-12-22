@@ -72,7 +72,6 @@ an `IO.Ref` for each step.
 | `rule construction` | the construction of a spec rule, once for each key of the rule cache |
 | `rule construction: instantiate` | the instantiation of the spec |
 | `rule construction: schematic` | `WRPApp.schematic`, the abstract side of the goal as metavariables |
-| `rule construction: schematic synthInstance` | the instance synthesis of `WRPApp.schematic` |
 | `rule construction: unify` | the unification of the arguments of the spec with the goal |
 | `rule construction: synthAppInstances` | the synthesis of the instance arguments of the spec |
 | `rule construction: proof` | `mkSpecBackwardProof` |
