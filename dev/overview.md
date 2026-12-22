@@ -120,7 +120,7 @@ of the `Sym` unifier for the spec rules.
   exit into a return, and the binary search returns the value of `rax` there. `demo/Demo/Pure.lean`
   has the specs and the value rules of the last layer, which drops the state under
   `Concretization.dropState`.
-  `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs the
-  blocks of a function from labels to blocks, whose jumps are exceptions, with its header equations and its termination. The
-  `Sym.simp` set `@[block_loop_sym_simp]` (`demo/Demo/BlockLoop/SymSimpSet.lean`) holds the laws
+  `demo/Demo/BlockLoop.lean` defines the block loop `cfgLoop`, which runs the blocks of a function
+  from labels to blocks, whose jumps are exceptions, with its header equations and its termination.
+  The `Sym.simp` set `@[block_loop_sym_simp]` (`demo/Demo/BlockLoop/SymSimpSet.lean`) holds the laws
   that push a handler of `tryCatch` into its body.
