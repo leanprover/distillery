@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:27.835494167 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:27.874519269 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.459438844 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.489239198 +0000
 @@ -503,76 +503,4 @@
            if inPre then mkApp2 rel (mkAppN e ss) other else mkApp2 rel other (mkAppN e ss)
          hole := fun goal => (goal.getArg! argIdx).stripArgsN ss.size }
@@ -79,8 +79,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
 -
  end Distillery.Tactic.Distill
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 19:43:27.836197032 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 19:43:27.868893945 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.461079873 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.490966425 +0000
 @@ -100,20 +100,6 @@
    return rule
  
@@ -103,8 +103,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill
  the `e.numPremises` premises and matches the conclusion of `e`.
  
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:27.862750662 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:27.872344165 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.465398061 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.495905556 +0000
 @@ -600,103 +600,6 @@
      return true
    return false
@@ -253,17 +253,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"
    stopOrErrorOnMissingSpec info.prog info.M candidates
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:27.863297805 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:27.872693014 +0000
-@@ -11,7 +11,6 @@
- public meta import Lean.Elab.Tactic.VCGen.Context
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.468753338 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.500334860 +0000
+@@ -13,7 +13,6 @@
  public meta import Lean.Elab.Tactic.VCGen.Driver
+ public import Distillery.Tactic.Distill.Driver
  public meta import Distillery.Tactic.Distill.Driver
 -public meta import Lean.Elab.Tactic.VCGen.FrameProcAttr
  public meta import Lean.Elab.Tactic.VCGen.SimpAttr
+ public import Distillery.Tactic.Distill.SetsInit
  public meta import Distillery.Tactic.Distill.SetsInit
- public meta import Lean.Meta.Sym.Simp.EvalGround
-@@ -42,7 +41,6 @@
+@@ -45,7 +44,6 @@
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
@@ -271,7 +271,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    (invariantAlts)?
    (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
    (&" with " vcgenDischarge)? : tactic
-@@ -54,7 +52,6 @@
+@@ -57,7 +55,6 @@
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
@@ -279,7 +279,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    (invariantAlts)?
    (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
    : grind
-@@ -335,7 +332,6 @@
+@@ -338,7 +335,6 @@
    ctx : Lean.Elab.Tactic.VCGen.Context
    scope : Scope
    invariantAlts? : Option (Std.HashMap Nat Syntax)
@@ -287,7 +287,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  
  /-- Build a `Sym.Pattern` from `e` by abstracting the metavariables `xs` into pattern variables.
  `checkTypeMask?` is `none` because `until` holes appear as function arguments, whose types the
-@@ -354,7 +350,7 @@
+@@ -357,7 +353,7 @@
  
  /-- Run a program-pattern elaboration in the goal context: ignore type-class failures, disable `sorry`
  elaboration, and restore the meta state afterwards while keeping info trees so hovers work on the
@@ -296,7 +296,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  def withPatternElab (k : TermElabM α) : TermElabM α :=
    Term.withoutModifyingElabMetaStateWithInfo <|
    withTheReader Term.Context ({ · with ignoreTCFailures := true }) <|
-@@ -378,55 +374,8 @@
+@@ -381,55 +377,8 @@
    withPatternElab <| withRef p do
      return (← elabProgPattern progTy p).2
  
@@ -352,7 +352,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    unless experimental.vcgen.get (← getOptions) do
      logWarningAt stx "The `distill` tactic is an experimental drop-in replacement for `mvcgen` \
        that will eventually replace it; `set_option experimental.vcgen true` acknowledges its \
-@@ -443,13 +392,10 @@
+@@ -446,13 +395,10 @@
    -- program patterns (so overloaded heads resolve). A goal with no program cannot be a `vcgen` goal.
    let some progTy ← inferProgType? (← goal.getType)
      | throwError "distill: could not determine the program type of the goal"
@@ -368,7 +368,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let simpMethods ← if config.simp then
        let thms ← elabSimpTheorems simpArgs
        pure (some { pre := Sym.Simp.beta >> Sym.Simp.reduceProj >> Sym.Simp.reduceControl
-@@ -457,11 +403,10 @@
+@@ -460,11 +406,10 @@
      else if simpArgs.isEmpty then
        pure none
      else
@@ -381,7 +381,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      useJP := config.jp,
      errorOnMissingSpec := config.errorOnMissingSpec,
      debug := config.debug,
-@@ -471,7 +416,7 @@
+@@ -474,7 +419,7 @@
      termCtx := { ← readThe Term.Context with tacSnap? := none },
      levelNames := ← Term.getLevelNames,
      untilPat? }
@@ -390,7 +390,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  
  /-- `vcgen` step inside `sym => …` blocks. -/
  @[grind_tactic Grind.distillTac]
-@@ -482,12 +427,10 @@
+@@ -485,12 +430,10 @@
    let goal ← Lean.Elab.Tactic.Grind.getMainGoal
    let args ← parseArgs stx goal.mvarId
    let result ← Lean.Elab.Tactic.Grind.liftGrindM <|
@@ -404,7 +404,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
    let newGoals ← Lean.Elab.Tactic.Grind.liftGrindM do
      let invGoals ← invariants.toList.mapM Grind.mkGoalCore
-@@ -517,7 +460,7 @@
+@@ -520,7 +463,7 @@
  grind step share an internalised E-graph with `vcgen`. -/
  @[tactic distillTac]
  public def elabDistill : Tactic := fun stx => withMainContext do
@@ -413,7 +413,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
          $[simp [$simpArgs,*]]? $[with $w:vcgenDischarge]?) := stx
      | throwUnsupportedSyntax
    let g? ← elabDistillDischarge w
-@@ -528,7 +471,7 @@
+@@ -531,7 +474,7 @@
      | none   => do
          let off ← `(optConfig| -internalize)
          pure (Lean.Parser.Tactic.appendConfig off cfg)

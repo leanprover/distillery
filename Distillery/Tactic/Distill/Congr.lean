@@ -1,5 +1,6 @@
 module
 
+public import Distillery.Tactic.Distill.Command
 public meta import Distillery.Tactic.Distill.Command
 
 /-!

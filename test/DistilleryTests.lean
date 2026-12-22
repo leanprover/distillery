@@ -70,3 +70,4 @@ import DistilleryTests.Regress.StructRead
 import DistilleryTests.Regress.InstancePair
 import DistilleryTests.DistillCongr
 import DistilleryTests.Regress.VacuousBranch
+import DistilleryTests.Regress.ModuleClient

@@ -6,12 +6,15 @@ Authors: Sebastian Graf, Vladimir Gladshtein
 -/
 module
 
+public import Distillery.Tactic.Distill.Shim
 public meta import Distillery.Tactic.Distill.Shim
 public meta import Lean.Elab.Tactic.Do.VCGen
 public meta import Lean.Elab.Tactic.VCGen.Context
 public meta import Lean.Elab.Tactic.VCGen.Driver
+public import Distillery.Tactic.Distill.Driver
 public meta import Distillery.Tactic.Distill.Driver
 public meta import Lean.Elab.Tactic.VCGen.SimpAttr
+public import Distillery.Tactic.Distill.SetsInit
 public meta import Distillery.Tactic.Distill.SetsInit
 public meta import Lean.Meta.Sym.Simp.EvalGround
 public meta import Lean.Meta.Sym.Simp.Reduce

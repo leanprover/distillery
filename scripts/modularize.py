@@ -2,12 +2,15 @@
 """Make each hand-written module of `Distillery/` a module of the module system.
 
 The script rewrites the header of each file of `Distillery/` and of `Distillery.lean` that does not
-start with `module`, and leaves the other files as they are. The generated modules of
-`scripts/sync-vcgen.py` are not hand-written, and the script skips them.
+start with `module`, and the imports of each module of `META`. It leaves the other files as they
+are. The generated modules of `scripts/sync-vcgen.py` are not hand-written, and the script skips
+them.
 
 * A file starts with `module`.
-* An import `import M` becomes `public import M`. In a module of `META`, it becomes
-  `public meta import M`.
+* An import `import M` becomes `public import M`. In a module of `META`, an import of a module `M`
+  of `Distillery` becomes `public import M` followed by `public meta import M`, and every other
+  import becomes `public meta import M`. A client of a module of `META` elaborates against the
+  declarations of the library and of the engine.
 * After the imports and the module doc, `public section` opens the declarations. In a module of
   `META`, the section is `public meta section`.
 
@@ -15,7 +18,7 @@ The modules of `META` hold only code that runs at elaboration time: the elaborat
 and simprocs that an attribute registers, and `run_meta`.
 
 Usage: `scripts/modularize.py` rewrites the files. `scripts/modularize.py --check` fails if a file
-does not start with `module`.
+does not start with `module`, or if the imports of a module of `META` differ from the rule.
 """
 
 import pathlib
@@ -56,7 +59,7 @@ def header_end(text: str) -> int:
 
 
 def convert(text: str, meta: bool) -> str:
-    text = IMPORT.sub("public meta import " if meta else "public import ", text)
+    text = sync.meta_imports(text) if meta else IMPORT.sub("public import ", text)
     pos = header_end(text)
     section = "public meta section" if meta else "public section"
     head, body = text[:pos], text[pos:]
@@ -70,14 +73,21 @@ def main() -> None:
     if args not in ([], ["--check"]):
         sys.exit(__doc__)
     todo = [p for p in files() if not p.read_text().startswith("module\n")]
+    imports = [p for p in files() if p not in todo and str(p.relative_to(ROOT)) in META
+               and sync.meta_imports(p.read_text()) != p.read_text()]
     if args == ["--check"]:
         for p in todo:
             print(f"{p.relative_to(ROOT)} is not a module")
-        sys.exit(1 if todo else 0)
+        for p in imports:
+            print(f"{p.relative_to(ROOT)} has imports that differ from the rule of `META`")
+        sys.exit(1 if todo or imports else 0)
     for p in todo:
         rel = str(p.relative_to(ROOT))
         p.write_text(convert(p.read_text(), rel in META))
         print(f"converted {rel}")
+    for p in imports:
+        p.write_text(sync.meta_imports(p.read_text()))
+        print(f"rewrote the imports of {p.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -7,8 +7,8 @@ trees are the old translation with the first `k` patches applied. The script reb
 current translation one patch at a time: the change of patch `k` between the old trees `k - 1` and
 `k` merges into the new tree `k - 1` by `git merge-file`. An old tree without the line `module`
 first gets the module header of `T2`: the line `module`, the section after the imports, and the
-imports of the new tree `k - 1`. An import that only the old tree has becomes `public import M`, and
-`public meta import M` in a module of `META_MODULES`. The patch is rewritten as the difference
+imports of the new tree `k - 1`. An import that only the old tree has becomes `public import M`. In a
+module of `META_MODULES`, the imports follow the rule of `T2`. The patch is rewritten as the difference
 between the new trees `k - 1` and `k`.
 
 A conflict in which the new tree only adds the modifier `public` or `meta` to lines of the old
@@ -58,6 +58,8 @@ def lift(old: str, new_base: str, mod: str) -> str:
     default = "public meta import " if meta else "public import "
     old = re.sub(r"^import (\S+)$", lambda m: known.get(m.group(1), default + m.group(1)), old,
                  flags=re.M)
+    if meta:
+        old = sync.meta_imports(old)
     first = sync.IMPORT_LINE.search(old).start()
     if re.search(r"^module$", new_base, re.M):
         old = old[:first - 1] + "module\n" + old[first - 1:]

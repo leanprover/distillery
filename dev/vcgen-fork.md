@@ -110,10 +110,12 @@ the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context`
 `prelude` is removed. The line `module`, the imports and the modifiers `public` and `meta` stay.
 After the imports and the module doc, `public section` makes every declaration public, also a
 declaration that a patch adds. `Frontend` holds only code that runs at elaboration time, such as
-the elaborator of the tactic: its imports become `public meta import`, and its section is
-`public meta section`. Each translated module imports `Distillery.Tactic.Distill.Shim`, and an
-import of a translated sibling imports the translated module as well, with the modifiers of the
-import of the sibling.
+the elaborator of the tactic, and its section is `public meta section`. In `Frontend`, an import of
+a module `M` of `Distillery` becomes `public import M` followed by `public meta import M`, and every
+other import becomes `public meta import M`. A client of `Frontend` elaborates against the
+declarations of the library and of the engine. Each translated module imports
+`Distillery.Tactic.Distill.Shim`, and an import of a translated sibling imports the translated
+module as well, with the modifiers of the import of the sibling.
 
 `T3`. Goal metadata. `WPApp` becomes `WRPApp`, and `isWPApp?` becomes `isWRPApp?`, which
 recognizes `wrp` with its 22 arguments followed by the excess state arguments. The accessors keep

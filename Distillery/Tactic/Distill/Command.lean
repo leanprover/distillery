@@ -1,6 +1,8 @@
 module
 
+public import Distillery.Tactic.Distill.Frontend
 public meta import Distillery.Tactic.Distill.Frontend
+public import Distillery.Tactic.Distill.SymSimpVariant
 public meta import Distillery.Tactic.Distill.SymSimpVariant
 
 /-!

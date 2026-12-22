@@ -151,10 +151,22 @@ def header_end(text: str) -> int:
     return pos + m.end() if m else pos
 
 
+def meta_imports(text: str) -> str:
+    # T2. The imports of a module that runs at elaboration time only. A client of the module
+    # elaborates against the declarations of each imported module of `Distillery`.
+    def pair(m: re.Match) -> str:
+        mod = m.group(1) or m.group(2)
+        if mod.startswith("Distillery."):
+            return f"public import {mod}\npublic meta import {mod}"
+        return f"public meta import {mod}"
+    return re.sub(r"^(?:public import (\S+)\npublic meta import \1"
+                  r"|(?:public )?(?:meta )?import (\S+))$", pair, text, flags=re.M)
+
+
 def module_section(text: str, meta: bool) -> str:
     # T2. Every declaration is public. A module of `META_MODULES` runs at elaboration time only.
     if meta:
-        text = re.sub(r"^(public )?(meta )?import ", "public meta import ", text, flags=re.M)
+        text = meta_imports(text)
     pos = header_end(text)
     section = "public meta section" if meta else "public section"
     return text[:pos] + "\n" + section + "\n" + text[pos:]

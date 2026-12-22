@@ -1,5 +1,6 @@
 module
 
+public import Distillery.FixLoop
 public meta import Distillery.FixLoop
 public meta import Lean.PrettyPrinter.Delaborator.Builtins
 public meta import Lean

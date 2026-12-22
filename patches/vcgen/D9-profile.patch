@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.784636683 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.785896646 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.685951965 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.718507424 +0000
 @@ -376,7 +376,8 @@
    -- parameters.
    let info ← info.schematic
@@ -54,8 +54,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    let type ← normalizeLevels (← preprocessType type₀)
    let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 19:43:28.781017652 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 19:43:28.785984987 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.688215389 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.720243044 +0000
 @@ -44,7 +44,8 @@
    let key := (specThm.proof.key, ExprPtr.mk info.instWP, info.excessArgs.size)
    let s := (← get).specBackwardRuleCache
@@ -67,8 +67,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill
    let rule ← rule.shareCommon
    modify fun st => { st with specBackwardRuleCache := st.specBackwardRuleCache.insert key rule }
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.785394400 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.788779332 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.694111473 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.725843028 +0000
 @@ -370,7 +370,8 @@
  hypotheses of each alternative. -/
  def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
@@ -102,8 +102,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      for g in goals do
        mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:43:28.784025304 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:43:28.786193968 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.696006500 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.727822730 +0000
 @@ -133,14 +133,15 @@
      let goal ← processHypotheses { s.goal with mvarId := ← finalizeJoinPoint s.goal.mvarId }
      if goal.inconsistent then continue
@@ -133,9 +133,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:28.784088908 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:43:28.787530833 +0000
-@@ -478,7 +478,7 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.698477562 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.730080997 +0000
+@@ -481,7 +481,7 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
    let args ← parseArgs stx goal.mvarId

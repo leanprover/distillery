@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:42:56.378409101 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:42:56.439090923 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.592227195 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.627832248 +0000
 @@ -10,6 +10,7 @@
  public import Lean.Elab.Tactic.VCGen.Context
  public import Lean.Elab.Tactic.VCGen.RuleCache
@@ -10,8 +10,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Distillery.Tactic.Distill.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:42:56.382353596 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:42:56.443294443 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.594139538 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.630044796 +0000
 @@ -84,10 +84,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
@@ -45,9 +45,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.386149820 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.447920672 +0000
-@@ -478,8 +478,11 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.596301111 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.632253960 +0000
+@@ -481,8 +481,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
    let args ← parseArgs stx goal.mvarId

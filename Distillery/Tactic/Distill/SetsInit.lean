@@ -1,5 +1,6 @@
 module
 
+public import Distillery.Tactic.Distill.Sets
 public meta import Distillery.Tactic.Distill.Sets
 public meta import Std.Internal.Order.Automation
 

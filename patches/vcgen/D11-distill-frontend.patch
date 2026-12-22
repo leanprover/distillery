@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.708569557 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:42:56.776823938 +0000
-@@ -22,22 +22,39 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.767601205 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.800350793 +0000
+@@ -25,22 +25,39 @@
  public meta import Lean.Elab.Tactic.Grind.Basic
  public meta import Lean.Meta.Sym.ProofInstInfo
  
@@ -46,7 +46,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  syntax (name := distillTac) "distill" optConfig
    (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
    (&" until " term)?
-@@ -58,12 +75,6 @@
+@@ -61,12 +78,6 @@
  
  end Grind
  
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  /-- A local helper for running config elaborators in TermElabM. -/
  def runTacticM (x : TacticM α) (goals : List MVarId := [])  : TermElabM α :=
    x.run { elaborator := `distill } |>.run' { goals }
-@@ -208,23 +219,23 @@
+@@ -211,23 +222,23 @@
    try return (← synthInstanceOpt? ``Std.WP.MonadicWP #[some m]).isSome
    catch _ => return false
  
@@ -94,7 +94,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      let some progTy := progTy? | return none
      let progTy ← whnf progTy
      if progTy.isApp then
-@@ -376,10 +387,6 @@
+@@ -379,10 +390,6 @@
  
  /-- Parse `vcgen` arguments. -/
  def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.withContext do
@@ -105,7 +105,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let config ← runTacticM <| elabConfig stx[1]
    warnIgnoredConfig config
    -- `elimLets` defaults to `false` in `vcgen` (vs. `true` in upstream `mvcgen`):
-@@ -388,18 +395,17 @@
+@@ -391,18 +398,17 @@
    -- explicit `(elimLets := true)` at the syntax level (upstream `Config` can't
    -- distinguish "default true" from "user-set true"); not yet wired.
    let (ctx, scope) ← mkContext stx[2] goal
