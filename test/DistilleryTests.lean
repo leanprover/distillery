@@ -66,6 +66,7 @@ import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
 import DistilleryTests.Regress.PairHoleCond
 import DistilleryTests.Regress.PairRead
+import DistilleryTests.Regress.StructRead
 import DistilleryTests.Regress.InstancePair
 import DistilleryTests.DistillCongr
 import DistilleryTests.Regress.VacuousBranch

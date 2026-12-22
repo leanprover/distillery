@@ -59,13 +59,18 @@ inductive SolveResult where
   /-- No further progress possible; emit the current goal as a VC. -/
   | stop (reason : SolveResult.StopReason)
 
-def isDuplicable (e : Expr) : Bool := match e with
+partial def isDuplicable (env : Environment) (e : Expr) : Bool := match e with
   | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
-  | .mdata _ e | .proj _ _ e => isDuplicable e
+  | .mdata _ e | .proj _ _ e => isDuplicable env e
   | .lam .. | .forallE .. | .letE .. => false
-  | .app (.app (.app (.app (.const ``Prod.mk _) _) _) a) b => isDuplicable a && isDuplicable b
   | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
-    || (Sym.getCharValue? e).run.isSome
+    || (Sym.getCharValue? e).run.isSome || Id.run do
+      let .const c _ := e.getAppFn | return false
+      let some (.ctorInfo ctor) := env.find? c | return false
+      let some (.inductInfo ind) := env.find? ctor.induct | return false
+      unless isStructure env ctor.induct && !ind.isRec do return false
+      unless e.getAppNumArgs == ctor.numParams + ctor.numFields do return false
+      return (e.getAppArgs.extract ctor.numParams).all (isDuplicable env)
 
 /-- Strip an annotation, such as the `noImplicitLambda` metadata a tactic `have`/`let`/`suffices`
 leaves on the goal, so later strategies and the backward rules they invoke see the bare target. -/
@@ -180,7 +185,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
 introduce it into the local context. -/
 def targetLetIntro? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
   let .letE name _ val body _ := target | return none
-  if isDuplicable val then
+  if isDuplicable (← getEnv) val then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     return some (← goal.replaceTargetDefEqFast (← Sym.instantiateRevBetaS body #[val]))
   else
@@ -551,7 +556,7 @@ def wpLet? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let .letE name type val body nondep := info.prog.getAppFn | return none
   let appArgs := info.prog.getAppRevArgs
   let val ← reduceHead val
-  if isDuplicable val then
+  if isDuplicable (← getEnv) val then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     let body' ← Sym.instantiateRevBetaS body #[val]
     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
@@ -568,7 +573,7 @@ value of a `have` is simplified first. -/
 def rhsLet? (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
   let .letE name type val body nondep := rhs | return none
   let (goal, val) ← simpHaveValue goal name type (← reduceHead val) body nondep
-  if isDuplicable val then
+  if isDuplicable (← getEnv) val then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
   return some (← introLet goal name type val body nondep).2
@@ -1011,7 +1016,7 @@ are verification conditions. A value that no rule abstracts is an error. -/
 def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) := do
   let .letE name type val body nondep := info.prog | return none
-  if isDuplicable (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
+  if isDuplicable (← getEnv) (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
   let abs ← instantiateMVarsIfMVarAppS info.abs
   unless abs.getAppFn.isMVar do return none
   let saved ← (saveState : MetaM Meta.SavedState)

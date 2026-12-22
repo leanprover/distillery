@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:13:20.182259590 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:13:20.194032760 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:30:48.947807237 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:30:48.957662465 +0000
 @@ -18,6 +18,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -9,15 +9,56 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  open Lean Meta Elab Tactic Sym Sym.Internal
  open Lean.Elab.Tactic.VCGen.SpecAttr
-@@ -60,6 +61,7 @@
-   | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
-   | .mdata _ e | .proj _ _ e => isDuplicable e
-   | .lam .. | .forallE .. | .letE .. => false
-+  | .app (.app (.app (.app (.const ``Prod.mk _) _) _) a) b => isDuplicable a && isDuplicable b
-   | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
-     || (Sym.getCharValue? e).run.isSome
+@@ -56,12 +57,18 @@
+   /-- No further progress possible; emit the current goal as a VC. -/
+   | stop (reason : SolveResult.StopReason)
  
-@@ -532,6 +534,874 @@
+-def isDuplicable (e : Expr) : Bool := match e with
++partial def isDuplicable (env : Environment) (e : Expr) : Bool := match e with
+   | .bvar .. | .mvar .. | .fvar .. | .const .. | .lit .. | .sort .. => true
+-  | .mdata _ e | .proj _ _ e => isDuplicable e
++  | .mdata _ e | .proj _ _ e => isDuplicable env e
+   | .lam .. | .forallE .. | .letE .. => false
+   | .app .. => e.isAppOf ``OfNat.ofNat || (Sym.getBitVecValue? e).run.isSome
+-    || (Sym.getCharValue? e).run.isSome
++    || (Sym.getCharValue? e).run.isSome || Id.run do
++      let .const c _ := e.getAppFn | return false
++      let some (.ctorInfo ctor) := env.find? c | return false
++      let some (.inductInfo ind) := env.find? ctor.induct | return false
++      unless isStructure env ctor.induct && !ind.isRec do return false
++      unless e.getAppNumArgs == ctor.numParams + ctor.numFields do return false
++      return (e.getAppArgs.extract ctor.numParams).all (isDuplicable env)
+ 
+ /-- Strip an annotation, such as the `noImplicitLambda` metadata a tactic `have`/`let`/`suffices`
+ leaves on the goal, so later strategies and the backward rules they invoke see the bare target. -/
+@@ -176,7 +183,7 @@
+ introduce it into the local context. -/
+ def targetLetIntro? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
+   let .letE name _ val body _ := target | return none
+-  if isDuplicable val then
++  if isDuplicable (← getEnv) val then
+     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
+     return some (← goal.replaceTargetDefEqFast (← Sym.instantiateRevBetaS body #[val]))
+   else
+@@ -489,7 +496,7 @@
+   let .letE name type val body nondep := info.prog.getAppFn | return none
+   let appArgs := info.prog.getAppRevArgs
+   let val ← reduceHead val
+-  if isDuplicable val then
++  if isDuplicable (← getEnv) val then
+     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
+     let body' ← Sym.instantiateRevBetaS body #[val]
+     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
+@@ -506,7 +513,7 @@
+ def rhsLet? (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
+   let .letE name type val body nondep := rhs | return none
+   let (goal, val) ← simpHaveValue goal name type (← reduceHead val) body nondep
+-  if isDuplicable val then
++  if isDuplicable (← getEnv) val then
+     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
+     return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
+   return some (← introLet goal name type val body nondep).2
+@@ -532,6 +539,874 @@
      | .noProgress => return none
    | _ => return none
  
@@ -438,7 +479,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
 +    VCGenM (Option (List MVarId)) := do
 +  let .letE name type val body nondep := info.prog | return none
-+  if isDuplicable (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
++  if isDuplicable (← getEnv) (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
 +  let abs ← instantiateMVarsIfMVarAppS info.abs
 +  unless abs.getAppFn.isMVar do return none
 +  let saved ← (saveState : MetaM Meta.SavedState)
@@ -892,7 +933,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -545,6 +1415,7 @@
+@@ -545,6 +1420,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -900,7 +941,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -607,8 +1478,8 @@
+@@ -607,8 +1483,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -911,7 +952,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -621,8 +1492,11 @@
+@@ -621,8 +1497,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
@@ -924,7 +965,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -722,6 +1596,8 @@
+@@ -722,6 +1601,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -934,8 +975,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:13:20.180565652 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:13:20.194311934 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:30:48.946134550 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 19:30:48.957789534 +0000
 @@ -144,13 +144,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -956,8 +997,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:13:20.182372468 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:13:20.194383560 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:30:48.947935117 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 19:30:48.957850555 +0000
 @@ -415,6 +415,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
