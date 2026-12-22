@@ -52,10 +52,12 @@ theorem step_monotone [Nonempty β] (f : Unit → β → m (ForInStep β)) : mon
     | .yield b' => h b'
 
 /-- The loop, as the least fixed point of `step f`. -/
+protected noncomputable def forIn (_ : FixLoop) (init : β) (f : Unit → β → m (ForInStep β)) : m β :=
+  haveI : Nonempty β := ⟨init⟩
+  fix (step f) (step_monotone f) init
+
 noncomputable instance : ForIn m FixLoop Unit where
-  forIn {γ} _ init f :=
-    haveI : Nonempty γ := ⟨init⟩
-    fix (step f) (step_monotone f) init
+  forIn := FixLoop.forIn
 
 theorem forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
     ForIn.forIn l b f = (do
@@ -63,7 +65,8 @@ theorem forIn_eq (l : FixLoop) (b : β) (f : Unit → β → m (ForInStep β)) :
       | .done val => pure val
       | .yield val => ForIn.forIn l val f) := by
   haveI : Nonempty β := ⟨b⟩
-  show fix (step f) (step_monotone f) b = _
+  show FixLoop.forIn l b f = _
+  unfold FixLoop.forIn
   rw [fix_eq (step_monotone f)]
   rfl
 
