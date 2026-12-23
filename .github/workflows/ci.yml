@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          test: true
+      - name: Check the translated modules
+        run: python3 scripts/sync-vcgen.py --check
+      - name: Check the module system
+        run: python3 scripts/modularize.py --check
+      - name: Build the demo
+        working-directory: demo
+        run: lake build
+      - name: Build the bench
+        working-directory: bench
+        run: lake build

@@ -1,4 +1,8 @@
 name = "distillery"
+version = "0.1.0"
+description = "Synthesize an abstract program from a concrete one, with a proof that the concrete program refines it"
+keywords = ["refinement", "verification", "program-synthesis", "vcgen"]
+homepage = "https://github.com/leanprover/distillery"
 license = "Apache-2.0"
 defaultTargets = ["Distillery"]
 testDriver = "DistilleryTests"
