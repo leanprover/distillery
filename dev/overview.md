@@ -62,7 +62,7 @@ of the `Sym` unifier for the spec rules.
   of abstract programs, the predicate transformers `PredTrans` that are `PredTrans.IsConjunctive`, where undefined
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom, the specs,
-  and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.
+  `StateT.assert`, and extensionality for `ExceptT κ (StateT σ Demonic)`.
 * `Distillery/Demonic/RefSpec.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
   `Refinement.pure_rel` of `PureRefinement` in `Demonic`, the stutter and read rules of
   `ofStateRepr`, and the lockstep specs of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under
@@ -90,7 +90,7 @@ of the `Sym` unifier for the spec rules.
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop/Basic.lean`: two laws of Heyting
   lattices, continuity of `wp` along chains, and loops as least fixed points.
-* `Distillery/ExceptT.lean`: the `tryCatch` laws of `ExceptT κ m` for a lawful monad `m`, and the
+* `Distillery/ExceptT.lean`: the `tryCatch` and `wp` laws of `ExceptT κ m` for a lawful monad `m`, and the
   monotonicity of `tryCatch` in its handler for `partial_fixpoint`.
 * `Distillery/Tactic/`: the `distill` tactic, the `sym_simp_synth` tactic, the `synth_def`
   command and its macros `distill_def` and `sym_simp_def`, and the `distill_congr` command

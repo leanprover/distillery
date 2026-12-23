@@ -80,7 +80,7 @@ grind_pattern Mem.Mapped.loadInt_isSome_single => Mem.Mapped [(a, n)] m, Mem.loa
 
 theorem wp_assert_throw {α : Type} {Qα : α → DataMem → Prop} (g : DataMem → Prop) (l : Int64) :
     wp (do StateT.assert g; throw l : BlockM DataMem α) Qα E m = (g m ∧ E.1 l m) := by
-  rw [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, wp_throw_block]
+  rw [MonadicWP.wp_bind_eq, wp_monadLift_ExceptT_eq, StateT.wp_assert_eq, wp_throw_block]
 
 end
 
@@ -457,14 +457,14 @@ def retAddrAt (m : DataMem) (p : BitVec 64) : Option Int64 :=
 
 theorem assert_true_bind {σ α : Type} (k : PUnit → BlockM σ α) :
     ((do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) >>= k) = k PUnit.unit := by
-  apply ExceptT.ext_wp <;> intro Q E m <;>
-    simp only [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
+  apply ExceptT.ext_wp_Demonic <;> intro Q E m <;>
+    simp only [MonadicWP.wp_bind_eq, wp_monadLift_ExceptT_eq, StateT.wp_assert_eq, true_and] <;>
     exact id
 
 theorem assert_true {σ : Type} :
     (do StateT.assert (fun (_ : σ) => True) : BlockM σ PUnit) = pure PUnit.unit := by
-  apply ExceptT.ext_wp <;> intro Q E m <;>
-    simp only [MonadicWP.wp_pure_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq, true_and] <;>
+  apply ExceptT.ext_wp_Demonic <;> intro Q E m <;>
+    simp only [MonadicWP.wp_pure_eq, wp_monadLift_ExceptT_eq, StateT.wp_assert_eq, true_and] <;>
     exact id
 
 attribute [kraken_sym_simp] assert_true_bind assert_true
@@ -479,7 +479,7 @@ attribute [kraken_sym_simp] assert_true_bind assert_true
           Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, ExceptT.wp_monadLift_StateT_Demonic,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_monadLift_ExceptT_eq,
     StateT.wp_assert_eq] at ht
   obtain ⟨⟨ha, hk⟩, ⟨hr, hl⟩, hq⟩ := ht
   have ha : t.regs.get64 .rsp = pa := ha trivial
@@ -500,7 +500,7 @@ attribute [kraken_sym_simp] assert_true_bind assert_true
           Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, ExceptT.wp_monadLift_StateT_Demonic,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_monadLift_ExceptT_eq,
     StateT.wp_assert_eq] at ht
   obtain ⟨⟨ha, hk⟩, hl, hq⟩ := ht
   have ha : a t = pa := ha trivial
@@ -544,19 +544,19 @@ theorem ext_wp {σ α : Type} {x y : StateT σ Demonic α}
 
 theorem assert_true_bind {σ α : Type} (k : PUnit → StateT σ Demonic α) :
     (StateT.assert (fun (_ : σ) => True) >>= k) = k PUnit.unit :=
-  ext_wp fun Q E s => by simp only [wp_bind_StateT, StateT.wp_assert_eq, true_and]
+  ext_wp fun Q E s => by simp only [MonadicWP.wp_bind_eq, StateT.wp_assert_eq, true_and]
 
 attribute [kraken_sym_simp] assert_true_bind
 
 theorem wp_assert_bind {σ α : Type} (g : σ → Prop) (x : StateT σ Demonic α) (Q : α → σ → Prop)
     (E : EStack⟨⟩) (s : σ) :
     wp (StateT.assert g >>= fun _ => x) Q E s = (g s ∧ wp x Q E s) := by
-  rw [wp_bind_StateT, StateT.wp_assert_eq]
+  rw [MonadicWP.wp_bind_eq, StateT.wp_assert_eq]
 
 theorem wp_modify {σ : Type} (f : σ → σ) (Q : Unit → σ → Prop) (E : EStack⟨⟩) (s : σ) :
     wp (modify f : StateT σ Demonic Unit) Q E s = Q () (f s) := by
   simp only [StateT.wp_apply_eq, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
-    StateT.run, Demonic.wp_pure_eq]
+    StateT.run, MonadicWP.wp_pure_eq]
 
 noncomputable def load (n : Nat) (a : BitVec 64) : StateT DataMem Demonic (BitVec 64) := fun m =>
   Demonic.assert ((Mem.loadInt m a n).isSome = true) >>= fun _ =>
@@ -591,11 +591,11 @@ theorem get_bind_get (k : σ → σ → StateT σ Demonic α) :
 
 theorem modify_bind_modify (f g : σ → σ) (k : PUnit → StateT σ Demonic α) :
     (modify f >>= fun _ => modify g >>= k) = modify (fun o => g (f o)) >>= k :=
-  ext_wp fun Q E s => by simp only [wp_bind_StateT, wp_modify]
+  ext_wp fun Q E s => by simp only [MonadicWP.wp_bind_eq, wp_modify]
 
 theorem get_bind_modify (f : σ → σ → σ) (k : PUnit → StateT σ Demonic α) :
     (get >>= fun x => modify (f x) >>= k) = modify (fun o => f o o) >>= k :=
-  ext_wp fun Q E s => by rw [wp_get_bind]; simp only [wp_bind_StateT, wp_modify]
+  ext_wp fun Q E s => by rw [wp_get_bind]; simp only [MonadicWP.wp_bind_eq, wp_modify]
 
 theorem condState_const (b : Bool) (x y : StateT σ Demonic α) :
     condState (fun _ => b) x y = if b = true then x else y := by
@@ -617,14 +617,14 @@ theorem wp_load (n : Nat) (a : BitVec 64) :
     wp (load n a) Q E m
       = ((Mem.loadInt m a n).isSome = true
           ∧ Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) m) := by
-  simp only [StateT.wp_apply_eq, StateT.run, load, Demonic.wp_bind_eq, Demonic.wp_assert_eq,
-    Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, load, MonadicWP.wp_bind_eq, Demonic.wp_assert_eq,
+    MonadicWP.wp_pure_eq]
 
 theorem wp_store (n : Nat) (a v : BitVec 64) :
     wp (store n a v) Qu E m
       = ((Mem.loadInt m a n).isSome = true ∧ Qu () (Mem.storeInt m a n v.toInt)) := by
-  simp only [StateT.wp_apply_eq, StateT.run, store, Demonic.wp_bind_eq, Demonic.wp_assert_eq,
-    Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, store, MonadicWP.wp_bind_eq, Demonic.wp_assert_eq,
+    MonadicWP.wp_pure_eq]
 
 @[spec] theorem Spec.load (n : Nat) (a : BitVec 64) :
     ⦃fun m => (Mem.loadInt m a n).isSome = true
@@ -727,7 +727,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
           Q E := by
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_bind_StateT, StateT.wp_assert_eq,
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, StateT.wp_assert_eq,
     MonadicWP.wp_pure_eq] at ht
   obtain ⟨⟨ha, hk⟩, ⟨hr, hl⟩, he⟩ := ht
   have ha : t.regs.get64 .rsp = pa := ha trivial

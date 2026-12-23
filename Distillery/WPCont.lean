@@ -49,6 +49,15 @@ theorem WPCont.wp_csup {Prog : Type u} {Value : Type v} {Pred : Type w} {EPosts 
     wp (CCPO.csup hch) Q E ⊑ iSup fun x : {x // ch x} => wp x.1 Q E :=
   WPCont.wp_csup_le hch Q E fun x hx => le_iSup (fun x : {x // ch x} => wp x.1 Q E) ⟨x, hx⟩
 
+theorem admissible_wp_imp {Prog : Type u} {Value : Type v} {σ : Type w} {EPosts : Type w'}
+    [CCPO Prog] [PartialOrder EPosts] [WP Prog Value (σ → Prop) EPosts] [WPCont Prog]
+    (Q : Value → σ → Prop) (E : EPosts) (s : σ) (R : Prop) :
+    admissible fun u : Prog => wp u Q E s → R := by
+  refine admissible_iff.mpr fun ch hch hall hw => ?_
+  obtain ⟨u, hu, hwu⟩ := WPCont.wp_csup_le hch Q E
+    (R := fun s => ∃ u, ch u ∧ wp u Q E s) (fun u hu s hwu => ⟨u, hu, hwu⟩) s hw
+  exact hall u hu hwu
+
 end Distillery
 
 open Distillery

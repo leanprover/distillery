@@ -53,22 +53,18 @@ theorem wp_modifyIf_fun {σ : Type} (g : σ → Prop) (f : σ → σ) (Q : Unit 
     (E : (Int64 → σ → Prop) × EStack⟨⟩) : wp (modifyIf g f) Q E = fun s => g s ∧ Q () (f s) :=
   funext fun s => wp_modifyIf Q E s g f
 
-theorem wp_tryCatch_fun {σ α : Type} (x : BlockM σ α) (h : Int64 → BlockM σ α) (Q : α → σ → Prop)
-    (E : (Int64 → σ → Prop) × EStack⟨⟩) : wp (tryCatch x h) Q E = wp x Q (fun l => wp (h l) Q E, E.2) :=
-  funext fun s => ExceptT.wp_tryCatch x h Q E s
-
 theorem ThrowsOnly.callInstr {P : Int64 → MachineData → Prop} (k : BitVec 64 → Int64 → BlockM MachineData Unit) :
     Distillery.Kraken.ThrowsOnly P (callInstr k) = True := eq_true fun Q E s hw => by
-  simp only [Kraken.callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
+  simp only [Kraken.callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, wp_tryCatch_ExceptT_eq,
     wp_modifyIf_fun] at hw ⊢
   exact hw
 
 theorem tryCatch_callA_bind {β : Type} (k : BitVec 64 → Int64 → BlockM MachineData Unit)
     (f : Unit → BlockM MachineData β) (h : Int64 → BlockM MachineData β) :
     tryCatch (callInstr k >>= f) h = callInstr k >>= fun u => tryCatch (f u) h := by
-  apply ExceptT.ext_wp <;> intro Q E s hw <;>
-    simp only [Kraken.callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
-      wp_modifyIf_fun, wp_tryCatch_fun] at hw ⊢ <;>
+  apply ExceptT.ext_wp_Demonic <;> intro Q E s hw <;>
+    simp only [Kraken.callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, wp_tryCatch_ExceptT_eq,
+      wp_modifyIf_fun] at hw ⊢ <;>
     exact hw
 
 theorem abs_push64 (s : MachineData) (v : Int64) : abs (s.push64 v) = (abs s).push64 v := by
@@ -108,7 +104,7 @@ variable [Host] [FunDecls]
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
   obtain ⟨⟨hk, hQ⟩, hw⟩ := hs
-  simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
+  simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, wp_tryCatch_ExceptT_eq,
     wp_modifyIf_fun] at hw
   obtain ⟨hm, hw⟩ := hw
   let Qa' : Unit → MachineData → Prop := fun _ _ => False

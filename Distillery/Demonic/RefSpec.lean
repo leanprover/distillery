@@ -54,7 +54,7 @@ theorem wrp_stutter (f : Cσ → Aσ) (c₁ : StateT Cσ Demonic CV) (c₂ : CV 
   intro s hs
   simp only [meet_apply, meet_prop_eq_and] at hs
   obtain ⟨h, ha⟩ := hs
-  rw [wp_bind_StateT]
+  rw [MonadicWP.wp_bind_eq]
   refine WP.wp_mono_post (x := c₁) ?_ s h
   rintro v s' ⟨hf, hw⟩
   refine wrp_transport (P := wrp (ofStateRepr f) (c₂ v) a Q E) PartialOrder.rel_refl Qa Ea s' ?_
@@ -70,7 +70,7 @@ theorem wrp_read (f : Cσ → Aσ) (c : StateT Cσ Demonic CV) (av : AV) (Q : CV
   intro s hs
   simp only [meet_apply, meet_prop_eq_and] at hs
   obtain ⟨h, ha⟩ := hs
-  simp only [ofStateRepr_pred, StateT.wp_apply_eq, StateT.run_pure, Demonic.wp_pure_eq] at ha
+  simp only [ofStateRepr_pred, MonadicWP.wp_pure_eq] at ha
   refine WP.wp_mono_post (x := c) ?_ s h
   rintro v s' ⟨hf, hq⟩
   simp only [post_pi, ofStateRepr_pred]

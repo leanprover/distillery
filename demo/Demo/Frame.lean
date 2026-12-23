@@ -262,7 +262,7 @@ theorem storeIn_frame {bs : List (BitVec 64 × Nat)} {n : Nat} {a v : BitVec 64}
 theorem wp_assert_bind {σ α : Type} (g : σ → Prop) (x : BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
     wp (do StateT.assert g; x : BlockM σ α) Q E s = (g s ∧ wp x Q E s) := by
-  rw [MonadicWP.wp_bind_eq, ExceptT.wp_monadLift_StateT_Demonic, StateT.wp_assert_eq]
+  rw [MonadicWP.wp_bind_eq, wp_monadLift_ExceptT_eq, StateT.wp_assert_eq]
 
 section
 variable {a b x y : BitVec 64} {P₁ P₂ : Prop} {bs : List (BitVec 64 × Nat)} {n : Nat}
@@ -379,7 +379,7 @@ grind_pattern Apart.of_sub => Apart r a n r b n'
 
 theorem wp_bind_eq_of {σ α β : Type} {x x' : BlockM σ α} {k : α → BlockM σ β}
     {y : BlockM σ β} (h : ∀ Q E s, wp (x >>= k) Q E s = wp y Q E s) : (x >>= k) = y :=
-  ExceptT.ext_wp (fun Q E s hx => h Q E s ▸ hx) (fun Q E s hy => (h Q E s).symm ▸ hy)
+  ExceptT.ext_wp_Demonic (fun Q E s hx => h Q E s ▸ hx) (fun Q E s hy => (h Q E s).symm ▸ hy)
 
 theorem store_load_self {β : Type} (r : Region) (n : Nat) (a v : BitVec 64) (k : BitVec 64 → BlockM FState β)
     (hn : n ≤ 8) :

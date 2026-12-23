@@ -32,30 +32,8 @@ instance {α : Type} : WP (Demonic α) α Prop EStack⟨⟩ where
 
 instance {α : Type} (x : Demonic α) : WP.IsConjunctive x := x.2
 
-private theorem meet_fun_eq {α : Type} (Q Q' : α → Prop) : (Q ⊓ Q') = fun a => Q a ∧ Q' a :=
-  funext fun a => by rw [meet_apply, meet_prop_eq_and]
-
-theorem meet {α : Type} (x : Demonic α) {Q Q' : α → Prop} {E : EStack⟨⟩} (h₁ : wp x Q E)
-    (h₂ : wp x Q' E) : wp x (fun a => Q a ∧ Q' a) E := by
-  have h := x.2.meet_apply_le Q Q' E E (by rw [meet_prop_eq_and]; exact ⟨h₁, h₂⟩)
-  rwa [meet_fun_eq] at h
-
 @[ext] theorem ext {α : Type} {x y : Demonic α} (h : ∀ Q E, wp x Q E = wp y Q E) : x = y :=
   Subtype.ext (PredTrans.ext h)
-
-@[simp] theorem wp_pure_eq {α : Type} (a : α) (Q : α → Prop) (E : EStack⟨⟩) :
-    wp (pure a : Demonic α) Q E = Q a := PredTrans.apply_Pure_pure a Q E
-
-theorem wp_bind_eq {α β : Type} (x : Demonic α) (f : α → Demonic β) (post : β → Prop) (epost : EStack⟨⟩) :
-    wp (x >>= f) post epost = wp x (fun a => wp (f a) post epost) epost :=
-  PredTrans.apply_Bind_bind x.1 (fun a => (f a).1) post epost
-
-instance : LawfulMonad Demonic := LawfulMonad.mk'
-  (id_map := fun x => Demonic.ext fun Q E => by
-    show wp (x >>= fun a => pure (id a)) Q E = _
-    simp only [wp_bind_eq, wp_pure_eq, id_eq])
-  (pure_bind := fun _ _ => Demonic.ext fun _ _ => by rw [wp_bind_eq, wp_pure_eq])
-  (bind_assoc := fun _ _ _ => Demonic.ext fun _ _ => by simp only [wp_bind_eq])
 
 instance : MonadicWP Demonic Prop EStack⟨⟩ where
   toWP _ := inferInstance
@@ -64,10 +42,18 @@ instance : MonadicWP.IsDistrib Demonic where
   trans_pure _ := rfl
   trans_bind _ _ := rfl
 
+instance : LawfulMonad Demonic := LawfulMonad.mk'
+  (id_map := fun x => Demonic.ext fun Q E => by
+    show wp (x >>= fun a => pure (id a)) Q E = _
+    simp only [MonadicWP.wp_bind_eq, MonadicWP.wp_pure_eq, id_eq])
+  (pure_bind := fun _ _ => Demonic.ext fun _ _ => by
+    rw [MonadicWP.wp_bind_eq, MonadicWP.wp_pure_eq])
+  (bind_assoc := fun _ _ _ => Demonic.ext fun _ _ => by simp only [MonadicWP.wp_bind_eq])
+
 @[simp] theorem wp_map_eq {α β : Type} (f : α → β) (x : Demonic α) (Q : β → Prop) (E : EStack⟨⟩) :
     wp (f <$> x) Q E = wp x (fun a => Q (f a)) E := by
-  rw [map_eq_pure_bind, wp_bind_eq]
-  simp only [wp_pure_eq]
+  rw [map_eq_pure_bind, MonadicWP.wp_bind_eq]
+  simp only [MonadicWP.wp_pure_eq]
 
 @[simp] theorem wp_selectFilter {α : Type} (F : (α → Prop) → Prop) (h₁ h₂) (Q : α → Prop)
     (E : EStack⟨⟩) : wp (selectFilter F h₁ h₂) Q E = F Q :=
@@ -100,7 +86,7 @@ instance : MonadicWP.IsDistrib Demonic where
 
 theorem assert_of_pos {g : Prop} (h : g) : assert g = pure () :=
   Demonic.ext fun _ _ => by
-    rw [wp_assert_eq, wp_pure_eq]
+    rw [wp_assert_eq, MonadicWP.wp_pure_eq]
     exact propext ⟨And.right, fun hq => ⟨h, hq⟩⟩
 
 theorem assert_of_neg {g : Prop} (h : ¬g) : assert g = fail :=
@@ -112,12 +98,12 @@ theorem assert_of_neg {g : Prop} (h : ¬g) : assert g = fail :=
 
 theorem assert_and {g₁ g₂ : Prop} : assert (g₁ ∧ g₂) = (assert g₁ >>= fun _ => assert g₂) :=
   Demonic.ext fun _ _ => by
-    rw [wp_bind_eq, wp_assert_eq, wp_assert_eq, wp_assert_eq]
+    rw [MonadicWP.wp_bind_eq, wp_assert_eq, wp_assert_eq, wp_assert_eq]
     exact propext and_assoc
 
 theorem assume_of_pos {g : Prop} (h : g) : assume g = pure () :=
   Demonic.ext fun _ _ => by
-    rw [wp_assume_eq, wp_pure_eq]
+    rw [wp_assume_eq, MonadicWP.wp_pure_eq]
     exact propext ⟨fun hq => hq h, fun hq _ => hq⟩
 
 theorem assume_of_neg {g : Prop} (h : ¬g) : assume g = magic :=
@@ -127,11 +113,11 @@ theorem assume_of_neg {g : Prop} (h : ¬g) : assume g = magic :=
 
 theorem select_eq_pure {α : Type} (a : α) : select (· = a) = pure a :=
   Demonic.ext fun _ _ => by
-    rw [wp_select_eq, wp_pure_eq]
+    rw [wp_select_eq, MonadicWP.wp_pure_eq]
     exact propext ⟨fun h => h a rfl, fun h _ he => he ▸ h⟩
 
 theorem fail_bind {α β : Type} (f : α → Demonic β) : (fail >>= f) = fail :=
-  Demonic.ext fun _ _ => by simp only [wp_bind_eq, wp_fail_eq]
+  Demonic.ext fun _ _ => by simp only [MonadicWP.wp_bind_eq, wp_fail_eq]
 
 theorem assert_bind_of_pos {α : Type} {g : Prop} (h : g) (f : Unit → Demonic α) :
     (assert g >>= f) = f () := by
@@ -142,11 +128,17 @@ theorem assert_bind_of_neg {α : Type} {g : Prop} (h : ¬g) (f : Unit → Demoni
   rw [assert_of_neg h, fail_bind]
 
 theorem bind_congr {α β : Type} {x : Demonic α} {f₁ f₂ : α → Demonic β}
-    (h : wp x (fun a => f₁ a = f₂ a) estack⟨⟩) : (x >>= f₁) = (x >>= f₂) :=
-  Demonic.ext fun _ _ => by
-    simp only [wp_bind_eq]
-    exact propext ⟨fun h₁ => WP.wp_mono_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₁),
-     fun h₂ => WP.wp_mono_post (x := x) (fun _ ⟨he, hq⟩ => he ▸ hq) (x.meet h h₂)⟩
+    (h : wp x (fun a => f₁ a = f₂ a) estack⟨⟩) : (x >>= f₁) = (x >>= f₂) := by
+  have hm : ∀ {Q : α → Prop} {E : EStack⟨⟩}, wp x Q E → wp x ((fun a => f₁ a = f₂ a) ⊓ Q) E :=
+    fun hq => PredTrans.IsConjunctive.meet_apply_le (pt := WP.trans x) _ _ estack⟨⟩ _
+      ((meet_prop_eq_and _ _).mpr ⟨h, hq⟩)
+  refine Demonic.ext fun _ _ => ?_
+  simp only [MonadicWP.wp_bind_eq]
+  refine propext ⟨fun h₁ => WP.wp_mono_post (x := x) (fun a hq => ?_) (hm h₁),
+    fun h₂ => WP.wp_mono_post (x := x) (fun a hq => ?_) (hm h₂)⟩ <;>
+    rw [meet_apply, meet_prop_eq_and] at hq <;> obtain ⟨he, hq⟩ := hq
+  · exact he ▸ hq
+  · exact he ▸ hq
 
 end Demonic
 
@@ -163,7 +155,7 @@ private theorem Demonic.eq_of_le {α : Type} {x y : Demonic α} (h : x ⊑ y) (h
 private theorem Demonic.bind_of_fail {α β : Type} {x : Demonic α} {f : α → Demonic β}
     (h : ¬wp x (fun a => f a ≠ Demonic.fail) estack⟨⟩) : (x >>= f) = Demonic.fail :=
   Demonic.ext fun Q _ => by
-    simp only [Demonic.wp_bind_eq, Demonic.wp_fail_eq, bot_prop_eq]
+    simp only [MonadicWP.wp_bind_eq, Demonic.wp_fail_eq, bot_prop_eq]
     exact propext ⟨fun hw => h (WP.wp_mono_post (x := x) (fun a ha hf => by
       rw [hf, Demonic.wp_fail_eq, bot_prop_eq] at ha; exact ha) hw), False.elim⟩
 
@@ -187,12 +179,5 @@ instance : MonadTail Demonic where
 instance {α : Type} : WPCont (Demonic α) where
   wp_csup_le {ch} hch Q E {R} h := admissible_iff.mp (admissible_flatOrder (b := (Demonic.fail : Demonic α))
     (fun u => wp (show Demonic α from u) Q E → R) (fun h => by simp only [Demonic.wp_fail_eq, bot_prop_eq] at h)) ch hch h
-
-theorem admissible_wp_imp {ε σ α : Type} (Q : α → σ → Prop) (E : (ε → σ → Prop) × EStack⟨⟩)
-    (s : σ) (R : Prop) : admissible fun u : ExceptT ε (StateT σ Demonic) α => wp u Q E s → R := by
-  refine admissible_iff.mpr fun ch hch hall hw => ?_
-  obtain ⟨u, hu, hwu⟩ := WPCont.wp_csup_le (Prog := ExceptT ε (StateT σ Demonic) α) hch Q E
-    (R := fun s => ∃ u, ch u ∧ wp u Q E s) (fun u hu s hwu => ⟨u, hu, hwu⟩) s hw
-  exact hall u hu hwu
 
 end Distillery

@@ -31,7 +31,7 @@ theorem BlockM.ext_wp {σ α : Type} {x y : BlockM σ α}
     (h : ∀ (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) s, wp x Q E s → wp y Q E s)
     (h' : ∀ (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) s, wp y Q E s → wp x Q E s) :
     x = y :=
-  ExceptT.ext_wp h h'
+  ExceptT.ext_wp_Demonic h h'
 
 /-! ## Pushing `try` into a block -/
 
@@ -47,7 +47,7 @@ theorem tryCatch_modifyIf_bind (g : σ → Prop) (f : σ → σ) (k : Unit → B
     (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.modifyIf g f >>= k) h = AInstr.modifyIf g f >>= fun a => tryCatch (k a) h := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, MonadicWP.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
+    simp only [wp_tryCatch_ExceptT_eq, MonadicWP.wp_bind_eq, AInstr.wp_modifyIf] <;> exact id
 
 theorem tryCatch_peek_bind {γ : Type} (c : σ → γ) (k : γ → BlockM σ β) (h : Int64 → BlockM σ β) :
     tryCatch (AInstr.peek c >>= k) h = AInstr.peek c >>= fun z => tryCatch (k z) h := rfl
@@ -57,7 +57,7 @@ theorem tryCatch_branch_bind (st c : σ → Bool) (l : Int64) (k : Unit → Bloc
     tryCatch (AInstr.branch st c l >>= k) h
       = condState c (AInstr.modifyIf (fun s => st s = true) id >>= fun _ => h l) (tryCatch (k ()) h) := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, MonadicWP.wp_bind_eq, AInstr.wp_branch, wp_condState,
+    simp only [wp_tryCatch_ExceptT_eq, MonadicWP.wp_bind_eq, AInstr.wp_branch, wp_condState,
       AInstr.wp_modifyIf, id] <;> split <;> exact id
 
 theorem tryCatch_branch (st c : σ → Bool) (l : Int64) (h : Int64 → BlockM σ Unit) :
@@ -83,14 +83,14 @@ theorem tryCatch_exitIf_handler {α : Type} (g : σ → Prop) (f : σ → σ) (a
         (fun l' => if l' = h then condState c x (throw l') else throw l')
       = AInstr.exitIf g f a := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf] <;> rintro ⟨hg, hw⟩ <;> refine ⟨hg, ?_⟩ <;>
-    split at * <;> simp_all [wp_condState, ExceptT.wp_throw]
+    simp only [wp_tryCatch_ExceptT_eq, AInstr.wp_exitIf] <;> rintro ⟨hg, hw⟩ <;> refine ⟨hg, ?_⟩ <;>
+    split at * <;> simp_all [wp_condState, MonadicWP.wp_pure_eq]
 
 theorem tryCatch_exitIf_cfgLoop (g : σ → Prop) (f : σ → σ) (a : Int64) (c : σ → Bool)
     (T : Int64 → Option (BlockM σ Unit)) (hc : ∀ s, c (f s) = false) :
     tryCatch (AInstr.exitIf g f a : BlockM σ Unit) (cfgLoop c T) = AInstr.exitIf g f a := by
   apply BlockM.ext_wp <;> intro Q E s <;>
-    simp only [ExceptT.wp_tryCatch, AInstr.wp_exitIf, wp_cfgLoop_leave c T Q E (hc s)] <;> exact id
+    simp only [wp_tryCatch_ExceptT_eq, AInstr.wp_exitIf, wp_cfgLoop_leave c T Q E (hc s)] <;> exact id
 
 theorem pure_done_eq (u : PUnit) :
     (pure (ForInStep.done u) : BlockM σ (ForInStep PUnit)) = ForInStep.done <$> (pure u : BlockM σ PUnit) :=

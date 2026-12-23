@@ -31,8 +31,8 @@ theorem wp_pushUnknownRegs_fun (r : BitVec 64) (Q : Int64 → DataMem → Prop) 
     wp (pushUnknownRegs r) Q E = fun m => (Mem.loadInt m (r - 8#64) 8).isSome = true ∧
       ∀ v, Q v (m.storeInt (r - 8#64) 8 v.toBitVec.toInt) := by
   funext m
-  simp only [StateT.wp_apply_eq, StateT.run, pushUnknownRegs, Demonic.wp_bind_eq, Demonic.wp_assert_eq,
-    Demonic.wp_unknown_eq, Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, pushUnknownRegs, MonadicWP.wp_bind_eq, Demonic.wp_assert_eq,
+    Demonic.wp_unknown_eq, MonadicWP.wp_pure_eq]
 
 noncomputable def callRegs (r : BitVec 64) (k : Int64 → StateT DataMem Demonic Unit) :
     StateT DataMem Demonic Unit :=
@@ -53,9 +53,9 @@ theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨⟨hr, hk⟩, hw⟩ := ht
   have hr : t.regs.get64 .rsp = r := hr trivial
-  simp only [callRegs, wp_bind_StateT, wp_pushUnknownRegs_fun] at hw
+  simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun] at hw
   obtain ⟨hm, hw⟩ := hw
-  simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, ExceptT.wp_tryCatch,
+  simp only [callInstr, MonadicWP.wp_bind_eq, wp_peek, wp_pushUnknown_fun, wp_tryCatch_ExceptT_eq,
     wp_modifyIf_fun]
   rw [hr]
   refine ⟨hm, fun v => ?_⟩

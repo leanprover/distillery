@@ -62,13 +62,13 @@ theorem wp_condState (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
   cases c s <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> rw [wp_run_eq]
 
 theorem condState_true (x y : ExceptT κ (StateT σ Demonic) α) : condState (fun _ => true) x y = x := by
-  apply ext_wp <;> intro Q E s <;> simp [wp_condState]
+  apply ext_wp_Demonic <;> intro Q E s <;> simp [wp_condState]
 
 theorem condState_false (x y : ExceptT κ (StateT σ Demonic) α) : condState (fun _ => false) x y = y := by
-  apply ext_wp <;> intro Q E s <;> simp [wp_condState]
+  apply ext_wp_Demonic <;> intro Q E s <;> simp [wp_condState]
 
 theorem condState_self (c : σ → Bool) (x : ExceptT κ (StateT σ Demonic) α) : condState c x x = x := by
-  apply ext_wp <;> intro Q E s <;> rw [wp_condState] <;> split <;> exact id
+  apply ext_wp_Demonic <;> intro Q E s <;> rw [wp_condState] <;> split <;> exact id
 
 @[block_loop_sym_simp]
 theorem BlockLoop.tryCatch_condState (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
@@ -79,7 +79,7 @@ theorem BlockLoop.tryCatch_condState (c : σ → Bool) (x y : ExceptT κ (StateT
 theorem condState_bind {β : Type} (c : σ → Bool) (x y : ExceptT κ (StateT σ Demonic) α)
     (k : α → ExceptT κ (StateT σ Demonic) β) :
     (condState c x y >>= k) = condState c (x >>= k) (y >>= k) := by
-  apply ext_wp <;> intro Q E s <;> simp only [MonadicWP.wp_bind_eq, wp_condState] <;> split <;>
+  apply ext_wp_Demonic <;> intro Q E s <;> simp only [MonadicWP.wp_bind_eq, wp_condState] <;> split <;>
     exact id
 
 @[partial_fixpoint_monotone]
@@ -115,16 +115,16 @@ section
 variable {l : κ} (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) {s : σ}
 
 theorem wp_cfgLoop_none (hl : T l = none) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
-  rw [cfgLoop_none _ _ hl, wp_throw]
+  rw [cfgLoop_none _ _ hl, wp_throw_ExceptT_eq]
 
 theorem wp_cfgLoop_leave (hs : stay s = false) : wp (cfgLoop stay T l) Q E s = E.1 l s := by
   rw [cfgLoop.eq_1, wp_condState, hs]
-  exact wp_throw _ _ _ _
+  exact congrFun (wp_throw_ExceptT_eq _ _ _) _
 
 theorem wp_cfgLoop_some {b : ExceptT κ (StateT σ Demonic) Unit} (hl : T l = some b)
     (hs : stay s = true) :
     wp (cfgLoop stay T l) Q E s = wp b Q (fun l' => wp (cfgLoop stay T l') Q E, E.2) s := by
-  simp only [cfgLoop_some _ _ hl, wp_condState, hs, ↓reduceIte, wp_tryCatch]
+  simp only [cfgLoop_some _ _ hl, wp_condState, hs, ↓reduceIte, wp_tryCatch_ExceptT_eq]
 
 end
 
@@ -152,11 +152,11 @@ theorem BlockLoop.wp_header_body (h : κ) (b : ExceptT κ (StateT σ Demonic) Un
     funext l' t
     split
     · rw [wp_condState]
-      simp only [MonadicWP.wp_pure_eq, wp_throw]
-    · exact wp_throw _ _ _ _
-  rw [wp_tryCatch, hH, MonadicWP.wp_bind_eq]
+      simp only [MonadicWP.wp_pure_eq, wp_throw_ExceptT_eq]
+    · exact congrFun (wp_throw_ExceptT_eq _ _ _) _
+  rw [wp_tryCatch_ExceptT_eq, hH, MonadicWP.wp_bind_eq]
   simp only [MonadicWP.wp_pure_eq]
-  rw [wp_tryCatch]
+  rw [wp_tryCatch_ExceptT_eq]
 
 theorem BlockLoop.unit_post (Q : Unit → σ → Prop) : (fun _ : Unit => Q ()) = Q := funext fun u => by cases u; rfl
 
@@ -177,7 +177,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   let H : κ → ExceptT κ (StateT σ Demonic) Unit := fun l' => if l' = h then G else throw l'
   have hG : ∀ (Q : Unit → σ → Prop) E t, wp G Q E t = if stay t then wp loop Q E t else E.1 h t := by
     intro Q E t
-    simp only [G, wp_condState, wp_throw]
+    simp only [G, wp_condState, wp_throw_ExceptT_eq]
   have hH : ∀ (Q : Unit → σ → Prop) E, (fun l'' => wp (H l'') Q E)
       = fun l'' => if l'' = h then wp G Q E else E.1 l'' := by
     intro Q E
@@ -185,7 +185,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     simp only [H]
     split
     · rfl
-    · exact wp_throw _ _ _ _
+    · exact congrFun (wp_throw_ExceptT_eq _ _ _) _
   have hnone : (fun j => if j = h then none else T j) h = none := by simp only [↓reduceIte]
   have hloop : ∀ (Q : Unit → σ → Prop) E s,
       wp loop Q E s = wp b (fun _ => Q ()) (fun l' => wp (cfgLoop stay (fun j => if j = h then none else T j) l') (fun _ => Q ())
@@ -204,13 +204,13 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     (BlockLoop.admissible_wp_imp_fn _)
   refine fun hw => ?_
   have hR := (key ?_) h Q E s hw
-  · rw [wp_tryCatch, wp_cfgLoop_none _ _ _ _ hnone, hH] at hR
+  · rw [wp_tryCatch_ExceptT_eq, wp_cfgLoop_none _ _ _ _ hnone, hH] at hR
     simpa only [↓reduceIte] using hR
   intro f _ ih l Q E s hwf
-  rw [wp_tryCatch, hH]
+  rw [wp_tryCatch_ExceptT_eq, hH]
   cases hs : stay s with
   | false =>
-    simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw] at hwf
+    simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw_ExceptT_eq] at hwf
     rw [wp_cfgLoop_leave _ _ _ _ hs]
     by_cases hlh : l = h
     · subst hlh
@@ -221,12 +221,12 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   cases hl : T l with
   | none =>
     have hne : l ≠ h := fun he => by rw [he, hb] at hl; exact nomatch hl
-    simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hwf
+    simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw_ExceptT_eq] at hwf
     have hl' : (fun j => if j = h then none else T j) l = none := by simp only [hne, hl, ↓reduceIte]
     rw [wp_cfgLoop_none _ _ _ _ hl']
     simpa only [hne, ↓reduceIte] using hwf
   | some b' =>
-    simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hwf
+    simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch_ExceptT_eq] at hwf
     by_cases hlh : l = h
     · subst hlh
       rw [hb] at hl
@@ -238,7 +238,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
       have := ih l' Q E t ht
-      rw [wp_tryCatch, hH] at this
+      rw [wp_tryCatch_ExceptT_eq, hH] at this
       exact this
     · have hl' : (fun j => if j = h then none else T j) l = some b' := by simp only [hlh, hl, ↓reduceIte]
       rw [wp_cfgLoop_some _ _ _ _ hl' hs]
@@ -246,7 +246,7 @@ theorem wp_cfgLoop_imp_forIn (Q : Unit → σ → Prop) (E : (κ → σ → Prop
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l' t ht
       have := ih l' Q E t ht
-      rw [wp_tryCatch, hH] at this
+      rw [wp_tryCatch_ExceptT_eq, hH] at this
       exact this
 
 theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (s : σ) :
@@ -283,7 +283,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     intro f _ ih l s hw
     cases hs : stay s with
     | false =>
-      simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw] at hw
+      simp only [wp_condState, hs, Bool.false_eq_true, ↓reduceIte, wp_throw_ExceptT_eq] at hw
       by_cases hlh : l = h
       · subst hlh
         exact hE'h s hw
@@ -293,7 +293,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     | true =>
     cases hl : (fun j => if j = h then none else T j) l with
     | none =>
-      simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw] at hw
+      simp only [wp_condState, hs, hl, ↓reduceIte, wp_throw_ExceptT_eq] at hw
       by_cases hlh : l = h
       · subst hlh
         exact hE'h s hw
@@ -304,7 +304,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
     | some b' =>
       have hlh : l ≠ h := fun he => by simp only [he, ↓reduceIte] at hl; exact nomatch hl
       have hT : T l = some b' := by simpa only [hlh, ↓reduceIte] using hl
-      simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch] at hw
+      simp only [wp_condState, hs, hl, ↓reduceIte, wp_tryCatch_ExceptT_eq] at hw
       rw [wp_cfgLoop_some _ _ _ _ hT hs]
       refine WP.wp_mono (x := b') (fun _ _ ht => ht) ?_ s hw
       refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
@@ -322,7 +322,7 @@ theorem wp_forIn_imp_cfgLoop (Q : Unit → σ → Prop) (E : (κ → σ → Prop
   rw [wp_condState] at hw0
   cases hs0 : stay s with
   | false =>
-    simp only [hs0, Bool.false_eq_true, ↓reduceIte, wp_throw] at hw0
+    simp only [hs0, Bool.false_eq_true, ↓reduceIte, wp_throw_ExceptT_eq] at hw0
     rw [wp_cfgLoop_leave _ _ _ _ hs0]
     exact hw0
   | true =>
@@ -343,7 +343,7 @@ theorem cfgLoop_header_of_some : cfgLoop stay T h = condState stay (forIn FixLoo
       tryCatch (tryCatch b (cfgLoop stay (fun j => if j = h then none else T j)) >>= fun _ => pure (ForInStep.done PUnit.unit))
         (fun l' => if l' = h then condState stay (pure (ForInStep.yield PUnit.unit)) (throw l')
           else throw l'))) (throw h) :=
-  ext_wp (wp_cfgLoop_imp_forIn stay T hb) (wp_forIn_imp_cfgLoop stay T hb)
+  ext_wp_Demonic (wp_cfgLoop_imp_forIn stay T hb) (wp_forIn_imp_cfgLoop stay T hb)
 
 end
 
@@ -379,7 +379,7 @@ omit [DecidableEq κ] in
 theorem ThrowsOnly.throw {l : κ} (hl : ∀ s, P l s) :
     ThrowsOnly P (throw l : ExceptT κ (StateT σ Demonic) α) = True := eq_true <| by
   intro Q E s hw
-  rw [wp_throw] at hw ⊢
+  rw [wp_throw_ExceptT_eq] at hw ⊢
   exact ⟨hl s, hw⟩
 
 omit [DecidableEq κ] in
@@ -400,14 +400,14 @@ theorem ThrowsOnly.tryCatch {x : ExceptT κ (StateT σ Demonic) α} {h : κ} {y 
     (hx : ThrowsOnly (fun l s => l = h ∨ P l s) x) (hy : ThrowsOnly P y) :
     ThrowsOnly P (tryCatch x (fun l' => if l' = h then y else MonadExcept.throw l')) = True := eq_true <| by
   intro Q E s hw
-  rw [wp_tryCatch] at hw ⊢
+  rw [wp_tryCatch_ExceptT_eq] at hw ⊢
   refine WP.wp_mono (x := x) (fun _ _ ht => ht) ?_ s (hx _ _ s hw)
   refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
   intro l t ⟨hl, ht⟩
   by_cases hlh : l = h
   · simp only [hlh, ↓reduceIte] at ht ⊢
     exact hy Q E t ht
-  · simp only [hlh, ↓reduceIte, wp_throw] at ht ⊢
+  · simp only [hlh, ↓reduceIte, wp_throw_ExceptT_eq] at ht ⊢
     exact ⟨hl.resolve_left hlh, ht⟩
 
 omit [DecidableEq κ] in
@@ -448,20 +448,20 @@ theorem BlockLoop.tryCatch_bind_of_throwsOnly {β γ : Type} {P : κ → σ → 
     (hH : ∀ (Q : γ → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) l t, P l t → (wp (H l) Q E t ↔ E.1 l t))
     (hx : ThrowsOnly P x) :
     tryCatch (x >>= k) H = x >>= fun r => tryCatch (k r) H := by
-  apply ext_wp
+  apply ext_wp_Demonic
   · intro Q E s hw
-    rw [wp_tryCatch, MonadicWP.wp_bind_eq] at hw
+    rw [wp_tryCatch_ExceptT_eq, MonadicWP.wp_bind_eq] at hw
     rw [MonadicWP.wp_bind_eq]
     refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
-    · rw [wp_tryCatch]; exact ht
+    · rw [wp_tryCatch_ExceptT_eq]; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ⟨hl, ht⟩
       exact (hH Q E l t hl).mp ht
   · intro Q E s hw
     rw [MonadicWP.wp_bind_eq] at hw
-    rw [wp_tryCatch, MonadicWP.wp_bind_eq]
+    rw [wp_tryCatch_ExceptT_eq, MonadicWP.wp_bind_eq]
     refine WP.wp_mono (x := x) (fun r t ht => ?_) ?_ s (hx _ _ s hw)
-    · rw [wp_tryCatch] at ht; exact ht
+    · rw [wp_tryCatch_ExceptT_eq] at ht; exact ht
     · refine Prod.mk_le _ _ _ ?_ PartialOrder.rel_refl
       intro l t ⟨hl, ht⟩
       exact (hH Q E l t hl).mpr ht
@@ -470,7 +470,7 @@ omit [DecidableEq κ] in
 theorem BlockLoop.handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {y : ExceptT κ (StateT σ Demonic) γ}
     (Q : γ → σ → Prop) (E : (κ → σ → Prop) × EStack⟨⟩) (t : σ) (hl : l ≠ h) :
     wp (if l = h then y else throw l) Q E t ↔ E.1 l t := by
-  simp only [hl, ↓reduceIte, wp_throw]
+  simp only [hl, ↓reduceIte, wp_throw_ExceptT_eq]
 
 omit [DecidableEq κ] in
 theorem BlockLoop.header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h)] {c : σ → Bool}
@@ -478,10 +478,10 @@ theorem BlockLoop.header_handler_throws {γ : Type} {h l : κ} [Decidable (l = h
     (hl : l ≠ h ∨ c t = false) :
     wp (if l = h then condState c y (throw l) else throw l) Q E t ↔ E.1 l t := by
   by_cases hlh : l = h
-  · simp only [hlh, ↓reduceIte, wp_condState, wp_throw]
+  · simp only [hlh, ↓reduceIte, wp_condState, wp_throw_ExceptT_eq]
     simp only [hlh, ne_eq, not_true_eq_false, false_or] at hl
     simp [hl]
-  · simp only [hlh, ↓reduceIte, wp_throw]
+  · simp only [hlh, ↓reduceIte, wp_throw_ExceptT_eq]
 
 @[block_loop_sym_simp]
 theorem BlockLoop.tryCatch_forIn_bind {β γ : Type} {h : κ} {i : β} {f : Unit → β → ExceptT κ (StateT σ Demonic) (ForInStep β)}
@@ -542,12 +542,12 @@ theorem FixLoop.forIn_bind_done {β : Type} (b : PUnit) (x : ExceptT κ (StateT 
 omit [DecidableEq κ] in
 theorem condState_condState_left (c : σ → Bool) {α : Type} (x y z : ExceptT κ (StateT σ Demonic) α) :
     condState c (condState c x y) z = condState c x z := by
-  apply ext_wp <;> intro Q E s <;> simp only [wp_condState] <;> cases c s <;> exact id
+  apply ext_wp_Demonic <;> intro Q E s <;> simp only [wp_condState] <;> cases c s <;> exact id
 
 omit [DecidableEq κ] in
 theorem condState_condState_right (c : σ → Bool) {α : Type} (x y z : ExceptT κ (StateT σ Demonic) α) :
     condState c x (condState c y z) = condState c x z := by
-  apply ext_wp <;> intro Q E s <;> simp only [wp_condState] <;> cases c s <;> exact id
+  apply ext_wp_Demonic <;> intro Q E s <;> simp only [wp_condState] <;> cases c s <;> exact id
 
 omit [DecidableEq κ] in
 theorem condState_map {α β : Type} (c : σ → Bool) (f : α → β) (x y : ExceptT κ (StateT σ Demonic) α) :
@@ -614,7 +614,7 @@ theorem nonempty_cfgSafe {l : κ} {Q : Unit → σ → Prop} {E : (κ → σ →
     intro f _ ih l Q E s hw
     refine ⟨.intro (fun y => wp (f y.1) Q E y.2) (fun b hs hb => ?_)
       fun y hy => Classical.choice (ih y.1 Q E y.2 hy)⟩
-    simp only [wp_condState, hs, hb, ↓reduceIte, wp_tryCatch] at hw
+    simp only [wp_condState, hs, hb, ↓reduceIte, wp_tryCatch_ExceptT_eq] at hw
     rw [wp_run_eq] at hw
     rw [wp_run_eq]
     refine WP.wp_mono_post (x := b.run.run s) (fun r hr => ?_) hw

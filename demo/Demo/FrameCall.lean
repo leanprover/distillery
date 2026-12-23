@@ -44,7 +44,7 @@ theorem KeepsFrame.pure (a : α) : KeepsFrame (pure a : StateT FState Demonic α
 theorem KeepsFrame.bind {x : StateT FState Demonic α} {k : α → StateT FState Demonic β}
     (hx : KeepsFrame x) (hk : ∀ a, KeepsFrame (k a)) : KeepsFrame (x >>= k) = True :=
     eq_true fun Q E s hw => by
-  rw [wp_bind_StateT] at hw ⊢
+  rw [MonadicWP.wp_bind_eq] at hw ⊢
   refine WP.wp_mono (x := x) (fun a t ⟨ht, hf⟩ => ?_) PartialOrder.rel_refl s (hx _ _ s hw)
   exact WP.wp_mono (x := k a) (fun b u ⟨hu, hf'⟩ => ⟨hu, hf'.trans hf⟩) PartialOrder.rel_refl t
     (hk a _ _ t ht)
@@ -84,8 +84,8 @@ theorem wp_pushUnknownFrame_fun (bs : List (BitVec 64 × Nat)) (p : Region × Bi
       (DmemOk bs p.2 8 p.1 ∧ (Mem.loadInt (s.get p.1) p.2 8).isSome = true) ∧
       ∀ v, Q v (s.set p.1 ((s.get p.1).storeInt p.2 8 (Int64.toBitVec v).toInt)) := by
   funext s
-  simp only [StateT.wp_apply_eq, StateT.run, pushUnknownFrame, Demonic.wp_bind_eq, Demonic.wp_assert_eq,
-    Demonic.wp_unknown_eq, Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, pushUnknownFrame, MonadicWP.wp_bind_eq, Demonic.wp_assert_eq,
+    Demonic.wp_unknown_eq, MonadicWP.wp_pure_eq]
 
 noncomputable def callFrame (bs : List (BitVec 64 × Nat)) (p : Region × BitVec 64)
     (k : Int64 → StateT FState Demonic Unit) : StateT FState Demonic Unit :=
@@ -109,12 +109,12 @@ theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → St
   obtain ⟨⟨hl, hP, hk⟩, hw⟩ := hm
   obtain ⟨hrx, hf⟩ := hl hP
   subst hrx
-  simp only [callFrame, wp_bind_StateT, wp_pushUnknownFrame_fun] at hw
+  simp only [callFrame, MonadicWP.wp_bind_eq, wp_pushUnknownFrame_fun] at hw
   obtain ⟨⟨hd, hm⟩, hw⟩ := hw
   have hr := InRegion.of_ok hf hd
   have hk := hk hd
   rw [hr.loadInt] at hm
-  simp only [callRegs, wp_bind_StateT, wp_pushUnknownRegs_fun]
+  simp only [callRegs, MonadicWP.wp_bind_eq, wp_pushUnknownRegs_fun]
   refine ⟨hm, fun v => ?_⟩
   have hsplit := hr.split_storeInt (m := m) v.toBitVec.toInt
   have hwS := hw v

@@ -56,8 +56,8 @@ variable {σ : Type} {E : EStack⟨⟩}
 
 theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α → σ → Prop) (t : σ) :
     wp (set s >>= k) Q E t = wp (k ()) Q E s := by
-  rw [wp_bind_StateT]
-  simp only [StateT.wp_apply_eq, set, MonadStateOf.set, StateT.set, StateT.run, Demonic.wp_pure_eq]
+  rw [MonadicWP.wp_bind_eq]
+  simp only [StateT.wp_apply_eq, set, MonadStateOf.set, StateT.set, StateT.run, MonadicWP.wp_pure_eq]
 
 @[distill high] theorem wrp_set_bind_dropState {CV AV : Type} {s : σ}
     {k : PUnit → StateT σ Demonic CV} {a : Demonic AV} {Q : CV → AV → σ → Prop} :
@@ -83,7 +83,7 @@ theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α
     PartialOrder.rel_refl Qa Ea t
     (by simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred]; exact ⟨hk, hw⟩)
   rw [wp_set] at h
-  rw [wp_bind_StateT, St.wp_modify]
+  rw [MonadicWP.wp_bind_eq, St.wp_modify]
   exact h
 
 theorem wrp_readVar_dropState {CV AV : Type} {x : StateT σ Demonic CV} {a : Demonic AV}

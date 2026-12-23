@@ -37,13 +37,13 @@ def setL (x : String) (v : Nat) : M Unit := fun s =>
   refine ⟨fun s h => ?_⟩
   simp only [StateT.wp_apply_eq, StateT.run]
   unfold getL
-  split <;> simp_all [Demonic.wp_pure_eq]
+  split <;> simp_all [MonadicWP.wp_pure_eq]
 
 @[spec] theorem setL_spec (x : String) (v : Nat) (post : Unit → St → Prop) :
     ⦃fun s => post () { s with locals := fun y => if y = x then some v else s.locals y }⦄
       setL x v ⦃post⦄ := by
   refine ⟨fun s h => ?_⟩
-  simp only [StateT.wp_apply_eq, StateT.run, setL, Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, setL, MonadicWP.wp_pure_eq]
   exact h
 
 @[distill high] theorem setL_stutter {β AV : Type} (x : String) (v : Nat) (k : Unit → M β)
@@ -79,7 +79,7 @@ example (m : Nat) :
 def getH : M Nat := fun s => pure (s.heap, s)
 
 @[spec] theorem getH_spec (post : Nat → St → Prop) : ⦃fun s => post s.heap s⦄ getH ⦃post⦄ :=
-  ⟨fun s h => by simpa [StateT.wp_apply_eq, StateT.run, getH, Demonic.wp_pure_eq] using h⟩
+  ⟨fun s h => by simpa [StateT.wp_apply_eq, StateT.run, getH, MonadicWP.wp_pure_eq] using h⟩
 
 @[distill] theorem getH_read (av : Nat) (Q : Nat → Nat → St → Prop) (E : EStack⟨⟩) :
     (fun s => wp getH (fun v s' => s'.heap = s.heap ∧ Q v av s') E s)

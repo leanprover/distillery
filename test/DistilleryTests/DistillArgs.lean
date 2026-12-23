@@ -93,7 +93,7 @@ open ForkTracer in
 theorem setK_spec (v : Nat) (post : Unit → St → Prop) :
     ⦃fun s => post () { s with locals := fun _ => some v }⦄ setK v ⦃post⦄ := by
   refine ⟨fun s h => ?_⟩
-  simp only [StateT.wp_apply_eq, StateT.run, setK, Demonic.wp_pure_eq]
+  simp only [StateT.wp_apply_eq, StateT.run, setK, MonadicWP.wp_pure_eq]
   exact h
 
 open ForkTracer in

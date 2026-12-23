@@ -72,7 +72,7 @@ theorem wp_modifyIf (g f) :
   unfold modifyIf
   by_cases h : g st
   · rw [Demonic.assert_bind_of_pos h]
-    simp only [Demonic.wp_pure_eq, h, true_and]
+    simp only [MonadicWP.wp_pure_eq, h, true_and]
     rfl
   · rw [Demonic.assert_bind_of_neg h]
     simp only [Demonic.wp_fail_eq, bot_prop_eq, h, false_and]
@@ -83,7 +83,7 @@ theorem wp_exitIf {α : Type} {Qa : α → σ → Prop} (g f l) :
   unfold exitIf
   by_cases h : g st
   · rw [Demonic.assert_bind_of_pos h]
-    simp only [Demonic.wp_pure_eq, h, true_and]
+    simp only [MonadicWP.wp_pure_eq, h, true_and]
     rfl
   · rw [Demonic.assert_bind_of_neg h]
     simp only [Demonic.wp_fail_eq, bot_prop_eq, h, false_and]
@@ -104,7 +104,7 @@ theorem exitIf_bind {σ α β : Type} (g : σ → Prop) (f : σ → σ) (l : Int
 theorem wp_peek {β : Type} {Qb : β → σ → Prop} (c : σ → β) :
     wp (peek c) Qb Ea st = Qb (c st) st := by
   rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq, peek_run]
-  simp only [peek, Demonic.wp_pure_eq]
+  simp only [peek, MonadicWP.wp_pure_eq]
   rfl
 
 theorem wp_branch (s c l) :
@@ -114,11 +114,11 @@ theorem wp_branch (s c l) :
   split
   · by_cases h : s st = true
     · rw [Demonic.assert_bind_of_pos h]
-      simp only [Demonic.wp_pure_eq, h, true_and]
+      simp only [MonadicWP.wp_pure_eq, h, true_and]
       rfl
     · rw [Demonic.assert_bind_of_neg h]
       simp [Demonic.wp_fail_eq, bot_prop_eq, h]
-  · simp only [Demonic.wp_pure_eq, *]
+  · simp only [MonadicWP.wp_pure_eq, *]
     rfl
 
 end
@@ -420,7 +420,7 @@ theorem wp_BlockM_eq {σ α : Type} (x : BlockM σ α) (Qa : α → σ → Prop)
 
 theorem wp_throw_block {σ α : Type} (l : Int64) (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩)
     (s : σ) : wp (throw l : BlockM σ α) Q E s = E.1 l s :=
-  ExceptT.wp_throw l Q E s
+  congrFun (wp_throw_ExceptT_eq l Q E) s
 
 theorem wp_get_bind {σ α : Type} (k : σ → BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) : wp (get >>= k) Q E s = wp (k s) Q E s := by

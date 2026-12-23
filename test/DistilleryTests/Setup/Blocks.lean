@@ -48,7 +48,7 @@ theorem wp_modifyIf (g f) : wp (modifyIf g f) Qa Ea st = (g st ∧ Qa () (f st))
   unfold modifyIf
   by_cases h : g st
   · rw [Demonic.assert_bind_of_pos h]
-    simp only [Demonic.wp_pure_eq, h, true_and]
+    simp only [MonadicWP.wp_pure_eq, h, true_and]
     rfl
   · rw [Demonic.assert_bind_of_neg h]
     simp only [Demonic.wp_fail_eq, bot_prop_eq, h, false_and]
@@ -57,14 +57,14 @@ theorem wp_branch (c l) : wp (branch c l) Qa Ea st = if c st then Ea.1 l st else
   rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq, show (branch c l).run.run st = branch c l st from rfl]
   unfold branch
   split
-  · simp only [Demonic.wp_pure_eq, *]
+  · simp only [MonadicWP.wp_pure_eq, *]
     rfl
-  · simp only [Demonic.wp_pure_eq, *]
+  · simp only [MonadicWP.wp_pure_eq, *]
     rfl
 
 theorem wp_peek {β : Type} {Qb : β → σ → Prop} (c : σ → β) : wp (peek c) Qb Ea st = Qb (c st) st := by
   rw [ExceptT.wp_apply_eq, StateT.wp_apply_eq, show (peek c).run.run st = peek c st from rfl]
-  simp only [peek, Demonic.wp_pure_eq]
+  simp only [peek, MonadicWP.wp_pure_eq]
   rfl
 
 end
