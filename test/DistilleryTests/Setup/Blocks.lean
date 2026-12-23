@@ -149,28 +149,19 @@ theorem forall_mem_cons_intro {α : Type _} {a : α} {l : List α} {p : α → P
 theorem forall_mem_nil_intro {α : Type _} {p : α → Prop} : ∀ x ∈ ([] : List α), p x :=
   List.forall_mem_nil p
 
-theorem forall_pair_mem_cons_intro {α β : Type _} {a : α} {b : β} {l : List (α × β)}
-    {p : α → β → Prop} (h₁ : p a b) (h₂ : ∀ x y, (x, y) ∈ l → p x y) :
-    ∀ x y, (x, y) ∈ (a, b) :: l → p x y := fun x y h =>
-  (List.mem_cons.mp h).elim (fun e => by cases e; exact h₁) (h₂ x y)
-
-theorem forall_pair_mem_nil_intro {α β : Type _} {p : α → β → Prop} :
-    ∀ x y, (x, y) ∈ ([] : List (α × β)) → p x y := fun _ _ h => nomatch h
-
--- The run unrolls a membership premise, such as the one of `wrp_cells`, one cell at a time.
-attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro forall_pair_mem_cons_intro
-  forall_pair_mem_nil_intro
+-- The run unrolls the membership premise of `wrp_cells` one cell at a time.
+attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro
 
 @[distill] theorem wrp_cells {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
-    (h : ∀ k c, (k, c) ∈ ctbl → ⦃I⦄ c ⪯[ofStateRepr view] (F k) ⦃fun _ _ => I; E⦄) :
+    (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
     I ⊑ wrp (ofStateRepr view) (cells ctbl) (cellsAt F (ctbl.map Prod.fst)) (fun _ _ => I) E := by
   induction ctbl with
   | nil => exact wrp_pure (Q := fun _ _ => I) () ()
   | cons kc rest ih =>
     simp only [cells, cellsAt, List.map_cons] at ih ⊢
     refine PartialOrder.rel_trans ?_ RefSpec.bind
-    exact PartialOrder.rel_trans (h kc.1 kc.2 List.mem_cons_self).le_wrp
-      (wrp_mono_post fun _ _ => ih fun x y hx => h x y (List.mem_cons_of_mem _ hx))
+    exact PartialOrder.rel_trans (h kc List.mem_cons_self).le_wrp
+      (wrp_mono_post fun _ _ => ih fun x hx => h x (List.mem_cons_of_mem _ hx))
 
 end Distillery.Blocks
