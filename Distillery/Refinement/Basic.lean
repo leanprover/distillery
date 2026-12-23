@@ -13,7 +13,8 @@ of `Std.WP`: every Hoare triple of `a` transports to `c`.
 `Refinement.transport` turns the triple `⦃Pa⦄ a ⦃Qa; Ea⦄` into
 `⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; ePosts γ E Qa Ea⦄`. `Refinement.bind` composes the refinements of
 the two programs of a bind, and `Refinement.comp` composes `c ⪯[γ₁] b` and `b ⪯[γ₂] a` to
-`c ⪯[γ₁.comp γ₂] a`.
+`c ⪯[γ₁.comp γ₂] a`. `Refinement.fail` refines every concrete program by an abstract program whose
+`wp` is `⊥`.
 -/
 
 public section
@@ -73,6 +74,12 @@ theorem Refinement.transport [Heyting CPred] {Pa : APred} {Qa : AVal → APred} 
     (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (ha : ⦃Pa⦄ a ⦃Qa; Ea⦄) :
     ⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; EPostsConcretization.ePosts γ E Qa Ea⦄ :=
   ⟨PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha.le_wp)) (wrp_transport h.le_wrp Qa Ea)⟩
+
+theorem Refinement.fail (hγ : γ.pred ⊥ = ⊥) (ha : ∀ Qa Ea, wp a Qa Ea = ⊥) :
+    ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ :=
+  ⟨wrp_intro fun Qa Ea => by
+    rw [ha, hγ]
+    exact PartialOrder.rel_trans (meet_le_right _ _) (bot_le _)⟩
 
 end
 

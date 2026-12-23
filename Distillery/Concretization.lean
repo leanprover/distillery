@@ -84,6 +84,10 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
 @[simp, grind norm] theorem ofStateRepr_pred {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
     (st : Cσ → Aσ) (P : Aσ → L) : (ofStateRepr st).pred P = fun cs => P (st cs) := rfl
 
+@[simp high] theorem ofStateRepr_pred_bot {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
+    (st : Cσ → Aσ) : (ofStateRepr st).pred (⊥ : Aσ → L) = ⊥ :=
+  funext fun cs => (bot_apply (st cs)).trans (bot_apply cs).symm
+
 theorem ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
     (X : ι → Aσ → Prop) :
     (ofStateRepr f).pred (iSup X) ⊑ iSup fun i => (ofStateRepr f).pred (X i) := by
@@ -142,6 +146,10 @@ section DropState
 
 @[simp, grind norm] theorem Concretization.dropState_pred (σ : Type) (φ : Prop) :
     (Concretization.dropState (σ := σ)).pred φ = fun _ => φ := rfl
+
+@[simp high] theorem Concretization.dropState_pred_false (σ : Type) :
+    (Concretization.dropState (σ := σ)).pred False = ⊥ :=
+  funext fun s => ((bot_apply s).trans bot_prop_eq).symm
 
 end DropState
 
