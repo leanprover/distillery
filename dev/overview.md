@@ -64,16 +64,15 @@ of the `Sym` unifier for the spec rules.
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom, the specs,
   `StateT.assert`, and extensionality for `ExceptT κ (StateT σ Demonic)`.
 * `Distillery/Demonic/RefSpec.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
-  `Refinement.pure_rel` of `PureRefinement` in `Demonic`, the stutter and read rules of
-  `ofStateRepr`, and the lockstep specs of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under
-  `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
+  `Refinement.pure_rel` of `PureRefinement` in `Demonic`, and the lockstep specs of `FixLoop`
+  loops in `ExceptT ε (StateT σ Demonic)` under `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
   `Distillery/Demonic.lean` imports the six modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,
-  `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, the stutter rules of `ofStateRepr`, and
+  the specs `RefSpec.pure`, `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
 * `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
   `Refinement.le_wrp_of_pre`, the triple forms of the specs, and composition of refinements.
 * `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec

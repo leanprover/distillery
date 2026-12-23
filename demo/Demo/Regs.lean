@@ -374,16 +374,9 @@ variable {AV : Type} {Qu : Unit → AV → MachineData → Prop}
     (f : MachineData → MachineData)
     {k : Unit → BlockM MachineData CV} {a : BlockM DataMem AV} (hf : ∀ t, (f t).dmem = t.dmem) :
     (fun t => wrp (ofStateRepr MachineData.dmem) (k ()) a Q E (f t))
-      ⊑ wrp (ofStateRepr MachineData.dmem) (modifyIf (fun _ => True) f >>= k) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
-  obtain ⟨hk, hw⟩ := ht
-  rw [MonadicWP.wp_bind_eq, wp_modifyIf]
-  refine ⟨trivial, wrp_transport (P := wrp (ofStateRepr MachineData.dmem) (k ()) a Q E)
-    PartialOrder.rel_refl Qa Ea (f t) ?_⟩
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, hf]
-  exact ⟨hk, hw⟩
+      ⊑ wrp (ofStateRepr MachineData.dmem) (modifyIf (fun _ => True) f >>= k) a Q E :=
+  PartialOrder.rel_trans (fun t hk => by rw [wp_modifyIf]; exact ⟨trivial, hf t, hk⟩)
+    (wrp_stutter MachineData.dmem (modifyIf (fun _ => True) f) k a Q E)
 
 @[distill] theorem wrp_exitIf_assert {CV AV : Type} {Q : CV → AV → MachineData → Prop}
     (a : MachineData → BitVec 64) (f : MachineData → MachineData) (l : Int64) (pa : BitVec 64)
@@ -679,16 +672,9 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
     (f : MachineData → MachineData)
     {k : Unit → BlockM MachineData CV} {a : StateT DataMem Demonic AV} (hf : ∀ t, (f t).dmem = t.dmem) :
     (fun t => wrp (ofStateRepr MachineData.dmem) (k ()) a Q E (f t))
-      ⊑ wrp (ofStateRepr MachineData.dmem) (modifyIf (fun _ => True) f >>= k) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
-  obtain ⟨hk, hw⟩ := ht
-  rw [MonadicWP.wp_bind_eq, wp_modifyIf]
-  refine ⟨trivial, wrp_transport (P := wrp (ofStateRepr MachineData.dmem) (k ()) a Q E)
-    PartialOrder.rel_refl Qa Ea (f t) ?_⟩
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, hf]
-  exact ⟨hk, hw⟩
+      ⊑ wrp (ofStateRepr MachineData.dmem) (modifyIf (fun _ => True) f >>= k) a Q E :=
+  PartialOrder.rel_trans (fun t hk => by rw [wp_modifyIf]; exact ⟨trivial, hf t, hk⟩)
+    (wrp_stutter MachineData.dmem (modifyIf (fun _ => True) f) k a Q E)
 
 @[distill] theorem wrp_peek_pure {γ : Type} {E : (Int64 → γ → MachineData → Prop) × EStack⟨⟩}
     {Qγ : γ → γ → MachineData → Prop} (c : MachineData → γ) (b : γ) :

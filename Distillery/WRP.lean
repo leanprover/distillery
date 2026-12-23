@@ -176,6 +176,48 @@ theorem RefSpec.kleisli [Heyting CPred]
 
 end
 
+/-! ## Stutter steps
+
+Under `ofStateRepr f`, a concrete step with no abstract counterpart is a stutter step: it leaves
+`f` of the state unchanged. In `wrp_stutter`, the step `c₁` precedes the refinement of `c₂` by
+`a`. In `wrp_stutter_pure`, the step `c` returns a value that `pure av` relates to by `Q`. -/
+
+section
+open Concretization (ofStateRepr ofStateRepr_pred post_pi)
+variable {Cσ Aσ : Type w} {CE : Type w'} {AProg : Type _} {AV : Type _} {AE : Type _}
+  {ERels : Type u} [CompleteLattice CE] [CompleteLattice AE] [CompleteLattice ERels]
+  [WP AProg AV (Aσ → Prop) AE] [EPostsConcretization (Cσ → Prop) (Aσ → Prop) AV CE AE ERels]
+
+theorem wrp_stutter {CM : Type w → Type v} [Monad CM] [MonadicWP CM (Cσ → Prop) CE]
+    [MonadicWP.IsLaxDistrib CM] {CV CV₂ : Type w} (f : Cσ → Aσ) (c₁ : CM CV) (c₂ : CV → CM CV₂)
+    (a : AProg) (Q : CV₂ → AV → Cσ → Prop) (E : ERels) :
+    (fun s => wp c₁ (fun v s' => f s' = f s ∧ wrp (ofStateRepr f) (c₂ v) a Q E s') ⊥ s)
+      ⊑ wrp (ofStateRepr f) (c₁ >>= c₂) a Q E := by
+  refine wrp_intro fun Qa Ea s hs => ?_
+  simp only [meet_apply, meet_prop_eq_and] at hs
+  obtain ⟨h, ha⟩ := hs
+  refine MonadicWP.wp_wp_le_wp_bind c₁ c₂ _ _ s (WP.wp_mono (x := c₁) ?_ (bot_le _) s h)
+  rintro v s' ⟨hf, hw⟩
+  refine wrp_transport (P := wrp (ofStateRepr f) (c₂ v) a Q E) PartialOrder.rel_refl Qa Ea s' ?_
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ha ⊢
+  rw [hf]
+  exact ⟨hw, ha⟩
+
+theorem wrp_stutter_pure {CProg : Type _} {CV : Type _} [WP CProg CV (Cσ → Prop) CE]
+    {AM : Type _ → Type _} [Monad AM] [MonadicWP AM (Aσ → Prop) AE] [MonadicWP.IsDistrib AM]
+    (f : Cσ → Aσ) (c : CProg) (av : AV) (Q : CV → AV → Cσ → Prop) (E : ERels) :
+    (fun s => wp c (fun v s' => f s' = f s ∧ Q v av s') ⊥ s)
+      ⊑ wrp (ofStateRepr f) c (pure av : AM AV) Q E := by
+  refine wrp_intro fun Qa Ea s hs => ?_
+  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
+  obtain ⟨h, ha⟩ := hs
+  refine WP.wp_mono (x := c) ?_ (bot_le _) s h
+  rintro v s' ⟨hf, hq⟩
+  simp only [post_pi, ofStateRepr_pred]
+  exact ⟨av, hq, by rw [hf]; exact ha⟩
+
+end
+
 /-! ## The exit layer
 
 A layer `εc` that only the concrete program has returns its exceptions as abstract values. Its

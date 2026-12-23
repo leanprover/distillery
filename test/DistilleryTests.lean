@@ -54,6 +54,7 @@ import DistilleryTests.Regress.EquationRule
 import DistilleryTests.Regress.CalleeSpecConcretization
 import DistilleryTests.Regress.ClosedHoleArg
 import DistilleryTests.Regress.FailedRuleUndo
+import DistilleryTests.Regress.PureRelEq
 import DistilleryTests.Regress.NoSpecStop
 import DistilleryTests.Regress.SchematicOrder
 import DistilleryTests.Regress.JumpSplit

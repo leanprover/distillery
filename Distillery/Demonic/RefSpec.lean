@@ -1,7 +1,7 @@
 module
 
 public import Distillery.Refinement.Basic
-public import Distillery.Demonic.StateT
+public import Distillery.Demonic.WP
 
 /-!
 # The refinement specs of `Demonic`
@@ -10,11 +10,6 @@ public import Distillery.Demonic.StateT
 `do Demonic.assert P; pure av`, and the continuation receives `cv` as a variable `c` together with the
 hypothesis `PureRefinement c x True Q`. `Refinement.fail` refines every concrete program by
 `Demonic.fail`.
-
-A concrete step with no abstract counterpart is a stutter step. Under `ofStateRepr f` it is sound
-when it leaves `f` of the state unchanged (`wrp_stutter`). A concrete read in tail position
-abstracts to `pure av` when the read leaves the abstract view unchanged (`wrp_read` under
-`ofStateRepr f`). The specs of the `@[distill]` database are instances of these lemmas.
 -/
 
 public section
@@ -42,40 +37,5 @@ theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop E
       (wrp_pure cv av)⟩
   · rw [Demonic.assert_bind_of_neg hP]
     exact Refinement.fail _
-
-section
-variable {Cσ Aσ CV CV₂ AV : Type}
-
-theorem wrp_stutter (f : Cσ → Aσ) (c₁ : StateT Cσ Demonic CV) (c₂ : CV → StateT Cσ Demonic CV₂)
-    (a : StateT Aσ Demonic AV) (Q : CV₂ → AV → Cσ → Prop) (E : EStack⟨⟩) :
-    (fun s => wp c₁ (fun v s' => f s' = f s ∧ wrp (ofStateRepr f) (c₂ v) a Q E s') E s)
-      ⊑ wrp (ofStateRepr f) (c₁ >>= c₂) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s hs
-  simp only [meet_apply, meet_prop_eq_and] at hs
-  obtain ⟨h, ha⟩ := hs
-  rw [MonadicWP.wp_bind_eq]
-  refine WP.wp_mono_post (x := c₁) ?_ s h
-  rintro v s' ⟨hf, hw⟩
-  refine wrp_transport (P := wrp (ofStateRepr f) (c₂ v) a Q E) PartialOrder.rel_refl Qa Ea s' ?_
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ha ⊢
-  rw [hf]
-  exact ⟨hw, ha⟩
-
-theorem wrp_read (f : Cσ → Aσ) (c : StateT Cσ Demonic CV) (av : AV) (Q : CV → AV → Cσ → Prop)
-    (E : EStack⟨⟩) :
-    (fun s => wp c (fun v s' => f s' = f s ∧ Q v av s') E s)
-      ⊑ wrp (ofStateRepr f) c (pure av : StateT Aσ Demonic AV) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s hs
-  simp only [meet_apply, meet_prop_eq_and] at hs
-  obtain ⟨h, ha⟩ := hs
-  simp only [ofStateRepr_pred, MonadicWP.wp_pure_eq] at ha
-  refine WP.wp_mono_post (x := c) ?_ s h
-  rintro v s' ⟨hf, hq⟩
-  simp only [post_pi, ofStateRepr_pred]
-  exact ⟨av, hq, by rw [hf]; exact ha⟩
-
-end
 
 end Distillery

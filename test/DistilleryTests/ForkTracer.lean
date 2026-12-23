@@ -57,7 +57,7 @@ def setL (x : String) (v : Nat) : M Unit := fun s =>
     (E : EStack⟨⟩) :
     (fun s => wp (getL x) (fun v s' => s'.heap = s.heap ∧ Q v av s') E s)
       ⊑ wrp (ofStateRepr St.heap) (getL x) (pure av : StateT Nat Demonic Nat) Q E :=
-  wrp_read St.heap (getL x) av Q E
+  wrp_stutter_pure St.heap (getL x) av Q E
 
 /-- The engine synthesizes `pure m`: the stutter spec takes `setL`, and the read spec takes
 `getL`. -/
@@ -84,7 +84,7 @@ def getH : M Nat := fun s => pure (s.heap, s)
 @[distill] theorem getH_read (av : Nat) (Q : Nat → Nat → St → Prop) (E : EStack⟨⟩) :
     (fun s => wp getH (fun v s' => s'.heap = s.heap ∧ Q v av s') E s)
       ⊑ wrp (ofStateRepr St.heap) getH (pure av : StateT Nat Demonic Nat) Q E :=
-  wrp_read St.heap getH av Q E
+  wrp_stutter_pure St.heap getH av Q E
 
 /-- The only abstract value for `getH` is the concrete `s.heap`, so the synthesized program would
 mention the concrete state, and the final scope check fails. -/
