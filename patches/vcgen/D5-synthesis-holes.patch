@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:13:19.304494068 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:13:19.313649761 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:21:13.127319646 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:21:13.135850943 +0000
 @@ -20,6 +20,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -191,8 +191,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +-- The goal at the abstract program `?h xs'` for the abstract program `?h xs` of `goal`, where
 +-- `reduceHead` reduces each argument of `xs` to `xs'`, so that `?F (5, setC 5).fst` becomes `?F 5`.
 +-- The proof `?h xs = ?h xs'` is a congruence of `Eq.refl x'` for each reduced argument, so that the
-+-- kernel checks `x ≡ x'` once, before it instantiates `?h`. A hole whose type depends on a reduced
-+-- argument gets `?h xs'` by `setAbs`. `none` if no argument reduces.
++-- kernel checks `x ≡ x'` once, before it instantiates `?h`. `none` if no argument reduces, or if
++-- the type of `?h` depends on its arguments.
 +def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × WRPApp)) := do
 +  let abs := info.abs
 +  let f := abs.getAppFn
@@ -206,8 +206,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let mut r : Sym.Simp.Result := .rfl
 +  let mut ty ← instantiateMVars (← Sym.inferType f)
 +  for x in xs, x' in xs' do
-+    let .forallE _ _ β _ := ty | return some (← setAbs goal info abs', info')
-+    if β.hasLooseBVars then return some (← setAbs goal info abs', info')
++    let .forallE _ _ β _ := ty | return none
++    if β.hasLooseBVars then return none
 +    ty := β
 +    let ar ← if isSameExpr x x' then pure .rfl else do
 +      let α ← Sym.inferType x'
@@ -1056,8 +1056,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:13:19.303516176 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:13:19.313885662 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:21:13.126335674 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:21:13.135974347 +0000
 @@ -147,13 +147,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1078,8 +1078,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:13:19.304584683 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:13:19.313985600 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:21:13.127412354 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:21:13.136037020 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

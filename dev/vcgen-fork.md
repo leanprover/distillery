@@ -364,25 +364,25 @@ relation over the concrete and the abstract value.
 
 **Intent.** The run fills a hole of the abstract program only with terms in the hole's context.
 
-**Change.** `applySpec` fills an unassigned hole through a fresh metavariable of the goal's context:
-a bare hole directly, a hole applied to distinct free variables by delayed assignment, and a hole
-applied to closed terms of a subsingleton type by a constant function. A hole whose spine mixes free
-variables, closed terms of a subsingleton type and structure instances of free variables, such as
-`?f () a` or `?f (a, b)`, is solved through the partial inverse of its spine (`patternHole?`), a
-fragment of nested pattern unification (Kovács and Bocquet, WITS 2023): a pair `(a, b)` of free
-variables inverts to the projections `p.1`, `p.2` of the bound argument, and a closed argument of a
-subsingleton type inverts to nothing by its η rule. The result is a hole applied to the free
-variables, which takes the delayed assignment. The holes that the rule leaves in the filled program
-take the context of the filled hole, extended by the arguments `xs` of a delayed assignment `?h xs
-:= ?b`, and the cache of `Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). This is the scope of
-a solution of the pattern `?h xs`, as core's `?H` of a join point has the context of the join point.
-So a variable that the run introduced after `?h`, such as a concrete loop value, is outside of every
-later hole of `?b`, and the run abstracts it through its entry (`Regress/LoopValueScope`). The
-context of a hole `?h xs` also holds the variables that `patternHole?` reads off `xs`, so the
-condition `a = n` of an `if` at the start of a body `?fa (a, b)` is inside of the hole
-(`outsideHole?`, `Regress/PairHoleCond`). `applySpec` restores the state when the rule does not
-apply, so that the next candidate meets the hole unfilled. The hunk also defines `rhsExistsIntro?`
-and `mkWitnessHole`.
+**Change.** `applySpec` fills an unassigned hole, its arguments reduced by `reduceHead`, through a
+fresh metavariable of the goal's context: a bare hole directly, a hole applied to distinct free
+variables by delayed assignment, and a hole applied to closed terms of a subsingleton type by a
+constant function. A hole whose spine mixes free variables, closed terms of a subsingleton type and
+structure instances of free variables, such as `?f () a` or `?f (a, b)`, is solved through the
+partial inverse of its spine (`patternHole?`), a fragment of nested pattern unification (Kovács and
+Bocquet, WITS 2023): a pair `(a, b)` of free variables inverts to the projections `p.1`, `p.2` of
+the bound argument, and a closed argument of a subsingleton type inverts to nothing by its η rule.
+The result is a hole applied to the free variables, which takes the delayed assignment. The holes
+that the rule leaves in the filled program take the context of the filled hole, extended by the
+arguments `xs` of a delayed assignment `?h xs := ?b`, and the cache of `Sym.getMaxFVar?` starts
+afresh (`restoreHoleScope`). This is the scope of a solution of the pattern `?h xs`, as core's `?H`
+of a join point has the context of the join point. So a variable that the run introduced after `?h`,
+such as a concrete loop value, is outside of every later hole of `?b`, and the run abstracts it
+through its entry (`Regress/LoopValueScope`). The context of a hole `?h xs` also holds the variables
+that `patternHole?` reads off `xs`, so the condition `a = n` of an `if` at the start of a body
+`?fa (a, b)` is inside of the hole (`outsideHole?`, `Regress/PairHoleCond`). `applySpec` restores
+the state when the rule does not apply, so that the next candidate meets the hole unfilled. The hunk
+also defines `rhsExistsIntro?` and `mkWitnessHole`.
 
 A hole `?F k` at a closed key `k` of a type with more than one value waits for all its keys
 (`wpPostponedHole?`). Presume that the run reaches `?F 1`, `?F 2` and `?F 3`, as for the cells of

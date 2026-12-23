@@ -732,8 +732,8 @@ def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) (i := WRPAp
 -- The goal at the abstract program `?h xs'` for the abstract program `?h xs` of `goal`, where
 -- `reduceHead` reduces each argument of `xs` to `xs'`, so that `?F (5, setC 5).fst` becomes `?F 5`.
 -- The proof `?h xs = ?h xs'` is a congruence of `Eq.refl x'` for each reduced argument, so that the
--- kernel checks `x ≡ x'` once, before it instantiates `?h`. A hole whose type depends on a reduced
--- argument gets `?h xs'` by `setAbs`. `none` if no argument reduces.
+-- kernel checks `x ≡ x'` once, before it instantiates `?h`. `none` if no argument reduces, or if
+-- the type of `?h` depends on its arguments.
 def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × WRPApp)) := do
   let abs := info.abs
   let f := abs.getAppFn
@@ -747,8 +747,8 @@ def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × 
   let mut r : Sym.Simp.Result := .rfl
   let mut ty ← instantiateMVars (← Sym.inferType f)
   for x in xs, x' in xs' do
-    let .forallE _ _ β _ := ty | return some (← setAbs goal info abs', info')
-    if β.hasLooseBVars then return some (← setAbs goal info abs', info')
+    let .forallE _ _ β _ := ty | return none
+    if β.hasLooseBVars then return none
     ty := β
     let ar ← if isSameExpr x x' then pure .rfl else do
       let α ← Sym.inferType x'
