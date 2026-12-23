@@ -296,7 +296,7 @@ section
 variable {Q : Unit → BitVec 64 → MachineData → Prop} {Qu : Unit → Unit → MachineData → Prop}
   {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
 
-@[distill] theorem wrp_loadReg_load (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
+@[distill] theorem RefSpec.loadReg_load (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
     (e : BitVec 64 → MachineData → BitVec 64) (pa : BitVec 64) :
     ⦃fun t => a t ≐ pa ∧
       (loadOk n a t → ∀ w, word n (a t) t ≐ w → Q () w (loadReg n r a e t))⦄
@@ -312,7 +312,7 @@ variable {Q : Unit → BitVec 64 → MachineData → Prop} {Qu : Unit → Unit �
   refine ⟨hg, _, hk hg _ (PureRefinement.of_rel ?_), hq⟩
   rw [word, ha]
 
-@[distill] theorem wrp_storeWord_store (n : Nat) (a v : MachineData → BitVec 64) (pa pv : BitVec 64) :
+@[distill] theorem RefSpec.storeWord_store (n : Nat) (a v : MachineData → BitVec 64) (pa pv : BitVec 64) :
     ⦃fun t => a t ≐ pa ∧ v t ≐ pv ∧ (storeOk n a t → Qu () () (storeWord n a v t))⦄
       (modifyIf (storeOk n a) (storeWord n a v)) ⪯[ofStateRepr MachineData.dmem]
           (store n pa pv) ⦃Qu; E⦄ := by
@@ -335,7 +335,7 @@ end
 section
 variable {σa : Type} {view : DataMem → σa} {E : (Int64 → Int64 → DataMem → Prop) × EStack⟨⟩}
 
-@[distill default + 1] theorem wrp_assert_throw {CV AV : Type} {Q : CV → AV → DataMem → Prop}
+@[distill default + 1] theorem RefSpec.assert_throw {CV AV : Type} {Q : CV → AV → DataMem → Prop}
     (g : DataMem → Prop) (l : Int64) :
     ⦃fun m => g m ∧ E.1 l l m⦄
       (do StateT.assert g; throw l : BlockM DataMem CV) ⪯[ofStateRepr view]
@@ -370,7 +370,7 @@ section
 variable {AV : Type} {Qu : Unit → AV → MachineData → Prop}
   {E : (Int64 → Int64 → MachineData → Prop) × EStack⟨⟩}
 
-@[distill high] theorem wrp_stutter_bind {CV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill high] theorem RefSpec.stutter_bind {CV : Type} {Q : CV → AV → MachineData → Prop}
     (f : MachineData → MachineData)
     {k : Unit → BlockM MachineData CV} {a : BlockM DataMem AV} (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => wrp (ofStateRepr MachineData.dmem) (k ()) a Q E (f t)⦄
@@ -384,7 +384,7 @@ variable {AV : Type} {Qu : Unit → AV → MachineData → Prop}
       exact ⟨trivial, ht⟩⟩)
     fun _ => ⟨PartialOrder.rel_refl⟩
 
-@[distill] theorem wrp_exitIf_assert {CV AV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill] theorem RefSpec.exitIf_assert {CV AV : Type} {Q : CV → AV → MachineData → Prop}
     (a : MachineData → BitVec 64) (f : MachineData → MachineData) (l : Int64) (pa : BitVec 64)
     (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => a t ≐ pa ∧ (loadOk 8 a t → E.1 l l (f t))⦄
@@ -405,7 +405,7 @@ variable {AV : Type} {Qu : Unit → AV → MachineData → Prop}
   simp only [ofStateRepr_pred, hf]
   exact he
 
-@[distill] theorem wrp_exitIf_rsp {CV AV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill] theorem RefSpec.exitIf_rsp {CV AV : Type} {Q : CV → AV → MachineData → Prop}
     (r₀ : BitVec 64) (f : MachineData → MachineData) (l : Int64) (pa : BitVec 64)
     (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => t.regs.get64 .rsp ≐ pa ∧ (t.regs.rsp.toBitVec = r₀ → E.1 l l (f t))⦄
@@ -432,7 +432,7 @@ def retAddrAt (m : DataMem) (p : BitVec 64) : Option Int64 :=
 @[grind =] theorem retAddrAt_eq (m : DataMem) (p : BitVec 64) :
     retAddrAt m p = (Mem.loadInt m p 8).map fun i => Int64.ofBitVec (BitVec.ofInt 64 i) := rfl
 
-@[distill] theorem wrp_exitIf_retOk {CV AV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill] theorem RefSpec.exitIf_retOk {CV AV : Type} {Q : CV → AV → MachineData → Prop}
     (r₀ : BitVec 64) (ra : Int64) (f : MachineData → MachineData) (l : Int64) (pa : BitVec 64)
     (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => t.regs.get64 .rsp ≐ pa ∧ (retOk r₀ ra t → E.1 l l (f t))⦄
@@ -468,7 +468,7 @@ theorem assert_true {σ : Type} :
 
 attribute [kraken_sym_simp] assert_true_bind assert_true
 
-@[distill] theorem wrp_modifyIf_retOk {Q : Unit → PUnit → MachineData → Prop}
+@[distill] theorem RefSpec.modifyIf_retOk {Q : Unit → PUnit → MachineData → Prop}
     (r₀ : BitVec 64) (ra : Int64) (f : MachineData → MachineData) (pa : BitVec 64)
     (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => t.regs.get64 .rsp ≐ pa ∧ (retOk r₀ ra t → Q () () (f t))⦄
@@ -490,7 +490,7 @@ attribute [kraken_sym_simp] assert_true_bind assert_true
   simp only [ofStateRepr_pred, hf]
   exact hq
 
-@[distill] theorem wrp_modifyIf_assert {Q : Unit → PUnit → MachineData → Prop}
+@[distill] theorem RefSpec.modifyIf_assert {Q : Unit → PUnit → MachineData → Prop}
     (a : MachineData → BitVec 64) (f : MachineData → MachineData) (pa : BitVec 64)
     (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => a t ≐ pa ∧ (loadOk 8 a t → Q () () (f t))⦄
@@ -519,15 +519,15 @@ end
 The register layer also abstracts a block program to a program in `StateT DataMem Demonic`, which
 has no exception layer. The exception layer of the block program is an exit layer: its relation
 `E.1 l v t` relates the label `l` of an exit to the abstract return value `v` and the concrete state
-`t` at the exit. `St.wrp_exitIf_retOk` abstracts the return `exitIf (retOk r₀ ra) f l` to
-`assert g; pure v`. `St.wrp_forIn_exit_bind` abstracts the block loop to a loop whose body stops at
-an exit, followed by a continuation `ka`. The exit invariant `X l t i` relates the label `l` and the
-state `t` at an exit to the abstract loop value `i` at which the abstract loop stops, and the exit
-relation relates the exit to the return value of `ka i`. For a function that returns a register, such
-as the binary search, the loop value holds that register, and `ka` returns it. `St.wrp_forIn_exit` is
-the case of a function without a return value.
+`t` at the exit. `St.RefSpec.exitIf_retOk` abstracts the return `exitIf (retOk r₀ ra) f l` to
+`assert g; pure v`. `St.RefSpec.forIn_exit_bind` abstracts the block loop to a loop whose body stops
+at an exit, followed by a continuation `ka`. The exit invariant `X l t i` relates the label `l` and
+the state `t` at an exit to the abstract loop value `i` at which the abstract loop stops, and the
+exit relation relates the exit to the return value of `ka i`. For a function that returns a
+register, such as the binary search, the loop value holds that register, and `ka` returns it.
+`St.RefSpec.forIn_exit` is the case of a function without a return value.
 
-`St.condState c x y` is the branch on the state in `StateT`. `St.wrp_forIn_lockstep_bind` is the
+`St.condState c x y` is the branch on the state in `StateT`. `St.RefSpec.forIn_lockstep_bind` is the
 lockstep spec of a loop and its continuation in `StateT`, for the later layers. The namespace `St`
 separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
 
@@ -640,7 +640,7 @@ end
 section
 variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨⟩}
 
-@[distill] theorem wrp_loadReg_load {E : (Int64 → BitVec 64 → MachineData → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.loadReg_load {E : (Int64 → BitVec 64 → MachineData → Prop) × EStack⟨⟩}
     {Q : Unit → BitVec 64 → MachineData → Prop} (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
     (e : BitVec 64 → MachineData → BitVec 64) (pa : BitVec 64) :
     ⦃fun t => a t ≐ pa ∧
@@ -657,7 +657,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
   refine ⟨hg, _, hk hg _ (PureRefinement.of_rel ?_), hq⟩
   rw [AInstr.word, ha]
 
-@[distill] theorem wrp_storeWord_store {E : (Int64 → Unit → MachineData → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.storeWord_store {E : (Int64 → Unit → MachineData → Prop) × EStack⟨⟩}
     {Qu : Unit → Unit → MachineData → Prop} (n : Nat) (a v : MachineData → BitVec 64) (pa pv : BitVec 64) :
     ⦃fun t => a t ≐ pa ∧ v t ≐ pv ∧ (storeOk n a t → Qu () () (storeWord n a v t))⦄
       (modifyIf (storeOk n a) (storeWord n a v)) ⪯[ofStateRepr MachineData.dmem]
@@ -674,7 +674,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
   simp only [ofStateRepr_pred, storeWord, ha, hv]
   exact hq
 
-@[distill high] theorem wrp_stutter_bind {CV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill high] theorem RefSpec.stutter_bind {CV : Type} {Q : CV → AV → MachineData → Prop}
     (f : MachineData → MachineData)
     {k : Unit → BlockM MachineData CV} {a : StateT DataMem Demonic AV} (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => wrp (ofStateRepr MachineData.dmem) (k ()) a Q E (f t)⦄
@@ -688,7 +688,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
       exact ⟨trivial, ht⟩⟩)
     fun _ => ⟨PartialOrder.rel_refl⟩
 
-@[distill] theorem wrp_peek_pure {γ : Type} {E : (Int64 → γ → MachineData → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.peek_pure {γ : Type} {E : (Int64 → γ → MachineData → Prop) × EStack⟨⟩}
     {Qγ : γ → γ → MachineData → Prop} (c : MachineData → γ) (b : γ) :
     ⦃fun t => c t ≐ b ∧ ∀ z, c t ≐ z → Qγ (c t) z t⦄
       (peek c) ⪯[ofStateRepr MachineData.dmem] (pure b : StateT DataMem Demonic γ) ⦃Qγ; E⦄ := by
@@ -699,7 +699,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
   rw [wp_peek, Concretization.post_pi]
   exact ⟨b, hq b hb, hqa⟩
 
-@[distill] theorem wrp_modifyIf_stay {E : (Int64 → PUnit → MachineData → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.modifyIf_stay {E : (Int64 → PUnit → MachineData → Prop) × EStack⟨⟩}
     {Q : Unit → PUnit → MachineData → Prop} (r₀ pa : BitVec 64) :
     ⦃fun t => t.regs.get64 .rsp ≐ pa ∧ (stayIn r₀ t = true → Q () () t)⦄
       (modifyIf (fun s => stayIn r₀ s = true) id : BlockM MachineData Unit) ⪯[ofStateRepr MachineData.dmem]
@@ -715,7 +715,7 @@ variable {AV : Type} {E : (Int64 → AV → MachineData → Prop) × EStack⟨�
   rw [Concretization.post_pi]
   exact ⟨(), hk hg, hq⟩
 
-@[distill] theorem wrp_exitIf_retOk {CV : Type} {Q : CV → AV → MachineData → Prop}
+@[distill] theorem RefSpec.exitIf_retOk {CV : Type} {Q : CV → AV → MachineData → Prop}
     (r₀ : BitVec 64) (ra : Int64) (f : MachineData → MachineData) (l : Int64) (pa : BitVec 64)
     (av : AV) (hf : ∀ t, (f t).dmem = t.dmem) :
     ⦃fun t => t.regs.get64 .rsp ≐ pa ∧ (retOk r₀ ra t → E.1 l av (f t))⦄
@@ -742,13 +742,13 @@ end
 section
 variable {σc σa : Type} {view : σc → σa}
 
-@[distill] theorem wrp_condState_BlockM {AV CV : Type} {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.condState_BlockM {AV CV : Type} {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
     {Q : CV → AV → σc → Prop} {c : σc → Bool}
     {x y : BlockM σc CV} {ax ay : StateT σa Demonic AV} (b : Bool) (P : Prop) :
     ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
       (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
       (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
-      (Kraken.condState c x y) ⪯[ofStateRepr view] (condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
+      (Kraken.condState c x y) ⪯[ofStateRepr view] (St.condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condState] at ht
@@ -765,13 +765,13 @@ variable {σc σa : Type} {view : σc → σa}
     exact wrp_transport (P := wrp (ofStateRepr view) y ay Q E) PartialOrder.rel_refl Qa Ea t
       (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hy rfl, hw⟩)
 
-@[distill] theorem wrp_condState {AV CV : Type} {E : EStack⟨⟩}
+@[distill] theorem RefSpec.condState {AV CV : Type} {E : EStack⟨⟩}
     {Q : CV → AV → σc → Prop} {c : σc → Bool}
     {x y : StateT σc Demonic CV} {ax ay : StateT σa Demonic AV} (b : Bool) (P : Prop) :
     ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
       (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
       (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
-      (condState c x y) ⪯[ofStateRepr view] (condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
+      (St.condState c x y) ⪯[ofStateRepr view] (St.condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condState] at ht
@@ -788,7 +788,7 @@ variable {σc σa : Type} {view : σc → σa}
     exact wrp_transport (P := wrp (ofStateRepr view) y ay Q E) PartialOrder.rel_refl Qa Ea t
       (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hy rfl, hw⟩)
 
-theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa)
+theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa)
     (X : LockstepInvariant Int64 σc βa) (D : LockstepInvariant PUnit σc βa) (ab : βa)
     {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
     {ka : βa → StateT σa Demonic AV} {Q : Unit → AV → σc → Prop}
@@ -830,7 +830,7 @@ theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa
     obtain ⟨i', hX, rfl⟩ := h
     exact hX
 
-theorem wrp_forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : βa)
+theorem RefSpec.forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : βa)
     {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
     {Q : Unit → Unit → σc → Prop} {E : (Int64 → Unit → σc → Prop) × EStack⟨⟩}
     (hbody : ∀ c i, ⦃fun t => R c t i⦄
@@ -840,7 +840,7 @@ theorem wrp_forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : 
         ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)⦄) :
     ⦃fun t => R () t ab⦄ (forIn FixLoop.mk PUnit.unit fc) ⪯[ofStateRepr view]
       (forIn FixLoop.mk ab (fun _ i => fa i) >>= fun _ => pure ()) ⦃Q; E⦄ := by
-  refine wrp_forIn_exit_bind R (fun ec t _ => E.1 ec () t) (fun _ t _ => Q () () t) ab
+  refine RefSpec.forIn_exit_bind R (fun ec t _ => E.1 ec () t) (fun _ t _ => Q () () t) ab
     (fun c i => ⟨PartialOrder.rel_trans (hbody c i).le_wrp
       (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩)
     (fun ec _ => RefSpec.throw_exit ec ()) fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
@@ -854,7 +854,7 @@ end
 section
 variable {σc σa : Type} {view : σc → σa} {E : EStack⟨⟩}
 
-@[distill] theorem wrp_assert_skip {Q : PUnit → PUnit → σc → Prop} (g : σc → Prop) :
+@[distill] theorem RefSpec.assert_skip {Q : PUnit → PUnit → σc → Prop} (g : σc → Prop) :
     ⦃fun m => g m ∧ Q () () m⦄
       (StateT.assert g) ⪯[ofStateRepr view] (pure () : StateT σa Demonic PUnit) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
@@ -866,7 +866,7 @@ variable {σc σa : Type} {view : σc → σa} {E : EStack⟨⟩}
   rw [Concretization.post_pi]
   exact ⟨(), hq, hw⟩
 
-theorem wrp_forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
+theorem RefSpec.forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
     {fa : βa → StateT σa Demonic (ForInStep βa)} {kc : βc → StateT σc Demonic γc}
     {ka : βa → StateT σa Demonic γa} {Q : γc → γa → σc → Prop}
@@ -885,7 +885,7 @@ theorem wrp_forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvarian
   have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 
-theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc)
+theorem RefSpec.forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
     {fa : βa → StateT σa Demonic (ForInStep βa)} {Q : Unit → Unit → σc → Prop}
     (hbody : ∀ c i, ⦃fun t => R c t i⦄ (fc () c) ⪯[ofStateRepr view] (fa i)
@@ -894,7 +894,7 @@ theorem wrp_forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc
         | .done _ => Q () () t ∧ ra = .done i; E⦄) :
     ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= fun _ => pure ()) ⪯[ofStateRepr view]
       (forIn FixLoop.mk ainit (fun _ v => fa v) >>= fun _ => pure ()) ⦃Q; E⦄ := by
-  refine wrp_forIn_lockstep_bind R (fun _ t _ => Q () () t) cinit ainit
+  refine RefSpec.forIn_lockstep_bind R (fun _ t _ => Q () () t) cinit ainit
     (fun c i => ⟨PartialOrder.rel_trans (hbody c i).le_wrp (wrp_mono_post fun rc ra t h => ?_)⟩)
     fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
   cases rc with

@@ -26,7 +26,7 @@ error: distill: the run postpones a hole at closed keys, and a goal reaches the 
 distill_def ks (k : Nat) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(1, setC 5), (k, setC 6)]) ⪯[ofStateRepr view] ks
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_cells (I := fun _ => True)] with finish
+  using [RefSpec.cells (I := fun _ => True)] with finish
 
 /--
 error: distill: the simp set of the run does not decide whether the key [(some "b",
@@ -37,6 +37,6 @@ error: distill: the simp set of the run does not decide whether the key [(some "
 distill_def ku : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(some "a", setC 5), (some "b", setC 6)]) ⪯[ofStateRepr view] ku
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_cells (I := fun _ => True)] with finish
+  using [RefSpec.cells (I := fun _ => True)] with finish
 
 end Distillery.Blocks.PostponedKeyError

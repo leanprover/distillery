@@ -26,7 +26,7 @@ theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
   refine PartialOrder.rel_trans (meet_le_right _ _) ?_
   exact MonadicWP.le_wp_monadLift_ExceptT_apply (ε := Unit) x Qa _
 
-theorem wrp_lift {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
+theorem RefSpec.lift {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
     {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
     ⦃fun s => wp x (fun a s' => Q a a s') ⊥ s⦄
       (MonadLift.monadLift x : TS σ α) ⪯[Concretization.id] x ⦃Q; E⦄ := by
@@ -55,7 +55,7 @@ def concInc : TS Nat Nat := do
 /-- The total failure-monad program abstracts to the pure state program. -/
 example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc
-  distill [concInc, wrp_lift]
+  distill [concInc, RefSpec.lift]
 
 /-! ## Option-monad strengthening: `OptionT (StateT σ Id) ↝ StateT σ Id`
 
@@ -64,7 +64,7 @@ The same phase for `OptionT`, the failure monad of AutoCorres. -/
 /-- Concrete option failure monad. -/
 abbrev OptS (σ : Type) := OptionT (StateT σ Id)
 
-theorem wrp_liftOption {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
+theorem RefSpec.liftOption {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
     {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
     ⦃fun s => wp x (fun a s' => Q a a s') ⊥ s⦄
       (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id] x ⦃Q; E⦄ := by
@@ -82,4 +82,4 @@ def concIncOpt : OptS Nat Nat := do
 
 example : ⦃(⊤ : Nat → Prop)⦄ concIncOpt ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc
-  distill [concIncOpt, wrp_liftOption]
+  distill [concIncOpt, RefSpec.liftOption]

@@ -7,9 +7,9 @@ import Distillery.Tactic.Distill.Command
 # `X64Calls`: calls to one callee
 
 The concrete program `calls n` is one block of `n` instructions `callq _swap` followed by `retq`.
-The hypothesis `hs` declares the function `_swap` with the text `swap`. The rule `wrp_call` turns
-each call into `callInstr` of `swapInstr`, whose spec `swapInstr.synth_spec` is keyed on the body
-`FunDecls.body "_swap"` and proves the `wrp` of the callee in the precondition of the rule. The
+The hypothesis `hs` declares the function `_swap` with the text `swap`. The rule `RefSpec.call`
+turns each call into `callInstr` of `swapInstr`, whose spec `swapInstr.synth_spec` is keyed on the
+body `FunDecls.body "_swap"` and proves the `wrp` of the callee in the precondition of the rule. The
 family stresses the call rule, which the run applies `n` times with the same callee spec. No `vcgen`
 case corresponds to this family.
 -/

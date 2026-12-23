@@ -19,11 +19,11 @@ noncomputable def setA (v : BitVec 64) : BlockM (BitVec 64) Unit := modifyIf (fu
 theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     (fun s => Q () () ⟨v, s.zf⟩) ⊑ wrp (ofStateRepr view) (setC v) (setA v) Q E :=
-  (wrp_setC v).le_wrp
+  (RefSpec.setC v).le_wrp
 
 attribute [local distill high] wrp_setC_setA
 
-/-! `-wrp_setC_setA` erases the spec `wrp_setC_setA`, and `wrp_setC` applies. -/
+/-! `-wrp_setC_setA` erases the spec `wrp_setC_setA`, and `RefSpec.setC` applies. -/
 
 distill_def withSetA : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (setC 7) ⪯[ofStateRepr view] withSetA
@@ -49,15 +49,15 @@ distill_def star (h : ∀ (Q : Unit → Unit → CS → Prop) (E : (Lbl → Lbl 
 
 example : star = bodyA := rfl
 
-/-! `(stepLimit := 2)` stops the run after the steps of `RefSpec.bind` and `wrp_setC 7`. The goal of
-`setC 8` remains. `+debug` runs the checks of core `vcgen` on every rule application. -/
+/-! `(stepLimit := 2)` stops the run after the steps of `RefSpec.bind` and `RefSpec.setC 7`. The
+goal of `setC 8` remains. `+debug` runs the checks of core `vcgen` on every rule application. -/
 
 section
 
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   distill (stepLimit := 2)
-  exact (wrp_setC 8).le_wrp _ trivial
+  exact (RefSpec.setC 8).le_wrp _ trivial
 
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by

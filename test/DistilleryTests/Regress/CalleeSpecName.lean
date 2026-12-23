@@ -5,7 +5,7 @@ import DistilleryTests.Setup.Blocks
 
 The concrete call `callC f` runs the body `body f` of the function `f`, an opaque constant. The
 abstract call `callA a` reads the abstract state `w` and runs `a w`. The precondition of the rule
-`wrp_callC` is the `wrp` of `body f` and `a v`, for every `v` with `v = t.r`, at the state
+`RefSpec.callC` is the `wrp` of `body f` and `a v`, for every `v` with `v = t.r`, at the state
 `⟨v, t.zf⟩`. The run introduces `v` as a variable, and the goal of the callee has the hole `?a v`.
 
 The spec `inner_spec` is keyed on `body "f"`. Its parameter `w` occurs in the abstract program
@@ -27,10 +27,10 @@ noncomputable def callC (f : String) : BlockM CS Unit := body f
 
 def callA (a : BitVec 64 → BlockM (BitVec 64) Unit) : BlockM (BitVec 64) Unit := peek id >>= a
 
-@[distill] theorem wrp_callC {f : String} {a : BitVec 64 → BlockM (BitVec 64) Unit}
+@[distill] theorem RefSpec.callC {f : String} {a : BitVec 64 → BlockM (BitVec 64) Unit}
     {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     ⦃fun t => ∀ v, v = t.r → wrp (ofStateRepr view) (body f) (a v) Q E ⟨v, t.zf⟩⦄
-      (callC f) ⪯[ofStateRepr view] (callA a) ⦃Q; E⦄ := by
+      (CalleeSpecName.callC f) ⪯[ofStateRepr view] (callA a) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, callA, MonadicWP.wp_bind_eq,

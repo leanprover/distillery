@@ -27,7 +27,7 @@ theorem wp_throwThe_M {α : Type} (e : Nat) (Q : α → String → Nat → Prop)
     (E : (Nat → Nat → Prop) × EStack⟨⟩) (r : String) (s : Nat) :
     wp (throwThe Nat e : M α) Q E r s = E.1 e s := rfl
 
-@[distill] theorem wrp_throwThe_M {α : Type} (e : Nat) {Q : α → α → String → Nat → Prop} {E : ER} :
+@[distill] theorem RefSpec.throwThe_M {α : Type} (e : Nat) {Q : α → α → String → Nat → Prop} {E : ER} :
     ⦃fun _ s => E.1 e e s⦄ (throwThe Nat e : M α) ⪯[γ] (throwThe Nat e : M α) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro r s h

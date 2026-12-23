@@ -23,7 +23,7 @@ noncomputable def c2 : BlockM CS Unit := setC 7
 distill_def hs : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(1, c1), (2, c2)]) ⪯[ofStateRepr view] hs
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_cells (I := fun _ => True), c1, c2] with finish
+  using [RefSpec.cells (I := fun _ => True), c1, c2] with finish
 
 /--
 info: def Distillery.Blocks.HoleScope.hs : BlockM (BitVec 64) Unit :=

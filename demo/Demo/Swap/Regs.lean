@@ -9,7 +9,7 @@ program runs in `StateT DataMem Demonic`, so the return of `swap` becomes the re
 abstract program. `rdi`, `rsi` and `rsp` are parameters. The callee-saved registers of the SysV
 calling convention, `rbx`, `rbp` and `r12` to `r15`, are parameters too, and the exit relation
 states that the return leaves them unchanged. The return relation is `False`: `swapLoops` leaves
-only through its exit, and the call rule `wrp_callA_callL` needs this relation of the callee.
+only through its exit, and the call rule `RefSpec.callA_callL` needs this relation of the callee.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr

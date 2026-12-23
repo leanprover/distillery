@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # A dead goal at a postponed hole
 
-`cellsWhen c` runs the cell of a key `k` if `c k` holds. The rule `wrp_cellsWhen` asks for one
+`cellsWhen c` runs the cell of a key `k` if `c k` holds. The rule `RefSpec.cellsWhen` asks for one
 refinement per cell under the premise `c k = true`, with the abstract cell `F k`. The cells of `kd`
 have the keys `0`, `1` and `2`, and `c` is `fun k => k != 0`. The goal of the key `0` has the
 premise `(0 != 0) = true`. The simplification of its hypotheses closes it, and `recordVacuous`
@@ -26,17 +26,17 @@ def cellsAtWhen {σ κ : Type} (c : κ → Bool) (F : κ → BlockM σ Unit) (ks
     BlockM σ Unit :=
   ks.forM fun k => if c k then F k else pure ()
 
-theorem wrp_cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
+theorem RefSpec.cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (c : κ → Bool) (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
     (h : ∀ kc ∈ ctbl, c kc.1 = true →
       ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
-    ⦃I⦄ (cellsWhen c ctbl) ⪯[ofStateRepr view] (cellsAtWhen c F (ctbl.map Prod.fst))
+    ⦃I⦄ (PostponedDeadKey.cellsWhen c ctbl) ⪯[ofStateRepr view] (cellsAtWhen c F (ctbl.map Prod.fst))
       ⦃fun _ _ => I; E⦄ := by
   induction ctbl with
   | nil => exact Refinement.pure_pure PartialOrder.rel_refl
   | cons kc rest ih =>
     have ih' := ih fun x hx => h x (List.mem_cons_of_mem _ hx)
-    simp only [cellsWhen, cellsAtWhen, List.map_cons] at ih' ⊢
+    simp only [PostponedDeadKey.cellsWhen, cellsAtWhen, List.map_cons] at ih' ⊢
     simp only [List.forM]
     cases hc : c kc.1
     · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
@@ -47,7 +47,7 @@ theorem wrp_cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS →
 distill_def kd : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cellsWhen (fun k => k != 0) [(0, setC 4), (1, setC 5), (2, setC 6)])
     ⪯[ofStateRepr view] kd ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_cellsWhen (I := fun _ => True)] with finish
+  using [RefSpec.cellsWhen (I := fun _ => True)] with finish
 
 /--
 info: def Distillery.Blocks.PostponedDeadKey.kd : BlockM (BitVec 64) Unit :=

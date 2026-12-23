@@ -26,7 +26,7 @@ distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 6
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp)]⦄
   (zipWithAddLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] zipWithAddRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄
-  using [zipWithAddLoops, St.wrp_forIn_exit (R := _)]
+  using [zipWithAddLoops, St.RefSpec.forIn_exit (R := _)]
   invariants
   · fun _ t rax => RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp),
       (.rax, rax)] t

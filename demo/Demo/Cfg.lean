@@ -480,7 +480,7 @@ variable [Host] [FunDecls] (abs : MachineData → MachineData)
   (habs : ∀ s, (abs s).regs = s.regs)
 include habs
 
-theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
+theorem Refinement.cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
     {cell : Option Label → BlockM MachineData Unit} {s₀ : MachineData} {ra : Int64}
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
       ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (cell blk.label)
@@ -644,7 +644,7 @@ theorem refines_cfg {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
       (Program.loop p r₀ F) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
   ⟨fun t ⟨hrt, _⟩ => by
     subst hrt
-    exact (wrp_cfg_le abs habs hs (s₀ := t) h).le_wrp t rfl⟩
+    exact (Refinement.cfg_le abs habs hs (s₀ := t) h).le_wrp t rfl⟩
 
 end
 

@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # Projections of constructor applications in the synthesized program
 
-The rule `wrp_cell` gives the abstract program of the cell `kc` the key `kc.1`. On the cell
+The rule `RefSpec.cell` gives the abstract program of the cell `kc` the key `kc.1`. On the cell
 `(1, setC 7)`, the run synthesizes the key `(1, setC 7).fst`. `synth_def` reduces the projections
 of constructor applications in the synthesized program, so the key of the definition `pr` is `1`.
 The theorem `pr.synth_spec` states the refinement for the constant `pr`, and the kernel checks its
@@ -15,11 +15,11 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ProjReduce
 
-theorem wrp_cell {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
+theorem RefSpec.cell {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (kc : κ × BlockM CS Unit) {F : κ → BlockM (BitVec 64) Unit}
     (h : ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
     ⦃I⦄ (cells [kc]) ⪯[ofStateRepr view] (cellsAt F [kc.1]) ⦃fun _ _ => I; E⦄ :=
-  wrp_cells [kc] fun _ hm => by
+  RefSpec.cells [kc] fun _ hm => by
     rw [List.mem_singleton] at hm
     subst hm
     exact h
@@ -27,7 +27,7 @@ theorem wrp_cell {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop
 distill_def pr : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(1, setC 7)]) ⪯[ofStateRepr view] pr
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_cell (I := fun _ => True)] with finish
+  using [RefSpec.cell (I := fun _ => True)] with finish
 
 /--
 info: def Distillery.Blocks.ProjReduce.pr : BlockM (BitVec 64) Unit :=

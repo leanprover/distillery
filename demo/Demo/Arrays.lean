@@ -238,15 +238,15 @@ end
 /-! ## Steps
 
 The rules relate programs in `StateT DataMem Demonic` to programs in `StateT σa Demonic`.
-`wrp_load_getElem` reads `a[j]!` from a parameter array, and `wrp_store_set` writes the cell
-`j` of the abstract array. `wrp_load_getElem_pred` and `wrp_store_set_pred` access the cell
-below the index. `wrp_load_get` and `wrp_store_set_at` access a cell whose address the
+`RefSpec.load_getElem` reads `a[j]!` from a parameter array, and `RefSpec.store_set` writes the cell
+`j` of the abstract array. `RefSpec.load_getElem_pred` and `RefSpec.store_set_pred` access the cell
+below the index. `RefSpec.load_get` and `RefSpec.store_set_at` access a cell whose address the
 precondition names by `Index`. -/
 
 section
 variable {σa : Type} {E : EStack⟨⟩}
 
-@[distill] theorem wrp_load_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
+@[distill] theorem RefSpec.load_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
     (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr)
     (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧
@@ -270,7 +270,7 @@ variable {σa : Type} {E : EStack⟨⟩}
   · simp only [ofStateRepr_pred]
     exact hq
 
-@[distill] theorem wrp_store_set {Q : Unit → Unit → DataMem → Prop} (w b : Nat) (p o v v' : BitVec 64)
+@[distill] theorem RefSpec.store_set {Q : Unit → Unit → DataMem → Prop} (w b : Nat) (p o v v' : BitVec 64)
     (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
@@ -289,7 +289,7 @@ variable {σa : Type} {E : EStack⟨⟩}
   rw [outView_storeInt hw hb hj hn, hv]
   exact hq
 
-@[distill default + 1] theorem wrp_load_getElem_pred {view : DataMem → σa}
+@[distill default + 1] theorem RefSpec.load_getElem_pred {view : DataMem → σa}
     {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat) (p o : BitVec 64) (d : Int)
     (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun m => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
@@ -314,7 +314,7 @@ variable {σa : Type} {E : EStack⟨⟩}
   · simp only [ofStateRepr_pred]
     exact hq
 
-@[distill default + 1] theorem wrp_store_set_pred {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
+@[distill default + 1] theorem RefSpec.store_set_pred {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
     (p o v v' : BitVec 64) (d : Int) (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun m => v ≐ v' ∧ P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
       b = 8 * w ∧ j - 1 < n ∧ n < 2 ^ 61 ∧ Mem.Mapped [(p, w * n)] m ∧
@@ -333,7 +333,7 @@ variable {σa : Type} {E : EStack⟨⟩}
   rw [outView_storeInt hw hb hj hn, hv]
   exact hq
 
-@[distill default - 1] theorem wrp_load_get {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat)
+@[distill default - 1] theorem RefSpec.load_get {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat)
     (p c : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     ⦃fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
@@ -362,7 +362,7 @@ variable {σa : Type} {E : EStack⟨⟩}
   · simp only [ofStateRepr_pred]
     exact hq
 
-@[distill default - 1] theorem wrp_store_set_at {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
+@[distill default - 1] theorem RefSpec.store_set_at {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
     (p c v v' : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     ⦃fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧

@@ -21,7 +21,7 @@ namespace HoleArgTest
 
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
-@[local distill] theorem wrp_pure_SM {α : Type} (c a : α) {Q : α → α → Nat → Prop} {E : EStack⟨⟩} :
+@[local distill] theorem RefSpec.pure_SM {α : Type} (c a : α) {Q : α → α → Nat → Prop} {E : EStack⟨⟩} :
     ⦃fun s => PureRefinement c a True Eq ∧ Q c a s⦄
       (pure c : SM Nat α) ⪯[γ Nat] (pure a : SM Nat α) ⦃Q; E⦄ :=
   Refinement.pure_pure fun _ h => h.2
@@ -45,7 +45,7 @@ fun x => do
 
 abbrev γe : Concretization Prop Prop := Concretization.id
 
-@[local distill] theorem wrp_throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
+@[local distill] theorem RefSpec.throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     ⦃PureRefinement ec ea True Eq ∧ E ec ea⦄
       (MonadExceptOf.throw ec : Except Nat Nat) ⪯[γe] (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; E⦄ :=
   ⟨fun h => (RefSpec.throw_Except ec ea).le_wrp h.2⟩

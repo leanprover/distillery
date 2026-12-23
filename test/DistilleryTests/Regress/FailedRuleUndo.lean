@@ -5,8 +5,9 @@ import DistilleryTests.Setup.Blocks
 
 In `prog`, the continuation of `decC` has the abstract program `?k z`, a hole applied to the
 variable `z` of the flag. The run fills `?k z` with a fresh hole once, before it tries the spec
-rules. The rule `wrp_clear_bind` has the highest priority and fails on the guard `fun _ => 1 = 1`.
-The failed rule undoes its own assignments, so `RefSpec.bind` meets the filled hole.
+rules. The rule `RefSpec.clear_bind` has the highest priority and fails on the guard
+`fun _ => 1 = 1`. The failed rule undoes its own assignments, so `RefSpec.bind` meets the filled
+hole.
 
 The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/
@@ -18,7 +19,7 @@ namespace Distillery.Blocks.FailedRuleUndo
 
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
-@[local distill high] theorem wrp_clear_bind {k : Unit → BlockM CS Unit}
+@[local distill high] theorem RefSpec.clear_bind {k : Unit → BlockM CS Unit}
     {a : BlockM (BitVec 64) Unit} :
     ⦃fun s => wrp (ofStateRepr view) (k ()) a Q E ⟨s.r, false⟩⦄
       (modifyIf (fun _ => True) (fun s => ⟨s.r, false⟩) >>= k) ⪯[ofStateRepr view] a ⦃Q; E⦄ := by
@@ -32,7 +33,7 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, view_mk]
   exact ⟨hk, hw⟩
 
-@[local distill] theorem wrp_clear (g : CS → Prop) :
+@[local distill] theorem RefSpec.clear (g : CS → Prop) :
     ⦃fun s => g s ∧ Q () () ⟨s.r, false⟩⦄
       (modifyIf g fun s => ⟨s.r, false⟩) ⪯[ofStateRepr view]
           (pure () : BlockM (BitVec 64) Unit) ⦃Q; E⦄ := by

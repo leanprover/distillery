@@ -290,7 +290,7 @@ end
 section
 variable {bs : List (BitVec 64 × Nat)} {E : (Int64 → Int64 → DataMem → Prop) × EStack⟨⟩}
 
-@[distill] theorem wrp_load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
+@[distill] theorem RefSpec.load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
     (a : BitVec 64) (r : Region) (x : BitVec 64) (P : Prop) :
     ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
       (DmemOk bs a n r → ∀ y, BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n)) ≐ y →
@@ -309,7 +309,7 @@ variable {bs : List (BitVec 64 × Nat)} {E : (Int64 → Int64 → DataMem → Pr
   simp only [ofStateRepr_pred]
   cases r <;> exact hqa
 
-@[distill] theorem wrp_store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
+@[distill] theorem RefSpec.store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
     (r : Region) (x v' : BitVec 64) (P : Prop) :
     ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
       (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt))⦄
@@ -336,7 +336,7 @@ end
 A concretization that reads `dmem` alone lifts each refinement of a program over the data memory
 to the program run on `dmem` with `zoom`. -/
 
-theorem wrp_zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : BlockM DataMem CV}
+theorem Refinement.zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : BlockM DataMem CV}
     {a : BlockM σa AV} {Q : CV → AV → FState → Prop} {E : (Int64 → Int64 → FState → Prop) × EStack⟨⟩}
     (P : FState → DataMem → Prop)
     (h : ∀ s, ⦃P s⦄ x ⪯[ofStateRepr view] a ⦃fun v w m => Q v w (s.set .dmem m);
@@ -451,7 +451,7 @@ attribute [kraken_sym_simp] loadIn_frame storeIn_frame
 section
 variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
 
-@[distill] theorem wrp_load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
+@[distill] theorem RefSpec.load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
     (a : BitVec 64) (r : Region) (x : BitVec 64) (P : Prop) :
     ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
       (DmemOk bs a n r → ∀ y, BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n)) ≐ y →
@@ -470,7 +470,7 @@ variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
   simp only [ofStateRepr_pred]
   cases r <;> exact hqa
 
-@[distill] theorem wrp_store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
+@[distill] theorem RefSpec.store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
     (r : Region) (x v' : BitVec 64) (P : Prop) :
     ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
       (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt))⦄
@@ -492,7 +492,7 @@ variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
 
 end
 
-theorem wrp_zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : StateT DataMem Demonic CV}
+theorem Refinement.zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : StateT DataMem Demonic CV}
     {a : StateT σa Demonic AV} {Q : CV → AV → FState → Prop} {E : EStack⟨⟩}
     (P : FState → DataMem → Prop)
     (h : ∀ s, ⦃P s⦄ x ⪯[ofStateRepr view] a ⦃fun v w m => Q v w (s.set .dmem m); E⦄) :

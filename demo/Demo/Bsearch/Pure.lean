@@ -31,7 +31,7 @@ distill_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     Demonic (Option Nat) from
   ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[Concretization.dropState] bsearchPure
     ⦃fun v av _ => v ≐ av; estack⟨⟩⦄
-  using [bsearchArrays, wrp_forIn_bind_dropState _ _ _ _]
+  using [bsearchArrays, RefSpec.forIn_bind_dropState _ _ _ _]
   invariants
   · fun (c : Nat × Nat × Option Nat) (_ : Unit) (p : Nat × Nat × Option Nat) => c ≐ p
   · fun (c : Nat × Nat × Option Nat) (_ : Unit) (p : Nat × Nat × Option Nat) => c ≐ p

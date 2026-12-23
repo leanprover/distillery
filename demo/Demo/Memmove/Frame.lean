@@ -21,7 +21,7 @@ distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] memmoveFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [memmoveRegs₀, St.wrp_forIn_lockstep_bind_unit (R := _)]
+  using [memmoveRegs₀, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
   invariants
   · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra
   · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra

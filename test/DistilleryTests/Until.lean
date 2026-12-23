@@ -16,19 +16,19 @@ namespace Distillery.Blocks.Until
 
 noncomputable def setA (v : BitVec 64) : BlockM (BitVec 64) Unit := modifyIf (fun _ => True) fun _ => v
 
-theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
+theorem RefSpec.setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     ⦃fun s => Q () () ⟨v, s.zf⟩⦄ (setC v) ⪯[ofStateRepr view] (setA v) ⦃Q; E⦄ :=
-  wrp_setC v
+  RefSpec.setC v
 
-attribute [local distill] wrp_setC_setA
+attribute [local distill] RefSpec.setC_setA
 
-/-! `until setC 8` stops before `setC 8`, after the steps of `RefSpec.bind` and `wrp_setC 7`. -/
+/-! `until setC 8` stops before `setC 8`, after the steps of `RefSpec.bind` and `RefSpec.setC 7`. -/
 
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   distill until setC 8
-  exact (wrp_setC 8).le_wrp _ trivial
+  exact (RefSpec.setC 8).le_wrp _ trivial
 
 /-! `until setC _` stops before `setC 7`. A second run of `distill` proves the goal of `setC 7`. -/
 

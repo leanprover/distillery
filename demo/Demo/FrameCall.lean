@@ -7,7 +7,7 @@ import Demo.Frame
 `callFrame bs p k` is the call over the split state, for the return slot `p`, a region and an
 address. It pushes an unknown word `v` into the slot (`pushUnknownFrame`) and runs the abstract
 callee `k v` in `StateT FState Demonic`, whose return is the return of the call. The call rule
-`wrp_callRegs_callFrame` refines `callRegs r kL` to `callFrame bs p kF`. Its precondition
+`RefSpec.callRegs_callFrame` refines `callRegs r kL` to `callFrame bs p kF`. Its precondition
 is the `wrp` of `kL v` and `kF v` for every `v`, whose return relation is the continuation `Q` of
 the caller, for every state with the frame of the caller after the push. The spec of the callee
 fills the hole `?kF v`. The premise `KeepsFrame (kF v)` states that the callee leaves the frame of
@@ -94,7 +94,7 @@ noncomputable def callFrame (bs : List (BitVec 64 × Nat)) (p : Region × BitVec
 section
 variable {Q : Unit → Unit → DataMem → Prop} {E : EStack⟨⟩}
 
-theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → StateT DataMem Demonic Unit}
+theorem RefSpec.callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → StateT DataMem Demonic Unit}
     {kF : Int64 → StateT FState Demonic Unit} (r : BitVec 64) (reg : Region) (x : BitVec 64) (P : Prop)
     (hkeep : ∀ v, KeepsFrame (kF v)) :
     ⦃fun m => PureRefinement (r - 8#64) (reg, x) P (Located bs 8) ∧ P ∧
@@ -131,7 +131,7 @@ theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → St
 
 end
 
-theorem wrp_pushUnknownFrame_frame {σa : Type} {view : DataMem → σa} {Q : Int64 → Unit → FState → Prop}
+theorem RefSpec.pushUnknownFrame_frame {σa : Type} {view : DataMem → σa} {Q : Int64 → Unit → FState → Prop}
     {E : EStack⟨⟩} (bs : List (BitVec 64 × Nat)) (x : BitVec 64) :
     ⦃(fun s => (Mem.loadInt s.frame x 8).isSome = true ∧
       ∀ v : Int64, Q v () (s.set .frame (Mem.storeInt s.frame x 8 (Int64.toBitVec v).toInt)))⦄
@@ -146,6 +146,6 @@ theorem wrp_pushUnknownFrame_frame {σa : Type} {view : DataMem → σa} {Q : In
   rw [Concretization.post_pi]
   exact ⟨(), hq v, hqa⟩
 
-attribute [distill] wrp_pushUnknownFrame_frame
+attribute [distill] RefSpec.pushUnknownFrame_frame
 
 end Distillery.Kraken

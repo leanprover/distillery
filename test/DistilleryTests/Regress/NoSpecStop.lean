@@ -5,7 +5,7 @@ import DistilleryTests.Setup.Blocks
 
 In `prog`, the continuation of `decC` has the abstract program `?k z`, a hole applied to the
 variable `z` of the flag. The run fills `?k z` with a fresh hole before it tries the specs of
-`modifyIf (fun _ => 1 = 1) f`. The only candidate `wrp_clear_true` fails on the guard. With
+`modifyIf (fun _ => 1 = 1) f`. The only candidate `RefSpec.clear_true` fails on the guard. With
 `errorOnMissingSpec := false`, the run stops on this goal and emits it as a verification condition.
 The run restores the state before the fill, so the condition shows the hole `?k z` unfilled.
 
@@ -19,7 +19,7 @@ namespace Distillery.Blocks.NoSpecStop
 
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
-@[local distill] theorem wrp_clear_true :
+@[local distill] theorem RefSpec.clear_true :
     ⦃fun s => True ∧ Q () () ⟨s.r, false⟩⦄
       (modifyIf (fun _ => True) fun s => ⟨s.r, false⟩) ⪯[ofStateRepr view]
           (pure () : BlockM (BitVec 64) Unit) ⦃Q; E⦄ := by

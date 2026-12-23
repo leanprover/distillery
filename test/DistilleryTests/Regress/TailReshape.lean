@@ -17,7 +17,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.TailReshape
 
-@[local distill] theorem wrp_pure_B {α : Type} (c a : α) {Q : α → α → CS → Prop}
+@[local distill] theorem RefSpec.pure_B {α : Type} (c a : α) {Q : α → α → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     ⦃fun s => PureRefinement c a True Eq ∧ Q c a s⦄
       (pure c : BlockM CS α) ⪯[ofStateRepr view] (pure a : BlockM (BitVec 64) α) ⦃Q; E⦄ :=

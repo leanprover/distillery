@@ -13,7 +13,7 @@ variable [Host] [FunDecls]
   [CompleteLattice ERels]
   {γ : Concretization (MachineData → Prop) APred}
 
-@[distill] theorem wrp_cons {AV AV₂ : Type}
+@[distill] theorem RefSpec.cons {AV AV₂ : Type}
     [EPostsConcretization (MachineData → Prop) APred AV (Int64 → MachineData → Prop) AEPosts ERels]
     [EPostsConcretization (MachineData → Prop) APred AV₂ (Int64 → MachineData → Prop) AEPosts ERels]
     (d : Directive) (p : Program) (a : AM AV) (k : AV → AM AV₂)
@@ -40,7 +40,7 @@ variable [Host] [FunDecls]
   · intro s hw
     exact Program.wp_cons hN hw
 
-@[distill] theorem wrp_nil
+@[distill] theorem RefSpec.nil
     [EPostsConcretization (MachineData → Prop) APred Unit (Int64 → MachineData → Prop) AEPosts ERels]
     {Q : Unit → Unit → MachineData → Prop} {E : ERels} :
     ⦃Q () ()⦄ ([] : Program) ⪯[γ] (pure () : AM Unit) ⦃Q; E⦄ := by

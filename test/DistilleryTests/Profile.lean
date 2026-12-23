@@ -6,7 +6,8 @@ import DistilleryTests.Setup.Blocks
 The program `prog` runs two register writes `setC`. With `set_option distill.profile true`, the run
 of `distill` counts its steps. The counts are deterministic, the times and the instructions are
 not, so the test prints the counts only. The run builds three rules, for the equation `prog.eq_1`,
-for `RefSpec.bind` and for `wrp_setC`. It applies the first two once each and `wrp_setC` twice.
+for `RefSpec.bind` and for `RefSpec.setC`. It applies the first two once each and `RefSpec.setC`
+twice.
 
 The test pins the deviation "counters" of `dev/vcgen-fork.md`.
 -/
@@ -41,7 +42,7 @@ apply Distillery.Blocks.ProfileTest.prog.eq_1: 1
 restore hole scope: 4
 unify: distinct instance pair: 1
 apply Distillery.RefSpec.bind: 1
-apply Distillery.Blocks.wrp_setC: 2
+apply Distillery.Blocks.RefSpec.setC: 2
 dead-code check: 1
 -/
 #guard_msgs in

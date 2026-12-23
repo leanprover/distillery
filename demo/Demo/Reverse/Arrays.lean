@@ -26,7 +26,7 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp) ⪯[ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem]
     reverseArrays₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [reverseFrame, St.wrp_forIn_lockstep_bind_unit _ _ _]
+  using [reverseFrame, St.RefSpec.forIn_lockstep_bind_unit _ _ _]
   invariants
   · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) (s : FState) (pi : Nat) =>
       match v with

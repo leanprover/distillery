@@ -5,10 +5,10 @@ import Distillery
 
 The concrete program `throwC` throws in `Except Nat`, and the abstract program runs in `Id`, which
 has no exception layer. The exception relation of the layer is then `Nat → Int → Prop`: it relates
-the concrete exception to an abstract return value. The spec `wrp_throwC` fixes that relation to
+the concrete exception to an abstract return value. The spec `RefSpec.throwC` fixes that relation to
 `fun ec av => ec = 3 ∧ av = 0`, and the goal has the relation `fun ec av => ec < 5 ∧ av = 0`. The
-rule built from `wrp_throwC` weakens the relation of the spec to the relation of the goal with the
-VC `∀ ec av, ec = 3 ∧ av = 0 → ec < 5 ∧ av = 0`.
+rule built from `RefSpec.throwC` weakens the relation of the spec to the relation of the goal with
+the VC `∀ ec av, ec = 3 ∧ av = 0 → ec < 5 ∧ av = 0`.
 
 The test pins the deviation "rule construction for `wrp` specs" of `dev/vcgen-fork.md`.
 -/
@@ -19,11 +19,11 @@ namespace Distillery.ConcreteOnlyExceptionRelation
 
 def throwC : Except Nat Int := MonadExceptOf.throw 3
 
-@[local distill] theorem wrp_throwC {Q : Int → Int → Prop} :
-    ⦃(⊤ : Prop)⦄ throwC ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q;
+@[local distill] theorem RefSpec.throwC {Q : Int → Int → Prop} :
+    ⦃(⊤ : Prop)⦄ ConcreteOnlyExceptionRelation.throwC ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q;
       fun ec av => ec = 3 ∧ av = 0⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
+  simp only [ConcreteOnlyExceptionRelation.throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
     Concretization.post_prop, Concretization.id_pred, MonadicWP.wp_pure_eq, Lean.Order.top_meet]
   exact fun h => ⟨0, by simp, h⟩
 

@@ -13,8 +13,8 @@ step reads must become a value of the abstract program.
 The steps are `modifyIf g f` (undefined behaviour unless `g`, then `f`), `branch c l` (jump to `l`
 if `c`), and `peek c` (read `c` from the state). The concrete instructions are `decC` (decrement
 `r`, set `zf`), `jnzC l` (jump if `zf` is clear) and `setC v`. `cells` runs a list of keyed cells in
-order. Its rule `wrp_cells` asks for one refinement per cell, with the abstract cell `F k` of the key
-`k`, and `distill` synthesizes the function `F`.
+order. Its rule `RefSpec.cells` asks for one refinement per cell, with the abstract cell `F k` of
+the key `k`, and `distill` synthesizes the function `F`.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -84,9 +84,9 @@ noncomputable def setC (v : BitVec 64) : BlockM CS Unit := modifyIf (fun _ => Tr
 section
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
-@[distill] theorem wrp_decC {Qb : Unit → Bool → CS → Prop} :
+@[distill] theorem RefSpec.decC {Qb : Unit → Bool → CS → Prop} :
     ⦃fun s => ∀ z, PureRefinement (s.r - 1 == 0) z True Eq → Qb () z ⟨s.r - 1, s.r - 1 == 0⟩⦄
-      decC ⪯[ofStateRepr view]
+      Blocks.decC ⪯[ofStateRepr view]
           (do
             let z ← peek fun (a : BitVec 64) => a - 1 == 0
             modifyIf (fun _ => True) (· - 1)
@@ -96,20 +96,20 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, MonadicWP.wp_pure_eq] at hs
   obtain ⟨hk, -, hw⟩ := hs
-  simp only [decC, wp_modifyIf, true_and]
+  simp only [Blocks.decC, wp_modifyIf, true_and]
   rw [Concretization.post_pi]
   exact ⟨_, hk _ (PureRefinement.of_rel rfl), hw⟩
 
-@[distill] theorem wrp_jnzC (l : Nat) (b : Bool) :
+@[distill] theorem RefSpec.jnzC (l : Nat) (b : Bool) :
     ⦃fun s => PureRefinement (!s.zf) b True Eq ∧ (b = true → E.1 (.lbl l) (.lbl l) s) ∧
       (b = false → Q () () s)⦄
-      (jnzC l) ⪯[ofStateRepr view] (branch (fun _ => b) (.lbl l)) ⦃Q; E⦄ := by
+      (Blocks.jnzC l) ⪯[ofStateRepr view] (branch (fun _ => b) (.lbl l)) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch] at hs
   obtain ⟨⟨hb, hjmp, hfall⟩, hw⟩ := hs
   have hc : (!s.zf) = b := hb trivial
-  simp only [jnzC, wp_branch, hc]
+  simp only [Blocks.jnzC, wp_branch, hc]
   cases b
   · simp only [Bool.false_eq_true, ↓reduceIte] at hw ⊢
     rw [Concretization.post_pi]
@@ -119,14 +119,14 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
     rw [Concretization.post_pi]
     exact ⟨.lbl l, hjmp rfl, hw⟩
 
-@[distill] theorem wrp_setC (v : BitVec 64) :
+@[distill] theorem RefSpec.setC (v : BitVec 64) :
     ⦃fun s => Q () () ⟨v, s.zf⟩⦄
-      (setC v) ⪯[ofStateRepr view] (modifyIf (fun _ => True) fun _ => v : BlockM (BitVec 64) Unit)
+      (Blocks.setC v) ⪯[ofStateRepr view] (modifyIf (fun _ => True) fun _ => v : BlockM (BitVec 64) Unit)
           ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modifyIf, true_and] at hs
-  simp only [setC, wp_modifyIf, true_and]
+  simp only [Blocks.setC, wp_modifyIf, true_and]
   rw [Concretization.post_pi]
   exact ⟨(), hs.1, hs.2⟩
 
@@ -149,17 +149,17 @@ theorem forall_mem_cons_intro {α : Type _} {a : α} {l : List α} {p : α → P
 theorem forall_mem_nil_intro {α : Type _} {p : α → Prop} : ∀ x ∈ ([] : List α), p x :=
   List.forall_mem_nil p
 
--- The run unrolls the membership premise of `wrp_cells` one cell at a time.
+-- The run unrolls the membership premise of `RefSpec.cells` one cell at a time.
 attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro
 
-@[distill] theorem wrp_cells {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
+@[distill] theorem RefSpec.cells {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
     (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
-    ⦃I⦄ (cells ctbl) ⪯[ofStateRepr view] (cellsAt F (ctbl.map Prod.fst)) ⦃fun _ _ => I; E⦄ := by
+    ⦃I⦄ (Blocks.cells ctbl) ⪯[ofStateRepr view] (cellsAt F (ctbl.map Prod.fst)) ⦃fun _ _ => I; E⦄ := by
   induction ctbl with
   | nil => exact Refinement.pure_pure PartialOrder.rel_refl
   | cons kc rest ih =>
-    simp only [cells, cellsAt, List.map_cons] at ih ⊢
+    simp only [Blocks.cells, cellsAt, List.map_cons] at ih ⊢
     exact Refinement.bind (h kc List.mem_cons_self) fun _ _ =>
       ih fun x hx => h x (List.mem_cons_of_mem _ hx)
 

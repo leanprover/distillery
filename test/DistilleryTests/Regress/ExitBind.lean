@@ -17,8 +17,8 @@ namespace Distillery.ExitBind
 
 def throwC : ExceptT Nat Id Int := throw 7
 
-@[local distill] theorem wrp_throwC {Q : Int → Int → Prop} {E : (Nat → Int → Prop) × EStack⟨⟩} :
-    ⦃E.1 7 7⦄ throwC ⪯[Concretization.id] (pure 7 : Id Int) ⦃Q; E⦄ := by
+@[local distill] theorem RefSpec.throwC {Q : Int → Int → Prop} {E : (Nat → Int → Prop) × EStack⟨⟩} :
+    ⦃E.1 7 7⦄ ExitBind.throwC ⪯[Concretization.id] (pure 7 : Id Int) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea h => ?_⟩
   simp only [meet_prop_eq_and, Concretization.id_pred, MonadicWP.wp_pure_eq] at h
   refine MonadicWP.le_wp_throw_ExceptT_apply (m := Id) (α := Int) 7 ?_
@@ -28,8 +28,8 @@ def throwC : ExceptT Nat Id Int := throw 7
 
 def stepC : ExceptT Nat Id Unit := pure ()
 
-@[local distill] theorem wrp_stepC {Q : Unit → Unit → Prop} {E : (Nat → Unit → Prop) × EStack⟨⟩} :
-    ⦃Q () ()⦄ stepC ⪯[Concretization.id] (pure () : Id Unit) ⦃Q; E⦄ :=
+@[local distill] theorem RefSpec.stepC {Q : Unit → Unit → Prop} {E : (Nat → Unit → Prop) × EStack⟨⟩} :
+    ⦃Q () ()⦄ ExitBind.stepC ⪯[Concretization.id] (pure () : Id Unit) ⦃Q; E⦄ :=
   Refinement.pure_pure (CM := ExceptT Nat Id) PartialOrder.rel_refl
 
 noncomputable def prog : ExceptT Nat Id Int := do

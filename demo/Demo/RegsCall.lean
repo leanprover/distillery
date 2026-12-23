@@ -6,14 +6,14 @@ import Demo.Regs
 
 `callRegs r k` is the call over the data memory alone, for the stack pointer `r` of the caller.
 It pushes an unknown word `v` below `r` (`pushUnknownRegs`) and runs the abstract callee `k v` in
-`StateT DataMem Demonic`, whose return is the return of the call. The call rule `wrp_callA_callL`
-refines `callInstr kT` to `callRegs r kL`. Its precondition is the `wrp` of `kT (r - 8) v` and
-`kL v` for every `v`, whose exit relation relates the exit at `v` with the stack pointer `r` to the
-return of `kL v`, and whose return relation is `False`: the concrete callee leaves only through its
-exit. The spec of the callee, a `distill_def`, fills the hole `?kL v`. Its precondition names the
-registers that the callee reads, and its exit relation names the registers that the return keeps.
-The caller continues with that exit relation alone, so the registers that the callee clobbers have
-no value.
+`StateT DataMem Demonic`, whose return is the return of the call. The call rule
+`RefSpec.callA_callL` refines `callInstr kT` to `callRegs r kL`. Its precondition is the `wrp` of
+`kT (r - 8) v` and `kL v` for every `v`, whose exit relation relates the exit at `v` with the stack
+pointer `r` to the return of `kL v`, and whose return relation is `False`: the concrete callee
+leaves only through its exit. The spec of the callee, a `distill_def`, fills the hole `?kL v`. Its
+precondition names the registers that the callee reads, and its exit relation names the registers
+that the return keeps. The caller continues with that exit relation alone, so the registers that the
+callee clobbers have no value.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
@@ -41,7 +41,7 @@ noncomputable def callRegs (r : BitVec 64) (k : Int64 → StateT DataMem Demonic
 section
 variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Unit → MachineData → Prop) × EStack⟨⟩}
 
-theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
+theorem RefSpec.callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
     {kL : Int64 → StateT DataMem Demonic Unit} {r : BitVec 64} :
     ⦃fun t => t.regs.get64 .rsp ≐ r ∧
       ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => False)

@@ -29,17 +29,17 @@ end
 
 /-! ## Steps
 
-`wrp_loadIn_getElem`, `wrp_storeIn_set`, `wrp_loadIn_getElem_pred`,
-`wrp_storeIn_set_pred`, `wrp_loadIn_get_at` and `wrp_storeIn_set_at` are the rules of
+`RefSpec.loadIn_getElem`, `RefSpec.storeIn_set`, `RefSpec.loadIn_getElem_pred`,
+`RefSpec.storeIn_set_pred`, `RefSpec.loadIn_get_at` and `RefSpec.storeIn_set_at` are the rules of
 `Demo.Arrays` for the accesses `St.loadIn bs .dmem` and `St.storeIn bs .dmem`.
-`wrp_loadIn_getElem_const` reads under a concretization to a constant state.
-`wrp_zoom_frame_store` and `wrp_zoom_frame_load` relate an access to the frame to a `pure`
+`RefSpec.loadIn_getElem_const` reads under a concretization to a constant state.
+`RefSpec.zoom_frame_store` and `RefSpec.zoom_frame_load` relate an access to the frame to a `pure`
 step, since it leaves `dmem` unchanged. -/
 
 section
 variable {σa : Type} {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
 
-theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FState Demonic β}
+theorem Refinement.assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FState Demonic β}
     {a : StateT σa Demonic AV} {Q : β → AV → FState → Prop} (p : BitVec 64) (n : Nat) {pre : FState → Prop}
     (h : ⦃pre⦄ x ⪯[ofStateRepr view] a ⦃Q; E⦄) :
     ⦃fun s => Mem.Blocks.Disjoint [(p, n)] bs ∧ pre s⦄
@@ -52,7 +52,7 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
   exact ⟨hd, wrp_transport h.le_wrp Qa Ea s
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hp, ha⟩)⟩
 
-@[distill] theorem wrp_loadIn_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
+@[distill] theorem RefSpec.loadIn_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
     (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (harr : p ≐ₐ arr)
     (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun s => P ∧ w ≤ 8 ∧ b = 8 * w ∧
@@ -62,8 +62,8 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
         Q (BitVec.ofInt 64 ((Mem.loadInt s.dmem (p + o) w).get! % 2 ^ (8 * w))) y s⦄
       (St.loadIn bs .dmem w (p + o)) ⪯[ofStateRepr fun s : FState => view s.dmem]
           (pure ((arr[j]!).setWidth 64) : StateT σa Demonic (BitVec 64)) ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) (p + o) w (St.wrp_zoom_dmem _ fun s =>
-    wrp_load_getElem (view := view) (Q := fun v y m => Q v y (s.set .dmem m))
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) (p + o) w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.load_getElem (view := view) (Q := fun v y m => Q v y (s.set .dmem m))
       (E := E) w b p o arr j P harr hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hP, hw, hb, hwd, hmap, hj, hn, hd, hk⟩
@@ -71,7 +71,7 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
   exact ⟨hcell ▸ disjoint_cell hd hw hj hn, hP, hw, hb, hwd, hmap, hj, hn,
     fun y hy => by rw [FState.set_dmem_self]; exact hk y hy⟩
 
-@[distill] theorem wrp_loadIn_getElem_const {c : σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
+@[distill] theorem RefSpec.loadIn_getElem_const {c : σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
     (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (harr : p ≐ₐ arr)
     (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun s => P ∧ w ≤ 8 ∧ b = 8 * w ∧
@@ -81,23 +81,23 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
         Q (BitVec.ofInt 64 ((Mem.loadInt s.dmem (p + o) w).get! % 2 ^ (8 * w))) y s⦄
       (St.loadIn bs .dmem w (p + o)) ⪯[ofStateRepr fun _ : FState => c]
           (pure ((arr[j]!).setWidth 64) : StateT σa Demonic (BitVec 64)) ⦃Q; E⦄ :=
-  wrp_loadIn_getElem (view := fun _ => c) w b p o arr j P harr hij
+  RefSpec.loadIn_getElem (view := fun _ => c) w b p o arr j P harr hij
 
-@[distill] theorem wrp_storeIn_set {Q : Unit → Unit → FState → Prop} (w b : Nat) (p o v v' : BitVec 64)
+@[distill] theorem RefSpec.storeIn_set {Q : Unit → Unit → FState → Prop} (w b : Nat) (p o v v' : BitVec 64)
     (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun s => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] s.dmem ∧ Mem.Blocks.Disjoint [(p, w * n)] bs ∧
       Q () () (s.set .dmem (Mem.storeInt s.dmem (cell w p j) w v.toInt))⦄
       (St.storeIn bs .dmem w (p + o) v) ⪯[ofStateRepr fun s : FState => outView w b p n s.dmem]
           (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) (p + o) w (St.wrp_zoom_dmem _ fun s =>
-    wrp_store_set (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p o v v' n j P hij)
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) (p + o) w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.store_set (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p o v v' n j P hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hv, hP, hw, hb, hj, hn, hmap, hd, hk⟩
   have hcell : p + o = cell w p j := by rw [hij hP]; rfl
   exact ⟨hcell ▸ disjoint_cell hd hw hj hn, hv, hP, hw, hb, hj, hn, hmap, hk⟩
 
-@[distill default + 1] theorem wrp_loadIn_getElem_pred {view : DataMem → σa}
+@[distill default + 1] theorem RefSpec.loadIn_getElem_pred {view : DataMem → σa}
     {Q : BitVec 64 → BitVec 64 → FState → Prop} (w b : Nat) (p o : BitVec 64) (d : Int)
     (arr : Array (BitVec b)) (j : Nat) (P : Prop) (harr : p ≐ₐ arr) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun s => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧ b = 8 * w ∧
@@ -107,8 +107,8 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
         Q (BitVec.ofInt 64 ((Mem.loadInt s.dmem (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w))) y s⦄
       (St.loadIn bs .dmem w (p + o + BitVec.ofInt 64 d)) ⪯[ofStateRepr fun s : FState => view s.dmem]
           (pure ((arr[j - 1]!).setWidth 64) : StateT σa Demonic (BitVec 64)) ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) (p + o + BitVec.ofInt 64 d) w (St.wrp_zoom_dmem _ fun s =>
-    wrp_load_getElem_pred (view := view) (Q := fun v y m => Q v y (s.set .dmem m))
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) (p + o + BitVec.ofInt 64 d) w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.load_getElem_pred (view := view) (Q := fun v y m => Q v y (s.set .dmem m))
       (E := E) w b p o d arr j P harr hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hP, hj0, hd', hw, hb, hwd, hmap, hj, hn, hd, hk⟩
@@ -116,21 +116,21 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
   exact ⟨hcell ▸ disjoint_cell hd hw hj hn, hP, hj0, hd', hw, hb, hwd, hmap, hj, hn,
     fun y hy => by rw [FState.set_dmem_self]; exact hk y hy⟩
 
-@[distill default + 1] theorem wrp_storeIn_set_pred {Q : Unit → Unit → FState → Prop} (w b : Nat)
+@[distill default + 1] theorem RefSpec.storeIn_set_pred {Q : Unit → Unit → FState → Prop} (w b : Nat)
     (p o v v' : BitVec 64) (d : Int) (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
     ⦃fun s => v ≐ v' ∧ P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧ b = 8 * w ∧ j - 1 < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] s.dmem ∧ Mem.Blocks.Disjoint [(p, w * n)] bs ∧
       Q () () (s.set .dmem (Mem.storeInt s.dmem (cell w p (j - 1)) w v.toInt))⦄
       (St.storeIn bs .dmem w (p + o + BitVec.ofInt 64 d) v) ⪯[ofStateRepr fun s : FState => outView w b p n s.dmem]
           (modify fun o => o.set! (j - 1) (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) (p + o + BitVec.ofInt 64 d) w (St.wrp_zoom_dmem _ fun s =>
-    wrp_store_set_pred (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p o v v' d n j P hij)
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) (p + o + BitVec.ofInt 64 d) w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.store_set_pred (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p o v v' d n j P hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hv, hP, hj0, hd', hw, hb, hj, hn, hmap, hd, hk⟩
   have hcell : p + o + BitVec.ofInt 64 d = cell w p (j - 1) := by rw [hij hP, hd', cell_pred p hj0]
   exact ⟨hcell ▸ disjoint_cell hd hw (by omega) hn, hv, hP, hj0, hd', hw, hb, hj, hn, hmap, hk⟩
 
-@[distill default - 1] theorem wrp_loadIn_get_at {Q : BitVec 64 → BitVec 64 → FState → Prop} (w b : Nat)
+@[distill default - 1] theorem RefSpec.loadIn_get_at {Q : BitVec 64 → BitVec 64 → FState → Prop} (w b : Nat)
     (p c : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     ⦃fun s => P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] s.dmem ∧ Mem.Blocks.Disjoint [(p, w * n)] bs ∧
@@ -140,29 +140,29 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
           (get >>= fun arr : Array (BitVec b) => pure ((arr[j]!).setWidth 64) :
             StateT (Array (BitVec b)) Demonic (BitVec 64))
           ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) c w (St.wrp_zoom_dmem _ fun s =>
-    wrp_load_get (Q := fun v y m => Q v y (s.set .dmem m)) (E := E) w b p c n j P hij)
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) c w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.load_get (Q := fun v y m => Q v y (s.set .dmem m)) (E := E) w b p c n j P hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hP, hw, hb, hj, hn, hmap, hd, hk⟩
   have hcell : c = cell w p j := hij hP
   exact ⟨hcell ▸ disjoint_cell hd hw hj hn, hP, hw, hb, hj, hn, hmap,
     fun y hy => by rw [FState.set_dmem_self]; exact hk y hy⟩
 
-@[distill default - 1] theorem wrp_storeIn_set_at {Q : Unit → Unit → FState → Prop} (w b : Nat)
+@[distill default - 1] theorem RefSpec.storeIn_set_at {Q : Unit → Unit → FState → Prop} (w b : Nat)
     (p c v v' : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
     ⦃fun s => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] s.dmem ∧ Mem.Blocks.Disjoint [(p, w * n)] bs ∧
       Q () () (s.set .dmem (Mem.storeInt s.dmem (cell w p j) w v.toInt))⦄
       (St.storeIn bs .dmem w c v) ⪯[ofStateRepr fun s : FState => outView w b p n s.dmem]
           (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
-  have h := wrp_assert_dmemOk (bs := bs) (E := E) c w (St.wrp_zoom_dmem _ fun s =>
-    wrp_store_set_at (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p c v v' n j P hij)
+  have h := Refinement.assert_dmemOk (bs := bs) (E := E) c w (St.Refinement.zoom_dmem _ fun s =>
+    RefSpec.store_set_at (Q := fun u u' m => Q u u' (s.set .dmem m)) (E := E) w b p c v v' n j P hij)
   refine ⟨PartialOrder.rel_trans ?_ h.le_wrp⟩
   intro s ⟨hv, hP, hw, hb, hj, hn, hmap, hd, hk⟩
   have hcell : c = cell w p j := hij hP
   exact ⟨hcell ▸ disjoint_cell hd hw hj hn, hv, hP, hw, hb, hj, hn, hmap, hk⟩
 
-@[distill] theorem wrp_zoom_frame_store {view : DataMem → σa} {Q : Unit → Unit → FState → Prop} (n : Nat)
+@[distill] theorem RefSpec.zoom_frame_store {view : DataMem → σa} {Q : Unit → Unit → FState → Prop} (n : Nat)
     (a v : BitVec 64) :
     ⦃fun s => (Mem.loadInt s.frame a n).isSome = true ∧
       Q () () (s.set .frame (Mem.storeInt s.frame a n v.toInt))⦄
@@ -175,7 +175,7 @@ theorem wrp_assert_dmemOk {β AV : Type} {view : FState → σa} {x : StateT FSt
   rw [St.wp_zoom, St.wp_store, Concretization.post_pi]
   exact ⟨hm, (), hq, hqa⟩
 
-@[distill] theorem wrp_zoom_frame_load {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
+@[distill] theorem RefSpec.zoom_frame_load {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → FState → Prop}
     (n : Nat) (a : BitVec 64) :
     ⦃fun s => (Mem.loadInt s.frame a n).isSome = true ∧
       Q (BitVec.ofInt 64 ((Mem.loadInt s.frame a n).get! % 2 ^ (8 * n))) 0#64 s⦄

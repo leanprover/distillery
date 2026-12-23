@@ -9,7 +9,7 @@ import Demo.Zip.Arrays
 the initial output array `o` and returns the final one, as the return relation `fun _ av t => t ≐ av`
 states. The loop of `zipWithAddPure` has the mutable variables `i` for the index and `o` for the array,
 and the invariant `c ≐ j ∧ t ≐ arr` relates the concrete index `c` and the state `t` to the abstract
-pair `(j, arr)`. `wrp_modify_bind_dropState` turns each `modify fun o => o.set! i v` into the
+pair `(j, arr)`. `RefSpec.modify_bind_dropState` turns each `modify fun o => o.set! i v` into the
 assignment `o := o.set! i w`, and the value solver abstracts `v` to `w`.
 
 `zipWithAddPure_spec` states the result of `zipWithAddPure`: the array `Array.zipWith (· + ·) a b`.
@@ -71,7 +71,7 @@ theorem ZipArrays.inputAt {m : DataMem} {O p : BitVec 64} {n : Nat} (hn : n < 2 
 distill_def zipWithAddPure (n : Nat) (a b o : Array (BitVec 64)) : Demonic (Array (BitVec 64)) from
   ⦃fun t => t ≐ o⦄ (zipWithAddArrays n a b) ⪯[Concretization.dropState] zipWithAddPure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [zipWithAddArrays, wrp_forIn_bind_dropState _ _ _ (_, _)]
+  using [zipWithAddArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
   · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
     | (j, arr) => c ≐ j ∧ t ≐ arr

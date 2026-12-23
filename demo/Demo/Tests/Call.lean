@@ -5,7 +5,7 @@ import Demo.Swap.Instr
 # A call at the instruction layer
 
 `caller` calls `_swap` and returns. The hypothesis `hs` declares the function `_swap` with the
-text `swap`. The precondition of the call rule `wrp_call` is the `wrp` of the body
+text `swap`. The precondition of the call rule `RefSpec.call` is the `wrp` of the body
 `FunDecls.body "_swap"` and the hole `?k sp v`, for the stack pointer `sp` of the callee and every
 return address `v`. The spec `swapInstr.synth_spec` of the callee is keyed on that body, and it fills
 the hole with `swapInstr sp v`. Two calls in sequence are defined: a call pushes an unknown word

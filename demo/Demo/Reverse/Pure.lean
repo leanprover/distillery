@@ -5,7 +5,7 @@ import Demo.Reverse.Arrays
 # What `reverse_` computes, from the array program
 
 `reversePure` is `reverseArrays` without state, synthesized by `distill` with
-`wrp_forIn_bind_dropState`: the array becomes the second variable `o` of the loop.
+`RefSpec.forIn_bind_dropState`: the array becomes the second variable `o` of the loop.
 `reversePure_spec` states, by `vcgen`, that `reversePure n a` returns `a.reverse`. The invariant
 states that the cells below `i` and above `n - 1 - i` hold the reversed values, and that the cells
 between hold the input. The measure is `n - 1 - 2 * i`.
@@ -28,7 +28,7 @@ namespace Distillery.Kraken
 distill_def reversePure (n : Nat) (o : Array (BitVec 64)) : Demonic (Array (BitVec 64)) from
   ⦃fun t => t ≐ o⦄ (reverseArrays n) ⪯[Concretization.dropState] reversePure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [reverseArrays, wrp_forIn_bind_dropState _ _ _ (_, _)]
+  using [reverseArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
   · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
     | (i, arr) => c ≐ i ∧ t ≐ arr

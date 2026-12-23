@@ -34,7 +34,7 @@ distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (n : Nat)
   (zipWithAddFrame A B O (BitVec.ofNat 64 n) r₀) ⪯[ofStateRepr fun s : FState => outView 8 64 O n s.dmem]
     zipWithAddArrays₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [zipWithAddFrame, St.wrp_forIn_lockstep_bind_unit (R := _)]
+  using [zipWithAddFrame, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
     invariants
     · fun (v : BitVec 64) (s : FState) (i : Nat) =>
       v ≐ₙ i ∧ i < n ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧

@@ -84,9 +84,9 @@ noncomputable def findEx (p : Nat → Bool) (n : Nat) : ExceptT Nat (StateT Nat 
 
 variable {α β : Type} {Q : α → β → Nat → Prop} {E : (Nat → β → Nat → Prop) × EStack⟨⟩} {b : Demonic β}
 
-@[local distill high] theorem wrp_get {k : Nat → ExceptT Nat (StateT Nat Demonic) α} (a : Nat) :
+@[local distill high] theorem RefSpec.get {k : Nat → ExceptT Nat (StateT Nat Demonic) α} (a : Nat) :
     ⦃fun s => PureRefinement s a True Eq ∧ wrp Concretization.dropState (k a) b Q E s⦄
-      (get >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
+      (MonadState.get >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
   simp only [meet_apply, meet_prop_eq_and] at hs
   obtain ⟨⟨h, hk⟩, hb⟩ := hs
@@ -94,9 +94,9 @@ variable {α β : Type} {Q : α → β → Nat → Prop} {E : (Nat → β → Na
   exact wrp_transport (P := wrp Concretization.dropState (k a) b Q E) PartialOrder.rel_refl Qa Ea a
     (by simpa only [meet_apply, meet_prop_eq_and] using ⟨hk, hb⟩)
 
-@[local distill high] theorem wrp_set {k : PUnit → ExceptT Nat (StateT Nat Demonic) α} (s' : Nat) :
+@[local distill high] theorem RefSpec.set {k : PUnit → ExceptT Nat (StateT Nat Demonic) α} (s' : Nat) :
     ⦃fun _ => wrp Concretization.dropState (k ⟨⟩) b Q E s'⦄
-      (set s' >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
+      (MonadStateOf.set s' >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
   simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at hs
   exact wrp_transport (P := wrp Concretization.dropState (k ⟨⟩) b Q E) PartialOrder.rel_refl Qa Ea s'

@@ -4,7 +4,7 @@ import DistilleryTests.Setup.Blocks
 # What `distill` unfolds
 
 `distill` unfolds a definition only when its `distill [...]` list names it, as `vcgen` does. A rule
-for the head of the concrete program, here `wrp_setC` for `setC`, applies at the top of the run.
+for the head of the concrete program, here `RefSpec.setC` for `setC`, applies at the top of the run.
 A definition without a rule, here `setThree`, opens when the list names it.
 -/
 

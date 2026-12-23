@@ -24,7 +24,7 @@ distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra 
   (memmoveLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] memmoveRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rax = rdi ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (),
     estack⟨⟩)⦄
-  using [memmoveLoops, St.wrp_forIn_exit (R := _)]
+  using [memmoveLoops, St.RefSpec.forIn_exit (R := _)]
   invariants
   · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, i)] t
   · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, rdx)] t

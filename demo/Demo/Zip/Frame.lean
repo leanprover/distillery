@@ -20,7 +20,7 @@ distill_def zipWithAddFrame₀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64)
   ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] zipWithAddFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [zipWithAddRegs₀, St.wrp_forIn_lockstep_bind_unit (R := _)]
+  using [zipWithAddRegs₀, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
   invariants
   · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra
   with finish

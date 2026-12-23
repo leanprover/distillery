@@ -30,7 +30,7 @@ theorem wp_get_EM (Q : Nat → Nat → Prop) (E : (String → Nat → Prop) × E
 theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
     (E : (String → Nat → Prop) × EStack⟨⟩) (s : Nat) : wp (pure a : EM α) Q E s = Q a s := rfl
 
-@[local distill] theorem wrp_get_EM {Q : Nat → Nat → Nat → Prop}
+@[local distill] theorem RefSpec.get_EM {Q : Nat → Nat → Nat → Prop}
     {E : (String → String → Nat → Prop) × EStack⟨⟩} :
     ⦃fun s => ∀ x, PureRefinement s x True Eq → Q s x s⦄ (get : EM Nat) ⪯[γ Nat] (get : EM Nat) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩

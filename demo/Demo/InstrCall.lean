@@ -8,11 +8,11 @@ address. The return address is the end address of the call instruction in the em
 program, which the abstract program cannot know. `callInstr k` therefore pushes an unknown word `v`
 (`pushUnknown`) and runs the abstract callee `k (r - 8) v` with `v` as its return address. The
 callee returns by throwing `v`, as every function of this development does with its parameter `ra`
-(`wrp_ret`, `AddrRel`), and the caller continues if the thrown label is `v` and the stack pointer
-is back at `r`. The refinement of a call instantiates `v` with the actual return address, so the
-abstract state equals the concrete one, return slot included.
+(`RefSpec.ret`, `AddrRel`), and the caller continues if the thrown label is `v` and the stack
+pointer is back at `r`. The refinement of a call instantiates `v` with the actual return address, so
+the abstract state equals the concrete one, return slot included.
 
-The call rule `wrp_call` refines the call of the function `f` to `callInstr k`, as kraken's
+The call rule `RefSpec.call` refines the call of the function `f` to `callInstr k`, as kraken's
 `call_label` does for `wp`. Its precondition has two parts. The first part is the `wrp` of
 `FunDecls.body f` and `k sp v`, for the stack pointer `sp = r - 8` of the callee and every `v`, at
 the state `s.pushAt sp v`, which equals `s.push64 v`, with the exception postcondition
@@ -92,7 +92,7 @@ def MachineData.pushAt (s : MachineData) (sp : BitVec 64) (v : Int64) : MachineD
 section
 variable [Host] [FunDecls]
 
-@[distill] theorem wrp_call {f : Label} (asz osz : Width) {k : BitVec 64 → Int64 → BlockM MachineData Unit}
+@[distill] theorem RefSpec.call {f : Label} (asz osz : Width) {k : BitVec 64 → Int64 → BlockM MachineData Unit}
     {Q : Unit → Unit → MachineData → Prop} {E : Int64 → Int64 → MachineData → Prop} :
     ⦃fun s => (∀ sp, sp = s.regs.get64 .rsp - 8#64 → ∀ ra,
       wrp (ofStateRepr abs) (FunDecls.body f) (k sp ra) (fun _ _ _ => True) (AddrRel sp ra)

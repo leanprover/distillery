@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # A callee spec under another concretization, with a continuation
 
-The rule `wrp_wrap` refines `wrap c` under `ofStateRepr view` with the precondition
+The rule `RefSpec.wrap` refines `wrap c` under `ofStateRepr view` with the precondition
 `wrp (ofStateRepr view₂) c a Q E`, a goal under another concretization. The spec `inner_view₂` of
 the callee fills the hole of `innerC`, and the run continues with `pure (1 + 1)`, the continuation of
 the caller that the rule passes to the callee as its postcondition `Q`.
@@ -19,9 +19,9 @@ def view₂ (s : CS) : BitVec 64 := s.r
 
 def wrap {σ α : Type} (x : BlockM σ α) : BlockM σ α := x
 
-theorem wrp_wrap {c : BlockM CS Unit} {a : BlockM (BitVec 64) Unit}
+theorem RefSpec.wrap {c : BlockM CS Unit} {a : BlockM (BitVec 64) Unit}
     {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    ⦃wrp (ofStateRepr view₂) c a Q E⦄ (wrap c) ⪯[ofStateRepr view] (wrap a) ⦃Q; E⦄ :=
+    ⦃wrp (ofStateRepr view₂) c a Q E⦄ (CalleeSpecConcretization.wrap c) ⪯[ofStateRepr view] (CalleeSpecConcretization.wrap a) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_refl⟩
 
 noncomputable def innerC : BlockM CS Unit := setC 7
@@ -38,7 +38,7 @@ distill_def inner (v : BitVec 64) : BlockM (BitVec 64) Unit from
 distill_def outer (v : BitVec 64) : BlockM (BitVec 64) Nat from
   ⦃fun t => PureRefinement t.r v True Eq⦄ (do wrap innerC; pure (1 + 1)) ⪯[ofStateRepr view] outer
     ⦃fun x y _ => x = y; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [wrp_wrap]
+  using [RefSpec.wrap]
 
 /--
 info: def Distillery.Blocks.CalleeSpecConcretization.outer : BlockM (BitVec 64) Nat :=

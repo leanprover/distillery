@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # The hole of a vacuous branch
 
-The rule `wrp_condB` of the branch `condB c x y` on the state has a premise for each branch,
+The rule `RefSpec.condB` of the branch `condB c x y` on the state has a premise for each branch,
 `b = true → wrp … x ax …` and `b = false → wrp … y ay …`, and the value solver gives the value `b`
 of the condition. For `condB (fun _ => true) (setC 1) (setC 2)`, `b` is the literal `true`, and the
 second premise `true = false → …` simplifies to `True`. Without the hole `?ay` of `setC 2`,
@@ -32,12 +32,12 @@ theorem wp_condB {σ α : Type} (c : σ → Bool) (x y : BlockM σ α) (Q : α �
   show wp (if c s then x s else y s) _ _ = _
   cases c s <;> rfl
 
-@[distill] theorem wrp_condB {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} {Q : Unit → Unit → CS → Prop}
+@[distill] theorem RefSpec.condB {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} {Q : Unit → Unit → CS → Prop}
     {c : CS → Bool} {x y : BlockM CS Unit} {ax ay : BlockM (BitVec 64) Unit} (b : Bool) (P : Prop) :
     ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
       (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
       (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
-      (condB c x y) ⪯[ofStateRepr view] (condB (fun _ => b) ax ay) ⦃Q; E⦄ := by
+      (VacuousBranchTest.condB c x y) ⪯[ofStateRepr view] (VacuousBranchTest.condB (fun _ => b) ax ay) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condB] at ht

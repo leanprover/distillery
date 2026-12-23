@@ -8,7 +8,7 @@ import Demo.RegsCall
 `reverseRegs₀` is `reverseLoops` over the data memory alone, synthesized by `distill`. The abstract
 program runs in `StateT DataMem Demonic`, and the return of `reverse_` becomes the return of the
 abstract program. The call of `swap` becomes `callRegs` of `swapRegs₀` by the call rule
-`wrp_callA_callL`. After the call, the loop continues with the callee-saved registers `rbx`,
+`RefSpec.callA_callL`. After the call, the loop continues with the callee-saved registers `rbx`,
 `r12`, `r14` and `r15` that the exit relation of `swapRegs₀` keeps.
 -/
 
@@ -23,7 +23,7 @@ distill_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13
     (.r14, r14), (.r15, r15)]⦄
   (reverseLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] reverseRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8#64 ∧ v = (), estack⟨⟩)⦄
-  using [reverseLoops, wrp_callA_callL, St.wrp_forIn_exit (R := _) (ab := (_, _, _, _))]
+  using [reverseLoops, RefSpec.callA_callL, St.RefSpec.forIn_exit (R := _) (ab := (_, _, _, _))]
   invariants
   · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) => match v with
       | (a14, a15, b, c) => RegsRel [(.r14, a14), (.r15, a15), (.rbx, b), (.r12, c),

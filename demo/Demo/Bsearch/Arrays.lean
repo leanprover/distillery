@@ -23,7 +23,7 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
     Mem.Mapped [(A, 8 * a.size)] s.dmem ∧ Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)⦄
   (bsearchFrame A (BitVec.ofNat 64 n) key rax r₀) ⪯[ofStateRepr (fun _ : FState => ())] bsearchArrays₀
   ⦃fun v o _ => PureRefinement v o True IdxWord; estack⟨⟩⦄
-  using [bsearchFrame, St.wrp_forIn_lockstep_bind _ _ _ (_, _, none)]
+  using [bsearchFrame, St.RefSpec.forIn_lockstep_bind _ _ _ (_, _, none)]
     invariants
     · fun (v : BitVec 64 × BitVec 64 × BitVec 64) m (iko : Nat × Nat × Option Nat) => match v, iko with
       | (c, d, res), (i, k, o) => c ≐ₙ i ∧ d ≐ₙ k ∧ PureRefinement res o True Unrelated ∧ i ≤ k ∧ k ≤ n ∧ a.size = n ∧

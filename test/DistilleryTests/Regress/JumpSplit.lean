@@ -27,7 +27,7 @@ theorem wp_set_EM (v : Nat) (Q : PUnit → Nat → Prop) (E : (String → Nat �
 
 variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
 
-@[local distill] theorem wrp_get_EM {Q : Nat → Nat → Nat → Prop} :
+@[local distill] theorem RefSpec.get_EM {Q : Nat → Nat → Nat → Prop} :
     ⦃fun s => ∀ x, PureRefinement s x True Eq → Q s x s⦄ (get : EM Nat) ⪯[γ Nat] (get : EM Nat) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
@@ -35,7 +35,7 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
-@[local distill] theorem wrp_set_EM (v w : Nat) {Q : PUnit → PUnit → Nat → Prop} :
+@[local distill] theorem RefSpec.set_EM (v w : Nat) {Q : PUnit → PUnit → Nat → Prop} :
     ⦃fun _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ v⦄
       (set v : EM PUnit) ⪯[γ Nat] (set w : EM PUnit) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
@@ -46,7 +46,7 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
   rw [Concretization.post_pi]
   exact ⟨⟨⟩, hq, ha⟩
 
-@[local distill high] theorem wrp_throw_bind_EM {α β : Type} (e : String) (k : α → EM β)
+@[local distill high] theorem RefSpec.throw_bind_EM {α β : Type} (e : String) (k : α → EM β)
     {Q : β → β → Nat → Prop} :
     ⦃fun s => E.1 e e s⦄ (throw e >>= k : EM β) ⪯[γ Nat] (throw e : EM β) ⦃Q; E⦄ :=
   RefSpec.throw_ExceptT e e

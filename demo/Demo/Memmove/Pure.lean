@@ -32,7 +32,7 @@ distill_def memmovePure (n : Nat) (a : Array (BitVec 8)) (back : Bool) (o : Arra
     Demonic (Array (BitVec 8)) from
   ⦃fun t => t ≐ o⦄ (memmoveArrays n a back) ⪯[Concretization.dropState] memmovePure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [memmoveArrays, wrp_forIn_bind_dropState _ _ _ (_, _)]
+  using [memmoveArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
   · fun (c : Nat) (t : Array (BitVec 8)) (p : Nat × Array (BitVec 8)) => match p with
     | (j, arr) => c ≐ j ∧ t ≐ arr

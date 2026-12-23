@@ -34,7 +34,7 @@ distill_def memmoveArrays₀ (O S : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a :
   (memmoveFrame O S (BitVec.ofNat 64 n) r₀) ⪯[ofStateRepr fun s : FState => outView 1 8 O n s.dmem]
     memmoveArrays₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [memmoveFrame, St.wrp_forIn_lockstep_bind_unit (R := _)]
+  using [memmoveFrame, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
     invariants
     · fun (v : BitVec 64) (s : FState) (i : Nat) =>
         v ≐ₙ i ∧ 0 < i ∧ i ≤ n ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧
