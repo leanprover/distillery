@@ -145,8 +145,8 @@ theorem wrp_modifyIf {d : Directive} {pre : MachineData → Prop} {upd : Machine
       pre s → Q () (upd s) → wp d Q E s)
     {g : MachineData → Prop} {f : MachineData → MachineData}
     (hsim : ∀ s, g (abs s) → pre s ∧ abs (upd s) = f (abs s)) :
-    (fun s => g (abs s) → Q () () (upd s)) ⊑ wrp (ofStateRepr abs) d (modifyIf g f) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => g (abs s) → Q () () (upd s)⦄ d ⪯[ofStateRepr abs] (modifyIf g f) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modifyIf] at hs
   obtain ⟨hQ, hg, hQa⟩ := hs
@@ -163,9 +163,9 @@ theorem wrp_modifyIf_forall {ι : Type} {d : Directive} {pre : MachineData → P
     {g : MachineData → Prop} {f : MachineData → MachineData}
     (hpre : ∀ s, g (abs s) → pre s)
     (habs : ∀ s x, g (abs s) → abs (upd x s) = f (abs s)) :
-    (fun s => g (abs s) → ∀ x, Q () () (upd x s))
-      ⊑ wrp (ofStateRepr abs) d (modifyIf g f) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => g (abs s) → ∀ x, Q () () (upd x s)⦄
+      d ⪯[ofStateRepr abs] (modifyIf g f) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modifyIf] at hs
   obtain ⟨hQ, hg, hQa⟩ := hs
@@ -314,14 +314,13 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   {E : Int64 → Int64 → MachineData → Prop}
 
 @[distill] theorem wrp_movRegSib8 (r b i : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + s.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 8).isSome = true →
-        Q () () { s with regs := s.regs.set64 r (BitVec.ofInt 64 (Mem.loadInt s.dmem a 8).get!) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64
+        Q () () { s with regs := s.regs.set64 r (BitVec.ofInt 64 (Mem.loadInt s.dmem a 8).get!) }⦄
+      (Directive.instr (.regular .W64 .W64
             (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), some ⟨i, .W64⟩, .int64 d⟩)))))
-          (modifyIf (loadOk 8 (sib 8 b i d)) (loadReg 8 r (sib 8 b i d) fun w _ => w)) Q E :=
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 8 (sib 8 b i d)) (loadReg 8 r (sib 8 b i d) fun w _ => w)) ⦃Q; E⦄ :=
   by
   refine wrp_modifyIf (g := loadOk 8 (sib 8 b i d))
     (fun Q E s hp hq => (Program.WP.Spec.mov_reg_sib8 (Q := Q) (E := E) r b i d).le_wp s ⟨hp, hq⟩) ?_
@@ -329,18 +328,17 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   exact ⟨hg, by rw [loadReg, word_eight]; rfl⟩
 
 @[distill] theorem wrp_addRegSib8 (rd b i : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + s.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 8).isSome = true →
       let x := BitVec.ofInt 64 (Mem.loadInt s.dmem a 8).get!
       let y := s.regs.get64 rd
       Q () () { s with
-        regs := s.regs.set64 rd (x + y), status := StatusFlags.ofAdd x y })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64
+        regs := s.regs.set64 rd (x + y), status := StatusFlags.ofAdd x y }⦄
+      (Directive.instr (.regular .W64 .W64
             (.add (.reg (.low rd .W64)) (.regOrMem (.mem ⟨some (.reg b), some ⟨i, .W64⟩, .int64 d⟩)))))
-          (modifyIf (loadOk 8 (sib 8 b i d))
-            (loadReg 8 rd (sib 8 b i d) fun w st => w + st.regs.get64 rd)) Q E :=
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 8 (sib 8 b i d))
+            (loadReg 8 rd (sib 8 b i d) fun w st => w + st.regs.get64 rd)) ⦃Q; E⦄ :=
   by
   refine wrp_modifyIf (g := loadOk 8 (sib 8 b i d))
     (fun Q E s hp hq => (Program.WP.Spec.add_reg_sib8 (Q := Q) (E := E) rd b i d).le_wp s ⟨hp, hq⟩) ?_
@@ -348,28 +346,28 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   exact ⟨hg, by rw [loadReg, word_eight]; rfl⟩
 
 @[distill] theorem wrp_movSib8Reg (b i : Reg64) (d : Int64) (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + s.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 8).isSome = true →
-        Q () () { s with dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64
+        Q () () { s with dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W64
             (.mov (.mem ⟨some (.reg b), some ⟨i, .W64⟩, .int64 d⟩) (.regOrMem (.reg (.low rs .W64))))))
-          (modifyIf (storeOk 8 (sib 8 b i d)) (storeWord 8 (sib 8 b i d) fun st => st.regs.get64 rs)) Q E :=
+          ⪯[ofStateRepr abs] (modifyIf (storeOk 8 (sib 8 b i d)) (storeWord 8 (sib 8 b i d) fun st => st.regs.get64 rs)) ⦃Q; E⦄ :=
   by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf
     (g := storeOk 8 (sib 8 b i d))
     (fun Q E s hp hq => (Program.WP.Spec.mov_sib8_reg (Q := Q) (E := E) b i d rs).le_wp s ⟨hp, hq⟩)
-    fun s hg => ⟨hg, rfl⟩)
+    fun s hg => ⟨hg, rfl⟩))
   intro s h hg
   exact h hg
 
 @[distill] theorem wrp_incReg (asz : Width) (r : Reg64) :
-    (fun s => True → Q () () { s with
+    ⦃fun s => True → Q () () { s with
         regs := s.regs.set64 r (s.regs.get64 r + 1),
-        status := StatusFlags.ofInc (s.regs.get64 r) s.status.cf })
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular asz .W64 (.inc (.reg (.low r .W64)))))
-          (modifyIf (fun _ => True) (setReg64 r fun st => st.regs.get64 r + 1)) Q E :=
+        status := StatusFlags.ofInc (s.regs.get64 r) s.status.cf }⦄
+      (Directive.instr (.regular asz .W64 (.inc (.reg (.low r .W64))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 r fun st => st.regs.get64 r + 1)) ⦃Q; E⦄ :=
   by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.inc_reg (Q := Q) (E := E) asz r).le_wp s hq) ?_
@@ -377,16 +375,15 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_xorReg32Reg32 (asz : Width) (rd rs : Reg64) :
-    (fun s => True →
+    ⦃(fun s => True →
       let v := (s.regs.get64 rd).take 32 ^^^ (s.regs.get64 rs).take 32
       ∀ af : Bool, Q () () { s with
         regs := s.regs.set64 rd (v.zeroExtend 64),
-        status := StatusFlags.ofLogic v af })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W32
+        status := StatusFlags.ofLogic v af })⦄
+      (Directive.instr (.regular asz .W32
             (.xor (.reg (.low rd .W32)) (.regOrMem (.reg (.low rs .W32))))))
-          (modifyIf (fun _ => True) (setReg64 rd fun st =>
-            ((st.regs.get64 rd).take 32 ^^^ (st.regs.get64 rs).take 32).zeroExtend 64)) Q E :=
+          ⪯[ofStateRepr abs] (modifyIf (fun _ => True) (setReg64 rd fun st =>
+            ((st.regs.get64 rd).take 32 ^^^ (st.regs.get64 rs).take 32).zeroExtend 64)) ⦃Q; E⦄ :=
   by
   refine wrp_modifyIf_forall (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.xor_reg32_reg32 (Q := Q) (E := E) asz rd rs).le_wp s hq)
@@ -399,16 +396,15 @@ writes are cleared by `abs`. -/
 @[distill default + 1] theorem wrp_cmpJcc {r₀ : BitVec 64} {ra₀ : Int64} (asz₁ asz₂ osz : Width) (ra rb : Reg64) (cc : CondCode)
     (l : Label) (p : Program) (k : Unit → BlockM MachineData Unit)
     (hN : Program.labels (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p) = []) :
-    (fun s =>
+    ⦃fun s =>
       let s' := { s with status := StatusFlags.ofSub (s.regs.get64 ra) (s.regs.get64 rb) }
       (cc.cmp (s.regs.get64 ra) (s.regs.get64 rb) = true → (AddrRel r₀ ra₀) (label l) (label l) s')
-        ∧ (cc.cmp (s.regs.get64 ra) (s.regs.get64 rb) = false → wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz₁ .W64
+        ∧ (cc.cmp (s.regs.get64 ra) (s.regs.get64 rb) = false → wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s')⦄
+      (Directive.instr (.regular asz₁ .W64
               (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64)))))
             :: Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-          (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+          ⪯[ofStateRepr abs] (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l) >>= k) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     wp_branch, abs_regs] at hs
@@ -440,17 +436,16 @@ writes are cleared by `abs`. -/
 @[distill default + 1] theorem wrp_testJcc {r₀ : BitVec 64} {ra₀ : Int64} (asz₁ asz₂ osz : Width) (ra rb : Reg64) (cc : CondCode)
     (l : Label) (p : Program) (k : Unit → BlockM MachineData Unit)
     (hN : Program.labels (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p) = []) :
-    (fun s => ∀ af : Bool,
+    ⦃(fun s => ∀ af : Bool,
       let s' := { s with status := StatusFlags.ofLogic (s.regs.get64 ra &&& s.regs.get64 rb) af }
       (cc.cmp (s.regs.get64 ra &&& s.regs.get64 rb) 0 = true → (AddrRel r₀ ra₀) (label l) (label l) s')
         ∧ (cc.cmp (s.regs.get64 ra &&& s.regs.get64 rb) 0 = false →
-            wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz₁ .W64
+            wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))⦄
+      (Directive.instr (.regular asz₁ .W64
               (.test (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64)))))
             :: Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-          (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra &&& st.regs.get64 rb) 0) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+          ⪯[ofStateRepr abs] (branch (stayIn (r₀)) (fun st => cc.cmp (st.regs.get64 ra &&& st.regs.get64 rb) 0) (label l) >>= k) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     wp_branch, abs_regs] at hs
@@ -486,11 +481,11 @@ def retOk (r₀ : BitVec 64) (ra : Int64) (st : MachineData) : Prop :=
   st.regs.get64 .rsp = r₀ ∧ st.retAddr = some ra
 
 @[distill] theorem wrp_ret {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) :
-    (fun _ => True)
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular asz osz .ret))
+    ⦃fun _ => True⦄
+      (Directive.instr (.regular asz osz .ret)) ⪯[ofStateRepr abs]
         (exitIf (retOk r₀ ra₀) (setReg64 .rsp fun _ => r₀ + 8) ra₀)
-        Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+        ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_exitIf] at hs
   obtain ⟨-, ⟨hr, ha⟩, hE⟩ := hs
@@ -512,12 +507,12 @@ def retOk (r₀ : BitVec 64) (ra : Int64) (st : MachineData) : Prop :=
 /-- A `ret` ends the block, and the directives after it are unreachable. -/
 @[distill default + 1] theorem wrp_ret_cons {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) (p : Program)
     (hN : Program.labels (Directive.instr (.regular asz osz .ret) :: p) = []) :
-    (fun _ => True)
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular asz osz .ret) :: p)
+    ⦃fun _ => True⦄
+      (Directive.instr (.regular asz osz .ret) :: p) ⪯[ofStateRepr abs]
         (exitIf (retOk r₀ ra₀) (setReg64 .rsp fun _ => r₀ + 8) ra₀)
-        Q (AddrRel r₀ ra₀) := by
+        ⦃Q; AddrRel r₀ ra₀⦄ := by
   rw [← exitIf_bind _ _ _ (fun _ => pure ())]
-  exact PartialOrder.rel_trans (wrp_ret asz osz) (wrp_cons _ p _ (fun _ => pure ()) hN)
+  exact ⟨PartialOrder.rel_trans (wrp_ret asz osz).le_wrp (wrp_cons _ p _ (fun _ => pure ()) hN).le_wrp⟩
 
 /-! ## Bytes, register moves, jumps, and flags carried to a later branch
 
@@ -529,53 +524,51 @@ only instructions that leave the flags unchanged may run: their rules keep `stat
 so the branch reads the flag that `dec` wrote. -/
 
 @[distill] theorem wrp_movzxRegSib1 (r b i : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + s.regs.get64 i + BitVec.ofInt 64 d.toInt
-      (Mem.loadInt s.dmem a 1).isSome = true → Q () () { s with regs := s.regs.set64 r (word 1 a s) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W32
+      (Mem.loadInt s.dmem a 1).isSome = true → Q () () { s with regs := s.regs.set64 r (word 1 a s) }⦄
+      (Directive.instr (.regular .W64 .W32
             (@Operation.movzx .W32 .W8 (.reg (.low r .W32)) (.mem ⟨some (.reg b), some ⟨i, .W8⟩, .int64 d⟩))))
-          (modifyIf (loadOk 1 (sib 1 b i d)) (loadReg 1 r (sib 1 b i d) fun w _ => w)) Q E := by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf (g := loadOk 1 (sib 1 b i d))
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 1 (sib 1 b i d)) (loadReg 1 r (sib 1 b i d) fun w _ => w)) ⦃Q; E⦄ := by
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf (g := loadOk 1 (sib 1 b i d))
     (fun Q E s hp hq => (Spec.movzx_reg32_sib1 (Q := Q) (E := E) r b i d).le_wp s ⟨hp, hq⟩)
-    fun s hg => ⟨by simpa only [loadOk, sib_one, abs_regs, abs_dmem] using hg, by simp only [abs, loadReg, sib_one, word]⟩)
+    fun s hg => ⟨by simpa only [loadOk, sib_one, abs_regs, abs_dmem] using hg, by simp only [abs, loadReg, sib_one, word]⟩))
   intro s h hg
   exact h (by simpa only [loadOk, sib_one, abs_regs, abs_dmem] using hg)
 
 @[distill] theorem wrp_movSib1Reg8 (b i : Reg64) (d : Int64) (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + s.regs.get64 i + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 1).isSome = true →
-        Q () () { s with dmem := Mem.storeInt s.dmem a 1 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W8
+        Q () () { s with dmem := Mem.storeInt s.dmem a 1 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W8
             (.mov (.mem ⟨some (.reg b), some ⟨i, .W8⟩, .int64 d⟩) (.regOrMem (.reg (.low rs .W8))))))
-          (modifyIf (storeOk 1 (sib 1 b i d)) (storeWord 1 (sib 1 b i d) fun st => st.regs.get64 rs)) Q E := by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf
+          ⪯[ofStateRepr abs] (modifyIf (storeOk 1 (sib 1 b i d)) (storeWord 1 (sib 1 b i d) fun st => st.regs.get64 rs)) ⦃Q; E⦄ := by
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf
     (g := storeOk 1 (sib 1 b i d))
     (fun Q E s hp hq => (Spec.mov_sib1_reg8 (Q := Q) (E := E) b i d rs).le_wp s ⟨hp, hq⟩)
     fun s hg => ⟨by simpa only [storeOk, loadOk, sib_one, abs_regs, abs_dmem] using hg,
-      by simp only [abs, storeWord, sib_one]⟩)
+      by simp only [abs, storeWord, sib_one]⟩))
   intro s h hg
   simp only [storeOk, loadOk, sib_one, abs_regs, abs_dmem] at hg
   simpa only [sib_one] using h hg
 
 @[distill] theorem wrp_movRegReg (asz : Width) (rd rs : Reg64) :
-    (fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 rs) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.mov (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64))))))
-          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 rs)) Q E := by
+    ⦃fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 rs) }⦄
+      (Directive.instr (.regular asz .W64 (.mov (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64)))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 rs)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.mov_reg_reg (Q := Q) (E := E) asz rd rs).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_jmp {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) (l : Label) :
-    (fun s => (AddrRel r₀ ra₀) (label l) (label l) s)
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz osz (.jmp (.rel (.sub (.label l) .after_current_instruction)))))
-          (branch (stayIn (r₀)) (fun _ => true) (label l)) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => (AddrRel r₀ ra₀) (label l) (label l) s⦄
+      (Directive.instr (.regular asz osz (.jmp (.rel (.sub (.label l) .after_current_instruction))))) ⪯[ofStateRepr abs]
+          (branch (stayIn (r₀)) (fun _ => true) (label l)) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch, ↓reduceIte] at hs
   refine (Program.WP.Spec.jmp_label asz osz l).le_wp s ?_
@@ -587,19 +580,18 @@ so the branch reads the flag that `dec` wrote. -/
 @[distill default + 1] theorem wrp_jmp_cons {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) (l : Label) (p : Program)
     (hN : Program.labels (Directive.instr (.regular asz osz
       (.jmp (.rel (.sub (.label l) .after_current_instruction)))) :: p) = []) :
-    (fun s => (AddrRel r₀ ra₀) (label l) (label l) s)
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz osz (.jmp (.rel (.sub (.label l) .after_current_instruction)))) :: p)
-          (branch (stayIn (r₀)) (fun _ => true) (label l)) Q (AddrRel r₀ ra₀) := by
+    ⦃fun s => (AddrRel r₀ ra₀) (label l) (label l) s⦄
+      (Directive.instr (.regular asz osz (.jmp (.rel (.sub (.label l) .after_current_instruction)))) :: p) ⪯[ofStateRepr abs]
+          (branch (stayIn (r₀)) (fun _ => true) (label l)) ⦃Q; AddrRel r₀ ra₀⦄ := by
   rw [← bind_pure_unit (x := (branch (stayIn (r₀)) (fun _ => true) (label l) : BlockM MachineData Unit))]
-  exact PartialOrder.rel_trans (wrp_jmp asz osz l) (wrp_cons _ p _ (fun _ => pure ()) hN)
+  exact ⟨PartialOrder.rel_trans (wrp_jmp asz osz l).le_wrp (wrp_cons _ p _ (fun _ => pure ()) hN).le_wrp⟩
 
 @[distill] theorem wrp_jcc {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) (cc : CondCode) (l : Label) (b : Bool) :
-    (fun s => PureRefinement (cc.interp s.status) b True Eq ∧
-      (b = true → (AddrRel r₀ ra₀) (label l) (label l) s) ∧ (b = false → Q () () s))
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular asz osz (.jcc cc l)))
-          (branch (stayIn (r₀)) (fun _ => b) (label l)) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => PureRefinement (cc.interp s.status) b True Eq ∧
+      (b = true → (AddrRel r₀ ra₀) (label l) (label l) s) ∧ (b = false → Q () () s)⦄
+      (Directive.instr (.regular asz osz (.jcc cc l))) ⪯[ofStateRepr abs]
+          (branch (stayIn (r₀)) (fun _ => b) (label l)) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch] at hs
   obtain ⟨⟨hb, hjmp, hfall⟩, hw⟩ := hs
@@ -617,14 +609,14 @@ so the branch reads the flag that `dec` wrote. -/
     exact ⟨(), hfall h, hw⟩
 
 @[distill] theorem wrp_decReg (asz : Width) (r : Reg64) {Qb : Unit → Bool → MachineData → Prop} :
-    (fun s => ∀ (cf z : Bool), PureRefinement (s.regs.get64 r - 1 == BitVec.zero 64) z True Eq →
-      Qb () z { s with regs := s.regs.set64 r (s.regs.get64 r - 1), status := StatusFlags.ofDec (s.regs.get64 r) cf })
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular asz .W64 (.dec (.reg (.low r .W64)))))
+    ⦃fun s => ∀ (cf z : Bool), PureRefinement (s.regs.get64 r - 1 == BitVec.zero 64) z True Eq →
+      Qb () z { s with regs := s.regs.set64 r (s.regs.get64 r - 1), status := StatusFlags.ofDec (s.regs.get64 r) cf }⦄
+      (Directive.instr (.regular asz .W64 (.dec (.reg (.low r .W64))))) ⪯[ofStateRepr abs]
           (do
             let z ← peek fun (st : MachineData) => st.regs.get64 r - 1 == BitVec.zero 64
             modifyIf (fun _ => True) (setReg64 r fun st => st.regs.get64 r - 1)
-            pure z : BlockM MachineData Bool) Qb E := by
-  refine wrp_intro fun Qa Ea => ?_
+            pure z : BlockM MachineData Bool) ⦃Qb; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, MonadicWP.wp_pure_eq] at hs
@@ -698,47 +690,43 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 open scoped Program.WP
 
 @[distill] theorem wrp_movRegImm (asz : Width) (r : Reg64) (i : Int64) :
-    (fun s => True → Q () () { s with regs := s.regs.set64 r (BitVec.setWidth 64 i.toBitVec) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.mov (.reg (.low r .W64)) (.imm (.int64 i)))))
-          (modifyIf (fun _ => True) (setReg64 r fun _ => BitVec.setWidth 64 i.toBitVec)) Q E := by
+    ⦃fun s => True → Q () () { s with regs := s.regs.set64 r (BitVec.setWidth 64 i.toBitVec) }⦄
+      (Directive.instr (.regular asz .W64 (.mov (.reg (.low r .W64)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 r fun _ => BitVec.setWidth 64 i.toBitVec)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.mov_reg_imm (Q := Q) (E := E) asz r i).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_movReg8Imm (asz : Width) (r : Reg64) (i : Int64) :
-    (fun s => True → Q () ()
-        { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow (i.toBitVec.truncate 8)) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W8 (.mov (.reg (.low r .W8)) (.imm (.int64 i)))))
+    ⦃fun s => True → Q () ()
+        { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow (i.toBitVec.truncate 8)) }⦄
+      (Directive.instr (.regular asz .W8 (.mov (.reg (.low r .W8)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
           (modifyIf (fun _ => True)
-            (setReg64 r fun st => (st.regs.get64 r).replaceLow (i.toBitVec.truncate 8))) Q E := by
+            (setReg64 r fun st => (st.regs.get64 r).replaceLow (i.toBitVec.truncate 8))) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Spec.mov_reg8_imm (Q := Q) (E := E) asz r i).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_addRegReg (asz : Width) (rd rs : Reg64) :
-    (fun s => True → Q () () { s with
+    ⦃fun s => True → Q () () { s with
         regs := s.regs.set64 rd (s.regs.get64 rs + s.regs.get64 rd),
-        status := StatusFlags.ofAdd (s.regs.get64 rs) (s.regs.get64 rd) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.add (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64))))))
-          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 rs + st.regs.get64 rd)) Q E := by
+        status := StatusFlags.ofAdd (s.regs.get64 rs) (s.regs.get64 rd) }⦄
+      (Directive.instr (.regular asz .W64 (.add (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64)))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 rs + st.regs.get64 rd)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.add_reg_reg (Q := Q) (E := E) asz rd rs).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_shrRegOne (asz : Width) (r : Reg64) :
-    (fun s => True → ∀ af : Bool, Q () () { s with
+    ⦃(fun s => True → ∀ af : Bool, Q () () { s with
         regs := s.regs.set64 r ((s.regs.get64 r).ushiftRight 1),
         status := StatusFlags.from_result ((s.regs.get64 r).ushiftRight 1)
-          { cf := (s.regs.get64 r).getLsbD 0, af := af, of := (s.regs.get64 r).msb } })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.shr (.reg (.low r .W64)) (.imm8 (.int64 1)))))
-          (modifyIf (fun _ => True) (setReg64 r fun st => (st.regs.get64 r).ushiftRight 1)) Q E := by
+          { cf := (s.regs.get64 r).getLsbD 0, af := af, of := (s.regs.get64 r).msb } })⦄
+      (Directive.instr (.regular asz .W64 (.shr (.reg (.low r .W64)) (.imm8 (.int64 1))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 r fun st => (st.regs.get64 r).ushiftRight 1)) ⦃Q; E⦄ := by
   refine wrp_modifyIf_forall (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Spec.shr_reg_one (Q := Q) (E := E) asz r).le_wp s hq)
     (fun _ _ => trivial) ?_
@@ -773,18 +761,17 @@ values before the write, which the abstract program reads with `peek`. -/
 @[distill default + 1] theorem wrp_subJcc {r₀ : BitVec 64} {ra₀ : Int64} (asz₁ asz₂ osz : Width) (rd rs : Reg64) (cc : CondCode)
     (l : Label) (p : Program) (k : Unit → BlockM MachineData Unit)
     (hN : Program.labels (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p) = []) :
-    (fun s =>
+    ⦃fun s =>
       let s' := { s with regs := s.regs.set64 rd (s.regs.get64 rd - s.regs.get64 rs), status := StatusFlags.ofSub (s.regs.get64 rd) (s.regs.get64 rs) }
       (cc.cmp (s.regs.get64 rd) (s.regs.get64 rs) = true → (AddrRel r₀ ra₀) (label l) (label l) s')
-        ∧ (cc.cmp (s.regs.get64 rd) (s.regs.get64 rs) = false → wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz₁ .W64
+        ∧ (cc.cmp (s.regs.get64 rd) (s.regs.get64 rs) = false → wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s')⦄
+      (Directive.instr (.regular asz₁ .W64
               (.sub (.reg (.low rd .W64)) (.regOrMem (.reg (.low rs .W64)))))
             :: Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-          (peek (fun st => cc.cmp (st.regs.get64 rd) (st.regs.get64 rs)) >>= fun c =>
+          ⪯[ofStateRepr abs] (peek (fun st => cc.cmp (st.regs.get64 rd) (st.regs.get64 rs)) >>= fun c =>
             modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 rd - st.regs.get64 rs) >>= fun _ =>
-            branch (stayIn (r₀)) (fun _ => c) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+            branch (stayIn (r₀)) (fun _ => c) (label l) >>= k) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, wp_branch, abs_regs] at hs
@@ -819,21 +806,20 @@ first jump when it is not taken. -/
     (hN₂ : Program.labels (Directive.instr (.regular asz₂ osz₂ (.jcc c₁ l₁))
       :: Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p) = [])
     (hN₃ : Program.labels (Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p) = []) :
-    (fun s =>
+    ⦃fun s =>
       let s' := { s with status := StatusFlags.ofSub (s.regs.get64 ra) (s.regs.get64 rb) }
       (c₁.cmp (s.regs.get64 ra) (s.regs.get64 rb) = true → (AddrRel r₀ ra₀) (label l₁) (label l₁) s')
         ∧ (c₁.cmp (s.regs.get64 ra) (s.regs.get64 rb) = false →
           (c₂.cmp (s.regs.get64 ra) (s.regs.get64 rb) = true → (AddrRel r₀ ra₀) (label l₂) (label l₂) s')
             ∧ (c₂.cmp (s.regs.get64 ra) (s.regs.get64 rb) = false →
-              wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s')))
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz₁ .W64
+              wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))⦄
+      (Directive.instr (.regular asz₁ .W64
               (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64)))))
             :: Directive.instr (.regular asz₂ osz₂ (.jcc c₁ l₁))
             :: Directive.instr (.regular asz₃ osz₃ (.jcc c₂ l₂)) :: p)
-          (branch (stayIn (r₀)) (fun st => c₁.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₁) >>= fun _ =>
-            branch (stayIn (r₀)) (fun st => c₂.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₂) >>= k) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+          ⪯[ofStateRepr abs] (branch (stayIn (r₀)) (fun st => c₁.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₁) >>= fun _ =>
+            branch (stayIn (r₀)) (fun st => c₂.cmp (st.regs.get64 ra) (st.regs.get64 rb)) (label l₂) >>= k) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     wp_branch, abs_regs] at hs
@@ -882,21 +868,20 @@ first jump when it is not taken. -/
 @[distill default + 1] theorem wrp_testJcc8 {r₀ : BitVec 64} {ra₀ : Int64} (asz₁ asz₂ osz : Width) (ra rb : Reg64) (cc : CondCode)
     (l : Label) (p : Program) (k : Unit → BlockM MachineData Unit)
     (hN : Program.labels (Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p) = []) :
-    (fun s => ∀ af : Bool,
+    ⦃(fun s => ∀ af : Bool,
       let v := (s.regs.get64 ra).take 8 &&& (s.regs.get64 rb).take 8
       let s' := { s with status := StatusFlags.from_result v { cf := false, af := af, of := false } }
       (cc.interp (StatusFlags.from_result v { cf := false, af := false, of := false }) = true →
           (AddrRel r₀ ra₀) (label l) (label l) s')
         ∧ (cc.interp (StatusFlags.from_result v { cf := false, af := false, of := false }) = false →
-          wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz₁ .W8
+          wrp (ofStateRepr abs) p (k ()) Q (AddrRel r₀ ra₀) s'))⦄
+      (Directive.instr (.regular asz₁ .W8
               (.test (.reg (.low ra .W8)) (.regOrMem (.reg (.low rb .W8)))))
             :: Directive.instr (.regular asz₂ osz (.jcc cc l)) :: p)
-          (branch (stayIn (r₀)) (fun st => cc.interp (StatusFlags.from_result
+          ⪯[ofStateRepr abs] (branch (stayIn (r₀)) (fun st => cc.interp (StatusFlags.from_result
               ((st.regs.get64 ra).take 8 &&& (st.regs.get64 rb).take 8)
-              { cf := false, af := false, of := false })) (label l) >>= k) Q (AddrRel r₀ ra₀) := by
-  refine wrp_intro fun Qa Ea => ?_
+              { cf := false, af := false, of := false })) (label l) >>= k) ⦃Q; AddrRel r₀ ra₀⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq,
     wp_branch, abs_regs] at hs
@@ -956,15 +941,14 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 open scoped Program.WP
 
 @[distill] theorem wrp_movRegMem (r b : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 8).isSome = true →
-        Q () () { s with regs := s.regs.set64 r (BitVec.ofInt 64 (Mem.loadInt s.dmem a 8).get!) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64
+        Q () () { s with regs := s.regs.set64 r (BitVec.ofInt 64 (Mem.loadInt s.dmem a 8).get!) }⦄
+      (Directive.instr (.regular .W64 .W64
             (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d⟩)))))
-          (modifyIf (loadOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
-            (loadReg 8 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun w _ => w)) Q E :=
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+            (loadReg 8 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun w _ => w)) ⦃Q; E⦄ :=
   by
   refine wrp_modifyIf (g := loadOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Spec.mov_reg_mem (Q := Q) (E := E) r b d).le_wp s ⟨hp, hq⟩) ?_
@@ -972,36 +956,35 @@ open scoped Program.WP
   exact ⟨hg, by rw [loadReg, word_eight]; rfl⟩
 
 @[distill] theorem wrp_movMemReg (b : Reg64) (d : Int64) (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 8).isSome = true →
-        Q () () { s with dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64
+        Q () () { s with dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W64
             (.mov (.mem ⟨some (.reg b), none, .int64 d⟩) (.regOrMem (.reg (.low rs .W64))))))
-          (modifyIf (storeOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+          ⪯[ofStateRepr abs] (modifyIf (storeOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
             (storeWord 8 (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun st => st.regs.get64 rs))
-          Q E :=
+          ⦃Q; E⦄ :=
   by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf
     (g := storeOk 8 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Program.WP.Spec.mov_mem_reg (Q := Q) (E := E) b d rs).le_wp s ⟨hp, hq⟩)
-    fun s hg => ⟨hg, rfl⟩)
+    fun s hg => ⟨hg, rfl⟩))
   intro s h hg
   exact h hg
 
 @[distill] theorem wrp_pushReg (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 .rsp - 8#64
       (Mem.loadInt s.dmem a 8).isSome = true →
-        Q () () { s with regs := s.regs.set64 .rsp a, dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64 (.push (.regOrMem (.reg (.low rs .W64))))))
+        Q () () { s with regs := s.regs.set64 .rsp a, dmem := Mem.storeInt s.dmem a 8 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W64 (.push (.regOrMem (.reg (.low rs .W64)))))) ⪯[ofStateRepr abs]
           (do
             modifyIf (storeOk 8 fun st => st.regs.get64 .rsp - 8#64)
               (storeWord 8 (fun st => st.regs.get64 .rsp - 8#64) fun st => st.regs.get64 rs)
-            modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 8#64)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+            modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 8#64)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf] at hs
   obtain ⟨hk, hm, -, hw⟩ := hs
@@ -1011,16 +994,16 @@ open scoped Program.WP
   exact ⟨(), hk hm, hw⟩
 
 @[distill] theorem wrp_popReg (rd : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let v := BitVec.ofInt 64 (Mem.loadInt s.dmem (s.regs.get64 .rsp) 8).get!
       (Mem.loadInt s.dmem (s.regs.get64 .rsp) 8).isSome = true →
-        Q () () { s with regs := (s.regs.set64 .rsp (s.regs.get64 .rsp + 8#64)).set64 rd v })
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular .W64 .W64 (.pop (.reg (.low rd .W64)))))
+        Q () () { s with regs := (s.regs.set64 .rsp (s.regs.get64 .rsp + 8#64)).set64 rd v }⦄
+      (Directive.instr (.regular .W64 .W64 (.pop (.reg (.low rd .W64))))) ⪯[ofStateRepr abs]
           (do
             modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp + 8#64)
             modifyIf (loadOk 8 fun st => st.regs.get64 .rsp - 8#64)
-              (loadReg 8 rd (fun st => st.regs.get64 .rsp - 8#64) fun w _ => w)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+              (loadReg 8 rd (fun st => st.regs.get64 .rsp - 8#64) fun w _ => w)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf,
     loadOk, setReg64_regs, setReg64_dmem, abs_regs, abs_dmem, Reg64s.get64_set64, ↓reduceIte,
@@ -1102,26 +1085,24 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 open scoped Program.WP
 
 @[distill] theorem wrp_subRegImm (asz : Width) (r : Reg64) (i : Int64) :
-    (fun s => True → Q () () { s with
+    ⦃fun s => True → Q () () { s with
         regs := s.regs.set64 r (s.regs.get64 r - BitVec.setWidth 64 i.toBitVec),
-        status := StatusFlags.ofSub (s.regs.get64 r) (BitVec.setWidth 64 i.toBitVec) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.sub (.reg (.low r .W64)) (.imm (.int64 i)))))
+        status := StatusFlags.ofSub (s.regs.get64 r) (BitVec.setWidth 64 i.toBitVec) }⦄
+      (Directive.instr (.regular asz .W64 (.sub (.reg (.low r .W64)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
           (modifyIf (fun _ => True) (setReg64 r fun st => st.regs.get64 r - BitVec.setWidth 64 i.toBitVec))
-          Q E := by
+          ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.sub_reg_imm (Q := Q) (E := E) asz r i).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_addRegImm (asz : Width) (r : Reg64) (i : Int64) :
-    (fun s => True → Q () () { s with
+    ⦃fun s => True → Q () () { s with
         regs := s.regs.set64 r (s.regs.get64 r + BitVec.setWidth 64 i.toBitVec),
-        status := StatusFlags.ofAdd (BitVec.setWidth 64 i.toBitVec) (s.regs.get64 r) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.add (.reg (.low r .W64)) (.imm (.int64 i)))))
+        status := StatusFlags.ofAdd (BitVec.setWidth 64 i.toBitVec) (s.regs.get64 r) }⦄
+      (Directive.instr (.regular asz .W64 (.add (.reg (.low r .W64)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
           (modifyIf (fun _ => True) (setReg64 r fun st => st.regs.get64 r + BitVec.setWidth 64 i.toBitVec))
-          Q E := by
+          ⦃Q; E⦄ := by
   simp only [BitVec.add_comm _ (BitVec.setWidth 64 i.toBitVec)]
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Program.WP.Spec.add_reg_imm (Q := Q) (E := E) asz r i).le_wp s hq) ?_
@@ -1129,55 +1110,54 @@ open scoped Program.WP
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_movMemReg8 (b : Reg64) (d : Int64) (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 1).isSome = true →
-        Q () () { s with dmem := Mem.storeInt s.dmem a 1 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W8
+        Q () () { s with dmem := Mem.storeInt s.dmem a 1 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W8
             (.mov (.mem ⟨some (.reg b), none, .int64 d⟩) (.regOrMem (.reg (.low rs .W8))))))
-          (modifyIf (storeOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+          ⪯[ofStateRepr abs] (modifyIf (storeOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
             (storeWord 1 (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun st => st.regs.get64 rs))
-          Q E := by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf
+          ⦃Q; E⦄ := by
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf
     (g := storeOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Program.WP.Spec.mov_mem_reg8 (Q := Q) (E := E) b d rs).le_wp s
       ⟨hp, by rwa [Reg64s.get_low_W8, Mem.storeInt_take _ _ 1 8 (by omega) rfl]⟩)
-    fun s hg => ⟨hg, rfl⟩)
+    fun s hg => ⟨hg, rfl⟩))
   intro s h hg
   exact h hg
 
 @[distill] theorem wrp_movMemReg16 (b : Reg64) (d : Int64) (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 2).isSome = true →
-        Q () () { s with dmem := Mem.storeInt s.dmem a 2 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W16
+        Q () () { s with dmem := Mem.storeInt s.dmem a 2 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W16
             (.mov (.mem ⟨some (.reg b), none, .int64 d⟩) (.regOrMem (.reg (.low rs .W16))))))
-          (modifyIf (storeOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+          ⪯[ofStateRepr abs] (modifyIf (storeOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
             (storeWord 2 (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun st => st.regs.get64 rs))
-          Q E := by
-  refine PartialOrder.rel_trans ?_ (wrp_modifyIf
+          ⦃Q; E⦄ := by
+  refine ⟨?_⟩
+  refine PartialOrder.rel_trans ?_ (Refinement.le_wrp (wrp_modifyIf
     (g := storeOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Program.WP.Spec.mov_mem_reg16 (Q := Q) (E := E) b d rs).le_wp s
       ⟨hp, by rwa [Reg64s.get_low_W16, Mem.storeInt_take _ _ 2 16 (by omega) rfl]⟩)
-    fun s hg => ⟨hg, rfl⟩)
+    fun s hg => ⟨hg, rfl⟩))
   intro s h hg
   exact h hg
 
 @[distill] theorem wrp_movReg8Mem (r b : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 1).isSome = true →
         let v := BitVec.ofInt 8 (Mem.loadInt s.dmem a 1).get!
-        Q () () { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow v) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W8
+        Q () () { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow v) }⦄
+      (Directive.instr (.regular .W64 .W8
             (.mov (.reg (.low r .W8)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d⟩)))))
-          (modifyIf (loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
             (loadReg 1 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
-              fun w st => (st.regs.get64 r).replaceLow (w.setWidth 8))) Q E := by
+              fun w st => (st.regs.get64 r).replaceLow (w.setWidth 8))) ⦃Q; E⦄ := by
   refine wrp_modifyIf (g := loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Program.WP.Spec.mov_reg8_mem (Q := Q) (E := E) r b d).le_wp s
       ⟨hp, by rw [Reg64s.set_low_W8]; exact hq⟩) ?_
@@ -1185,17 +1165,16 @@ open scoped Program.WP
   exact ⟨hg, by rw [loadReg, word_setWidth 1 8 (by omega) rfl]; rfl⟩
 
 @[distill] theorem wrp_movReg16Mem (r b : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
       (Mem.loadInt s.dmem a 2).isSome = true →
         let v := BitVec.ofInt 16 (Mem.loadInt s.dmem a 2).get!
-        Q () () { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow v) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W16
+        Q () () { s with regs := s.regs.set64 r ((s.regs.get64 r).replaceLow v) }⦄
+      (Directive.instr (.regular .W64 .W16
             (.mov (.reg (.low r .W16)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d⟩)))))
-          (modifyIf (loadOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
             (loadReg 2 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
-              fun w st => (st.regs.get64 r).replaceLow (w.setWidth 16))) Q E := by
+              fun w st => (st.regs.get64 r).replaceLow (w.setWidth 16))) ⦃Q; E⦄ := by
   refine wrp_modifyIf (g := loadOk 2 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Program.WP.Spec.mov_reg16_mem (Q := Q) (E := E) r b d).le_wp s
       ⟨hp, by rw [Reg64s.set_low_W16]; exact hq⟩) ?_
@@ -1203,31 +1182,29 @@ open scoped Program.WP
   exact ⟨hg, by rw [loadReg, word_setWidth 2 16 (by omega) rfl]; rfl⟩
 
 @[distill] theorem wrp_movzxRegMem1 (r b : Reg64) (d : Int64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 b + BitVec.ofInt 64 d.toInt
-      (Mem.loadInt s.dmem a 1).isSome = true → Q () () { s with regs := s.regs.set64 r (word 1 a s) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W32
+      (Mem.loadInt s.dmem a 1).isSome = true → Q () () { s with regs := s.regs.set64 r (word 1 a s) }⦄
+      (Directive.instr (.regular .W64 .W32
             (@Operation.movzx .W32 .W8 (.reg (.low r .W32)) (.mem ⟨some (.reg b), none, .int64 d⟩))))
-          (modifyIf (loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
-            (loadReg 1 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun w _ => w)) Q E := by
+          ⪯[ofStateRepr abs] (modifyIf (loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
+            (loadReg 1 r (fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt) fun w _ => w)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (g := loadOk 1 fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)
     (fun Q E s hp hq => (Spec.movzx_reg32_mem1 (Q := Q) (E := E) r b d).le_wp s ⟨hp, hq⟩) ?_
   intro s hg
   exact ⟨hg, rfl⟩
 
 @[distill] theorem wrp_pushReg16 (rs : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let a := s.regs.get64 .rsp - 2#64
       (Mem.loadInt s.dmem a 2).isSome = true →
-        Q () () { s with regs := s.regs.set64 .rsp a, dmem := Mem.storeInt s.dmem a 2 (s.regs.get64 rs).toInt })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W16 (.push (.regOrMem (.reg (.low rs .W16))))))
+        Q () () { s with regs := s.regs.set64 .rsp a, dmem := Mem.storeInt s.dmem a 2 (s.regs.get64 rs).toInt }⦄
+      (Directive.instr (.regular .W64 .W16 (.push (.regOrMem (.reg (.low rs .W16)))))) ⪯[ofStateRepr abs]
           (do
             modifyIf (storeOk 2 fun st => st.regs.get64 .rsp - 2#64)
               (storeWord 2 (fun st => st.regs.get64 .rsp - 2#64) fun st => st.regs.get64 rs)
-            modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 2#64)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+            modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp - 2#64)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf] at hs
   obtain ⟨hk, hm, -, hw⟩ := hs
@@ -1237,18 +1214,18 @@ open scoped Program.WP
   exact ⟨(), hk hm, hw⟩
 
 @[distill] theorem wrp_popReg16 (rd : Reg64) :
-    (fun s =>
+    ⦃fun s =>
       let v := BitVec.ofInt 16 (Mem.loadInt s.dmem (s.regs.get64 .rsp) 2).get!
       let rs := s.regs.set64 .rsp (s.regs.get64 .rsp + 2#64)
       (Mem.loadInt s.dmem (s.regs.get64 .rsp) 2).isSome = true →
-        Q () () { s with regs := rs.set64 rd ((rs.get64 rd).replaceLow v) })
-      ⊑ wrp (ofStateRepr abs) (Directive.instr (.regular .W64 .W16 (.pop (.reg (.low rd .W16)))))
+        Q () () { s with regs := rs.set64 rd ((rs.get64 rd).replaceLow v) }⦄
+      (Directive.instr (.regular .W64 .W16 (.pop (.reg (.low rd .W16))))) ⪯[ofStateRepr abs]
           (do
             modifyIf (fun _ => True) (setReg64 .rsp fun st => st.regs.get64 .rsp + 2#64)
             modifyIf (loadOk 2 fun st => st.regs.get64 .rsp - 2#64)
               (loadReg 2 rd (fun st => st.regs.get64 .rsp - 2#64)
-                fun w st => (st.regs.get64 rd).replaceLow (w.setWidth 16))) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+                fun w st => (st.regs.get64 rd).replaceLow (w.setWidth 16))) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_modifyIf,
     loadOk, setReg64_regs, setReg64_dmem, abs_regs, abs_dmem, Reg64s.get64_set64, ↓reduceIte,
@@ -1302,30 +1279,27 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   {E : Int64 → Int64 → MachineData → Prop}
 
 @[distill] theorem wrp_leaSib (rd b i : Reg64) (d : Int64) :
-    (fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 b + s.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64 (.lea (.low rd .W64) ⟨some (.reg b), some ⟨i, .W64⟩, .int64 d⟩)))
-          (modifyIf (fun _ => True) (setReg64 rd (sib 8 b i d))) Q E := by
+    ⦃fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 b + s.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt) }⦄
+      (Directive.instr (.regular .W64 .W64 (.lea (.low rd .W64) ⟨some (.reg b), some ⟨i, .W64⟩, .int64 d⟩))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 rd (sib 8 b i d))) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Spec.lea_reg_sib (Q := Q) (E := E) rd b i d).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_leaBaseDisp (rd b : Reg64) (d : Int64) :
-    (fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 b + BitVec.ofInt 64 d.toInt) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular .W64 .W64 (.lea (.low rd .W64) ⟨some (.reg b), none, .int64 d⟩)))
-          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)) Q E := by
+    ⦃fun s => True → Q () () { s with regs := s.regs.set64 rd (s.regs.get64 b + BitVec.ofInt 64 d.toInt) }⦄
+      (Directive.instr (.regular .W64 .W64 (.lea (.low rd .W64) ⟨some (.reg b), none, .int64 d⟩))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 rd fun st => st.regs.get64 b + BitVec.ofInt 64 d.toInt)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Spec.lea_reg_base_disp (Q := Q) (E := E) rd b d).le_wp s hq) ?_
   intro s _
   exact ⟨trivial, rfl⟩
 
 @[distill] theorem wrp_movReg32Imm (asz : Width) (r : Reg64) (i : Int64) :
-    (fun s => True → Q () () { s with regs := s.regs.set64 r ((i.toBitVec.setWidth 32).zeroExtend 64) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W32 (.mov (.reg (.low r .W32)) (.imm (.int64 i)))))
-          (modifyIf (fun _ => True) (setReg64 r fun _ => (i.toBitVec.setWidth 32).zeroExtend 64)) Q E := by
+    ⦃fun s => True → Q () () { s with regs := s.regs.set64 r ((i.toBitVec.setWidth 32).zeroExtend 64) }⦄
+      (Directive.instr (.regular asz .W32 (.mov (.reg (.low r .W32)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
+          (modifyIf (fun _ => True) (setReg64 r fun _ => (i.toBitVec.setWidth 32).zeroExtend 64)) ⦃Q; E⦄ := by
   refine wrp_modifyIf (pre := fun _ => True) (g := fun _ => True)
     (fun Q E s _ hq => (Spec.mov_reg32_imm (Q := Q) (E := E) asz r i).le_wp s hq) ?_
   intro s _
@@ -1333,12 +1307,11 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 
 @[distill] theorem wrp_cmpRegReg (asz : Width) (ra rb : Reg64)
     {Qp : Unit → BitVec 64 × BitVec 64 → MachineData → Prop} :
-    (fun s => ∀ p, PureRefinement (s.regs.get64 ra, s.regs.get64 rb) p True Eq →
-      Qp () p { s with status := StatusFlags.ofSub (s.regs.get64 ra) (s.regs.get64 rb) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64))))))
-          (peek fun (st : MachineData) => (st.regs.get64 ra, st.regs.get64 rb)) Qp E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ p, PureRefinement (s.regs.get64 ra, s.regs.get64 rb) p True Eq →
+      Qp () p { s with status := StatusFlags.ofSub (s.regs.get64 ra) (s.regs.get64 rb) }⦄
+      (Directive.instr (.regular asz .W64 (.cmp (.reg (.low ra .W64)) (.regOrMem (.reg (.low rb .W64)))))) ⪯[ofStateRepr abs]
+          (peek fun (st : MachineData) => (st.regs.get64 ra, st.regs.get64 rb)) ⦃Qp; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_peek, abs_regs] at hs
   obtain ⟨hk, hw⟩ := hs
@@ -1349,12 +1322,11 @@ variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
 
 @[distill] theorem wrp_cmpRegImm (asz : Width) (r : Reg64) (i : Int64)
     {Qp : Unit → BitVec 64 × BitVec 64 → MachineData → Prop} :
-    (fun s => ∀ p, PureRefinement (s.regs.get64 r, BitVec.setWidth 64 i.toBitVec) p True Eq →
-      Qp () p { s with status := StatusFlags.ofSub (s.regs.get64 r) (BitVec.setWidth 64 i.toBitVec) })
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz .W64 (.cmp (.reg (.low r .W64)) (.imm (.int64 i)))))
-          (peek fun (st : MachineData) => (st.regs.get64 r, BitVec.setWidth 64 i.toBitVec)) Qp E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ p, PureRefinement (s.regs.get64 r, BitVec.setWidth 64 i.toBitVec) p True Eq →
+      Qp () p { s with status := StatusFlags.ofSub (s.regs.get64 r) (BitVec.setWidth 64 i.toBitVec) }⦄
+      (Directive.instr (.regular asz .W64 (.cmp (.reg (.low r .W64)) (.imm (.int64 i))))) ⪯[ofStateRepr abs]
+          (peek fun (st : MachineData) => (st.regs.get64 r, BitVec.setWidth 64 i.toBitVec)) ⦃Qp; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_peek, abs_regs] at hs
   obtain ⟨hk, hw⟩ := hs

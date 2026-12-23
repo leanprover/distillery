@@ -43,12 +43,12 @@ variable {Q : Unit → Unit → MachineData → Prop} {E : (Int64 → Unit → M
 
 theorem wrp_callA_callL {kT : BitVec 64 → Int64 → BlockM MachineData Unit}
     {kL : Int64 → StateT DataMem Demonic Unit} {r : BitVec 64} :
-    (fun t => t.regs.get64 .rsp ≐ r ∧
+    ⦃fun t => t.regs.get64 .rsp ≐ r ∧
       ∀ v, wrp (ofStateRepr MachineData.dmem) (kT (r - 8#64) v) (kL v) (fun _ _ _ => False)
         (fun c u t' => c = v ∧ t'.regs.get64 .rsp = r ∧ (t'.regs.get64 .rsp ≐ r → Q () u t'),
-          estack⟨⟩) (t.push64 v))
-      ⊑ wrp (ofStateRepr MachineData.dmem) (callInstr kT) (callRegs r kL) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+          estack⟨⟩) (t.push64 v)⦄
+      (callInstr kT) ⪯[ofStateRepr MachineData.dmem] (callRegs r kL) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨⟨hr, hk⟩, hw⟩ := ht

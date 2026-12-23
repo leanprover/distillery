@@ -20,8 +20,8 @@ variable [Host] [FunDecls]
     {Q : Unit → AV₂ → MachineData → Prop} {E : ERels}
     [EPostsConcretization.PostFree (MachineData → Prop) APred AV AV₂ (Int64 → MachineData → Prop)
       AEPosts E] (hN : Program.labels (d :: p) = []) :
-    wrp γ d a (fun _ x => wrp γ p (k x) Q E) E ⊑ wrp γ (d :: p) (a >>= k) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃wrp γ d a (fun _ x => wrp γ p (k x) Q E) E⦄ (d :: p) ⪯[γ] (a >>= k) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   refine PartialOrder.rel_trans (le_meet _ _ _ (meet_le_left _ _)
     (PartialOrder.rel_trans (meet_le_right _ _)
       (γ.pred_mono (PartialOrder.rel_of_eq (MonadicWP.wp_bind_eq a k Qa Ea))))) ?_
@@ -43,8 +43,8 @@ variable [Host] [FunDecls]
 @[distill] theorem wrp_nil
     [EPostsConcretization (MachineData → Prop) APred Unit (Int64 → MachineData → Prop) AEPosts ERels]
     {Q : Unit → Unit → MachineData → Prop} {E : ERels} :
-    Q () () ⊑ wrp γ ([] : Program) (pure () : AM Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃Q () ()⦄ ([] : Program) ⪯[γ] (pure () : AM Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, MonadicWP.wp_pure_eq] at hs
   obtain ⟨hQ, hQa⟩ := hs

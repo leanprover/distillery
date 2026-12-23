@@ -485,13 +485,13 @@ theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
       ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (cell blk.label)
         ⦃fun _ _ _ => True; AddrRel (s₀.regs.get64 .rsp) ra⦄) :
-    (fun t => t = s₀) ⊑ wrp (Concretization.ofStateRepr abs) p
-      (Program.loop p (s₀.regs.get64 .rsp) cell) (fun _ _ => ⊤) (AddrRel (s₀.regs.get64 .rsp) ra) := by
+    ⦃fun t => t = s₀⦄ p ⪯[Concretization.ofStateRepr abs]
+      (Program.loop p (s₀.regs.get64 .rsp) cell) ⦃fun _ _ => ⊤; AddrRel (s₀.regs.get64 .rsp) ra⦄ := by
   have hstay : ∀ t, stayIn (s₀.regs.get64 .rsp) (abs t) = true ↔ t.StackAtOrBelow s₀ := by
     intro t
     rw [stayIn_iff]
     simp only [MachineData.stackAtOrBelow_def, MachineData.stackBelow_def, habs]
-  refine wrp_intro fun Qa Ea => ?_
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred] at ht
   obtain ⟨rfl, hpre⟩ := ht
@@ -644,7 +644,7 @@ theorem refines_cfg {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
       (Program.loop p r₀ F) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
   ⟨fun t ⟨hrt, _⟩ => by
     subst hrt
-    exact wrp_cfg_le abs habs hs (s₀ := t) h t rfl⟩
+    exact (wrp_cfg_le abs habs hs (s₀ := t) h).le_wrp t rfl⟩
 
 end
 

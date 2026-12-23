@@ -292,11 +292,11 @@ variable {bs : List (BitVec 64 × Nat)} {E : (Int64 → Int64 → DataMem → Pr
 
 @[distill] theorem wrp_load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
     (a : BitVec 64) (r : Region) (x : BitVec 64) (P : Prop) :
-    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
+    ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
       (DmemOk bs a n r → ∀ y, BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) y m))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (load n a) (loadIn bs r n x) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+        Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) y m)⦄
+      (load n a) ⪯[ofStateRepr (FState.split bs)] (loadIn bs r n x) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, loadIn, wp_assert_bind, wp_zoom,
     wp_load] at hm
@@ -311,10 +311,10 @@ variable {bs : List (BitVec 64 × Nat)} {E : (Int64 → Int64 → DataMem → Pr
 
 @[distill] theorem wrp_store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
     (r : Region) (x v' : BitVec 64) (P : Prop) :
-    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
-      (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt)))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (store n a v) (storeIn bs r n x v') Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
+      (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt))⦄
+      (store n a v) ⪯[ofStateRepr (FState.split bs)] (storeIn bs r n x v') ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, storeIn, wp_assert_bind, wp_zoom,
     wp_store] at hm
@@ -339,13 +339,13 @@ to the program run on `dmem` with `zoom`. -/
 theorem wrp_zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : BlockM DataMem CV}
     {a : BlockM σa AV} {Q : CV → AV → FState → Prop} {E : (Int64 → Int64 → FState → Prop) × EStack⟨⟩}
     (P : FState → DataMem → Prop)
-    (h : ∀ s, P s ⊑ wrp (ofStateRepr view) x a (fun v w m => Q v w (s.set .dmem m))
-      (fun l l' m => E.1 l l' (s.set .dmem m), estack⟨⟩)) :
-    (fun s => P s s.dmem) ⊑ wrp (ofStateRepr fun s : FState => view s.dmem) (zoom .dmem x) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    (h : ∀ s, ⦃P s⦄ x ⪯[ofStateRepr view] a ⦃fun v w m => Q v w (s.set .dmem m);
+      (fun l l' m => E.1 l l' (s.set .dmem m), estack⟨⟩)⦄) :
+    ⦃fun s => P s s.dmem⦄ (zoom .dmem x) ⪯[ofStateRepr fun s : FState => view s.dmem] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
-  have h' := wrp_transport (h s) Qa Ea s.dmem
+  have h' := wrp_transport (h s).le_wrp Qa Ea s.dmem
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact hs)
   rw [wp_zoom]
   have hpost : ∀ {V W : Type} (R : V → W → DataMem → Prop) (Ra : W → σa → Prop),
@@ -453,11 +453,11 @@ variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
 
 @[distill] theorem wrp_load_loadIn {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (n : Nat)
     (a : BitVec 64) (r : Region) (x : BitVec 64) (P : Prop) :
-    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
+    ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ P ∧
       (DmemOk bs a n r → ∀ y, BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) y m))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (load n a) (loadIn bs r n x) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+        Q (BitVec.ofInt 64 ((Mem.loadInt m a n).get! % 2 ^ (8 * n))) y m)⦄
+      (load n a) ⪯[ofStateRepr (FState.split bs)] (loadIn bs r n x) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, loadIn, wp_assert_bind, wp_zoom,
     wp_load] at hm
@@ -472,10 +472,10 @@ variable {bs : List (BitVec 64 × Nat)} {E : EStack⟨⟩}
 
 @[distill] theorem wrp_store_storeIn {Q : Unit → Unit → DataMem → Prop} (n : Nat) (a v : BitVec 64)
     (r : Region) (x v' : BitVec 64) (P : Prop) :
-    (fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
-      (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt)))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (store n a v) (storeIn bs r n x v') Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun m => PureRefinement a (r, x) P (Located bs n) ∧ v ≐ v' ∧ P ∧
+      (DmemOk bs a n r → Q () () (Mem.storeInt m a n v.toInt))⦄
+      (store n a v) ⪯[ofStateRepr (FState.split bs)] (storeIn bs r n x v') ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, storeIn, wp_assert_bind, wp_zoom,
     wp_store] at hm
@@ -495,12 +495,12 @@ end
 theorem wrp_zoom_dmem {σa CV AV : Type} {view : DataMem → σa} {x : StateT DataMem Demonic CV}
     {a : StateT σa Demonic AV} {Q : CV → AV → FState → Prop} {E : EStack⟨⟩}
     (P : FState → DataMem → Prop)
-    (h : ∀ s, P s ⊑ wrp (ofStateRepr view) x a (fun v w m => Q v w (s.set .dmem m)) E) :
-    (fun s => P s s.dmem) ⊑ wrp (ofStateRepr fun s : FState => view s.dmem) (zoom .dmem x) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    (h : ∀ s, ⦃P s⦄ x ⪯[ofStateRepr view] a ⦃fun v w m => Q v w (s.set .dmem m); E⦄) :
+    ⦃fun s => P s s.dmem⦄ (zoom .dmem x) ⪯[ofStateRepr fun s : FState => view s.dmem] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
-  have h' := wrp_transport (h s) Qa Ea s.dmem
+  have h' := wrp_transport (h s).le_wrp Qa Ea s.dmem
     (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact hs)
   rw [wp_zoom]
   have hpost : ∀ {V W : Type} (R : V → W → DataMem → Prop) (Ra : W → σa → Prop),

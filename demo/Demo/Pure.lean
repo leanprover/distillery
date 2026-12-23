@@ -61,9 +61,9 @@ theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α
 
 @[distill high] theorem wrp_set_bind_dropState {CV AV : Type} {s : σ}
     {k : PUnit → StateT σ Demonic CV} {a : Demonic AV} {Q : CV → AV → σ → Prop} :
-    (fun _ => wrp Concretization.dropState (k ()) a Q E s)
-      ⊑ wrp Concretization.dropState (set s >>= k) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun _ => wrp Concretization.dropState (k ()) a Q E s⦄
+      (set s >>= k) ⪯[Concretization.dropState] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at ht
   obtain ⟨hk, hw⟩ := ht
@@ -73,9 +73,9 @@ theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α
 
 @[distill high] theorem wrp_modify_bind_dropState {CV AV : Type} {f : σ → σ}
     {k : PUnit → StateT σ Demonic CV} {a : Demonic AV} {Q : CV → AV → σ → Prop} :
-    (fun t => wrp Concretization.dropState (have o := f t; set o >>= k) a Q E t)
-      ⊑ wrp Concretization.dropState (modify f >>= k) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun t => wrp Concretization.dropState (have o := f t; set o >>= k) a Q E t⦄
+      (modify f >>= k) ⪯[Concretization.dropState] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at ht
   obtain ⟨hk, hw⟩ := ht
@@ -88,9 +88,9 @@ theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α
 
 theorem wrp_readVar_dropState {CV AV : Type} {x : StateT σ Demonic CV} {a : Demonic AV}
     {Q : CV → AV → σ → Prop} :
-    (fun t => wrp Concretization.dropState (have o := readVar t; set o >>= fun _ => x) a Q E t)
-      ⊑ wrp Concretization.dropState x a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun t => wrp Concretization.dropState (have o := readVar t; set o >>= fun _ => x) a Q E t⦄
+      x ⪯[Concretization.dropState] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at ht
   obtain ⟨hk, hw⟩ := ht
@@ -110,16 +110,15 @@ theorem wrp_forIn_bind_dropState {βc βa γc γa : Type} (R D : LockstepInvaria
         | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E t)
     (hk : ∀ c a, (fun t => D c t a) ⊑ fun t => wrp Concretization.dropState
       (have i := readVar c; have o := readVar t; set o >>= fun _ => kc i) (ka a) Q E t) :
-    (fun t => R cinit t ainit) ⊑ wrp Concretization.dropState
-      (forIn FixLoop.mk cinit fc >>= kc) ((forIn FixLoop.mk ainit fun _ p => fa p) >>= ka) Q E := by
+    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[Concretization.dropState]
+      ((forIn FixLoop.mk ainit fun _ p => fa p) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
-  refine PartialOrder.rel_trans (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
+  refine Refinement.bind (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
     (fun _ X t h => by simpa only [Concretization.dropState_pred, iSup_apply] using h)
     (fun c a t => R c t a)
     (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a)
-      (PartialOrder.rel_trans wrp_readVar_dropState (wrp_mono_post fun rc ra t h => ?_))⟩).le_wrp
-    (wrp_mono_post fun c a => PartialOrder.rel_trans (hk c a) wrp_readVar_dropState)
+      (PartialOrder.rel_trans wrp_readVar_dropState.le_wrp (wrp_mono_post fun rc ra t h => ?_))⟩)
+    fun c a => ⟨PartialOrder.rel_trans (hk c a) wrp_readVar_dropState.le_wrp⟩
   have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 

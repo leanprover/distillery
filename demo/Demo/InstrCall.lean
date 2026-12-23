@@ -94,13 +94,12 @@ variable [Host] [FunDecls]
 
 @[distill] theorem wrp_call {f : Label} (asz osz : Width) {k : BitVec 64 → Int64 → BlockM MachineData Unit}
     {Q : Unit → Unit → MachineData → Prop} {E : Int64 → Int64 → MachineData → Prop} :
-    (fun s => (∀ sp, sp = s.regs.get64 .rsp - 8#64 → ∀ ra,
+    ⦃fun s => (∀ sp, sp = s.regs.get64 .rsp - 8#64 → ∀ ra,
       wrp (ofStateRepr abs) (FunDecls.body f) (k sp ra) (fun _ _ _ => True) (AddrRel sp ra)
-        (s.pushAt sp ra)) ∧ ∀ t, Q () () t)
-      ⊑ wrp (ofStateRepr abs)
-          (Directive.instr (.regular asz osz (.call (.rel (.sub (.label f) .after_current_instruction)))))
-          (callInstr k) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+        (s.pushAt sp ra)) ∧ ∀ t, Q () () t⦄
+      (Directive.instr (.regular asz osz (.call (.rel (.sub (.label f) .after_current_instruction))))) ⪯[ofStateRepr abs]
+          (callInstr k) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
   obtain ⟨⟨hk, hQ⟩, hw⟩ := hs

@@ -97,13 +97,13 @@ variable {Q : Unit → Unit → DataMem → Prop} {E : EStack⟨⟩}
 theorem wrp_callRegs_callFrame {bs : List (BitVec 64 × Nat)} {kL : Int64 → StateT DataMem Demonic Unit}
     {kF : Int64 → StateT FState Demonic Unit} (r : BitVec 64) (reg : Region) (x : BitVec 64) (P : Prop)
     (hkeep : ∀ v, KeepsFrame (kF v)) :
-    (fun m => PureRefinement (r - 8#64) (reg, x) P (Located bs 8) ∧ P ∧
+    ⦃fun m => PureRefinement (r - 8#64) (reg, x) P (Located bs 8) ∧ P ∧
       (DmemOk bs (r - 8#64) 8 reg →
         ∀ v : Int64, wrp (ofStateRepr (FState.split bs)) (kL v) (kF v)
           (fun _ u m' => m'.restrict bs = (m.storeInt (r - 8#64) 8 v.toBitVec.toInt).restrict bs → Q () u m')
-          estack⟨⟩ (m.storeInt (r - 8#64) 8 v.toBitVec.toInt)))
-      ⊑ wrp (ofStateRepr (FState.split bs)) (callRegs r kL) (callFrame bs (reg, x) kF) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+          estack⟨⟩ (m.storeInt (r - 8#64) 8 v.toBitVec.toInt))⦄
+      (callRegs r kL) ⪯[ofStateRepr (FState.split bs)] (callFrame bs (reg, x) kF) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hm
   obtain ⟨⟨hl, hP, hk⟩, hw⟩ := hm
@@ -133,11 +133,11 @@ end
 
 theorem wrp_pushUnknownFrame_frame {σa : Type} {view : DataMem → σa} {Q : Int64 → Unit → FState → Prop}
     {E : EStack⟨⟩} (bs : List (BitVec 64 × Nat)) (x : BitVec 64) :
-    (fun s => (Mem.loadInt s.frame x 8).isSome = true ∧
-      ∀ v : Int64, Q v () (s.set .frame (Mem.storeInt s.frame x 8 (Int64.toBitVec v).toInt)))
-      ⊑ wrp (ofStateRepr fun s : FState => view s.dmem) (pushUnknownFrame bs (.frame, x))
-          (pure () : StateT σa Demonic Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃(fun s => (Mem.loadInt s.frame x 8).isSome = true ∧
+      ∀ v : Int64, Q v () (s.set .frame (Mem.storeInt s.frame x 8 (Int64.toBitVec v).toInt)))⦄
+      (pushUnknownFrame bs (.frame, x)) ⪯[ofStateRepr fun s : FState => view s.dmem]
+          (pure () : StateT σa Demonic Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hm, hq⟩, hqa⟩ := hs

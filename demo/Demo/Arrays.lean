@@ -249,14 +249,14 @@ variable {σa : Type} {E : EStack⟨⟩}
 @[distill] theorem wrp_load_getElem {view : DataMem → σa} {Q : BitVec 64 → BitVec 64 → DataMem → Prop}
     (w b : Nat) (p o : BitVec 64) (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr)
     (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧
+    ⦃fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧
       words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧ j < arr.size ∧
       arr.size < 2 ^ 61 ∧
       ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr view) (St.load w (p + o))
-          (pure ((arr[j]!).setWidth 64) : StateT σa Demonic (BitVec 64)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o) w).get! % 2 ^ (8 * w))) y m⦄
+      (St.load w (p + o)) ⪯[ofStateRepr view]
+          (pure ((arr[j]!).setWidth 64) : StateT σa Demonic (BitVec 64)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
@@ -272,12 +272,12 @@ variable {σa : Type} {E : EStack⟨⟩}
 
 @[distill] theorem wrp_store_set {Q : Unit → Unit → DataMem → Prop} (w b : Nat) (p o v v' : BitVec 64)
     (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
+    ⦃fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
-      Q () () (Mem.storeInt m (cell w p j) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w (p + o) v)
-          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+      Q () () (Mem.storeInt m (cell w p j) w v.toInt)⦄
+      (St.store w (p + o) v) ⪯[ofStateRepr (outView w b p n)]
+          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
@@ -292,14 +292,14 @@ variable {σa : Type} {E : EStack⟨⟩}
 @[distill default + 1] theorem wrp_load_getElem_pred {view : DataMem → σa}
     {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat) (p o : BitVec 64) (d : Int)
     (arr : Array (BitVec b)) (j : Nat) (P : Prop) (_harr : p ≐ₐ arr) (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
+    ⦃fun m => P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
       b = 8 * w ∧ words w b m p arr.size = arr.toList ∧ Mem.Mapped [(p, w * arr.size)] m ∧
       j - 1 < arr.size ∧ arr.size < 2 ^ 61 ∧
       ∀ y, BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr view) (St.load w (p + o + BitVec.ofInt 64 d))
-          (pure ((arr[j - 1]!).setWidth 64) : StateT σa Demonic (BitVec 64)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+        Q (BitVec.ofInt 64 ((Mem.loadInt m (p + o + BitVec.ofInt 64 d) w).get! % 2 ^ (8 * w))) y m⦄
+      (St.load w (p + o + BitVec.ofInt 64 d)) ⪯[ofStateRepr view]
+          (pure ((arr[j - 1]!).setWidth 64) : StateT σa Demonic (BitVec 64)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hj0, hd, hw, hb, hwd, hmap, hj, hn, hk⟩, hq⟩ := hm
@@ -316,12 +316,12 @@ variable {σa : Type} {E : EStack⟨⟩}
 
 @[distill default + 1] theorem wrp_store_set_pred {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
     (p o v v' : BitVec 64) (d : Int) (n j : Nat) (P : Prop) (hij : PureRefinement o j P (Scaled w)) :
-    (fun m => v ≐ v' ∧ P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
+    ⦃fun m => v ≐ v' ∧ P ∧ 0 < j ∧ d = -(w : Int) ∧ w ≤ 8 ∧
       b = 8 * w ∧ j - 1 < n ∧ n < 2 ^ 61 ∧ Mem.Mapped [(p, w * n)] m ∧
-      Q () () (Mem.storeInt m (cell w p (j - 1)) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w (p + o + BitVec.ofInt 64 d) v)
-          (modify fun o => o.set! (j - 1) (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+      Q () () (Mem.storeInt m (cell w p (j - 1)) w v.toInt)⦄
+      (St.store w (p + o + BitVec.ofInt 64 d) v) ⪯[ofStateRepr (outView w b p n)]
+          (modify fun o => o.set! (j - 1) (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hj0, hd, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
@@ -335,15 +335,15 @@ variable {σa : Type} {E : EStack⟨⟩}
 
 @[distill default - 1] theorem wrp_load_get {Q : BitVec 64 → BitVec 64 → DataMem → Prop} (w b : Nat)
     (p c : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
-    (fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
+    ⦃fun m => P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
       ∀ y, BitVec.ofInt 64 ((Mem.loadInt m c w).get! % 2 ^ (8 * w)) ≐ y →
-        Q (BitVec.ofInt 64 ((Mem.loadInt m c w).get! % 2 ^ (8 * w))) y m)
-      ⊑ wrp (ofStateRepr (outView w b p n)) (St.load w c)
+        Q (BitVec.ofInt 64 ((Mem.loadInt m c w).get! % 2 ^ (8 * w))) y m⦄
+      (St.load w c) ⪯[ofStateRepr (outView w b p n)]
           (get >>= fun arr : Array (BitVec b) => pure ((arr[j]!).setWidth 64) :
             StateT (Array (BitVec b)) Demonic (BitVec 64))
-          Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+          ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_get_bind, MonadicWP.wp_pure_eq] at hm
   obtain ⟨⟨hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
@@ -364,12 +364,12 @@ variable {σa : Type} {E : EStack⟨⟩}
 
 @[distill default - 1] theorem wrp_store_set_at {Q : Unit → Unit → DataMem → Prop} (w b : Nat)
     (p c v v' : BitVec 64) (n j : Nat) (P : Prop) (hij : PureRefinement c j P (Index w p)) :
-    (fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
+    ⦃fun m => v ≐ v' ∧ P ∧ w ≤ 8 ∧ b = 8 * w ∧ j < n ∧ n < 2 ^ 61 ∧
       Mem.Mapped [(p, w * n)] m ∧
-      Q () () (Mem.storeInt m (cell w p j) w v.toInt))
-      ⊑ wrp (ofStateRepr (outView w b p n)) (St.store w c v)
-          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+      Q () () (Mem.storeInt m (cell w p j) w v.toInt)⦄
+      (St.store w c v) ⪯[ofStateRepr (outView w b p n)]
+          (modify fun o => o.set! j (v'.setWidth b) : StateT (Array (BitVec b)) Demonic Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro m hm
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, St.wp_modify] at hm
   obtain ⟨⟨hv, hP, hw, hb, hj, hn, hmap, hk⟩, hq⟩ := hm
