@@ -1,7 +1,7 @@
 import Distillery.FixLoop.Basic
 import Distillery.ExceptT
 import Distillery.Demonic.StateT
-import Distillery.Demonic.Lockstep
+import Distillery.RefSpec.Loop
 import Distillery.RefSpec.State
 import Demo.BlockLoop.SymSimpSet
 

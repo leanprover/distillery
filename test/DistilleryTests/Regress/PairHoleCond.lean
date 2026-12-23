@@ -1,5 +1,4 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # A condition on a component of a pair loop value at the start of the body
@@ -35,9 +34,7 @@ noncomputable def prog (n : Nat) : BlockM CS (Nat × Nat) :=
 distill_def progA (n : Nat) : BlockM (BitVec 64) (Nat × Nat) from
   ⦃(⊤ : CS → Prop)⦄ (prog n) ⪯[ofStateRepr view] progA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [prog, RefSpec.ofStateRepr.forIn_fixLoop_ExceptT
-    (fun (c : Nat × Nat) (_ : CS) (a : Nat × Nat) => match c, a with
-      | (i, s), (j, t) => PureRefinement i j True Eq ∧ PureRefinement s t True Eq) (0, 0) (0, 0)]
+  using [prog]
 
 /--
 info: def Distillery.Blocks.PairHoleCond.progA : Nat → BlockM (BitVec 64) (Nat × Nat) :=

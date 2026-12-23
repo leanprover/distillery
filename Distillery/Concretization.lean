@@ -1,6 +1,6 @@
 module
 
-public import Std.WP
+public import Distillery.Order
 
 /-!
 # Concretization
@@ -88,12 +88,15 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
     (st : Cσ → Aσ) : (ofStateRepr st).pred (⊥ : Aσ → L) = ⊥ :=
   funext fun cs => (bot_apply (st cs)).trans (bot_apply cs).symm
 
-theorem ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
-    (X : ι → Aσ → Prop) :
-    (ofStateRepr f).pred (iSup X) ⊑ iSup fun i => (ofStateRepr f).pred (X i) := by
-  intro cs h
-  simp only [ofStateRepr_pred, iSup_apply, iSup_prop_eq_exists] at h ⊢
-  exact h
+instance {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
+    PreservesSup' (ofStateRepr (L := L) st).pred where
+  map_sup s := by
+    funext cs
+    simp only [ofStateRepr_pred, sup_apply]
+    congr 1
+    funext v
+    exact propext ⟨fun ⟨f, hf, hv⟩ => ⟨_, ⟨f, hf, rfl⟩, hv⟩,
+      fun ⟨_, ⟨f, hf, he⟩, hv⟩ => ⟨f, hf, by subst he; exact hv⟩⟩
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
 @[expose] def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
@@ -150,6 +153,14 @@ section DropState
 @[simp high] theorem Concretization.dropState_pred_false (σ : Type) :
     (Concretization.dropState (σ := σ)).pred False = ⊥ :=
   funext fun s => ((bot_apply s).trans bot_prop_eq).symm
+
+instance {σ : Type} : PreservesSup' (Concretization.dropState (σ := σ)).pred where
+  map_sup s := by
+    funext t
+    simp only [Concretization.dropState_pred, sup_apply]
+    congr 1
+    funext v
+    exact propext ⟨fun hv => ⟨_, ⟨v, hv, rfl⟩, rfl⟩, fun ⟨_, ⟨x, hx, he⟩, hv⟩ => by subst he; subst hv; exact hx⟩
 
 end DropState
 

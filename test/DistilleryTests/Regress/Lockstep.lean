@@ -1,12 +1,11 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
-# A lockstep loop whose step relation is a `match`
+# A lockstep loop whose body post is a `match`
 
-Regression for `113749a`. The body post of `RefSpec.ofStateRepr.forIn_fixLoop_ExceptT` is a `match` on the two loop
-steps. At the `yield` leaf the post applies to two constructors; core's `instantiateGoal?` reduces
-the `match`, and the `PureRefinement` solver assigns the abstract loop value.
+Regression for `113749a`. The body post of `RefSpec.forIn_fixLoop_lockstep` is a `match` on the
+concrete step. At the `yield` leaf the post applies to a constructor. Core's `instantiateGoal?`
+reduces the `match`, and the `PureRefinement` solver assigns the abstract loop value.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -14,14 +13,12 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.Lockstep
 
-
 distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
-  ⦃fun t => PureRefinement t.r v True Eq⦄
-    (forIn FixLoop.mk () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
+  ⦃(⊤ : CS → Prop)⦄
+    (forIn FixLoop.mk v fun _ c => do setC 7; pure (ForInStep.yield c)) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (fun (_ : Unit) (t : CS) (a : BitVec 64) => PureRefinement t.r a True Eq) () v]
 
-example (v : BitVec 64) : lp v = forIn FixLoop.mk v fun _ _ =>
-    (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield 7)) := rfl
+example (v : BitVec 64) : lp v = forIn FixLoop.mk v fun _ a =>
+    (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield a)) := rfl
 
 end Distillery.Blocks.Lockstep

@@ -99,7 +99,7 @@ theorem Refinement.readVar_dropState {CV AV : Type} {x : StateT σ Demonic CV} {
     (by simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred]; exact ⟨hk, hw⟩)
   rwa [wp_set] at h
 
-theorem RefSpec.forIn_bind_dropState {βc βa γc γa : Type} (R D : LockstepInvariant βc σ βa) (cinit : βc)
+theorem RefSpec.forIn_bind_dropState {βc βa γc γa : Type} (R D : St.LockstepInvariant βc σ βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → StateT σ Demonic (ForInStep βc)}
     {fa : βa → Demonic (ForInStep βa)} {kc : βc → StateT σ Demonic γc} {ka : βa → Demonic γa}
     {Q : γc → γa → σ → Prop}
@@ -113,13 +113,12 @@ theorem RefSpec.forIn_bind_dropState {βc βa γc γa : Type} (R D : LockstepInv
     ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[Concretization.dropState]
       ((forIn FixLoop.mk ainit fun _ p => fa p) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine Refinement.bind (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
-    (fun _ X t h => by simpa only [Concretization.dropState_pred, iSup_apply] using h)
+  refine Refinement.bind (Refinement.forIn_fixLoop (fa := fun _ a => fa a)
     (fun c a t => R c t a)
     (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a)
       (PartialOrder.rel_trans Refinement.readVar_dropState.le_wrp (wrp_mono_post fun rc ra t h => ?_))⟩)
     fun c a => ⟨PartialOrder.rel_trans (hk c a) Refinement.readVar_dropState.le_wrp⟩
-  have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
+  have h := (St.stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 
 end

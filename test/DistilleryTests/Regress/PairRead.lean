@@ -1,5 +1,4 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # A read of a pair of loop variables
@@ -34,14 +33,7 @@ noncomputable def prog : BlockM CS Nat :=
 distill_def progA : BlockM (BitVec 64) Nat from
   ⦃(⊤ : CS → Prop)⦄ prog ⪯[ofStateRepr view] progA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [prog, RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT _ _ _ (_, _, _)]
-  invariants
-  · fun (c : Nat × Nat × Nat) (_ : CS) (a : Nat × Nat × Nat) => match c, a with
-    | (i, s, o), (j, t, p) => PureRefinement i j True Eq ∧ PureRefinement s t True Eq ∧
-        PureRefinement o p True Eq
-  · fun (c : Nat × Nat × Nat) (_ : CS) (a : Nat × Nat × Nat) => match c, a with
-    | (i, s, o), (j, t, p) => PureRefinement i j True Eq ∧ PureRefinement s t True Eq ∧
-        PureRefinement o p True Eq
+  using [prog]
 
 /--
 info: def Distillery.Blocks.PairRead.progA : BlockM (BitVec 64) Nat :=

@@ -1,5 +1,4 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # A condition on the concrete loop value after a step of the body
@@ -37,8 +36,7 @@ noncomputable def prog (n : Nat) : BlockM CS Nat :=
 distill_def progA (n : Nat) : BlockM (BitVec 64) Nat from
   ⦃(⊤ : CS → Prop)⦄ (prog n) ⪯[ofStateRepr view] progA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [prog, RefSpec.ofStateRepr.forIn_fixLoop_ExceptT
-    (fun (c : Nat) (_ : CS) (a : Nat) => PureRefinement c a True Eq) 0 0]
+  using [prog]
 
 /--
 info: def Distillery.Blocks.LoopValueScope.progA : Nat → BlockM (BitVec 64) Nat :=

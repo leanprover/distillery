@@ -5,7 +5,7 @@ import Demo.Kraken.WP
 import Demo.CfgGhost
 import Distillery.Demonic.StateT
 import Distillery.Demonic.WP
-import Distillery.Demonic.Lockstep
+import Distillery.RefSpec.Loop
 import Distillery.RefSpec.State
 
 /-!

@@ -533,6 +533,20 @@ separates these specs from the specs above, which the tests of `Demo.Tests.Stack
 
 namespace St
 
+@[expose, spec_invariant_type, simp, grind =]
+def LockstepInvariant (βc σ βa : Type) := βc → σ → βa → Prop
+
+theorem stepRel_iff {βc βa σ : Type} (R : βc → σ → βa → Prop) (Q : βc → βa → σ → Prop)
+    (rc : ForInStep βc) (ra : ForInStep βa) (t : σ) :
+    (match rc with
+      | .yield c => ∃ a, R c t a ∧ ra = .yield a
+      | .done c => ∃ a, Q c a t ∧ ra = .done a) ↔
+    (match rc, ra with
+      | .yield c, .yield a => R c t a
+      | .done c, .done a => Q c a t
+      | _, _ => False) := by
+  cases rc <;> cases ra <;> simp
+
 theorem ext_wp {σ α : Type} {x y : StateT σ Demonic α}
     (h : ∀ (Q : α → σ → Prop) (E : EStack⟨⟩) s, wp x Q E s = wp y Q E s) : x = y := by
   funext s
@@ -805,9 +819,9 @@ theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc
     ⦃fun t => R () t ab⦄ (forIn FixLoop.mk PUnit.unit fc) ⪯[ofStateRepr view]
       (forIn FixLoop.mk ab (fun _ i => fa i) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ab⟩
-  have hl := RefSpec.forIn_fixLoop_exit (CM := BlockM σc) (AM := StateT σa Demonic)
+  have hl := Refinement.forIn_fixLoop_exit (CM := BlockM σc) (AM := StateT σa Demonic)
     (γ := ofStateRepr view) (fa := fun _ i => fa i) (cinit := PUnit.unit) (ainit := ab)
-    (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
+    (fun c a t => R c t a)
     (Q := fun c a t => D c t a) (E := ((fun ec a t => X ec t a), estack⟨⟩))
     fun c a => ⟨PartialOrder.rel_trans (hbody c a).le_wrp
       (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩
@@ -878,8 +892,8 @@ theorem RefSpec.forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInva
     ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[ofStateRepr view]
       ((forIn FixLoop.mk ainit fun _ a => fa a) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine Refinement.bind (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
-    (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
+  refine Refinement.bind (Refinement.forIn_fixLoop (fa := fun _ a => fa a)
+    (fun c a t => R c t a)
     (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a).le_wrp
       (wrp_mono_post fun rc ra t h => ?_)⟩) hk
   have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h

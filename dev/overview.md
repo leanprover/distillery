@@ -62,10 +62,8 @@ of the `Sym` unifier for the spec rules.
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom, the specs,
   `StateT.assert`, and extensionality for `ExceptT κ (StateT σ Demonic)`.
-* `Distillery/Demonic/RefSpec.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
-  `RefSpec.pure_Demonic` of `PureRefinement` in `Demonic`, and the lockstep specs of `FixLoop`
-  loops in `ExceptT ε (StateT σ Demonic)` under `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
-  `Distillery/Demonic.lean` imports the six modules.
+* `Distillery/Demonic/RefSpec.lean`: the triple form `RefSpec.pure_Demonic` of `PureRefinement` in
+  `Demonic`. `Distillery/Demonic.lean` imports the five modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
@@ -75,11 +73,10 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
   `Refinement.le_wrp_of_pre`, the laws of `pure` and `bind`, the stutter rules, admissibility, and
   composition of refinements.
-* `Distillery/RefSpec/Loop.lean`: the lockstep spec
-  `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
-  and the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception
-  layer. `RefSpec.forIn_fixLoop_earlyReturn` and `RefSpec.forIn_fixLoop_exit_earlyReturn` are the forms
-  for an abstract loop with an early return.
+* `Distillery/RefSpec/Loop.lean`: the laws `Refinement.forIn_fixLoop` and
+  `Refinement.forIn_fixLoop_exit` of fixpoint induction over `FixLoop` loops, and the specs
+  `RefSpec.forIn_fixLoop_lockstep`, `RefSpec.forIn_fixLoop_earlyReturn` and
+  `RefSpec.forIn_fixLoop_exit_earlyReturn` for every concretization `γ` with `PreservesSup' γ.pred`.
 * `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` with
   their `@[distill]` registrations, and the `@[distill_pure]` registration of `PureRefinement.punit`.
 * `Distillery/RefSpec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
@@ -89,7 +86,7 @@ of the `Sym` unifier for the spec rules.
   `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/RefSpec/Basic.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop/Basic.lean`: two laws of Heyting
-  lattices, continuity of `wp` along chains, and loops as least fixed points.
+  lattices, `PreservesSup'`, continuity of `wp` along chains, and loops as least fixed points.
 * `Distillery/ExceptT.lean`: the `tryCatch` and `wp` laws of `ExceptT κ m` for a lawful monad `m`, and the
   monotonicity of `tryCatch` in its handler for `partial_fixpoint`.
 * `Distillery/Tactic/`: the `distill` tactic, the `sym_simp_synth` tactic, the `synth_def`

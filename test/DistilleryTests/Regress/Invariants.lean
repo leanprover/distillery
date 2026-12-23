@@ -1,11 +1,10 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # Loop invariants in an `invariants` section
 
-The step relation `R` of `RefSpec.ofStateRepr.forIn_fixLoop_ExceptT` has the invariant type `LockstepInvariant`. The
-`invariants` section of `synth_def` supplies it, one alternative per loop in program order.
+The relation `R` of `RefSpec.forIn_inv` has the invariant type `LoopInv`. The `invariants` section of
+`synth_def` supplies it, one alternative per loop in program order.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -13,14 +12,13 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.Invariants
 
-
 distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
     (forIn FixLoop.mk () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () v]
+  using [RefSpec.forIn_inv (R := _) v]
   invariants
-  · fun _ t a => PureRefinement t.r a True Eq
+  · fun t a => PureRefinement t.r a True Eq
 
 example (v : BitVec 64) : lp v = forIn FixLoop.mk v fun _ _ =>
     (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield 7)) := rfl

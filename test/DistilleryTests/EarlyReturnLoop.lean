@@ -7,8 +7,7 @@ import Distillery
 
 `distill` abstracts the loop of `findSt` with `RefSpec.forIn_fixLoop_earlyReturn`. The program
 `findSt` returns from the loop by `return`. `distill` abstracts the loop of `findEx` with
-`RefSpec.forIn_fixLoop_exit_earlyReturn`. The program `findEx` has the counter in the state and
-returns by `throw`.
+`RefSpec.forIn_fixLoop_exit_earlyReturn`. The program `findEx` returns by `throw`.
 
 `vcgen` proves a triple about each synthesized program with `Spec.forIn_fixLoop_earlyReturn`. The
 test guards that the abstract program of both rules matches this spec.
@@ -38,9 +37,7 @@ noncomputable def findSt (p : Nat → Bool) (n : Nat) : StateT Nat Demonic Nat :
 distill_def findStA (p : Nat → Bool) (n : Nat) : StateT Nat Demonic Nat from
   ⦃fun _ => True⦄ (findSt p n) ⪯[Concretization.ofStateRepr id] findStA
     ⦃fun c a _ => PureRefinement c a True Eq⦄
-  using [findSt, RefSpec.forIn_fixLoop_earlyReturn (CM := StateT Nat Demonic) (AM := StateT Nat Demonic) (AV := Nat)
-    (fun _ X => Concretization.ofStateRepr_pred_iSup id X)
-    (fun c _ a => PureRefinement c a True Eq) _]
+  using [findSt]
 
 /--
 info: def DistilleryTests.EarlyReturnLoop.findStA : (Nat → Bool) → Nat → StateT Nat Demonic Nat :=
@@ -73,42 +70,16 @@ example (p : Nat → Bool) (n : Nat) :
     with finish
 
 noncomputable def findEx (p : Nat → Bool) (n : Nat) : ExceptT Nat (StateT Nat Demonic) Unit :=
-  forIn FixLoop.mk () (fun _ _ => do
-    let i ← get
+  forIn FixLoop.mk 0 (fun _ i =>
     if i < n then
       if p i then throw i
-      else
-        set (i + 1)
-        pure (ForInStep.yield ())
-    else pure (ForInStep.done ())) >>= fun _ => throw n
-
-variable {α β : Type} {Q : α → β → Nat → Prop} {E : (Nat → β → Nat → Prop) × EStack⟨⟩} {b : Demonic β}
-
-@[local distill high] theorem RefSpec.get {k : Nat → ExceptT Nat (StateT Nat Demonic) α} (a : Nat) :
-    ⦃fun s => PureRefinement s a True Eq ∧ wrp Concretization.dropState (k a) b Q E s⦄
-      (MonadState.get >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
-  refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
-  simp only [meet_apply, meet_prop_eq_and] at hs
-  obtain ⟨⟨h, hk⟩, hb⟩ := hs
-  cases h trivial
-  exact wrp_transport (P := wrp Concretization.dropState (k a) b Q E) PartialOrder.rel_refl Qa Ea a
-    (by simpa only [meet_apply, meet_prop_eq_and] using ⟨hk, hb⟩)
-
-@[local distill high] theorem RefSpec.set {k : PUnit → ExceptT Nat (StateT Nat Demonic) α} (s' : Nat) :
-    ⦃fun _ => wrp Concretization.dropState (k ⟨⟩) b Q E s'⦄
-      (MonadStateOf.set s' >>= k) ⪯[Concretization.dropState] b ⦃Q; E⦄ := by
-  refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
-  simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at hs
-  exact wrp_transport (P := wrp Concretization.dropState (k ⟨⟩) b Q E) PartialOrder.rel_refl Qa Ea s'
-    (by simpa only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] using hs)
+      else pure (ForInStep.yield (i + 1))
+    else pure (ForInStep.done i)) >>= fun _ => throw n
 
 distill_def findExA (p : Nat → Bool) (n : Nat) : Demonic Nat from
-  ⦃fun s => PureRefinement s 0 True Eq⦄ (findEx p n) ⪯[Concretization.dropState] findExA
+  ⦃(⊤ : Nat → Prop)⦄ (findEx p n) ⪯[Concretization.dropState] findExA
     ⦃fun _ _ _ => False; estack⟨fun e a _ => PureRefinement e a True Eq⟩⦄
-  using [findEx, RefSpec.forIn_fixLoop_exit_earlyReturn (CM := ExceptT Nat (StateT Nat Demonic))
-    (AM := Demonic) (AV := Nat) (γ := Concretization.dropState)
-    (fun _ X _ h => by simpa [iSup_apply] using h)
-    (fun _ s a => PureRefinement s a True Eq) _]
+  using [findEx]
 
 /--
 info: def DistilleryTests.EarlyReturnLoop.findExA : (Nat → Bool) → Nat → Demonic Nat :=

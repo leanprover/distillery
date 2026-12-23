@@ -1,14 +1,12 @@
 import Cases.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # `Loop`: one lockstep loop with a long body
 
 The concrete program is one `FixLoop` loop on the toy block machine, whose body runs `n` register
-writes `setC` and yields. The run applies `RefSpec.ofStateRepr.forIn_fixLoop_ExceptT`, whose invariant comes from the
-`invariants` section of the invocation, and synthesizes the abstract body. The family stresses the
-loop rule, the invariant hole and a body of `n` steps under one invariant. No `vcgen` case
-corresponds to this family.
+writes `setC` and yields. The run applies `RefSpec.forIn_fixLoop_lockstep` and synthesizes the
+abstract body. The family stresses the loop rule and a body of `n` steps under one entry of the
+loop value. No `vcgen` case corresponds to this family.
 -/
 
 open Std.WP Lean.Order Distillery DistillBench.Blocks

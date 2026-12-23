@@ -1,5 +1,4 @@
 import DistilleryTests.Setup.Blocks
-import Distillery.Demonic.Lockstep
 
 /-!
 # A given abstract value that differs from the computed one
@@ -19,9 +18,9 @@ distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃fun t => PureRefinement t.r v True Eq⦄
     (forIn FixLoop.mk () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (R := _) () (v + 0)]
+  using [RefSpec.forIn_inv (R := _) (v + 0)]
   invariants
-  · fun _ t a => PureRefinement t.r a True Eq
+  · fun t a => PureRefinement t.r a True Eq
   with finish
 
 example (v : BitVec 64) : lp v = forIn FixLoop.mk (v + 0) fun _ _ =>
