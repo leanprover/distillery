@@ -1,6 +1,7 @@
 module
 
 public import Distillery.WRP
+public import Distillery.WPCont
 
 /-!
 # Refinement
@@ -116,7 +117,30 @@ theorem Refinement.bind {CM AM : Type w → Type v} {CPred APred : Type w}
     [EPostsConcretization.PostFree CPred APred AV AV₂ CEPosts AEPosts E] :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h₁.le_wrp
-    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) RefSpec.bind)⟩
+    (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp)
+      (wrp_bind_of_le fun Qa Ea => PartialOrder.rel_of_eq
+        (EPostsConcretization.PostFree.ePosts_eq (E := E) γ _ Qa Ea)))⟩
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
+  {ERels : Type u} {CV AV CV₂ AV₂ : Type w}
+  [Monad CM] [Monad AM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred}
+
+omit [Monad AM] [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsDistrib AM] in
+theorem Refinement.bind_assoc [LawfulMonad CM] {CV₃ : Type w} {c₁ : CM CV}
+    {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
+    {a : AM AV} {Q : CV₃ → AV → CPred} {E : ERels} :
+    ⦃wrp γ (c₁ >>= (c₂ >=> c₃)) a Q E⦄ ((c₁ >>= c₂) >>= c₃) ⪯[γ] a ⦃Q; E⦄ := by
+  rw [LawfulMonad.bind_assoc]
+  exact ⟨PartialOrder.rel_refl⟩
+
+end
 
 /-! ## Stutter steps
 
@@ -152,6 +176,28 @@ theorem Refinement.stutter_pure [Monad AM] [MonadicWP AM APred AEPosts] [Monadic
     rw [MonadicWP.wp_pure_eq]
     exact PartialOrder.rel_trans (h (Qa av)).le_wp (WP.wp_mono (x := c)
       (fun v => le_iSup (fun av' => R v av' ⊓ γ.pred (Qa av')) av) (bot_le _))⟩
+
+end
+
+section
+variable {CProg : Type _} {AProg : Type v} {CVal AVal : Type _}
+  {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [WP CProg CVal CPred CEPosts] [CCPO AProg] [WP AProg AVal APred AEPosts] [WPCont AProg]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred}
+
+theorem Refinement.admissible [Heyting CPred]
+    (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
+    (P : CPred) (c : CProg) (Q : CVal → AVal → CPred) (E : ERels) :
+    admissible fun a : AProg => ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ := by
+  refine admissible_iff.mpr fun ch hch hall => ?_
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono (WPCont.wp_csup hch Qa Ea))) ?_
+  refine PartialOrder.rel_trans (meet_mono_right (hγ _ _)) ?_
+  refine PartialOrder.rel_trans (meet_iSup_le _ _) ?_
+  exact iSup_le _ _ fun a => wrp_transport (hall a.1 a.2).le_wrp Qa Ea
 
 end
 

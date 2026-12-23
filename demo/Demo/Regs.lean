@@ -810,13 +810,13 @@ theorem wrp_forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa
     (γ := ofStateRepr view) (fa := fun _ i => fa i) (cinit := PUnit.unit) (ainit := ab)
     (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
     (Q := fun c a t => D c t a) (E := ((fun ec a t => X ec t a), estack⟨⟩))
-    fun c a => PartialOrder.rel_trans (hbody c a)
-      (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))
+    fun c a => ⟨PartialOrder.rel_trans (hbody c a)
+      (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩
   · have hb := wrp_bind_of_le (γ := ofStateRepr view) (c₁ := forIn FixLoop.mk PUnit.unit fc)
       (a₁ := forIn FixLoop.mk ab (fun _ i => fa i)) (c₂ := Pure.pure) (a₂ := ka) (Q := Q) (E := E)
       (E₁ := (((fun ec a t => X ec t a) : Int64 → βa → σc → Prop), estack⟨⟩)) fun Qa Ea => ?_
     · rw [bind_pure] at hb
-      exact PartialOrder.rel_trans hl (PartialOrder.rel_trans (wrp_mono_post fun c a => hk c a) hb)
+      exact PartialOrder.rel_trans hl.le_wrp (PartialOrder.rel_trans (wrp_mono_post fun c a => hk c a) hb)
     · rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
       refine Prod.mk_le _ _ _ (fun ec t h => ?_) PartialOrder.rel_refl
       rw [Concretization.post_pi] at h
@@ -843,7 +843,7 @@ theorem wrp_forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : 
   refine wrp_forIn_exit_bind R (fun ec t _ => E.1 ec () t) (fun _ t _ => Q () () t) ab
     (fun c i => PartialOrder.rel_trans (hbody c i)
       (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_)))
-    (fun ec _ => RefSpec.throw_exit ec ()) (fun c _ => wrp_pure (Q := Q) (E := E) c ())
+    (fun ec _ => (RefSpec.throw_exit ec ()).le_wrp) (fun c _ => wrp_pure (Q := Q) (E := E) c ())
   · cases rc with
     | yield _ => exact h
     | done _ => exact ⟨i, h⟩
@@ -878,11 +878,11 @@ theorem wrp_forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvarian
     (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk cinit fc >>= kc)
       ((forIn FixLoop.mk ainit fun _ a => fa a) >>= ka) Q E := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine PartialOrder.rel_trans ?_ RefSpec.bind
+  refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
   refine PartialOrder.rel_trans (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
     (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
-    (Q := fun c a t => D c t a) fun c a => PartialOrder.rel_trans (hbody c a)
-      (wrp_mono_post fun rc ra t h => ?_)) (wrp_mono_post fun c a => hk c a)
+    (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a)
+      (wrp_mono_post fun rc ra t h => ?_)⟩).le_wrp (wrp_mono_post fun c a => hk c a)
   have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 

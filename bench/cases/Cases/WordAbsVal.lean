@@ -8,7 +8,7 @@ import Distillery.Tactic.Distill.Frontend
 A chain of `n` dependent `UInt64` additions in `Id` abstracts to a guarded `Int` chain in
 `Demonic`, related by `FunRel wordVal`. `Refinement.pure_rel` abstracts each `pure`, and the rules
 `abs_add` and `abs_wordVal` abstract the value inside it. `chainC` unfolds to a left-nested chain
-of binds, and `wrp_bind_assoc` reassociates it to the right, so the abstract program is the
+of binds, and `Refinement.bind_assoc` reassociates it to the right, so the abstract program is the
 right-nested `chainA`.
 -/
 
@@ -21,7 +21,7 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 abbrev γw : Concretization Prop Prop := Concretization.id
 
 attribute [distill] Refinement.pure_rel
-attribute [distill default + 1] wrp_bind_assoc
+attribute [distill default + 1] Refinement.bind_assoc
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :

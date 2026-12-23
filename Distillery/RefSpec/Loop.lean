@@ -2,7 +2,6 @@ module
 
 public import Distillery.FixLoop.Basic
 public import Distillery.Refinement.Basic
-public import Distillery.WPCont
 
 /-!
 # Lockstep spec of `FixLoop` loops
@@ -28,28 +27,6 @@ namespace Distillery
 
 universe u v w w'
 
-section
-variable {CProg : Type _} {AProg : Type v} {CVal AVal : Type _}
-  {CPred APred : Type w} {CEPosts AEPosts : Type w'} {ERels : Type u}
-  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
-  [CompleteLattice AEPosts]
-  [WP CProg CVal CPred CEPosts] [CCPO AProg] [WP AProg AVal APred AEPosts] [WPCont AProg]
-  [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
-  {γ : Concretization CPred APred}
-
-theorem Refinement.admissible [Heyting CPred]
-    (hγ : ∀ (ι : Type v) (X : ι → APred), γ.pred (iSup X) ⊑ iSup fun i => γ.pred (X i))
-    (P : CPred) (c : CProg) (Q : CVal → AVal → CPred) (E : ERels) :
-    admissible fun a : AProg => ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ := by
-  refine admissible_iff.mpr fun ch hch hall => ?_
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono (WPCont.wp_csup hch Qa Ea))) ?_
-  refine PartialOrder.rel_trans (meet_mono_right (hγ _ _)) ?_
-  refine PartialOrder.rel_trans (meet_iSup_le _ _) ?_
-  exact iSup_le _ _ fun a => wrp_transport (hall a.1 a.2).le_wrp Qa Ea
-
-end
-
 namespace RefSpec
 
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
@@ -69,18 +46,18 @@ theorem forIn_fixLoop_lockstep [Heyting CPred] {βc βa : Type w} [Nonempty βa]
     [EPostsConcretization.PostFree CPred APred (ForInStep βa) βa CEPosts AEPosts E]
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
-    (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
+    (hbody : ∀ bc ba, ⦃R bc ba⦄ (fc () bc) ⪯[γ] (fa () ba) ⦃fun rc ra => match rc, ra with
         | .yield c, .yield a => R c a
         | .done c, .done a => Q c a
-        | _, _ => ⊥) E) :
-    R cinit ainit ⊑ wrp γ (forIn FixLoop.mk cinit fc) (forIn FixLoop.mk ainit fa) Q E := by
-  refine (FixLoop.forIn_induct fa
+        | _, _ => ⊥; E⦄) :
+    ⦃R cinit ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[γ] (forIn FixLoop.mk ainit fa) ⦃Q; E⦄ := by
+  refine FixLoop.forIn_induct fa
     (fun g => ∀ bc ba, ⦃R bc ba⦄ (forIn FixLoop.mk bc fc) ⪯[γ] (g ba) ⦃Q; E⦄)
     (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
       Refinement.admissible hγ _ _ _ _)
-    (fun g ih bc ba => ?_) cinit ainit).le_wrp
+    (fun g ih bc ba => ?_) cinit ainit
   rw [FixLoop.forIn_eq, FixLoop.step]
-  refine Refinement.bind ⟨hbody bc ba⟩ fun rc ra => ?_
+  refine Refinement.bind (hbody bc ba) fun rc ra => ?_
   cases rc <;> cases ra
   · exact Refinement.pure_pure PartialOrder.rel_refl
   · exact ⟨bot_le _⟩
@@ -116,21 +93,21 @@ theorem forIn_fixLoop_exit [Heyting CPred] {βc βa : Type w} [Nonempty βa] [WP
     [EPostsConcretization.PostFree CPred APred (ForInStep βa) βa C A E.2]
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
-    (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
+    (hbody : ∀ bc ba, ⦃R bc ba⦄ (fc () bc) ⪯[γ] (fa () ba) ⦃fun rc ra => match rc, ra with
         | .yield c, .yield a => R c a
         | .done c, .done a => Q c a
-        | _, _ => ⊥)
+        | _, _ => ⊥;
         ((fun ec ra => match ra with
           | .done a => E.1 ec a
-          | .yield _ => ⊥), E.2)) :
-    R cinit ainit ⊑ wrp γ (forIn FixLoop.mk cinit fc) (forIn FixLoop.mk ainit fa) Q E := by
-  refine (FixLoop.forIn_induct fa
+          | .yield _ => ⊥), E.2)⦄) :
+    ⦃R cinit ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[γ] (forIn FixLoop.mk ainit fa) ⦃Q; E⦄ := by
+  refine FixLoop.forIn_induct fa
     (fun g => ∀ bc ba, ⦃R bc ba⦄ (forIn FixLoop.mk bc fc) ⪯[γ] (g ba) ⦃Q; E⦄)
     (admissible_pi _ fun bc => admissible_pi_apply _ fun ba =>
       Refinement.admissible hγ _ _ _ _)
-    (fun g ih bc ba => ?_) cinit ainit).le_wrp
+    (fun g ih bc ba => ?_) cinit ainit
   rw [FixLoop.forIn_eq, FixLoop.step]
-  refine ⟨PartialOrder.rel_trans (hbody bc ba) ?_⟩
+  refine ⟨PartialOrder.rel_trans (hbody bc ba).le_wrp ?_⟩
   refine PartialOrder.rel_trans ?_ (wrp_bind_of_le
     (E₁ := ((fun ec ra => match ra with
       | .done a => E.1 ec a
@@ -163,19 +140,19 @@ theorem forIn_fixLoop_exit_bind_pure [Heyting CPred] {βc βa CV₂ AV₂ : Type
     [EPostsConcretization.PostFree CPred APred βa AV₂ C A E.2]
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : Unit → βa → AM (ForInStep βa)}
-    (hbody : ∀ bc ba, R bc ba ⊑ wrp γ (fc () bc) (fa () ba) (fun rc ra => match rc, ra with
+    (hbody : ∀ bc ba, ⦃R bc ba⦄ (fc () bc) ⪯[γ] (fa () ba) ⦃fun rc ra => match rc, ra with
         | .yield c, .yield a => R c a
         | .done c, .done _ => wrp γ (kc c) (Pure.pure av₂ : AM AV₂) Q E
-        | _, _ => ⊥)
+        | _, _ => ⊥;
         ((fun ec ra => match ra with
           | .done _ => E.1 ec av₂
-          | .yield _ => ⊥), E.2)) :
-    R cinit ainit ⊑ wrp γ (forIn FixLoop.mk cinit fc >>= kc)
-      (forIn FixLoop.mk ainit fa >>= fun _ => (Pure.pure av₂ : AM AV₂)) Q E := by
-  refine PartialOrder.rel_trans
+          | .yield _ => ⊥), E.2)⦄) :
+    ⦃R cinit ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[γ]
+      (forIn FixLoop.mk ainit fa >>= fun _ => (Pure.pure av₂ : AM AV₂)) ⦃Q; E⦄ := by
+  refine ⟨PartialOrder.rel_trans
     (forIn_fixLoop_exit (E := ((fun ec _ => E.1 ec av₂), E.2)) hγ R fun bc ba =>
-      PartialOrder.rel_trans (hbody bc ba) (wrp_mono_epost ?_))
-    (wrp_bind_of_le fun Qa Ea => ?_)
+      ⟨PartialOrder.rel_trans (hbody bc ba).le_wrp (wrp_mono_epost ?_)⟩).le_wrp
+    (wrp_bind_of_le fun Qa Ea => ?_)⟩
   · refine Prod.mk_le _ _ _ (fun ec ra => ?_) PartialOrder.rel_refl
     cases ra <;> exact PartialOrder.rel_refl
   · rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
@@ -224,28 +201,30 @@ theorem forIn_fixLoop_earlyReturn {βc βa CV AV : Type w} [Nonempty βa]
     {kc : Option CV × βc → CM CV}
     {fa : βa → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
     (hret : ∀ v c, kc (some v, c) = Pure.pure v)
-    (hbody : ∀ i i', (fun s => R i s i') ⊑ wrp γ (fc () (none, i)) (fa i') (fun rc ra s => match rc with
+    (hbody : ∀ i i', ⦃fun s => R i s i'⦄ (fc () (none, i)) ⪯[γ] (fa i') ⦃fun rc ra s => match rc with
         | .yield (none, c') => ∃ a', R c' s a' ∧ ra = .yield (none, a')
         | .done (none, c') => ∃ a', R c' s a' ∧ ra = .done (none, a')
         | .done (some v, _) => ∃ v', Q v v' s ∧ ra = .done (some v', i')
-        | .yield (some _, _) => False) E)
-    (hk : ∀ i i', (fun s => R i s i') ⊑ wrp γ (kc (none, i)) (ka i') Q E) :
-    (fun s => R cinit s ainit) ⊑ wrp γ (forIn FixLoop.mk (none, cinit) fc >>= kc)
+        | .yield (some _, _) => False; E⦄)
+    (hk : ∀ i i', ⦃fun s => R i s i'⦄ (kc (none, i)) ⪯[γ] (ka i') ⦃Q; E⦄) :
+    ⦃fun s => R cinit s ainit⦄ (forIn FixLoop.mk (none, cinit) fc >>= kc) ⪯[γ]
       (forIn FixLoop.mk (none, ainit) (fun _ r => fa r.2) >>= fun r =>
-        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2)) Q E := by
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2)) ⦃Q; E⦄ := by
   let ka' : Option AV × βa → AM AV := fun r =>
     Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2)
   have hloop := forIn_fixLoop_lockstep (γ := γ) (CM := CM) (AM := AM) (E := E) hγ
     (fun r r' s => r.1 = none ∧ r'.1 = none ∧ R r.2 s r'.2) (Q := fun r r' => wrp γ (kc r) (ka' r') Q E)
     (cinit := (none, cinit)) (ainit := (none, ainit)) (fc := fc) (fa := fun _ r => fa r.2) ?_
-  · exact PartialOrder.rel_trans (fun s h => ⟨rfl, rfl, h⟩) (PartialOrder.rel_trans hloop
-      (Refinement.bind ⟨PartialOrder.rel_refl⟩ fun _ _ => ⟨PartialOrder.rel_refl⟩).le_wrp)
-  · rintro ⟨o, c⟩ ⟨o', a⟩ s ⟨rfl, rfl, h⟩
+  · exact ⟨PartialOrder.rel_trans (fun s h => ⟨rfl, rfl, h⟩) (PartialOrder.rel_trans hloop.le_wrp
+      (Refinement.bind ⟨PartialOrder.rel_refl⟩ fun _ _ => ⟨PartialOrder.rel_refl⟩).le_wrp)⟩
+  · rintro ⟨o, c⟩ ⟨o', a⟩
+    refine ⟨?_⟩
+    rintro s ⟨rfl, rfl, h⟩
     refine (show (fun s => R c s a) ⊑ _ from
-      PartialOrder.rel_trans (hbody c a) (wrp_mono_post ?_)) s h
+      PartialOrder.rel_trans (hbody c a).le_wrp (wrp_mono_post ?_)) s h
     rintro (⟨_ | v, c'⟩ | ⟨_ | v, c'⟩) ra s h
     · obtain ⟨a', h, rfl⟩ := h
-      exact hk c' a' s h
+      exact (hk c' a').le_wrp s h
     · obtain ⟨v', h, rfl⟩ := h
       simp only [hret]
       exact wrp_pure (Q := Q) v v' s h
@@ -278,23 +257,23 @@ theorem forIn_fixLoop_exit_earlyReturn {βc βa CV AV : Type w} [Nonempty βa]
     {cinit : βc} (ainit : βa)
     {fc : Unit → βc → CM (ForInStep βc)} {kc : βc → CM CV}
     {fa : βa → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
-    (hbody : ∀ i i', (fun s => R i s i') ⊑ wrp γ (fc () i) (fa i') (fun rc ra s => match rc with
+    (hbody : ∀ i i', ⦃fun s => R i s i'⦄ (fc () i) ⪯[γ] (fa i') ⦃fun rc ra s => match rc with
         | .yield c' => ∃ a', R c' s a' ∧ ra = .yield (none, a')
-        | .done c' => ∃ a', R c' s a' ∧ ra = .done (none, a'))
-        ((fun e ra s => ∃ v, E.1 e v s ∧ ra = .done (some v, i')), E.2))
-    (hk : ∀ i i', (fun s => R i s i') ⊑ wrp γ (kc i) (ka i') Q E) :
-    (fun s => R cinit s ainit) ⊑ wrp γ (forIn FixLoop.mk cinit fc >>= kc)
+        | .done c' => ∃ a', R c' s a' ∧ ra = .done (none, a');
+        ((fun e ra s => ∃ v, E.1 e v s ∧ ra = .done (some v, i')), E.2)⦄)
+    (hk : ∀ i i', ⦃fun s => R i s i'⦄ (kc i) ⪯[γ] (ka i') ⦃Q; E⦄) :
+    ⦃fun s => R cinit s ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[γ]
       (forIn FixLoop.mk (none, ainit) (fun _ r => fa r.2) >>= fun r =>
-        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2)) Q E := by
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2)) ⦃Q; E⦄ := by
   have hloop := forIn_fixLoop_exit (γ := γ) (CM := CM) (AM := AM) hγ
     (fun c (r : Option AV × βa) s => r.1 = none ∧ R c s r.2)
     (Q := fun c r s => r.1 = none ∧ R c s r.2)
     (E := ((fun e r s => ∃ v, r.1 = some v ∧ E.1 e v s), E.2))
     (cinit := cinit) (ainit := (none, ainit)) (fc := fc) (fa := fun _ r => fa r.2) fun c r => ?_
-  · refine PartialOrder.rel_trans (fun s h => ⟨rfl, h⟩) (PartialOrder.rel_trans hloop
-      (PartialOrder.rel_trans (wrp_mono_post ?_) (wrp_bind_of_le ?_)))
+  · refine ⟨PartialOrder.rel_trans (fun s h => ⟨rfl, h⟩) (PartialOrder.rel_trans hloop.le_wrp
+      (PartialOrder.rel_trans (wrp_mono_post ?_) (wrp_bind_of_le ?_)))⟩
     · rintro c ⟨o, a⟩ s ⟨rfl, h⟩
-      exact hk c a s h
+      exact (hk c a).le_wrp s h
     · intro Qa Ea
       rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
       refine Prod.mk_le _ _ _ (fun e s h => ?_)
@@ -303,8 +282,8 @@ theorem forIn_fixLoop_exit_earlyReturn {βc βa CV AV : Type w} [Nonempty βa]
       obtain ⟨⟨_, a⟩, ⟨v, rfl, h⟩, hb⟩ := h
       simp only [MonadicWP.wp_pure_eq] at hb
       exact ⟨v, h, hb⟩
-  · refine PartialOrder.rel_trans (fun s h => hbody c r.2 s h.2)
-      (PartialOrder.rel_trans (wrp_mono_post ?_) (wrp_mono_epost ?_))
+  · refine ⟨PartialOrder.rel_trans (fun s h => (hbody c r.2).le_wrp s h.2)
+      (PartialOrder.rel_trans (wrp_mono_post ?_) (wrp_mono_epost ?_))⟩
     · rintro (_ | _) ra s ⟨a', h, rfl⟩ <;> exact ⟨rfl, h⟩
     · refine Prod.mk_le _ _ _ (fun e ra s h => ?_) PartialOrder.rel_refl
       obtain ⟨v, h, rfl⟩ := h

@@ -6,7 +6,7 @@ import Demo.CfgGhost
 import Distillery.Demonic.StateT
 import Distillery.Demonic.WP
 import Distillery.Demonic.Lockstep
-import Distillery.Spec.State
+import Distillery.RefSpec.State
 
 /-!
 # Control-flow graphs

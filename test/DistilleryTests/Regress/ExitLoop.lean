@@ -1,6 +1,6 @@
 import DistilleryTests.Setup.Blocks
 import Distillery.Demonic.Lockstep
-import Distillery.Spec.State
+import Distillery.RefSpec.State
 
 /-!
 # A loop whose body exits through a concrete-only exception layer

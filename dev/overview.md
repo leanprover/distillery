@@ -34,9 +34,9 @@ Three kinds of rules drive a run of `distill`:
   `RefSpec.throw_Except` and `RefSpec.tryCatch_Except`, and with priority 50 `RefSpec.throw_exit`.
   `RefSpec.throw_exit` and `RefSpec.throw_ExceptT` have the same key `throw`. A stack without an
   exit layer applies `RefSpec.throw_ExceptT`, and `distill` tries `RefSpec.throw_exit` only when
-  `RefSpec.throw_ExceptT` fails. `Distillery/Spec/State.lean` registers
-  `RefSpec.ofStateRepr.modify_exit`. The laws of `wrp` hold for every concrete program and have the prefix
-  `wrp_`, such as `wrp_pure`. The library registers none of them.
+  `RefSpec.throw_ExceptT` fails. `Distillery/RefSpec/State.lean` registers
+  `RefSpec.ofStateRepr.modify_exit`. The laws of `wrp`, such as `wrp_pure`, and of the triple, such
+  as `Refinement.bind`, hold for every concrete program. The library registers none of them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
   the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
   `Triple` spec applies to the `vcgen` goals of the run.
@@ -70,23 +70,23 @@ of the `Sym` unifier for the spec rules.
   state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,
-  `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the laws `wrp_pure` and
+  `wrp_bind_of_le`.
 * `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
-  `Refinement.le_wrp_of_pre`, the triple forms of the specs, the stutter rules, and composition of
-  refinements.
-* `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec
+  `Refinement.le_wrp_of_pre`, the laws of `pure` and `bind`, the stutter rules, admissibility, and
+  composition of refinements.
+* `Distillery/RefSpec/Loop.lean`: the lockstep spec
   `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
   and the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception
   layer. `RefSpec.forIn_fixLoop_earlyReturn` and `RefSpec.forIn_fixLoop_exit_earlyReturn` are the forms
-  for an abstract loop with an early return. `Distillery/Refinement.lean` imports both modules.
-* `Distillery/Spec/Basic.lean`: the `@[distill]` registrations of the specs of
-  `Distillery/WRP.lean`, and the `@[distill_pure]` registration of `PureRefinement.punit`.
-* `Distillery/Spec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
+  for an abstract loop with an early return.
+* `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` with
+  their `@[distill]` registrations, and the `@[distill_pure]` registration of `PureRefinement.punit`.
+* `Distillery/RefSpec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
   `modify` through a concrete-only exception layer.
 * `Distillery/PureRefinement/Basic.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and the lemmas
-  `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/WRP.lean` is the spec of `pure` with the premise
+  `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/RefSpec/Basic.lean` is the spec of `pure` with the premise
   `PureRefinement cv av P R`, registered with `@[distill low]`.
 * `Distillery/Order.lean`, `Distillery/WPCont.lean`, `Distillery/FixLoop/Basic.lean`: two laws of Heyting
   lattices, continuity of `wp` along chains, and loops as least fixed points.

@@ -48,7 +48,7 @@ abbrev γe : Concretization Prop Prop := Concretization.id
 @[local distill] theorem wrp_throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     (PureRefinement ec ea True Eq ∧ E ec ea) ⊑
       wrp γe (MonadExceptOf.throw ec : Except Nat Nat) (MonadExceptOf.throw ea : Except Nat Nat) Q E :=
-  fun h => RefSpec.throw_Except ec ea h.2
+  fun h => (RefSpec.throw_Except ec ea).le_wrp h.2
 
 
 def catchN : Nat → Nat → Except Nat Nat

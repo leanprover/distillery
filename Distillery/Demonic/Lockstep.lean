@@ -1,6 +1,6 @@
 module
 
-public import Distillery.Refinement.Loop
+public import Distillery.RefSpec.Loop
 public import Distillery.Demonic.WP
 public import Distillery.Demonic.StateT
 
@@ -58,16 +58,16 @@ theorem RefSpec.ofStateRepr.forIn_fixLoop_ExceptT {βc βa : Type} (R : Lockstep
     {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : (_ : Unit) → (a : βa) → ExceptT εa (StateT σa Demonic) (ForInStep βa)}
     {Q : βc → βa → σc → Prop}
-    (hbody : ∀ c a, (fun t => R c t a) ⊑
-      wrp (ofStateRepr view) (fc () c) (fa () a) (fun rc ra t => match rc with
+    (hbody : ∀ c a, ⦃fun t => R c t a⦄ (fc () c) ⪯[ofStateRepr view] (fa () a)
+      ⦃fun rc ra t => match rc with
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done c' => ∃ a', Q c' a' t ∧ ra = .done a') E) :
-    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk cinit fc)
-      (forIn FixLoop.mk ainit fa) Q E := by
+        | .done c' => ∃ a', Q c' a' t ∧ ra = .done a'; E⦄) :
+    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[ofStateRepr view]
+      (forIn FixLoop.mk ainit fa) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
   refine RefSpec.forIn_fixLoop_lockstep
     (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a)
-    fun c a => PartialOrder.rel_trans (hbody c a) (wrp_mono_post fun rc ra t h => ?_)
+    fun c a => ⟨PartialOrder.rel_trans (hbody c a).le_wrp (wrp_mono_post fun rc ra t h => ?_)⟩
   have h := (stepRel_iff R Q rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 
@@ -75,15 +75,15 @@ theorem RefSpec.ofStateRepr.forIn_fixLoop_bind_ExceptT {βc βa γc γa : Type} 
     (ainit : βa) {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : (_ : Unit) → (a : βa) → ExceptT εa (StateT σa Demonic) (ForInStep βa)} {kc : βc → ExceptT εc (StateT σc Demonic) γc}
     {ka : βa → ExceptT εa (StateT σa Demonic) γa} {Q : γc → γa → σc → Prop}
-    (hbody : ∀ c a, (fun t => R c t a) ⊑
-      wrp (ofStateRepr view) (fc () c) (fa () a) (fun rc ra t => match rc with
+    (hbody : ∀ c a, ⦃fun t => R c t a⦄ (fc () c) ⪯[ofStateRepr view] (fa () a)
+      ⦃fun rc ra t => match rc with
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E)
-    (hk : ∀ c a, (fun t => D c t a) ⊑ wrp (ofStateRepr view) (kc c) (ka a) Q E) :
-    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view) (forIn FixLoop.mk cinit fc >>= kc)
-      ((forIn FixLoop.mk ainit fa) >>= ka) Q E := by
-  have h := RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (view := view) (Q := fun c a t => D c t a) R cinit ainit hbody
-  exact PartialOrder.rel_trans (PartialOrder.rel_trans h (wrp_mono_post (fun c a => hk c a))) RefSpec.bind
+        | .done c' => ∃ a', D c' t a' ∧ ra = .done a'; E⦄)
+    (hk : ∀ c a, ⦃fun t => D c t a⦄ (kc c) ⪯[ofStateRepr view] (ka a) ⦃Q; E⦄) :
+    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[ofStateRepr view]
+      ((forIn FixLoop.mk ainit fa) >>= ka) ⦃Q; E⦄ :=
+  Refinement.bind (RefSpec.ofStateRepr.forIn_fixLoop_ExceptT (view := view)
+    (Q := fun c a t => D c t a) R cinit ainit hbody) hk
 
 end
 
@@ -95,19 +95,18 @@ theorem RefSpec.ofStateRepr.forIn_fixLoop_exit_bind_pure {βc βa : Type}
     {fc : Unit → βc → ExceptT εc (StateT σc Demonic) (ForInStep βc)}
     {fa : (_ : Unit) → (i : βa) → StateT σa Demonic (ForInStep βa)} {Q : Unit → Unit → σc → Prop}
     {E : (εc → Unit → σc → Prop) × EStack⟨⟩}
-    (hbody : ∀ c i, (fun t => R c t i) ⊑
-      wrp (ofStateRepr view) (fc () c) (fa () i) (fun rc ra t => match rc with
+    (hbody : ∀ c i, ⦃fun t => R c t i⦄ (fc () c) ⪯[ofStateRepr view] (fa () i)
+      ⦃fun rc ra t => match rc with
         | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
-        | .done _ => Q () () t ∧ ra = .done i)
-        ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)) :
-    (fun t => R cinit t ainit) ⊑ wrp (ofStateRepr view)
-      (forIn FixLoop.mk cinit fc >>= fun _ => Pure.pure ())
-      (forIn FixLoop.mk ainit fa >>= fun _ => Pure.pure ()) Q E := by
+        | .done _ => Q () () t ∧ ra = .done i;
+        ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)⦄) :
+    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= fun _ => Pure.pure ())
+      ⪯[ofStateRepr view] (forIn FixLoop.mk ainit fa >>= fun _ => Pure.pure ()) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
   refine RefSpec.forIn_fixLoop_exit_bind_pure (kc := fun _ => Pure.pure ())
     (fun _ X => Concretization.ofStateRepr_pred_iSup view X) (fun c a t => R c t a) fun c a =>
-      PartialOrder.rel_trans (hbody c a)
-        (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))
+      ⟨PartialOrder.rel_trans (hbody c a).le_wrp
+        (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩
   · cases rc <;> cases ra
     · exact wrp_pure (CM := ExceptT εc (StateT σc Demonic)) (AM := StateT σa Demonic) () () t h.1
     · cases h.2

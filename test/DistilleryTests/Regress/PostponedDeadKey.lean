@@ -42,7 +42,7 @@ theorem wrp_cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS →
     · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
       exact ih'
     · simp only [↓reduceIte]
-      refine PartialOrder.rel_trans ?_ RefSpec.bind
+      refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
       exact PartialOrder.rel_trans (h kc List.mem_cons_self hc) (wrp_mono_post fun _ _ => ih')
 
 distill_def kd : BlockM (BitVec 64) Unit from

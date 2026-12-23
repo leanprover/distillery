@@ -21,7 +21,7 @@ abbrev γe : Concretization Prop Prop := Concretization.id
 
 theorem wrp_throw_same (e : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     E e e ⊑ wrp γe (MonadExceptOf.throw e : Except Nat Nat) (MonadExceptOf.throw e : Except Nat Nat) Q E :=
-  RefSpec.throw_Except e e
+  (RefSpec.throw_Except e e).le_wrp
 
 attribute [distill] wrp_throw_same
 

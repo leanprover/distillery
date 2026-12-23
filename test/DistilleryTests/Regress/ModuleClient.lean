@@ -9,7 +9,7 @@ The module imports only `Distillery.Tactic.Distill.Command`. `Command` and `Fron
 module of `Distillery` by `public import` and by `public meta import`, so the definitions of the
 module see the library at elaboration time and in compiled code. The definition `coll` is compiled
 code that names `FixLoop.mk`, and `distill_def` synthesizes `thrower` from the spec `throw3`.
-`Command` imports the specs of `Distillery.Spec.Basic`, so `distill_def` synthesizes `unit2` from
+`Command` imports the specs of `Distillery.RefSpec.Basic`, so `distill_def` synthesizes `unit2` from
 the registered specs `RefSpec.bind` and `RefSpec.pure` and the rule `PureRefinement.punit`.
 -/
 
@@ -22,7 +22,7 @@ def coll : FixLoop := FixLoop.mk
 @[distill] theorem throw3 (ea : Nat) {Q : Nat → Nat → Prop} :
     ⦃(3 = ea : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id]
       (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; fun ec ea => ec = ea⦄ :=
-  ⟨RefSpec.throw_Except 3 ea⟩
+  RefSpec.throw_Except 3 ea
 
 distill_def thrower : Except Nat Nat from
   ⦃(⊤ : Prop)⦄ (MonadExceptOf.throw 3 : Except Nat Nat) ⪯[Concretization.id] thrower

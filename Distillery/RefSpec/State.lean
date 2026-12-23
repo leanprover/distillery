@@ -1,7 +1,7 @@
 module
 
 public import Distillery.Refinement
-public import Distillery.Spec.Basic
+public import Distillery.RefSpec.Basic
 public import Distillery.Tactic.Distill.Command
 
 /-!
@@ -29,9 +29,9 @@ variable {CM AM : Type → Type} {L CEPosts AEPosts ERels : Type} {εc σ : Type
 
 @[distill] theorem RefSpec.ofStateRepr.modify_exit {f : σ → σ} {Q : PUnit → PUnit → σ → L}
     {E : (εc → PUnit → σ → L) × ERels} :
-    (fun t => Q () () (f t)) ⊑ wrp (ofStateRepr id)
-      (modify f : ExceptT εc (StateT σ CM) PUnit) (modify f : StateT σ AM PUnit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun t => Q () () (f t)⦄ (modify f : ExceptT εc (StateT σ CM) PUnit) ⪯[ofStateRepr id]
+      (modify f : StateT σ AM PUnit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t
   have ha : wp (modify f : StateT σ AM PUnit) Qa Ea t = Qa () (f t) := by
     rw [StateT.wp_apply_eq, StateT.run_modify, MonadicWP.wp_pure_eq]

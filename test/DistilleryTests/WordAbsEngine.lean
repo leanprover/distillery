@@ -1,5 +1,6 @@
 import Distillery.Demonic
 import Distillery.Tactic.Distill.Frontend
+import Distillery.RefSpec.Basic
 
 /-!
 # Word abstraction through the engine
@@ -18,7 +19,7 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 /-- Word abstraction: propositional assertions on both sides. -/
 abbrev γw : Concretization Prop Prop := Concretization.id
 
-attribute [distill] RefSpec.bind Refinement.pure_rel
+attribute [distill] Refinement.pure_rel
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :

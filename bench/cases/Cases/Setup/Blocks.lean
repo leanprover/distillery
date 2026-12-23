@@ -160,7 +160,7 @@ attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro
   | nil => exact wrp_pure (Q := fun _ _ => I) () ()
   | cons kc rest ih =>
     simp only [cells, cellsAt, List.map_cons] at ih ⊢
-    refine PartialOrder.rel_trans ?_ RefSpec.bind
+    refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
     exact PartialOrder.rel_trans (h kc List.mem_cons_self).le_wrp
       (wrp_mono_post fun _ _ => ih fun x hx => h x (List.mem_cons_of_mem _ hx))
 

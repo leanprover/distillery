@@ -113,12 +113,12 @@ theorem wrp_forIn_bind_dropState {βc βa γc γa : Type} (R D : LockstepInvaria
     (fun t => R cinit t ainit) ⊑ wrp Concretization.dropState
       (forIn FixLoop.mk cinit fc >>= kc) ((forIn FixLoop.mk ainit fun _ p => fa p) >>= ka) Q E := by
   haveI : Nonempty βa := ⟨ainit⟩
-  refine PartialOrder.rel_trans ?_ RefSpec.bind
+  refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
   refine PartialOrder.rel_trans (RefSpec.forIn_fixLoop_lockstep (fa := fun _ a => fa a)
     (fun _ X t h => by simpa only [Concretization.dropState_pred, iSup_apply] using h)
     (fun c a t => R c t a)
-    (Q := fun c a t => D c t a) fun c a => PartialOrder.rel_trans (hbody c a)
-      (PartialOrder.rel_trans wrp_readVar_dropState (wrp_mono_post fun rc ra t h => ?_)))
+    (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a)
+      (PartialOrder.rel_trans wrp_readVar_dropState (wrp_mono_post fun rc ra t h => ?_))⟩).le_wrp
     (wrp_mono_post fun c a => PartialOrder.rel_trans (hk c a) wrp_readVar_dropState)
   have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
