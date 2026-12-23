@@ -729,36 +729,6 @@ def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) (i := WRPAp
   goal.assign (mkApp4 (mkConst ``Eq.mpr [0]) target target' hTarget g')
   return g'.mvarId!
 
--- The goal at the abstract program `?h xs'` for the abstract program `?h xs` of `goal`, where
--- `reduceHead` reduces each argument of `xs` to `xs'`, so that `?F (5, setC 5).fst` becomes `?F 5`.
--- The proof `?h xs = ?h xs'` is a congruence of `Eq.refl x'` for each reduced argument, so that the
--- kernel checks `x ≡ x'` once, before it instantiates `?h`. `none` if no argument reduces, or if
--- the type of `?h` depends on its arguments.
-def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × WRPApp)) := do
-  let abs := info.abs
-  let f := abs.getAppFn
-  unless f.isMVar do return none
-  let xs := abs.getAppArgs
-  let xs' ← xs.mapM (reduceHead ·)
-  if (xs.zip xs').all fun (x, x') => isSameExpr x x' then return none
-  let abs' ← mkAppNS f xs'
-  let info' := { info with args := info.args.set! (WRPApp.progIdx + 1) abs' }
-  let mut e := f
-  let mut r : Sym.Simp.Result := .rfl
-  let mut ty ← instantiateMVars (← Sym.inferType f)
-  for x in xs, x' in xs' do
-    let .forallE _ _ β _ := ty | return none
-    if β.hasLooseBVars then return none
-    ty := β
-    let ar ← if isSameExpr x x' then pure .rfl else do
-      let α ← Sym.inferType x'
-      pure (.step x' (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel α]) α x'))
-    let e' := Expr.app e x
-    r ← Sym.Simp.mkCongr e' e x r ar rfl
-    e := e'
-  let .step _ h .. := r | return none
-  return some (← rewriteProg goal info abs' h (WRPApp.progIdx + 1), info')
-
 /-- Fill an unassigned hole in the abstract program of `goal` with a fresh metavariable `?b` of the
 goal's context, which a rule then assigns. A bare hole is assigned `?b`. A hole `?h xs` applied to
 distinct free variables gets the delayed assignment `?h xs := ?b`. A hole applied to closed terms
@@ -775,9 +745,6 @@ hole's declaration, the hole's arguments and `?b`. -/
 partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
     VCGenM (MVarId × Option (MetavarDecl × Array Expr × Expr)) := do
   let mut goal := goal
-  let mut info := info
-  if let some (g, info') ← reduceHoleArgs? goal info then
-    goal := g; info := info'
   let mut filled : Option (MetavarDecl × Array Expr × Expr) := none
   let abs ← instantiateMVarsIfMVarAppS info.abs
   if let .mvar hole := abs.getAppFn then
@@ -935,17 +902,13 @@ def decideKeyTest (r : PostponedHole) (args key : Array Expr) :
 
 def wpPostponedHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option MVarId) := do
-  let reduced ← reduceHoleArgs? goal info
-  let (goal, info) := reduced.getD (goal, info)
-  -- The goal that the next step meets: the goal at the reduced arguments, if they changed.
-  let next := reduced.map (·.1)
   let abs ← instantiateMVarsIfMVarAppS info.abs
-  let .mvar hole := abs.getAppFn | return next
+  let .mvar hole := abs.getAppFn | return none
   let xs := abs.getAppArgs
-  if xs.isEmpty then return next
+  if xs.isEmpty then return none
   let r? := (← postponedHolesExt.getState)[hole]?
   unless xs.all (fun x => !x.hasFVar && !x.hasMVar) do
-    let some r := r? | return next
+    let some r := r? | return none
     unless xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size do
       throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
         the open arguments {xs}"
@@ -953,9 +916,9 @@ def wpPostponedHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) :
     postponedHolesExt.modifyState (·.erase hole)
     openedHolesExt.modifyState (·.push (hole, r))
     trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the free variables {xs}"
-    return next
+    return none
   let some r ← (match r? with | some r => pure (some r) | none => postponedHole? hole xs)
-    | return next
+    | return none
   let mut negs := #[]
   let mut found := none
   for j in [0:r.keys.size] do

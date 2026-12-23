@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:21:13.127319646 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 07:21:13.135850943 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 09:09:09.864642420 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 09:09:09.874609896 +0000
 @@ -20,6 +20,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -536,6 +544,954 @@
+@@ -536,6 +544,917 @@
      | .noProgress => return none
    | _ => return none
  
@@ -188,36 +188,6 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  goal.assign (mkApp4 (mkConst ``Eq.mpr [0]) target target' hTarget g')
 +  return g'.mvarId!
 +
-+-- The goal at the abstract program `?h xs'` for the abstract program `?h xs` of `goal`, where
-+-- `reduceHead` reduces each argument of `xs` to `xs'`, so that `?F (5, setC 5).fst` becomes `?F 5`.
-+-- The proof `?h xs = ?h xs'` is a congruence of `Eq.refl x'` for each reduced argument, so that the
-+-- kernel checks `x ≡ x'` once, before it instantiates `?h`. `none` if no argument reduces, or if
-+-- the type of `?h` depends on its arguments.
-+def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × WRPApp)) := do
-+  let abs := info.abs
-+  let f := abs.getAppFn
-+  unless f.isMVar do return none
-+  let xs := abs.getAppArgs
-+  let xs' ← xs.mapM (reduceHead ·)
-+  if (xs.zip xs').all fun (x, x') => isSameExpr x x' then return none
-+  let abs' ← mkAppNS f xs'
-+  let info' := { info with args := info.args.set! (WRPApp.progIdx + 1) abs' }
-+  let mut e := f
-+  let mut r : Sym.Simp.Result := .rfl
-+  let mut ty ← instantiateMVars (← Sym.inferType f)
-+  for x in xs, x' in xs' do
-+    let .forallE _ _ β _ := ty | return none
-+    if β.hasLooseBVars then return none
-+    ty := β
-+    let ar ← if isSameExpr x x' then pure .rfl else do
-+      let α ← Sym.inferType x'
-+      pure (.step x' (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel α]) α x'))
-+    let e' := Expr.app e x
-+    r ← Sym.Simp.mkCongr e' e x r ar rfl
-+    e := e'
-+  let .step _ h .. := r | return none
-+  return some (← rewriteProg goal info abs' h (WRPApp.progIdx + 1), info')
-+
 +/-- Fill an unassigned hole in the abstract program of `goal` with a fresh metavariable `?b` of the
 +goal's context, which a rule then assigns. A bare hole is assigned `?b`. A hole `?h xs` applied to
 +distinct free variables gets the delayed assignment `?h xs := ?b`. A hole applied to closed terms
@@ -234,9 +204,6 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +partial def fillAbstractHole (goal : MVarId) (info : WRPApp) :
 +    VCGenM (MVarId × Option (MetavarDecl × Array Expr × Expr)) := do
 +  let mut goal := goal
-+  let mut info := info
-+  if let some (g, info') ← reduceHoleArgs? goal info then
-+    goal := g; info := info'
 +  let mut filled : Option (MetavarDecl × Array Expr × Expr) := none
 +  let abs ← instantiateMVarsIfMVarAppS info.abs
 +  if let .mvar hole := abs.getAppFn then
@@ -394,17 +361,13 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +
 +def wpPostponedHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) :
 +    VCGenM (Option MVarId) := do
-+  let reduced ← reduceHoleArgs? goal info
-+  let (goal, info) := reduced.getD (goal, info)
-+  -- The goal that the next step meets: the goal at the reduced arguments, if they changed.
-+  let next := reduced.map (·.1)
 +  let abs ← instantiateMVarsIfMVarAppS info.abs
-+  let .mvar hole := abs.getAppFn | return next
++  let .mvar hole := abs.getAppFn | return none
 +  let xs := abs.getAppArgs
-+  if xs.isEmpty then return next
++  if xs.isEmpty then return none
 +  let r? := (← postponedHolesExt.getState)[hole]?
 +  unless xs.all (fun x => !x.hasFVar && !x.hasMVar) do
-+    let some r := r? | return next
++    let some r := r? | return none
 +    unless xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size do
 +      throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
 +        the open arguments {xs}"
@@ -412,9 +375,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +    postponedHolesExt.modifyState (·.erase hole)
 +    openedHolesExt.modifyState (·.push (hole, r))
 +    trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the free variables {xs}"
-+    return next
++    return none
 +  let some r ← (match r? with | some r => pure (some r) | none => postponedHole? hole xs)
-+    | return next
++    | return none
 +  let mut negs := #[]
 +  let mut found := none
 +  for j in [0:r.keys.size] do
@@ -1014,7 +977,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -549,6 +1505,7 @@
+@@ -549,6 +1468,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -1022,7 +985,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -611,8 +1568,8 @@
+@@ -611,8 +1531,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -1033,7 +996,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -625,8 +1582,11 @@
+@@ -625,8 +1545,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
@@ -1046,7 +1009,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -726,6 +1686,8 @@
+@@ -726,6 +1649,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1056,8 +1019,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:21:13.126335674 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 07:21:13.135974347 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 09:09:09.863526282 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 09:09:09.874759458 +0000
 @@ -147,13 +147,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1078,8 +1041,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:21:13.127412354 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 07:21:13.136037020 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 09:09:09.864737721 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 09:09:09.874834559 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

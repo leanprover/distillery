@@ -17,8 +17,8 @@ run, each visit of a closed key `k` with the cell `?G` checks `?b[x := k] ≡ ?G
 The rule `wrp_openThen` asks for the refinement at `x` first. The goal at `x` fills `?F`, and the
 goals at the closed keys meet the filled hole: `kr` gives `?F := fun x => set x`. In `krc`, the
 goal at the key `5` meets `set 5` for the concrete `setC 6`, and no spec applies. In `kp`, the goal
-at the open key `k` assigns `?F` first. So the goal at the key `5` has the abstract program
-`set (5, setC 5).fst` with no hole, and the rule matcher does not equate `(5, setC 5).fst` with `5`.
+of the cell at the open key `k` reaches `?F` at the argument `(k, setC k).fst`. This argument is no
+free variable, so no goal fills `?F` at it, and no spec applies to `setC k`.
 
 Here `set v` stands for `modifyIf (fun _ => True) fun _ => v`.
 
@@ -149,7 +149,7 @@ distill_def krc (n : BitVec 64) : BlockM (BitVec 64) Unit from
 
 /--
 error: No spec applicable to program setC
-  5 in monad ExceptT Lbl (StateT CS Demonic). Candidates were [SpecProof.global Distillery.Blocks.wrp_setC].
+  k in monad ExceptT Lbl (StateT CS Demonic). Candidates were [SpecProof.global Distillery.Blocks.wrp_setC].
 -/
 #guard_msgs in
 distill_def kp (k : BitVec 64) : BlockM (BitVec 64) Unit from
