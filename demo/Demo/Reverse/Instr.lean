@@ -1,5 +1,4 @@
 import Demo.InstrCall
-import Demo.InstrGen
 import Demo.Swap.Instr
 
 /-!

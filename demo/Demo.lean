@@ -1,7 +1,6 @@
 import Demo.Kraken
 import Demo.Cfg
 import Demo.Instr
-import Demo.InstrGen
 import Demo.InstrCall
 import Demo.Zip.Instr
 import Demo.CfgRewrite

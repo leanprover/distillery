@@ -1,4 +1,4 @@
-import Demo.InstrGen
+import Demo.Instr
 
 /-!
 # Calls
