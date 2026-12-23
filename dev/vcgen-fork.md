@@ -364,7 +364,7 @@ relation over the concrete and the abstract value.
 
 **Intent.** The run fills a hole of the abstract program only with terms in the hole's context.
 
-**Change.** `applySpec` fills an unassigned hole through a fresh metavariable of the goal's context:
+**Change.** `applySpecs` fills an unassigned hole through a fresh metavariable of the goal's context:
 a bare hole directly, a hole applied to distinct free variables by delayed assignment, and a hole
 applied to closed terms of a subsingleton type by a constant function. A hole whose spine mixes free
 variables, closed terms of a subsingleton type and structure instances of free variables, such as
@@ -380,8 +380,8 @@ So a variable that the run introduced after `?h`, such as a concrete loop value,
 later hole of `?b`, and the run abstracts it through its entry (`Regress/LoopValueScope`). The
 context of a hole `?h xs` also holds the variables that `patternHole?` reads off `xs`, so the
 condition `a = n` of an `if` at the start of a body `?fa (a, b)` is inside of the hole
-(`outsideHole?`, `Regress/PairHoleCond`). `applySpec` restores the state when the rule does not
-apply, so that the next candidate meets the hole unfilled. The hunk also defines `rhsExistsIntro?`
+(`outsideHole?`, `Regress/PairHoleCond`). `applySpecs` fills the hole once for all candidates, and
+restores the state only on a stop without spec (`Regress/NoSpecStop`). The hunk also defines `rhsExistsIntro?`
 and `mkWitnessHole`.
 
 A hole `?F k` at a closed key `k` of a type with more than one value waits for all its keys
@@ -459,7 +459,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.

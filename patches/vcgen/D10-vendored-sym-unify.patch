@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.907474178 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.909726587 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.986424466 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.986839182 +0000
 @@ -14,6 +14,7 @@
  public import Lean.Elab.Tactic.VCGen.Entails
  public import Lean.Elab.Tactic.VCGen.JoinPoint
@@ -9,19 +9,19 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
-@@ -1509,7 +1510,8 @@
-   let saved ← (saveState : MetaM Meta.SavedState)
-   let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
+@@ -1557,7 +1558,8 @@
+     | return none
+   trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let mark ← (Profile.start : BaseIO _)
--  let res ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
-+  let res ← SymUnify.BackwardRule.applyChecked specRule goal
+-  let res ← specRule.applyChecked filledGoal m!"spec rule for{indentExpr info.prog}"
++  let res ← SymUnify.BackwardRule.applyChecked specRule filledGoal
 +      m!"spec rule for{indentExpr info.prog}"
    Profile.stop mark fun _ =>
      s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
-   let .goals goals := res
+   let .goals goals := res | return none
 diff -ruN a/Distillery/Tactic/Distill/Vendor/SymUnify.lean b/Distillery/Tactic/Distill/Vendor/SymUnify.lean
---- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-22 19:43:28.899981007 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-22 19:43:28.908830825 +0000
+--- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 12:29:46.863856375 +0000
++++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 12:29:46.887623261 +0000
 @@ -36,6 +36,7 @@
  import Init.Data.List.MapIdx
  import Init.Data.Nat.Internal.Linear

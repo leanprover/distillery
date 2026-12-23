@@ -1600,8 +1600,9 @@ frame rule to a copy of the goal, applies the spec at the weakest footprint, and
 continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
 dropped and the candidate falls through.
 -/
-def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem) :
-    VCGenM (Option SolveResult) := do
+def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
+    (filledGoal : MVarId) (filled : Option (MetavarDecl × Array Expr × Expr))
+    (postHoles : Array MVarId) : VCGenM (Option SolveResult) := do
   let some specRule ←
     try
       mkBackwardRuleFromSpecCached thm info |>.run
@@ -1613,16 +1614,12 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
         excessArgs: {info.excessArgs}"
     | return none
   trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
-  let postHoles ← openHoles info.args[20]!
-  let saved ← (saveState : MetaM Meta.SavedState)
-  let (goal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
   let mark ← (Profile.start : BaseIO _)
-  let res ← SymUnify.BackwardRule.applyChecked specRule goal
+  let res ← SymUnify.BackwardRule.applyChecked specRule filledGoal
       m!"spec rule for{indentExpr info.prog}"
   Profile.stop mark fun _ =>
     s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
-  let .goals goals := res
-    | (saved.restore : MetaM Unit); return none
+  let .goals goals := res | return none
   Profile.measure (fun _ => "restore hole scope") <| restoreHoleScope filled
   -- A hole of the postcondition that no new goal mentions belongs to dead code.
   let dropped ← if postHoles.isEmpty then pure #[] else
@@ -1646,10 +1643,17 @@ spurious candidate of the over-approximating discrimination tree.
 def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM SolveResult := goal.withContext do
   let candidates ← SpecTheorems.findSpecs scope.specs info.prog
+  if candidates.isEmpty then return ← stopOrErrorOnMissingSpec info.prog info.M candidates
+  let postHoles ← openHoles info.args[20]!
+  let saved ← (saveState : MetaM Meta.SavedState)
+  let (filledGoal, filled) ← Profile.measure (fun _ => "fill hole") <| fillAbstractHole goal info
   for thm in candidates do
-    if let some res ← applySpec scope goal info thm then
+    if let some res ← applySpec scope goal info thm filledGoal filled postHoles then
       return res
     trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"
+  -- The run restores the state only when it stops on a goal that no spec solves, so solving never
+  -- backtracks.
+  unless (← read).errorOnMissingSpec do (saved.restore : MetaM Unit)
   stopOrErrorOnMissingSpec info.prog info.M candidates
 
 /--

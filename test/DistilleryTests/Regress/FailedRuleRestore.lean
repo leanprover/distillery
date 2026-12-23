@@ -4,9 +4,9 @@ import DistilleryTests.Setup.Blocks
 # A spec rule that fails after the run filled the hole of the goal
 
 In `prog`, the continuation of `decC` has the abstract program `?k z`, a hole applied to the
-variable `z` of the flag. The run fills `?k z` with a fresh hole before it applies a spec rule. The
-rule `wrp_clear_bind` has the highest priority and fails on the guard `fun _ => 1 = 1`. The run
-restores the state, so `RefSpec.bind` meets the hole `?k z` unfilled.
+variable `z` of the flag. The run fills `?k z` with a fresh hole once, before it tries the spec
+rules. The rule `wrp_clear_bind` has the highest priority and fails on the guard `fun _ => 1 = 1`.
+The failed rule undoes its own assignments, so `RefSpec.bind` meets the filled hole.
 
 The test pins the deviation "synthesis holes in their context" of `dev/vcgen-fork.md`.
 -/

@@ -79,7 +79,7 @@ an `IO.Ref` for each step.
 | `apply <spec>`, `apply failed <spec>` | `BackwardRule.apply` of the rule of `<spec>`: the unification of the pattern, the instance arguments and the proof term |
 | `apply split` | `BackwardRule.apply` of a split rule |
 | `unify: distinct instance pair` | `isDefEqI` of the unifier of a spec rule on an instance pair of two distinct terms |
-| `fill hole` | `fillAbstractHole` before a spec rule |
+| `fill hole` | `fillAbstractHole` before the spec rules of a goal |
 | `restore hole scope` | `restoreHoleScope` after a spec rule |
 | `dead-code check` | the search for holes of the postcondition that no new goal mentions |
 

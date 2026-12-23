@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 11:52:29.389756494 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 11:52:29.399706466 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:29:46.869487504 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.984723247 +0000
 @@ -20,6 +20,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -992,31 +992,48 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -611,8 +1538,8 @@
- continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
+@@ -612,7 +1539,8 @@
  dropped and the candidate falls through.
  -/
--def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
+ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
 -    (fp : FrameProc) (providedFrame? : Option Expr) : VCGenM (Option SolveResult) := do
-+def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem) :
-+    VCGenM (Option SolveResult) := do
++    (filledGoal : MVarId) (filled : Option (MetavarDecl × Array Expr × Expr))
++    (postHoles : Array MVarId) : VCGenM (Option SolveResult) := do
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -625,8 +1552,11 @@
+@@ -624,9 +1552,9 @@
+         excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
-   let postHoles ← openHoles info.args[20]!
-+  let saved ← (saveState : MetaM Meta.SavedState)
-+  let (goal, filled) ← fillAbstractHole goal info
-   let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
--    | return none
-+    | (saved.restore : MetaM Unit); return none
+-  let postHoles ← openHoles info.args[20]!
+-  let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
++  let .goals goals ← specRule.applyChecked filledGoal m!"spec rule for{indentExpr info.prog}"
+     | return none
 +  restoreHoleScope filled
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -726,6 +1656,8 @@
+@@ -648,10 +1576,17 @@
+ def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
+     VCGenM SolveResult := goal.withContext do
+   let candidates ← SpecTheorems.findSpecs scope.specs info.prog
++  if candidates.isEmpty then return ← stopOrErrorOnMissingSpec info.prog info.M candidates
++  let postHoles ← openHoles info.args[20]!
++  let saved ← (saveState : MetaM Meta.SavedState)
++  let (filledGoal, filled) ← fillAbstractHole goal info
+   for thm in candidates do
+-    if let some res ← applySpec scope goal info thm then
++    if let some res ← applySpec scope goal info thm filledGoal filled postHoles then
+       return res
+     trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"
++  -- The run restores the state only when it stops on a goal that no spec solves, so solving never
++  -- backtracks.
++  unless (← read).errorOnMissingSpec do (saved.restore : MetaM Unit)
+   stopOrErrorOnMissingSpec info.prog info.M candidates
+ 
+ /--
+@@ -726,6 +1661,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1026,8 +1043,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 11:52:29.388531553 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 11:52:29.399836530 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 12:29:46.866943833 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 12:29:46.875704806 +0000
 @@ -147,13 +147,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1048,8 +1065,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 11:52:29.389854369 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 11:52:29.399900004 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 12:29:46.869674302 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 12:29:46.875806296 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
