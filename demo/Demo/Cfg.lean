@@ -535,7 +535,7 @@ theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
         exact List.mem_of_mem_head? hentry
       have hw : wp (cell none >>= fun _ => jumpTo st blk.next) Qa H (abs u) := by
         rw [hblk]
-        simpa only [Program.loop, ExceptT.wp_tryCatch] using hpre
+        simpa only [Program.loop, wp_tryCatch_ExceptT_eq] using hpre
       refine ⟨hw, fun _ => True, ?_, fun a' v _ hwv =>
         ⟨Classical.choice (nonempty_cfgSafe st T hwv), fun _ h => nomatch h⟩⟩
       rw [wp_BlockM_eq] at hw ⊢
@@ -560,7 +560,13 @@ theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
         (fun l s => Pb (l, s), estack⟨⟩) st'
   let Ea' : (Int64 → MachineData → Prop) × EStack⟨⟩ :=
     (fun a' st' => wp (cfgLoop st T a') Qa Ea st' ∧ Pb (a', st'), Ea.2)
-  have hpre' : wp c Qa' Ea' (abs u) := ExceptT.wp_and hw hPb
+  have hpre' : wp c Qa' Ea' (abs u) := by
+    have h := PredTrans.IsConjunctive.meet_apply_le (pt := WP.trans c) _ _ _ _ (abs u)
+      (by rw [meet_apply, meet_prop_eq_and]; exact ⟨hw, hPb⟩)
+    rw [← Prod.mk_meet] at h
+    refine WP.wp_mono (x := c) (fun _ _ hq => ?_) (Prod.mk_le _ _ _ (fun _ _ hq => ?_)
+      (PartialOrder.rel_of_eq rfl)) (abs u) h <;>
+      rwa [meet_apply, meet_apply, meet_prop_eq_and] at hq
   have hb := wrp_transport (h blk hmem u).le_wrp Qa' Ea'
   have hmeet : ((fun t' => t' = u) ⊓ (Concretization.ofStateRepr abs).pred (wp c Qa' Ea')) u := by
     simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred]
