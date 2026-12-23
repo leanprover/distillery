@@ -1,23 +1,42 @@
-This file is AI-generated.
-
 # Distillery
 
-Distillery draws an abstract program out of a concrete one. Each `synth_def` takes a program and
-produces a more abstract program, together with a proof that the input refines the output. A chain
-of such steps leads from machine code to a pure function, and every property proved of the last
-program transports to the first.
+Distillery turns a concrete program into a simpler abstract program, and proves that the concrete
+program refines the abstract one. A property that you prove of the abstract program holds of the
+concrete program as well.
 
-Distillery is built on the `Std.WP` weakest-precondition metatheory of the Lean toolchain.
+You use Distillery in three steps:
 
-`⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P` the concrete program `c` refines
-the abstract program `a`, with the concretization `γ`, the return relation `Q` and the exception
-relation `E`.
+1. `distill_def` states a refinement whose abstract program is unknown. The tactic `distill`
+   synthesizes the abstract program and its proof.
+2. `Refinement.comp` chains refinements, for example from machine code to a program over arrays and
+   then to a pure function.
+3. `Refinement.transport` turns a refinement and a Hoare triple of the abstract program into a Hoare
+   triple of the concrete program.
+
+The judgment `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P` the concrete program
+`c` refines the abstract program `a`. The concretization `γ` relates the two states, `Q` relates
+the return values and `E` relates the exceptions.
+
+## Requirements
+
+Distillery builds on the weakest-precondition theory `Std.WP` and on the tactic `vcgen` of the Lean
+toolchain. Read the vcgen chapter of the Lean reference manual first. `lean-toolchain` pins the
+toolchain that Distillery needs.
+
+## Installation
+
+Add Distillery to `lakefile.toml`:
+
+```toml
+[[require]]
+name = "distillery"
+scope = "leanprover"
+```
 
 ## Example
 
-`distill_def` states a refinement whose abstract program is a hole, and the tactic `distill`
-computes the hole. The test `test/DistilleryTests/PureRefinement.lean` abstracts a chain of
-`UInt64` additions to a chain of `Nat` additions:
+The program `prog` adds numbers of type `UInt64`. `distill_def` abstracts it to a program over
+`Nat`:
 
 ```lean
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
@@ -27,10 +46,7 @@ distill_def progN : Demonic Nat from
   using [prog]
 ```
 
-The run unfolds `prog`, applies the spec `RefSpec.bind` at each `>>=` and the rule
-`Refinement.pure_rel` at each `pure`. At each `pure`, it asks for an abstract value of the concrete
-value. For `a + 7`, the rule `abs_add` abstracts the sum to `x + 7`, where `x` is the abstract value
-of `a`, under the guard `x + 7 < 2 ^ 64`. The result is
+The command defines `progN` and proves `progN.synth_spec`:
 
 ```lean
 def progN : Demonic Nat := do
@@ -40,21 +56,13 @@ def progN : Demonic Nat := do
   pure (x + 7)
 ```
 
-with the theorem `progN.synth_spec : ⦃⊤⦄ prog ⪯[Concretization.id] progN ⦃⌜FunRel UInt64.toNat · ·⌝⦄`.
-The guards are part of the abstract program: a `Demonic.assert` that fails is undefined behaviour,
-so a property of `progN` holds of `prog` only on the runs without overflow.
+Each `Demonic.assert` states a condition of the concrete program. Here the condition is that the
+addition does not overflow. A property of `progN` holds of `prog` on every run whose conditions hold.
 
-## Build
+## Contributing
 
-`lean-toolchain` pins the nightly that ships `Std.WP`.
+`AGENTS.md` and the documents in `dev/` explain how to develop Distillery.
 
-```
-lake build
-lake test
-```
+## License
 
-## Developers
-
-`AGENTS.md` explains how to develop the repository. `dev/` holds the developer documents:
-`dev/overview.md` describes the judgment, the engine and the modules, `dev/vcgen-fork.md` the fork
-of `vcgen`, and `dev/bench.md` the bench.
+Apache 2.0.
