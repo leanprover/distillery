@@ -4,10 +4,9 @@ import DistilleryTests.Setup.Blocks
 # Errors of a postponed hole
 
 The cells of `ks` have the closed key `1` and the open key `k`. The run postpones the hole `?F` at
-the key `1`. The goal of the second cell reaches `?F` at the argument `(k, setC 6).fst`, which
-`reduceHead` reduces to the free variable `k`. So that goal fills `?F` by `?F k := set 6`. The check
-at the key `1` compares `set 6` with the cell `set 5`, and the run fails with the error of the spec
-of the concrete program at the key `1`.
+the key `1`. The goal of the second cell reaches `?F` at the free variable `k`, so that goal fills
+`?F` by `?F k := set 6`. The check at the key `1` compares `set 6` with the cell `set 5`, and the
+run fails with the error of the spec of the concrete program at the key `1`.
 
 The cells of `kn` have the keys `1` and `k + 1`. The goal of the second cell reaches `?F` at the
 argument `k + 1`, which is no free variable, so no goal fills `?F` at it, and the run fails with an
@@ -26,9 +25,9 @@ open Distillery.Concretization (ofStateRepr)
 namespace Distillery.Blocks.PostponedKeyError
 
 /--
-error: No spec applicable to the program at the key [1] of a postponed hole: the abstract program does not match.
+error: No spec applicable to the program at the key [1] of a postponed hole: the abstract program does not match. Candidates were [SpecProof.global Distillery.Blocks.wrp_setC].
 The program:
-  (1, setC 5).snd
+  setC 5
 The abstract program of the hole at the key:
   modifyIf (fun x => True) fun x => 6
 The abstract program that the goal at the key synthesizes:
