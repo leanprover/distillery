@@ -3,6 +3,7 @@ module
 public import Distillery.Order
 public import Distillery.WPCont
 public import Distillery.Demonic
+public import Distillery.Delab
 public import Distillery.PureRefinement
 public import Distillery.FixLoop
 public import Distillery.Concretization

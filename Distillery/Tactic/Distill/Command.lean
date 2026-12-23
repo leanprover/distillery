@@ -6,6 +6,8 @@ public import Distillery.Tactic.Distill.SymSimpVariant
 public meta import Distillery.Tactic.Distill.SymSimpVariant
 public import Distillery.Spec.Basic
 public meta import Distillery.Spec.Basic
+public import Distillery.Delab
+public meta import Distillery.Delab
 
 /-!
 # The `synth_def` command

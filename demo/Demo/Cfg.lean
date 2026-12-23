@@ -4,7 +4,7 @@ import Demo.SymSimpSetInit
 import Demo.Kraken.WP
 import Demo.CfgGhost
 import Distillery.Demonic.StateT
-import Distillery.Demonic.Order
+import Distillery.Demonic.WP
 import Distillery.Demonic.Lockstep
 import Distillery.Spec.State
 

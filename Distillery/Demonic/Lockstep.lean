@@ -1,7 +1,7 @@
 module
 
 public import Distillery.Refinement.Loop
-public import Distillery.Demonic.Order
+public import Distillery.Demonic.WP
 public import Distillery.Demonic.StateT
 
 /-!

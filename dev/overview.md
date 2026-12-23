@@ -58,16 +58,16 @@ of the `Sym` unifier for the spec rules.
 
 ## Modules
 
-* `Distillery/Demonic/Basic.lean`, `Distillery/Demonic/Order.lean`, `Distillery/Demonic/StateT.lean`: the effect
+* `Distillery/Demonic/Basic.lean`, `WP.lean`, `Spec.lean`, `StateT.lean`: the effect
   of abstract programs, the predicate transformers `PredTrans` that are `PredTrans.IsConjunctive`, where undefined
   behaviour (`fail`, a failed `assert`) has weakest precondition `⊥` and an unspecified value
-  (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom,
+  (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom, the specs,
   and `wp` lemmas for `StateT σ Demonic` and `ExceptT κ (StateT σ Demonic)`.
-* `Distillery/Demonic/Refinement.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
+* `Distillery/Demonic/RefSpec.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
   `Refinement.pure_rel` of `PureRefinement` in `Demonic`, the stutter and read rules of
   `ofStateRepr`, and the lockstep specs of `FixLoop` loops in `ExceptT ε (StateT σ Demonic)` under
   `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
-  `Distillery/Demonic.lean` imports the five modules.
+  `Distillery/Demonic.lean` imports the six modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
   state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for

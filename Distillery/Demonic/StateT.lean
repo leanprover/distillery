@@ -1,6 +1,6 @@
 module
 
-public import Distillery.Demonic.Basic
+public import Distillery.Demonic.WP
 
 /-!
 # `wp` lemmas for `StateT σ Demonic`

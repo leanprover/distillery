@@ -37,6 +37,7 @@ ROOT = sync.ROOT
 GENERATED = {sync.OUT / f"{mod}.lean" for mod in sync.GENERATED}
 
 META = {
+    "Distillery/Delab.lean",
     "Distillery/FixLoop/Delab.lean",
     "Distillery/Tactic/Distill/SetsInit.lean",
     "Distillery/Tactic/Distill/SymSimpVariant.lean",

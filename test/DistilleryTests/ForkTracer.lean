@@ -1,5 +1,5 @@
 import Distillery.Tactic.Distill.Frontend
-import Distillery.Demonic.Refinement
+import Distillery.Demonic.RefSpec
 import Distillery.Demonic.StateT
 import Std.Tactic.Do
 

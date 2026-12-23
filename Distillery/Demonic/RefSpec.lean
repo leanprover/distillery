@@ -4,7 +4,7 @@ public import Distillery.Refinement.Basic
 public import Distillery.Demonic.StateT
 
 /-!
-# Refinement in `Demonic`
+# The refinement specs of `Demonic`
 
 `Refinement.pure_rel` lifts `PureRefinement` to programs: the abstract program of `pure cv` is
 `do Demonic.assert P; pure av`, and the continuation receives `cv` as a variable `c` together with the
