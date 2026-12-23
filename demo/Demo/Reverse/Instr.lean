@@ -21,7 +21,7 @@ declares the function `_swap` with the text `swap`. The call of `_swap` becomes 
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
-open Distillery.Concretization (ofStateRepr ofStateRel)
+open Distillery.Concretization (ofStateRepr)
 open scoped Program.WP
 
 set_option experimental.vcgen true

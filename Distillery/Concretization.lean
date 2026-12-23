@@ -84,23 +84,6 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
 @[simp, grind norm] theorem ofStateRepr_pred {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
     (st : Cσ → Aσ) (P : Aσ → L) : (ofStateRepr st).pred P = fun cs => P (st cs) := rfl
 
-/-- The concretization of a state relation `J : Cσ → Aσ → Prop`:
-`pred P cs = ∃ as, J cs as ∧ P as`. -/
-@[expose] def ofStateRel {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) : Concretization (Cσ → Prop) (Aσ → Prop) where
-  pred P := fun cs => ∃ as, J cs as ∧ P as
-  pred_mono h := fun _ ⟨as, hJ, hP⟩ => ⟨as, hJ, h as hP⟩
-
-@[simp] theorem ofStateRel_pred {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) (P : Aσ → Prop) :
-    (ofStateRel J).pred P = fun cs => ∃ as, J cs as ∧ P as := rfl
-
-theorem ofStateRel_pred_iSup {Cσ Aσ : Type w} (J : Cσ → Aσ → Prop) {ι : Type _}
-    (X : ι → Aσ → Prop) :
-    (ofStateRel J).pred (iSup X) ⊑ iSup fun i => (ofStateRel J).pred (X i) := by
-  rintro cs ⟨as, hJ, hX⟩
-  simp only [iSup_apply, iSup_prop_eq_exists] at hX ⊢
-  obtain ⟨i, hi⟩ := hX
-  exact ⟨i, as, hJ, hi⟩
-
 theorem ofStateRepr_pred_iSup {Cσ Aσ : Type} (f : Cσ → Aσ) {ι : Type _}
     (X : ι → Aσ → Prop) :
     (ofStateRepr f).pred (iSup X) ⊑ iSup fun i => (ofStateRepr f).pred (X i) := by

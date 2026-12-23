@@ -69,7 +69,7 @@ of the `Sym` unifier for the spec rules.
   `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
   `Distillery/Demonic.lean` imports the five modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
-  state abstractions `ofStateRepr` and `ofStateRel`, `Concretization.dropState`, identity and composition.
+  state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,

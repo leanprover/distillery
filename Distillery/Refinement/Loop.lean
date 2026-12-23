@@ -13,9 +13,8 @@ loop value `bc` and the abstract loop value `ba` holds at the start. One iterati
 bodies keeps `R`, and both bodies continue or both stop. At the stop, the bodies establish the
 return relation `Q`.
 
-Example. `ofStateRepr f` and `ofStateRel J` preserve suprema (`ofStateRepr_pred_iSup`,
-`Concretization.ofStateRel_pred_iSup`), so the spec holds for both over every pair of monads with a
-`FixLoop` loop.
+Example. `ofStateRepr f` preserves suprema (`Concretization.ofStateRepr_pred_iSup`), so the spec
+holds for it over every pair of monads with a `FixLoop` loop.
 -/
 
 public section

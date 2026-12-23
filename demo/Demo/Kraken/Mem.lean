@@ -13,8 +13,7 @@ theorem of kraken.
 The separation proofs of the demo unfold `Mem.Blocks.Inside`, `Mem.Blocks.Disjoint` and
 `Mem.Mapped`. `FState.split` of `Demo.Frame` computes with the decision procedure
 `Mem.Blocks.decInside`. The byte-level proofs of `Demo.Instr` and `Demo.Frame` unfold
-`Int.take`, `Mem.loadInt` and `Mem.storeInt` by `Int.take_def`, `Mem.loadInt_def` and
-`Mem.storeInt_def`.
+`Int.take` and `Mem.storeInt` by `Int.take_def` and `Mem.storeInt_def`.
 -/
 
 open Std
@@ -43,9 +42,6 @@ opaque Mem.loadBytes {w} (m : Mem w) (a : BitVec w) (n : Nat) : Option (List UIn
 
 def Mem.loadInt {w} (m : Mem w) (a : BitVec w) (n : Nat) : Option Int :=
   (loadBytes m a n).map Int.ofBytes
-
-theorem Mem.loadInt_def {w} (m : Mem w) (a : BitVec w) (n : Nat) :
-    m.loadInt a n = (m.loadBytes a n).map Int.ofBytes := rfl
 
 opaque List.At {w} (bs : List UInt8) (a : BitVec w) : ExtHashMap (BitVec w) UInt8
 
@@ -80,10 +76,6 @@ axiom Blocks.Inside.base {w : Nat} {a : BitVec w} {n len : Nat} {bs : List (BitV
 axiom Blocks.Inside.base_add {w : Nat} {a x : BitVec w} {n len : Nat}
     {bs : List (BitVec w × Nat)} (h : x.toNat + n ≤ len) :
     Blocks.Inside (a + x) n ((a, len) :: bs)
-
-axiom loadBytes_eq_some_iff {w : Nat} {m : Mem w} {a : BitVec w} {n : Nat} {bs : List UInt8} :
-    m.loadBytes a n = some bs ↔
-      bs.length = n ∧ ∀ i (h : i < bs.length), m.get? (a + .ofNat w i) = some bs[i]
 
 def Mapped {w : Nat} (bs : List (BitVec w × Nat)) (m : Mem w) : Prop :=
   ∀ b, Blocks.Inside b 1 bs → (m.get? b).isSome

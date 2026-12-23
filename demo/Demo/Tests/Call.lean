@@ -13,7 +13,7 @@ into the return slot, so the slot stays mapped for the next call.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
-open Distillery.Concretization (ofStateRepr ofStateRel)
+open Distillery.Concretization (ofStateRepr)
 open scoped Program.WP
 
 set_option experimental.vcgen true

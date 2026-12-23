@@ -418,16 +418,6 @@ theorem wp_BlockM_eq {σ α : Type} (x : BlockM σ α) (Qa : α → σ → Prop)
     wp x Qa Ea st = wp (x.run.run st) (ExceptT.runPost Qa Ea) Ea.2 :=
   ExceptT.wp_run_eq x Qa Ea st
 
-theorem BlockM.run_bind {σ α β : Type} (x : BlockM σ α) (k : α → BlockM σ β) (st : σ) :
-    (x >>= k).run.run st = (x.run.run st >>= fun p =>
-      match p.1 with
-      | .ok a => (k a).run.run p.2
-      | .error e => pure (.error e, p.2)) := by
-  rw [ExceptT.run_bind, StateT.run_bind]
-  congr 1
-  funext p
-  rcases p with ⟨_ | _, _⟩ <;> rfl
-
 theorem wp_throw_block {σ α : Type} (l : Int64) (Q : α → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩)
     (s : σ) : wp (throw l : BlockM σ α) Q E s = E.1 l s :=
   ExceptT.wp_throw l Q E s
@@ -482,19 +472,6 @@ def BlockExit [Host] (p : Program) (r₀ : BitVec 64) (E : Int64 → Int64 → M
     Int64 → Int64 → MachineData → Prop :=
   fun c l t => (stayIn r₀ t = true ∧ c = l ∧ ∃ l₀ ∈ Program.labels p, label l₀ = l) ∨ E c l t
 
-theorem Refinement.mono_exit {CProg AV CV : Type} [WP CProg CV (MachineData → Prop) (Int64 → MachineData → Prop)]
-    {J : MachineData → MachineData → Prop} {c : CProg} {a : BlockM MachineData AV} {P : MachineData → Prop}
-    {Q : CV → AV → MachineData → Prop} {E E' : Int64 → Int64 → MachineData → Prop}
-    (h : ⦃P⦄ c ⪯[Concretization.ofStateRel J] a ⦃Q; E⦄) (hE : ∀ x y t, E x y t → E' x y t) :
-    ⦃P⦄ c ⪯[Concretization.ofStateRel J] a ⦃Q; E'⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  refine PartialOrder.rel_trans (wrp_transport h.le_wrp Qa Ea) ?_
-  refine WP.wp_mono (x := c) PartialOrder.rel_refl ?_
-  intro x t ht
-  simp only [ePosts_ret, Concretization.post_pi, Concretization.ofStateRel_pred] at ht ⊢
-  obtain ⟨y, hxy, b, hJ, hb⟩ := ht
-  exact ⟨y, hE _ _ _ hxy, b, hJ, hb⟩
-
 /-! ## The control-flow rule -/
 
 theorem wellFounded_accRestrict {α : Type} (S : α → α → Prop) :
@@ -523,22 +500,10 @@ theorem wellFounded_optRel {α : Type} {r : α → α → Prop} (h : WellFounded
   | none => exact Acc.intro _ fun y hy => match y, hy with | some _, h => nomatch h
   | some a => exact hs a
 
-theorem ofStateRepr_eq_ofStateRel {Cσ Aσ : Type} (f : Cσ → Aσ) :
-    Concretization.ofStateRepr f = Concretization.ofStateRel fun t a => a = f t := by
-  have h : (Concretization.ofStateRepr f).pred = (Concretization.ofStateRel fun t a => a = f t).pred := by
-    funext P t
-    simp only [Concretization.ofStateRepr_pred, Concretization.ofStateRel_pred]
-    exact propext ⟨fun h => ⟨f t, rfl, h⟩, fun ⟨_, ha, h⟩ => ha ▸ h⟩
-  cases h' : Concretization.ofStateRepr (L := Prop) f
-  cases h'' : Concretization.ofStateRel fun t a => a = f t
-  simp only [h', h''] at h
-  subst h
-  rfl
-
 section
-variable [Host] [FunDecls] (J : MachineData → MachineData → Prop)
-  (hJ : ∀ t a, J t a → a.regs = t.regs)
-include hJ
+variable [Host] [FunDecls] (abs : MachineData → MachineData)
+  (habs : ∀ s, (abs s).regs = s.regs)
+include habs
 
 open Classical in
 theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = true)
@@ -546,30 +511,30 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
     (E : Int64 → Int64 → MachineData → Prop)
     (hEstay : ∀ c l v, E c l v → stayIn (s₀.regs.get64 .rsp) v = true → c = l)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (cell blk.label)
+      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (cell blk.label)
         ⦃fun _ _ _ => True; BlockExit p (s₀.regs.get64 .rsp) E⦄) :
-    (fun t => t = s₀) ⊑ wrp (Concretization.ofStateRel J) p
+    (fun t => t = s₀) ⊑ wrp (Concretization.ofStateRepr abs) p
       (Program.loop p (s₀.regs.get64 .rsp) cell) (fun _ _ => ⊤) E := by
-  have hstay : ∀ t a, J t a → (stayIn (s₀.regs.get64 .rsp) a = true ↔ t.StackAtOrBelow s₀) := by
-    intro t a hta
+  have hstay : ∀ t, stayIn (s₀.regs.get64 .rsp) (abs t) = true ↔ t.StackAtOrBelow s₀ := by
+    intro t
     rw [stayIn_iff]
-    simp only [MachineData.stackAtOrBelow_def, MachineData.stackBelow_def, hJ t a hta]
+    simp only [MachineData.stackAtOrBelow_def, MachineData.stackBelow_def, habs]
   refine wrp_intro fun Qa Ea => ?_
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRel_pred] at ht
-  obtain ⟨rfl, a₀, hJ₀, hpre⟩ := ht
+  simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred] at ht
+  obtain ⟨rfl, hpre⟩ := ht
   let r₀ := t.regs.get64 .rsp
   let st := stayIn r₀
   let T := Program.table p r₀ cell
   let H : (Int64 → MachineData → Prop) × EStack⟨⟩ := (fun a => wp (cfgLoop st T a) Qa Ea, Ea.2)
   let S := (x : Int64 × MachineData) × CfgSafe st T x
-  let Inv : Label → MachineData → MachineData × Option S → Prop := fun l u g =>
-    J u g.1 ∧ st g.1 = true ∧ wp (cfgLoop st T (label l)) Qa Ea g.1 ∧
-      ∃ tr, g.2 = some ⟨(label l, g.1), tr⟩
+  let Inv : Label → MachineData → Option S → Prop := fun l u g =>
+    st (abs u) = true ∧ wp (cfgLoop st T (label l)) Qa Ea (abs u) ∧
+      ∃ tr, g = some ⟨(label l, abs u), tr⟩
   let Q : Unit → MachineData → Prop := fun _ u =>
-    (Concretization.ofStateRel J).post (fun _ _ => ⊤) Qa () u
-  let R : Label × (MachineData × Option S) → Label × (MachineData × Option S) → Prop :=
-    InvImage (OptRel (CfgSafe.Child st T)) fun x => x.2.2
+    (Concretization.ofStateRepr abs).post (fun _ _ => ⊤) Qa () u
+  let R : Label × Option S → Label × Option S → Prop :=
+    InvImage (OptRel (CfgSafe.Child st T)) fun x => x.2
   have hentry : (Program.blocks p).head? = some ⟨none, 0, Program.straight (Program.view p).1,
       Program.entryNext p⟩ := by
     rw [Program.blocks_eq]
@@ -578,15 +543,15 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       simp only [Program.blocksFrom_nil, Program.blocksFrom_cons, Program.firstLabel_nil,
         Program.firstLabel_cons, List.head?_cons]
   refine Program.WP.cfg_ghost (p := p) (Q := Q)
-    (E := EPostsConcretization.ePosts (Concretization.ofStateRel J) E Qa Ea)
-    (s₀ := t) (g₀ := (a₀, none)) Inv R
+    (E := EPostsConcretization.ePosts (Concretization.ofStateRepr abs) E Qa Ea)
+    (s₀ := t) (g₀ := none) Inv R
     (InvImage.wf _ (wellFounded_optRel (CfgSafe.wellFounded_child st T))) ?_
   intro blk hmem u g hI
-  have hrun : J u g.1 ∧ wp (cell blk.label >>= fun _ => jumpTo st blk.next) Qa H g.1 ∧
+  have hrun : wp (cell blk.label >>= fun _ => jumpTo st blk.next) Qa H (abs u) ∧
       ∃ Pb : Int64 × MachineData → Prop,
-        wp (cell blk.label >>= fun _ => jumpTo st blk.next) (fun _ _ => True) (fun l s => Pb (l, s), estack⟨⟩) g.1 ∧
+        wp (cell blk.label >>= fun _ => jumpTo st blk.next) (fun _ _ => True) (fun l s => Pb (l, s), estack⟨⟩) (abs u) ∧
         ∀ a' v, Pb (a', v) → wp (cfgLoop st T a') Qa Ea v → ∃ tr : CfgSafe st T (a', v),
-          ∀ l, blk.label = some l → OptRel (CfgSafe.Child st T) (some ⟨(a', v), tr⟩) g.2 := by
+          ∀ l, blk.label = some l → OptRel (CfgSafe.Child st T) (some ⟨(a', v), tr⟩) g := by
     cases hl : blk.label with
     | none =>
       rw [hl] at hI
@@ -595,25 +560,25 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
       have hblk : blk = ⟨none, 0, Program.straight (Program.view p).1, Program.entryNext p⟩ := by
         refine Program.block_unique Program.labels_nodup_of_embeds hmem ?_ hl
         exact List.mem_of_mem_head? hentry
-      have hw : wp (cell none >>= fun _ => jumpTo st blk.next) Qa H a₀ := by
+      have hw : wp (cell none >>= fun _ => jumpTo st blk.next) Qa H (abs u) := by
         rw [hblk]
         simpa only [Program.loop, ExceptT.wp_tryCatch] using hpre
-      refine ⟨hJ₀, hw, fun _ => True, ?_, fun a' v _ hwv =>
+      refine ⟨hw, fun _ => True, ?_, fun a' v _ hwv =>
         ⟨Classical.choice (nonempty_cfgSafe st T hwv), fun _ h => nomatch h⟩⟩
       rw [wp_BlockM_eq] at hw ⊢
       refine WP.wp_mono_post (Pred := Prop) (fun r _ => ?_) hw
       rcases r with ⟨_ | _, _⟩ <;> trivial
     | some l =>
       rw [hl] at hI
-      obtain ⟨hJa, hst, hw, tr, hg⟩ := hI
+      obtain ⟨hst, hw, tr, hg⟩ := hI
       have hTb := Program.table_label (r₀ := r₀) (cell := cell) hs hmem hl
       rw [wp_cfgLoop_some st T Qa Ea hTb hst] at hw
       rw [hl] at hTb hw
       cases tr with
       | intro P hP next =>
-        exact ⟨hJa, hw, P, hP _ hst hTb, fun a' v hy _ =>
+        exact ⟨hw, P, hP _ hst hTb, fun a' v hy _ =>
           ⟨next (a', v) hy, fun _ _ => by rw [hg]; exact ⟨hy, rfl⟩⟩⟩
-  obtain ⟨hJa, hw, Pb, hPb, hdec⟩ := hrun
+  obtain ⟨hw, Pb, hPb, hdec⟩ := hrun
   let c := cell blk.label
   rw [MonadicWP.wp_bind_eq] at hw hPb
   let Qa' : Unit → MachineData → Prop := fun _ st' =>
@@ -622,29 +587,29 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         (fun l s => Pb (l, s), estack⟨⟩) st'
   let Ea' : (Int64 → MachineData → Prop) × EStack⟨⟩ :=
     (fun a' st' => wp (cfgLoop st T a') Qa Ea st' ∧ Pb (a', st'), Ea.2)
-  have hpre' : wp c Qa' Ea' g.1 := ExceptT.wp_and hw hPb
+  have hpre' : wp c Qa' Ea' (abs u) := ExceptT.wp_and hw hPb
   have hb := wrp_transport (h blk hmem u).le_wrp Qa' Ea'
-  have hmeet : ((fun t' => t' = u) ⊓ (Concretization.ofStateRel J).pred (wp c Qa' Ea')) u := by
-    simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRel_pred]
-    exact ⟨trivial, g.1, hJa, hpre'⟩
+  have hmeet : ((fun t' => t' = u) ⊓ (Concretization.ofStateRepr abs).pred (wp c Qa' Ea')) u := by
+    simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred]
+    exact ⟨trivial, hpre'⟩
   have hwp := hb u hmeet
-  have hnext : ∀ l' w b, J w b → st b = true → wp (cfgLoop st T (label l')) Qa Ea b →
-      Pb (label l', b) → ∃ g', Inv l' w g' ∧ Program.GhostDec R blk.label g l' g' := by
-    intro l' w b hJb hsb hE hy
-    obtain ⟨tr, htr⟩ := hdec (label l') b hy hE
-    refine ⟨(b, some ⟨(label l', b), tr⟩), ⟨hJb, hsb, hE, tr, rfl⟩, ?_⟩
+  have hnext : ∀ l' w, st (abs w) = true → wp (cfgLoop st T (label l')) Qa Ea (abs w) →
+      Pb (label l', abs w) → ∃ g', Inv l' w g' ∧ Program.GhostDec R blk.label g l' g' := by
+    intro l' w hsb hE hy
+    obtain ⟨tr, htr⟩ := hdec (label l') (abs w) hy hE
+    refine ⟨some ⟨(label l', abs w), tr⟩, ⟨hsb, hE, tr, rfl⟩, ?_⟩
     cases hbl : blk.label with
     | none => trivial
     | some l₀ => exact htr l₀ hbl
-  have hjump : ∀ v b c a', J v b → BlockExit p r₀ E c a' v → wp (cfgLoop st T a') Qa Ea b →
-      Pb (a', b) →
+  have hjump : ∀ v c a', BlockExit p r₀ E c a' v → wp (cfgLoop st T a') Qa Ea (abs v) →
+      Pb (a', abs v) →
       Program.Intercept (Program.labels p) t
         (fun l _ s' => ∃ g', Inv l s' g' ∧ Program.GhostDec R blk.label g l g')
-        (EPostsConcretization.ePosts (Concretization.ofStateRel J) E Qa Ea) c v := by
-    intro v b c a' hJv hrel hE hy
-    have hsvb : st b = stayIn r₀ v := by
-      simp only [st, stayIn, hJ v b hJv]
-    cases hsv : st b with
+        (EPostsConcretization.ePosts (Concretization.ofStateRepr abs) E Qa Ea) c v := by
+    intro v c a' hrel hE hy
+    have hsvb : st (abs v) = stayIn r₀ v := by
+      simp only [st, stayIn, habs]
+    cases hsv : st (abs v) with
     | false =>
       rw [wp_cfgLoop_leave st T Qa Ea hsv] at hE
       have hEc : E c a' v := by
@@ -652,11 +617,11 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         · rw [← hsvb, hsv] at h1; exact nomatch h1
         · exact h1
       refine Program.Intercept.intro (Or.inr ⟨?_, fun _ _ _ => ?_⟩)
-      · show (Concretization.ofStateRel J).post E Ea.1 c v
-        simp only [Concretization.post_pi, Concretization.ofStateRel_pred]
-        exact ⟨a', hEc, b, hJv, hE⟩
+      · show (Concretization.ofStateRepr abs).post E Ea.1 c v
+        simp only [Concretization.post_pi, Concretization.ofStateRepr_pred]
+        exact ⟨a', hEc, hE⟩
       · have h1 : ¬ v.StackAtOrBelow t := fun h2 => by
-          have := (hstay v b hJv).mpr h2
+          have := (hstay v).mpr h2
           simp only [st, r₀] at hsv
           rw [hsv] at this
           exact nomatch this
@@ -675,51 +640,35 @@ theorem wrp_cfg_le_exit {p : Program} [Embeds p] (hs : Program.Separated p = tru
         · exact absurd hla (Program.table_none hT hl₀)
         · exact h
       refine Program.Intercept.intro (Or.inr ⟨?_, fun l hl ha => ?_⟩)
-      · show (Concretization.ofStateRel J).post E Ea.1 c v
-        simp only [Concretization.post_pi, Concretization.ofStateRel_pred]
-        exact ⟨c, hEc, b, hJv, hE⟩
+      · show (Concretization.ofStateRepr abs).post E Ea.1 c v
+        simp only [Concretization.post_pi, Concretization.ofStateRepr_pred]
+        exact ⟨c, hEc, hE⟩
       · exact absurd ha (Program.table_none hT hl)
     | some bb =>
       obtain ⟨blk', hblk', l, hl, ha, -⟩ := Program.table_some hT
       subst ha
-      exact Program.Intercept.intro (Or.inl ⟨(hstay v b hJv).mp hsv, l, rfl,
-        Program.label_mem_labels hblk' hl, hnext l v b hJv hsv hE hy⟩)
+      exact Program.Intercept.intro (Or.inl ⟨(hstay v).mp hsv, l, rfl,
+        Program.label_mem_labels hblk' hl, hnext l v hsv hE hy⟩)
   refine Program.wp_mono (fun u' hu => ?_) (fun u' hu => ?_) hwp
-  · change (Concretization.ofStateRel J).post (fun _ _ _ => True) Qa' () u'.data at hu
-    simp only [Concretization.post_pi, Concretization.ofStateRel_pred] at hu
-    obtain ⟨-, -, b, hJb, hQ, hc⟩ := hu
+  · change (Concretization.ofStateRepr abs).post (fun _ _ _ => True) Qa' () u'.data at hu
+    simp only [Concretization.post_pi, Concretization.ofStateRepr_pred] at hu
+    obtain ⟨-, -, hQ, hc⟩ := hu
     show Program.GhostNext Inv Q R blk.label g blk.next u'.data
     cases hn : blk.next with
     | none =>
       rw [hn, jumpTo_none, MonadicWP.wp_pure_eq] at hQ
       simp only [Program.GhostNext, Q, Concretization.post_pi, top_apply, top_prop_eq,
-        Concretization.ofStateRel_pred]
-      exact ⟨(), trivial, b, hJb, hQ⟩
+        Concretization.ofStateRepr_pred]
+      exact ⟨(), trivial, hQ⟩
     | some l' =>
       rw [hn, jumpTo_some, AInstr.wp_branch] at hQ hc
       simp only [↓reduceIte] at hQ hc
       obtain ⟨hsu, hQ⟩ := hQ
-      exact hnext l' u'.data b hJb hsu hQ hc.2
-  · change (Concretization.ofStateRel J).post (BlockExit p r₀ E) Ea'.1 u'.pc u'.data at hu
-    simp only [Concretization.post_pi, Concretization.ofStateRel_pred] at hu
-    obtain ⟨a', hrel, b, hJb, hE, hc⟩ := hu
-    exact hjump u'.data b u'.pc a' hJb hrel hE hc
-
-theorem wrp_cfg_le_rel {p : Program} [Embeds p] (hs : Program.Separated p = true)
-    {cell : Option Label → BlockM MachineData Unit} {s₀ : MachineData} {ra : Int64}
-    (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (cell blk.label)
-        ⦃fun _ _ _ => True; AddrRel (s₀.regs.get64 .rsp) ra⦄) :
-    (fun t => t = s₀) ⊑ wrp (Concretization.ofStateRel J) p
-      (Program.loop p (s₀.regs.get64 .rsp) cell) (fun _ _ => ⊤) (AddrRel (s₀.regs.get64 .rsp) ra) :=
-  wrp_cfg_le_exit J hJ hs _ (fun _ _ _ h _ => h) fun blk hb t =>
-    Refinement.mono_exit (h blk hb t) fun _ _ _ h => Or.inr h
-end
-
-section
-variable [Host] [FunDecls] (abs : MachineData → MachineData)
-  (habs : ∀ s, (abs s).regs = s.regs)
-include habs
+      exact hnext l' u'.data hsu hQ hc.2
+  · change (Concretization.ofStateRepr abs).post (BlockExit p r₀ E) Ea'.1 u'.pc u'.data at hu
+    simp only [Concretization.post_pi, Concretization.ofStateRepr_pred] at hu
+    obtain ⟨a', hrel, hE, hc⟩ := hu
+    exact hjump u'.data u'.pc a' hrel hE hc
 
 theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
     {cell : Option Label → BlockM MachineData Unit} {s₀ : MachineData} {ra : Int64}
@@ -727,9 +676,9 @@ theorem wrp_cfg_le {p : Program} [Embeds p] (hs : Program.Separated p = true)
       ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (cell blk.label)
         ⦃fun _ _ _ => True; AddrRel (s₀.regs.get64 .rsp) ra⦄) :
     (fun t => t = s₀) ⊑ wrp (Concretization.ofStateRepr abs) p
-      (Program.loop p (s₀.regs.get64 .rsp) cell) (fun _ _ => ⊤) (AddrRel (s₀.regs.get64 .rsp) ra) := by
-  rw [ofStateRepr_eq_ofStateRel] at h ⊢
-  exact wrp_cfg_le_rel _ (fun t a hta => by subst hta; exact habs t) hs h
+      (Program.loop p (s₀.regs.get64 .rsp) cell) (fun _ _ => ⊤) (AddrRel (s₀.regs.get64 .rsp) ra) :=
+  wrp_cfg_le_exit abs habs hs _ (fun _ _ _ h _ => h) fun blk hb t =>
+    ⟨PartialOrder.rel_trans (h blk hb t).le_wrp (wrp_mono_epost fun _ _ _ h => Or.inr h)⟩
 
 -- `distill` decides `some l = some l'` at the labels of two blocks of `F`.
 attribute [distill_simp] Option.some.injEq
@@ -747,40 +696,17 @@ theorem refines_cfg {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
     subst hrt
     exact wrp_cfg_le abs habs hs (s₀ := t) h t rfl⟩
 
-end
-
-section
-variable [Host] [FunDecls]
-
-theorem refines_cfg_exit (J : MachineData → MachineData → Prop) (hJ : ∀ t a, J t a → a.regs = t.regs)
-    {p : Program} [Embeds p] {r₀ : BitVec 64} (E : Int64 → Int64 → MachineData → Prop)
-    (hE : ∀ c l v, E c l v → stayIn r₀ v = true → c = l)
+theorem refines_cfg_exit {p : Program} [Embeds p] {r₀ : BitVec 64}
+    (E : Int64 → Int64 → MachineData → Prop) (hE : ∀ c l v, E c l v → stayIn r₀ v = true → c = l)
     (F : Option Label → BlockM MachineData Unit) (hs : Program.Separated p = true := by decide +kernel)
     (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (F blk.label)
+      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRepr abs] (F blk.label)
         ⦃fun _ _ _ => True; BlockExit p r₀ E⦄) :
-    ⦃fun s => s.regs.get64 .rsp = r₀⦄ p ⪯[Concretization.ofStateRel J]
+    ⦃fun s => s.regs.get64 .rsp = r₀⦄ p ⪯[Concretization.ofStateRepr abs]
       (Program.loop p r₀ F) ⦃fun _ _ => ⊤; E⦄ :=
   ⟨fun t hrt => by
     subst hrt
-    exact wrp_cfg_le_exit J hJ hs E hE (s₀ := t) h t rfl⟩
-
-end
-
-section
-variable [Host] [FunDecls]
-
-theorem refines_cfg_rel (J : MachineData → MachineData → Prop) (hJ : ∀ t a, J t a → a.regs = t.regs)
-    {p : Program} [Embeds p] {r₀ : BitVec 64} {ra : Int64}
-    (F : Option Label → BlockM MachineData Unit) (hs : Program.Separated p = true := by decide +kernel)
-    (h : ∀ blk ∈ Program.blocks p, ∀ t,
-      ⦃(· = t)⦄ blk.body ⪯[Concretization.ofStateRel J] (F blk.label)
-        ⦃fun _ _ _ => True; AddrRel r₀ ra⦄) :
-    ⦃fun s => s.regs.get64 .rsp = r₀ ∧ s.retAddr = some ra⦄ p ⪯[Concretization.ofStateRel J]
-      (Program.loop p r₀ F) ⦃fun _ _ => ⊤; AddrRel r₀ ra⦄ :=
-  ⟨fun t ⟨hrt, _⟩ => by
-    subst hrt
-    exact wrp_cfg_le_rel J hJ hs (s₀ := t) h t rfl⟩
+    exact wrp_cfg_le_exit abs habs hs E hE (s₀ := t) h t rfl⟩
 
 end
 

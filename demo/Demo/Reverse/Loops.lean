@@ -11,7 +11,7 @@ handlers of the block loop pass it.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken.AInstr
-open Distillery.Concretization (ofStateRepr ofStateRel)
+open Distillery.Concretization (ofStateRepr)
 open scoped Program.WP
 
 namespace Distillery.Kraken

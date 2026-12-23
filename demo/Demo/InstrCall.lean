@@ -25,7 +25,7 @@ continuation is a separate goal in the context of the call, next to the goal of 
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
-open Distillery.Concretization (ofStateRepr ofStateRel ofStateRepr_pred ofStateRel_pred)
+open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 open scoped Program.WP
 
 namespace Distillery.Kraken

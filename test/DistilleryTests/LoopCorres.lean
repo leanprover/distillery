@@ -15,10 +15,10 @@ open Std.WP Lean.Order Distillery
 example (n : Nat) : ⦃(⌜0 = 0⌝ : Nat → Prop)⦄
     (forIn FixLoop.mk 0 fun _ i =>
       if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
-    ⪯[Concretization.ofStateRel (Eq : Nat → Nat → Prop)]
+    ⪯[Concretization.ofStateRepr (id : Nat → Nat)]
     (forIn FixLoop.mk 0 fun _ i =>
       if i < n then pure (.yield (i + 1)) else pure (.done i) : StateT Nat Demonic Nat)
     ⦃fun bc ba => ⌜bc = ba⌝⦄ := by
   distill [RefSpec.forIn_fixLoop_lockstep (CM := StateT Nat Demonic) (AM := StateT Nat Demonic)
-    (fun _ X => Concretization.ofStateRel_pred_iSup _ X) (fun bc ba => ⌜bc = ba⌝)]
+    (fun _ X => Concretization.ofStateRepr_pred_iSup _ X) (fun bc ba => ⌜bc = ba⌝)]
 

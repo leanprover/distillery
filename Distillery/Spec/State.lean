@@ -5,11 +5,7 @@ public import Distillery.Spec.Basic
 public import Distillery.Tactic.Distill.Command
 
 /-!
-# Specs of `get` and `modify` under the state relations
-
-`RefSpec.ofStateRel.get_StateT` relates the concrete `get` of `StateT Cσ m` to the abstract `get` of
-`StateT Aσ n` under `ofStateRel J`, for every pair of base monads whose assertions are `Prop`. The
-two results are the two states, and `J` relates them.
+# Spec of `modify` under a state abstraction
 
 `RefSpec.ofStateRepr.modify_exit` relates `modify f` of `ExceptT εc (StateT σ CM)` to `modify f` of
 `StateT σ AM` under `ofStateRepr id`, for every pair of base monads `CM` and `AM` with the same
@@ -19,20 +15,9 @@ assertions `L`. The layer `εc` is an exit layer that only the concrete program 
 public section
 
 open Std.WP Lean.Order
-open Distillery.Concretization (ofStateRel ofStateRel_pred ofStateRepr ofStateRepr_pred)
+open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 
 namespace Distillery
-
-universe v w'
-
-section
-variable {m : Type → Type v} [Monad m] {CEPosts AEPosts : Type w'} {ERels : Type _}
-  [CompleteLattice CEPosts] [CompleteLattice AEPosts] [MonadicWP m Prop CEPosts]
-  [MonadicWP.IsLaxDistrib m] [CompleteLattice ERels]
-  {Cσ Aσ : Type} [EPostsConcretization (Cσ → Prop) (Aσ → Prop) Aσ CEPosts AEPosts ERels] {E : ERels}
-  {n : Type → Type v} [Monad n] [MonadicWP n Prop AEPosts] [MonadicWP.IsDistrib n]
-
-end
 
 section
 variable {CM AM : Type → Type} {L CEPosts AEPosts ERels : Type} {εc σ : Type}
