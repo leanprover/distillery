@@ -504,7 +504,7 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   the goal and passes the scope check below, and then solves the premises of that rule in order,
   depth first. A failed premise is a failure of the goal, as a failed premise of a spec is a
   failure of a `vcgen` run. The solver restores the state after a rule that does not unify, so the
-  next candidate meets the holes of the goal unassigned (`Regress/RuleBacktrack`).
+  next candidate meets the holes of the goal unassigned (`Regress/PureRuleRollback`).
 - **Scope.** The abstract program uses only the variables of the hole's context. `outer` of the
   environment holds these variables. `keys` holds the concrete variable `c` of each entry, and for
   a compound `c` its variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
@@ -516,7 +516,7 @@ The `grind` step `distill` of the frontend sets `outer` of `pureEnv` to the vari
 context of the hole.
 
 **Acceptance.** `D5` uses the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
-`Regress/RuleBacktrack`, `Regress/PureVal`, `Regress/ValEq`, `Regress/SimpEntry`.
+`Regress/PureRuleRollback`, `Regress/PureVal`, `Regress/ValEq`, `Regress/SimpEntry`.
 
 ### D7. Two-sided split
 

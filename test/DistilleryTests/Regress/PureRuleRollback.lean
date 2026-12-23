@@ -12,7 +12,7 @@ solver restores the metavariable context after a failed rule, so `succ` meets th
 open Std.WP Lean.Order Distillery Distillery.Blocks
 open Distillery.Concretization (ofStateRepr)
 
-namespace Distillery.Blocks.RuleBacktrack
+namespace Distillery.Blocks.PureRuleRollback
 
 def Idx (p c : BitVec 64) (j : Nat) : Prop := c = p + BitVec.ofNat 64 j
 
@@ -38,4 +38,4 @@ distill_def lp (p : BitVec 64) : BlockM (BitVec 64) Nat from
 example (p : BitVec 64) : lp p = forIn FixLoop.mk 0 fun _ _ =>
     (do modifyIf (fun _ => True) fun _ => p + 1; pure (ForInStep.yield 1)) := rfl
 
-end Distillery.Blocks.RuleBacktrack
+end Distillery.Blocks.PureRuleRollback

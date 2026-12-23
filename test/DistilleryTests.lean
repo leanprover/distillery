@@ -43,7 +43,7 @@ import DistilleryTests.Regress.OuterKeys
 import DistilleryTests.Regress.Invariants
 import DistilleryTests.Regress.ValEq
 import DistilleryTests.Regress.OfPropAppliedPre
-import DistilleryTests.Regress.RuleBacktrack
+import DistilleryTests.Regress.PureRuleRollback
 import DistilleryTests.Regress.RuleTieOrder
 import DistilleryTests.Regress.WeakenPreValEq
 import DistilleryTests.Regress.BareExceptionRelation
