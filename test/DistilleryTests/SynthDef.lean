@@ -68,6 +68,7 @@ example : thrower = (MonadExceptOf.throw 3 : Except Nat Nat) := rfl
 error: synth_def: unsolved goals:
 case vc1
 cv✝ av✝ : Nat
+a✝ : cv✝ = av✝
 ⊢ av✝ ≤ av✝
 -/
 #guard_msgs in
@@ -80,6 +81,7 @@ synth_def throwerOpen : Except Nat Nat from
 error: synth_def: unsolved goals:
 case vc1
 cv✝ av✝ : Nat
+a✝ : cv✝ = av✝
 ⊢ av✝ ≤ av✝
 -/
 #guard_msgs in

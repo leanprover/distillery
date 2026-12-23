@@ -1,0 +1,105 @@
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:46:10.741065403 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:46:10.741821428 +0000
+@@ -20,6 +20,7 @@
+ public import Lean.Meta.Sym.InstantiateS
+ public import Lean.Meta.Sym.Simp.App
+ public import Lean.Meta.Sym.AbstractS
++import Lean.Meta.Sym.MaxFVar
+ import Lean.Meta.Sym.InferType
+ import Lean.Meta.Sym.LitValues
+ import Lean.Meta.Sym.InstantiateMVarsS
+@@ -107,8 +108,9 @@
+ 
+ /-- Record in `scope.eqs` the hypotheses `h : x = t` for a local `x` among the local
+ declarations of `goal` from index `start` on, and in `scope.substs` those that no other local
+-mentions `x` in. -/
+-def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) : VCGenM Scope := goal.withContext do
++mentions `x` in, if `subst` holds. -/
++def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCGenM Scope :=
++    goal.withContext do
+   let lctx ← getLCtx
+   let scope' := lctx.foldl (start := start) (init := scope) fun scope d =>
+     match fvarEq? d.type with
+@@ -118,7 +120,7 @@
+       let mentioned := lctx.foldl (start := start) (init := false) fun b d' => b ||
+         d'.fvarId != d.fvarId && (d'.type.containsFVar xId || d'.value?.any (·.containsFVar xId))
+       -- A metavariable in `t` can later be assigned a term that mentions `x`.
+-      if mentioned || t.hasMVar then scope
++      if !subst || mentioned || t.hasMVar then scope
+       else { scope with substs := scope.substs.insert xId (t, d.fvarId) }
+     | none => scope
+   return scope'
+@@ -165,8 +167,8 @@
+ /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
+ `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
+ the binders between two matches are introduced at once. The introduced equations `x = t` are
+-recorded in `Scope.eqs`. -/
+-def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
++recorded in `Scope.eqs`, and in `Scope.substs` if `subst` holds. -/
++def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
+     VCGenM (Option (Scope × List MVarId)) := do
+   unless target.isForall do return none
+   let oldGoal ← instantiateBinderDomains oldGoal
+@@ -186,7 +188,7 @@
+         goal ← introsHygienicN goal n
+         n := 0
+         if let some gs ← applyRIntroRules goal entries then
+-          return some (← recordEqs scope goal start, gs)
++          return some (← recordEqs scope goal start subst, gs)
+       n := n + 1
+       e := b
+     | .letE _ _ _ b _ =>
+@@ -196,7 +198,7 @@
+   goal ← introsHygienicN goal n
+   if goal == oldGoal then
+     throwError "Failed to intro forall target {goal}"
+-  return some (← recordEqs scope goal start, [goal])
++  return some (← recordEqs scope goal start subst, [goal])
+ 
+ /-- Strategy 2: zeta-substitute a duplicable top-level `let` in the target, otherwise
+ introduce it into the local context. -/
+@@ -470,19 +472,41 @@
+     | throwError "Failed to apply split rule for {indentExpr e}"
+   return some goals
+ 
++-- Rewrite `x` to `t` in the target `G` of `goal` by `h : x = t`, if `G` mentions `x` and not `h`.
++def substLiftedEq (goal : MVarId) (x : FVarId) (t : Expr) (h : FVarId) : VCGenM MVarId :=
++    goal.withContext do
++  let G ← goal.getType
++  let some maxFVarId ← getMaxFVar? G | return goal
++  let decl ← x.getDecl
++  if (← maxFVarId.getDecl).index < decl.index then return goal
++  let xe ← mkFVarS x
++  let body ← abstractFVarsRange G 0 #[xe, ← mkFVarS h, xe]
++  unless body.looseBVarRange == 1 do return goal
++  let u ← Sym.getLevel decl.type
++  let motive ← mkLambdaS decl.userName .default decl.type body
++  let k ← shareCommon (← mkFreshExprSyntheticOpaqueMVar (← instantiateRevBetaS body #[t]))
++  let kPrf := mkLambda `h .default (← h.getType) k
++  goal.assign (mkApp6 (mkConst ``Lean.Sym.imp_subst [u]) decl.type xe t motive kPrf (mkFVar h))
++  trace[Elab.Tactic.Do.vcgen] "subst: {xe} := {t}"
++  return k.mvarId!
++
+ /-- Introduce the hypothesis `φ` of the goal `φ → rhs` that a precondition-intro rule leaves, and
+ record the newest local in `Scope.lastLiftedPre?`. -/
+ def liftPre (scope : Scope) (goal : MVarId) : VCGenM (Scope × List MVarId) := do
+   let n := (← goal.getDecl).lctx.numIndices
++  let substs := scope.substs
+   let mut scope := scope
+   let mut g := goal
+   -- A `@[vcgen_rintro]` rule such as `And.forall_intro` leaves a `∀` to introduce.
+   while (← g.getType).isForall do
+-    let some (scope', gs) ← forallIntro? scope g (← g.getType)
++    let some (scope', gs) ← forallIntro? scope g (← g.getType) (subst := true)
+       | throwError "Failed to intro the lifted precondition of {goal}"
+     scope := scope'
+-    let [g'] := gs | return (scope, gs)
++    let [g'] := gs | return ({ scope with substs }, gs)
+     g := g'
++  g ← scope.substs.foldlM (init := g) fun g x (t, h) =>
++    if substs.contains x then pure g else substLiftedEq g x t h
++  scope := { scope with substs }
+   let lctx := (← g.getDecl).lctx
+   if lctx.numIndices == n then return (scope, [g])
+   return ({ scope with lastLiftedPre? := lctx.lastDecl.map (·.fvarId) }, [g])

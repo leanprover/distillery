@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:29:46.869487504 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.984723247 +0000
-@@ -20,6 +20,8 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:53:57.813477570 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:53:57.823710541 +0000
+@@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
@@ -10,7 +10,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  public section
  
-@@ -60,12 +62,18 @@
+@@ -61,12 +63,18 @@
    /-- No further progress possible; emit the current goal as a VC. -/
    | stop (reason : SolveResult.StopReason)
  
@@ -32,7 +32,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /-- Strip an annotation, such as the `noImplicitLambda` metadata a tactic `have`/`let`/`suffices`
  leaves on the goal, so later strategies and the backward rules they invoke see the bare target. -/
-@@ -180,7 +188,7 @@
+@@ -192,7 +200,7 @@
  introduce it into the local context. -/
  def targetLetIntro? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
    let .letE name _ val body _ := target | return none
@@ -41,7 +41,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← goal.replaceTargetDefEqFast (← Sym.instantiateRevBetaS body #[val]))
    else
-@@ -493,7 +501,7 @@
+@@ -508,7 +516,7 @@
    let .letE name type val body nondep := info.prog.getAppFn | return none
    let appArgs := info.prog.getAppRevArgs
    let val ← reduceHead val
@@ -50,18 +50,18 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      let body' ← Sym.instantiateRevBetaS body #[val]
      return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
-@@ -510,7 +518,7 @@
- def rhsLet? (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
+@@ -525,7 +533,7 @@
+ def rhsLet? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
    let .letE name type val body nondep := rhs | return none
-   let (goal, val) ← simpHaveValue goal name type (← reduceHead val) body nondep
+   let (goal, val) ← simpHaveValue scope goal name type (← reduceHead val) body nondep
 -  if isDuplicable val then
 +  if isDuplicable (← getEnv) val then
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -536,6 +544,924 @@
-     | .noProgress => return none
-   | _ => return none
+@@ -552,6 +560,928 @@
+   | .goal g => return some [g]
+   | .noProgress => return none
  
 +/-- The argument `x` of a hole as seen by `fillAbstractHole`: a free variable stays an argument, a
 +closed term of a subsingleton type (`Unit`, `PUnit`, a proof) is dropped, and a structure
@@ -354,7 +354,11 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  if r.tested.all fun i => args[i]! == key[i]! then return (some (true, refl), c)
 +  let some methods := (← read).simpMethods | return (none, c)
 +  let methods := { methods with post := methods.post >> Grind.NormSym.reduceCtorEq }
-+  let .step c' h .. ← runSimp methods (Sym.Simp.simp c) | return (none, c)
++  -- The run shares the persistent simp state of `runSimp`.
++  let st ← modifyGet fun s => (s.simpState, { s with simpState := {} })
++  let (r, st) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods (← read).simpConfig st
++  modify fun s => { s with simpState := st }
++  let .step c' h .. := r | return (none, c)
 +  if c'.isConstOf ``True then return (some (true, mkApp2 (mkConst ``of_eq_true) c h), c)
 +  if c'.isConstOf ``False then return (some (false, mkApp2 (mkConst ``of_eq_false) c h), c)
 +  return (none, c')
@@ -561,7 +565,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +        mkForallFVarsS #[x', hx] rel
 +    let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
 +    goal.assign (mkApp2 cont e' hpr)
-+    let vcs ← solvePureRefinement scope.pureEnv hpr.mvarId!
++    let vcs ← solvePureRefinement scope scope.pureEnv hpr.mvarId!
 +    let .goal _ g ← Sym.introN cont.mvarId! 2
 +      | throwError "distill: failed to introduce the abstract value of the `have` {name}"
 +    trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
@@ -696,7 +700,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +/-- Close a goal `pre ⊑ ?H cv av ss` of a leaf that reaches the weakened postcondition `?H` of
 +`wpWeakenPost?` by the proof `?pf : ?H cv av ss`, which `finalizeJoinPoint` assigns, and record the
 +leaf as a jump. -/
-+def wpPostJump? (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := do
++def wpPostJump? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := do
 +  let rhs ← instantiateMVarsS rhs
 +  let .mvar h := rhs.getAppFn | return none
 +  let some jp := (← postJoinPointsExt.getState)[h]? | return none
@@ -706,7 +710,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  goal.assign (mkApp3 (mkConst ``le_of_holds) pre rhs pf)
 +  modify fun s => { s with
 +    pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-+      (jp, jumps.push { proof := pf.mvarId!, args }) }
++      (jp, jumps.push { proof := pf.mvarId!, args, scope }) }
 +  trace[Elab.Tactic.Do.vcgen] "postcondition jump: {rhs}"
 +  return some []
 +
@@ -848,7 +852,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      let a' ← shareCommon (← mkFreshExprMVar τ)
 +      let T ← Sym.inferType a
 +      let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-+      vcs := vcs ++ (← solvePureRefinement scope.pureEnv h.mvarId!)
++      vcs := vcs ++ (← solvePureRefinement scope scope.pureEnv h.mvarId!)
 +      let a' ← instantiateMVarsS a'
 +      absArgs := absArgs.push a'
 +      bs := bs.push a' |>.push h
@@ -858,7 +862,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +    goal.assign (mkAppN jp.spec (args ++ info.excessArgs ++ bs |>.push pf))
 +    modify fun s => { s with
 +      pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-+        (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs }) }
++        (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs, scope }) }
 +    trace[Elab.Tactic.Do.vcgen] "abstract jump: {info.prog} ↦ {← instantiateMVarsS b}"
 +    return some vcs.toList
 +
@@ -940,7 +944,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
 +    #[T, T, d, ad, ← mkConstS ``True, eqT]
 +  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-+  let vcs ← solvePureRefinement scope.pureEnv g.mvarId!
++  let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
 +  let ad ← instantiateMVarsS ad
 +  if outside ad || ad.hasExprMVar then return none
 +  -- `hc : d = ad`
@@ -984,16 +988,16 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -549,6 +1475,7 @@
+@@ -565,6 +1495,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
 +  let (goal, filled) ← fillAbstractHole goal info
-   applySplitRule goal rule info.prog
- 
- /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -612,7 +1539,8 @@
- dropped and the candidate falls through.
+   let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
+     | throwError "Failed to apply split rule for {indentExpr info.prog}"
+   return some goals
+@@ -623,7 +1554,8 @@
+ backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
 -    (fp : FrameProc) (providedFrame? : Option Expr) : VCGenM (Option SolveResult) := do
@@ -1002,7 +1006,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -624,9 +1552,9 @@
+@@ -635,9 +1567,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -1014,7 +1018,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -648,10 +1576,17 @@
+@@ -659,10 +1591,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -1030,10 +1034,10 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  -- The run restores the state only when it stops on a goal that no spec solves, so solving never
 +  -- backtracks.
 +  unless (← read).errorOnMissingSpec do (saved.restore : MetaM Unit)
-   stopOrErrorOnMissingSpec info.prog info.M candidates
- 
- /--
-@@ -726,6 +1661,8 @@
+   if info.prog.hasAnyFVar scope.substs.contains then
+     -- The program is the argument at index 7 of the `wp` application.
+     let r ← goal.withContext do
+@@ -744,6 +1683,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1043,9 +1047,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 12:29:46.866943833 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 12:29:46.875704806 +0000
-@@ -147,13 +147,15 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:53:57.812405096 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:53:57.823873373 +0000
+@@ -142,13 +142,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
          { goal := { goal with mvarId := mv }, scope, dead := s.dead })
@@ -1065,8 +1069,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 12:29:46.869674302 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 12:29:46.875806296 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:53:57.813593933 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:53:57.823965460 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

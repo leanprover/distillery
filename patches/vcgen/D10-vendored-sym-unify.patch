@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.986424466 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 12:30:06.986839182 +0000
-@@ -14,6 +14,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:26.720216656 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:26.928040592 +0000
+@@ -15,6 +15,7 @@
  public import Lean.Elab.Tactic.VCGen.Entails
  public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Distillery.Tactic.Distill.JoinPoint
@@ -9,7 +9,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
-@@ -1557,7 +1558,8 @@
+@@ -1568,7 +1569,8 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let mark ← (Profile.start : BaseIO _)
@@ -20,8 +20,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      s!"apply {if res matches .goals _ then "" else "failed "}{thm.proof.key}"
    let .goals goals := res | return none
 diff -ruN a/Distillery/Tactic/Distill/Vendor/SymUnify.lean b/Distillery/Tactic/Distill/Vendor/SymUnify.lean
---- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 12:29:46.863856375 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 12:29:46.887623261 +0000
+--- a/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 15:01:15.949311677 +0000
++++ b/Distillery/Tactic/Distill/Vendor/SymUnify.lean	2026-12-23 15:01:26.934151105 +0000
 @@ -36,6 +36,7 @@
  import Init.Data.List.MapIdx
  import Init.Data.Nat.Internal.Linear

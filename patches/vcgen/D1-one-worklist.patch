@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.437320648 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.465398061 +0000
-@@ -16,6 +16,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:00:18.944775456 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:00:18.835877028 +0000
+@@ -17,6 +17,7 @@
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
@@ -9,9 +9,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
-@@ -101,6 +102,45 @@
-     | some (xId, t) => { scope with splitEqs := scope.splitEqs.insert xId (t, d.fvarId) }
+@@ -112,6 +113,45 @@
      | none => scope
+   return scope'
  
 +/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
 +`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
@@ -54,30 +54,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +
  /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
  `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
- the binders between two matches are introduced at once. The introduced equations `x = t` for a
-@@ -111,7 +151,7 @@
+ the binders between two matches are introduced at once. The introduced equations `x = t` are
+@@ -122,7 +162,7 @@
    let oldGoal ← instantiateBinderDomains oldGoal
    let start := (← oldGoal.getDecl).lctx.numIndices
-   let mut goal ← match ← simpGoalTelescope oldGoal with
+   let mut goal ← match ← scope.simpGoal Sym.Simp.simpTelescope oldGoal with
 -    | .closed => return some (scope, [])
 +    | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
      | .goal goal => pure goal
      | .noProgress => pure oldGoal
    let rintros := (← read).rintros
-@@ -325,10 +365,11 @@
-     | throwError "Failed to apply split rule for {indentExpr e}"
-   let mut simpGoals := #[]
-   for g in goals do
-+    let ty ← g.getType
-     match ← simpGoalTelescope g with
-     | .goal g' => simpGoals := simpGoals.push g'
-     | .noProgress => simpGoals := simpGoals.push g
--    | .closed => continue
-+    | .closed => g.withContext <| recordVacuous ty
-   return some simpGoals.toList
- 
- /-- The binder domains of the first `n` binders of `ty`, when none of them depends on an earlier
-@@ -520,6 +561,24 @@
+@@ -539,6 +579,24 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
@@ -102,7 +89,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
  hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
  def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -684,8 +743,17 @@
+@@ -703,8 +761,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -121,8 +108,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.438175198 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.467000263 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:00:18.945619681 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:00:18.836203142 +0000
 @@ -13,6 +13,7 @@
  public import Distillery.Tactic.Distill.Solve
  public import Lean.Meta.Sym.Grind
@@ -131,7 +118,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  
  public section
  
-@@ -80,10 +81,12 @@
+@@ -74,11 +75,13 @@
  Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
  `simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
  `until`, a missing spec or the step limit leaves behind keeps its program as written.
@@ -140,12 +127,14 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
  so they never reach this path.
  -/
--public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) : VCGenM Unit := do
-+public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
+-public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason) :
+-    VCGenM Unit := do
++public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason)
++    (record := true) : VCGenM Unit := do
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -99,31 +102,63 @@
+@@ -94,31 +97,63 @@
    goal ← processHypotheses goal
    if goal.inconsistent then return
    let some mvarId ← cleanupVC goal.mvarId | return
@@ -178,7 +167,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      if goal.inconsistent then continue
 +    if ← isWPGoal goal.mvarId then
 +      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
-+      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
++      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.core goal reason
 +      | .goals core subgoals =>
 +        let subgoals ← handleInvariantSubgoals subgoals
 +        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -186,8 +175,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +      continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
--      emitVC goal reason
-+      emitVC goal reason (record := !s.dead)
+-      emitVC s.scope goal reason
++      emitVC s.scope goal reason (record := !s.dead)
      | .goals scope subgoals =>
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
@@ -212,8 +201,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  public structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.443120078 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.468753338 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:00:18.950317002 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 14:59:42.795262043 +0000
 @@ -103,6 +103,7 @@
  public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do

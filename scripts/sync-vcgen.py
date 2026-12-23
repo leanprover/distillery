@@ -63,6 +63,8 @@ NAME_RULES = [
     (r"^open Lean\.Elab\.Tactic\.Do in$", "open Lean.Elab.Tactic.Do hiding VCGenM in"),
     (r"\(ctx : Context\)", "(ctx : Lean.Elab.Tactic.VCGen.Context)"),
     (r"\binitState : State\b", "initState : Lean.Elab.Tactic.VCGen.State"),
+    (r"^def (simpJoinTerm|mkJoinEq) \(scope : Scope\)",
+     r"def \1 (scope : Lean.Elab.Tactic.VCGen.Scope)"),
 ]
 HEADER_RULES = [
     # T2. Module headers. The rest of `T2` is `module_section`.
@@ -78,6 +80,7 @@ GOAL_RULES = [
     (r"\.set! 7 ", ".set! WRPApp.progIdx "),
     (r"getArg! 7", "getArg! WRPApp.progIdx"),
     (r"setAppArg rhs 7 ", "setAppArg rhs WRPApp.progIdx "),
+    (r"simpWPArgs 7 8\b", "simpWPArgs WRPApp.progIdx (WRPApp.progIdx + 1)"),
     # T4. Lemmas.
     (r"``Std\.WP\.Triple\.intro\b", "``Distillery.Refinement.intro"),
     (r"``Triple\b", "``Distillery.Refinement"),

@@ -39,18 +39,8 @@ initialize registerBuiltinAttribute {
     distillRIntroExt.add e kind
 }
 
-/-- The rules of `@[distill_rintro]`, and the built-in rules of `vcgen`. -/
-def getDistillRIntros : MetaM (DiscrTree RIntroEntry) := do
-  let mut d := distillRIntroExt.getState (← getEnv)
-  for declName in builtinRIntros do
-    if (← getEnv).contains declName then
-      let e ← match (← builtinRIntroEntries.get)[declName]? with
-        | some e => pure e
-        | none =>
-          let e ← mkRIntroEntry declName (eval_prio default)
-          builtinRIntroEntries.modify (·.insert declName e)
-          pure e
-      d := d.insertKeyValue e.keys e
-  return d
+/-- The rules of `@[distill_rintro]`. -/
+def getDistillRIntros : MetaM (DiscrTree RIntroEntry) :=
+  return distillRIntroExt.getState (← getEnv)
 
 end Distillery.Tactic.Distill

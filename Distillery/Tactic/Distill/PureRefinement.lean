@@ -1,6 +1,7 @@
 module
 
 public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Simp
 public import Lean.Elab.Tactic.VCGen.Util
 public import Lean.Elab.Tactic.VCGen.Entails
 public import Lean.Meta.Sym.Grind
@@ -105,9 +106,8 @@ initialize pureSolutionsExt : SymExtension (Std.HashMap Expr (Expr × Expr)) ←
 /-- The `simp` normal form `e'` of `e` with a proof of `e = e'`, or `e` with `none` if the run has
 no `simp` methods or `simp` makes no progress. The solver builds terms over `e'` with the `SymM`
 builders, so `e'` and the proof are shared. -/
-def simpTerm (e : Expr) : VCGenM (Expr × Option Expr) := do
-  let some methods := (← read).simpMethods | return (e, none)
-  match ← runSimp methods (Sym.Simp.simp e) with
+def simpTerm (scope : Lean.Elab.Tactic.VCGen.Scope) (e : Expr) : VCGenM (Expr × Option Expr) := do
+  match ← runSimp scope Sym.Simp.simp e with
   | .rfl .. => return (e, none)
   | .step e' proof .. => return (← shareCommon e', some (← shareCommon proof))
 
@@ -125,11 +125,12 @@ partial def pureEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
 /-- Add the entries of the local declaration `decl` to `env`. The entries are read from the type of
 `decl` in the `simp` normal form of the run: a precondition that `solve` lifts into a hypothesis,
 such as `RegsRel [(.rsp, rsp)] t` of the demo, states its entries only after `simp` unfolds it. -/
-def PureEnv.insertLocal (env : PureEnv) (decl : LocalDecl) : VCGenM PureEnv := do
+def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (decl : LocalDecl) :
+    VCGenM PureEnv := do
   let type ← instantiateMVarsS decl.type
   unless (← Sym.inferType type).isProp do return env
   let h ← mkFVarS decl.fvarId
-  let (type', e?) ← simpTerm type
+  let (type', e?) ← simpTerm scope type
   let h ← match e? with
     | some e => mkAppNS (← mkConstS ``Eq.mp [0]) #[type, type', e, h]
     | none => pure h
@@ -159,11 +160,11 @@ def PureEnv.insertLocal (env : PureEnv) (decl : LocalDecl) : VCGenM PureEnv := d
 
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
 on success, and otherwise the subterm of `cv` that no rule abstracts. -/
-partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarId) :
-    VCGenM (Option Expr) := goal.withContext do
+partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree PureRule)
+    (env : PureEnv) (goal : MVarId) : VCGenM (Option Expr) := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   let some cv₀ := pureRefinementCV? type | return some type
-  let (cv, e?) ← simpTerm cv₀
+  let (cv, e?) ← simpTerm scope cv₀
   let (goal, type) ← match e? with
     | none => pure (goal, type)
     | some e =>
@@ -182,7 +183,7 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       trace[Elab.Tactic.Do.vcgen] "pure goal {type}: the value of the local definition {cv}"
       let g ← shareCommon (← mkFreshExprMVar (← mkAppNS type.getAppFn (type.getAppArgs.set! 2 val)))
       goal.assign g
-      return ← solveCore rules env g.mvarId!
+      return ← solveCore scope rules env g.mvarId!
   let candidates := entries ++ (Sym.getMatch mctx rules cv).insertionSort (·.priority > ·.priority)
   trace[Elab.Tactic.Do.vcgen] "pure goal {type}: {entries.size} entries, {candidates.size} candidates"
   for h : i in [0:candidates.size] do
@@ -199,7 +200,7 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
       -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and
       -- an argument that a solved premise assigns is skipped.
       if (← p.isAssigned) || !(← Meta.isProp (← p.getType)) then continue
-      if let some t ← solveCore rules env p then return some t
+      if let some t ← solveCore scope rules env p then return some t
     return none
   return some cv
 
@@ -218,7 +219,8 @@ the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the 
 metavariable, the solver assigns `av` to it. Otherwise the solution meets `av'` by
 `PureRefinement.of_val_eq`, with the new goal `av = av'`.
 Throws if no rule abstracts a subterm of `cv`. -/
-def solvePureRefinement (env : PureEnv) (goal : MVarId) : VCGenM (List MVarId) := do
+def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (goal : MVarId) :
+    VCGenM (List MVarId) := do
   let goal ← elimTopPre goal
   goal.withContext do
     let type ← instantiateMVarsS (← goal.getType)
@@ -227,12 +229,12 @@ def solvePureRefinement (env : PureEnv) (goal : MVarId) : VCGenM (List MVarId) :
     let av₀ ← shareCommon (← mkFreshExprMVar args[1]!)
     let P₀ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
     let aux ← shareCommon (← mkFreshExprMVar (← mkAppNS head ((args.set! 3 av₀).set! 4 P₀)))
-    if let some t ← solveCore (distillPureExt.getState (← getEnv)) env aux.mvarId! then
+    if let some t ← solveCore scope (distillPureExt.getState (← getEnv)) env aux.mvarId! then
       throwError "distill: no `@[distill_pure]` rule abstracts{indentExpr t}"
     let av₀ ← instantiateMVarsS av₀
     let P₀ ← instantiateMVarsS P₀
-    let (av, eav?) ← simpTerm av₀
-    let (P, eP?) ← simpTerm P₀
+    let (av, eav?) ← simpTerm scope av₀
+    let (P, eP?) ← simpTerm scope P₀
     let us := head.constLevels!
     let mut prf := aux
     if let some eP := eP? then

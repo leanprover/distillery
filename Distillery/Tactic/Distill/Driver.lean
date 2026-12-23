@@ -71,12 +71,6 @@ def handleInvariantSubgoals (subgoals : List MVarId) : VCGenM (Array MVarId) := 
       others := others.push sg
   return others
 
-/-- Simplify the target of a verification condition with `Context.simpMethods`. -/
-def simpVC (goal : MVarId) : VCGenM Sym.SimpGoalResult := goal.withContext do
-  let some methods := (← read).simpMethods | return .noProgress
-  let target ← goal.getType
-  (← runSimp methods (Sym.Simp.simp target)).toSimpGoalResult goal
-
 /--
 Called when decomposing the goal further did not succeed; in this case we emit a VC for the goal.
 `simp` rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that
@@ -87,8 +81,8 @@ Invariant subgoals are handled separately by `handleInvariantSubgoals` directly 
 so they never reach this path. A condition that an entry of the value solver's environment `env`
 states closes by that entry.
 -/
-public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (env : PureEnv) (record := true) :
-    VCGenM Unit := do
+public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason)
+    (env : PureEnv) (record := true) : VCGenM Unit := do
   let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
   if ← closeByEntry env goal.mvarId then return
   if reason matches .noEntailment .. | .noProgress .. then
@@ -98,7 +92,7 @@ public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (env : P
     let target' ← instantiateMVarsS target
     unless isSameExpr target target' do
       goal := { goal with mvarId := ← goal.mvarId.replaceTargetDefEqFast target' }
-    match ← simpVC goal.mvarId with
+    match ← scope.simpGoal Sym.Simp.simp goal.mvarId with
     | .closed => return
     | .goal mvarId => goal := { goal with mvarId }
     | .noProgress => pure ()
@@ -135,7 +129,7 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
     if ← isWPGoal goal.mvarId then
       match ← Profile.measure (fun _ => "solve wp") <|
           Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
-      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC goal reason
+      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.core goal reason
       | .goals core subgoals =>
         let subgoals ← handleInvariantSubgoals subgoals
         worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -143,14 +137,14 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       continue
     match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
     | .stop reason =>
-      emitVC goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
+      emitVC s.scope goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
     | .goals scope subgoals =>
       -- A `PureRefinement` subgoal is solved at once, so that the continuation sees the abstract
       -- value and the precondition.
       let subgoals ← subgoals.flatMapM fun mv => do
         if ← isPureRefinementGoal mv then
           Profile.measure (fun _ => "solve pure") <|
-            solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
+            solvePureRefinement scope (← scope.collectLocalSpecs mv).pureEnv mv
         else return [mv]
       -- Handle invariant subgoals eagerly here, so that VC subgoals popped
       -- from the worklist later see the invariant MVar already assigned.

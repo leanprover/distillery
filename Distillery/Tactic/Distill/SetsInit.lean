@@ -3,13 +3,14 @@ module
 public import Distillery.Tactic.Distill.Sets
 public meta import Distillery.Tactic.Distill.Sets
 public meta import Std.Internal.Order.Automation
+public meta import Std.WP.Automation
 
 /-!
 # The theorems of `vcgen` in the rule sets of `distill`
 
 This module imports only core and `Distillery.Tactic.Distill.Sets`, so `@[vcgen_simp]` and
-`@[vcgen_rintro]` hold the theorems of core here. `Std.Internal.Order.Automation` tags the theorems
-of `@[vcgen_simp]`; no module of core tags `@[vcgen_rintro]`. The module adds them to `@[distill_simp]`
+`@[vcgen_rintro]` hold the theorems of core here. `Std.Internal.Order.Automation` and
+`Std.WP.Automation` tag them. The module adds them to `@[distill_simp]`
 and `@[distill_rintro]`. A toolchain update brings the new theorems of core along,
 and a theorem that a later module adds to `@[vcgen_simp]` stays out.
 -/

@@ -10,3 +10,4 @@ D9-profile.patch
 D10-vendored-sym-unify.patch
 D11-distill-frontend.patch
 D12-ofprop-applied-pre.patch
+D13-lifted-equations.patch

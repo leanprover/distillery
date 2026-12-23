@@ -175,6 +175,8 @@ structure Scope extends Lean.Elab.Tactic.VCGen.Scope where
   pureEnv : PureEnv := {}
   deriving Inhabited
 
+instance : Coe Scope Lean.Elab.Tactic.VCGen.Scope := ⟨Scope.toScope⟩
+
 /-- Walk `goal`'s local context from `scope.nextDeclIdx` onward, as core's
 `Scope.collectLocalSpecs`. A `Refinement` or `pre ⊑ wrp …` hypothesis becomes a local spec at the
 priority `low`, and the `PureRefinement` entries of a hypothesis go to `scope.pureEnv`. Advances
@@ -185,7 +187,7 @@ def Scope.collectLocalSpecs (scope : Scope) (goal : MVarId) : VCGenM Scope :=
     if scope.nextDeclIdx == lctx.decls.size then return scope
     let scope ← lctx.foldlM (init := scope) (start := scope.nextDeclIdx) fun scope decl => do
       if decl.isImplementationDetail then return scope
-      let scope := { scope with pureEnv := ← scope.pureEnv.insertLocal decl }
+      let scope := { scope with pureEnv := ← scope.pureEnv.insertLocal scope decl }
       try
         if let some thm ← mkSpecTheoremFromLocal decl.fvarId (eval_prio low) then
           return { scope with specs := scope.specs.insert thm }

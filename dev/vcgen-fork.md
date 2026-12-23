@@ -63,8 +63,8 @@ the toolchain source and the committed tree shows exactly the translation and th
 keeps its solutions in the `SymM` extension `pureSolutionsExt`. The translated modules import these
 core modules and call their functions:
 
-- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`: phases 1
-  to 3 of `solve`, `introsExcessArgs`, `simpGoalTelescope`, `cleanupVC`.
+- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`, `Simp`:
+  phases 1 to 3 of `solve`, `introsExcessArgs`, `runSimp`, `runSubsts`, `cleanupVC`.
 - The spec database of `Do/Attr.lean`: the types `SpecTheorem`, `SpecTheorems` and `SpecProof`,
   `SpecProof.instantiate`, `mkSpecExt`, the `@[spec]` attribute. The types are core's because core's
   `Scope` holds the spec database, and the `Scope` of `distill` extends core's `Scope`.
@@ -80,9 +80,10 @@ core modules and call their functions:
 imports `Shim.lean`, and a name in the namespace `Distillery.Tactic.Distill` takes precedence over
 the same name in an opened namespace, so the name `Scope` of the translated text means this
 structure. The inherited fields keep their meaning: `specs` is the spec database of the `wrp`
-goals, and `nextDeclIdx`, `lastLiftedPre?`, `joinPoints` and `splitEqs` serve the `wrp` goals as in
-core. The field `core` is the core `Scope` of the `wp` goals of `D1`, and the field `pureEnv` is the
-environment of the value solver of `D6`. A work item carries one `Scope`.
+goals, `nextDeclIdx`, `lastLiftedPre?`, `joinPoints` and `eqs` serve the `wrp` goals as in core, and
+`substs` serves `D13`. A coercion maps a `Scope` to its core `Scope`, for core functions such as
+`runSimp`. The field `core` is the core `Scope` of the `wp` goals of `D1`, and the field `pureEnv`
+is the environment of the value solver of `D6`. A work item carries one `Scope`.
 
 The translated `solve` calls `scope.collectLocalSpecs goal` at core's place, and the call reaches
 `Scope.collectLocalSpecs` of `Shim.lean`. As core's function, it walks the local context from
@@ -101,10 +102,11 @@ apply to `Vendor/SymUnify`.
 
 `T1`. Namespaces and names. A public declaration in `_root_`, such as `Pattern.shareCommon` of
 `SpecDB`, is core's, and the translation drops it. The namespace `Lean.Elab.Tactic.VCGen` becomes
-`Distillery.Tactic.Distill`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Three rules
-qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, and
-the types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
-`Lean.Elab.Tactic.VCGen.State`.
+`Distillery.Tactic.Distill`, and each translated module opens `Lean.Elab.Tactic.VCGen`. Four rules
+qualify the names that this open makes ambiguous: `open Lean.Elab.Tactic.Do in` hides `VCGenM`, the
+types `Context` and `State` in `run` become `Lean.Elab.Tactic.VCGen.Context` and
+`Lean.Elab.Tactic.VCGen.State`, and the type `Scope` of `simpJoinTerm` and `mkJoinEq` becomes
+`Lean.Elab.Tactic.VCGen.Scope`, the scope of a jump.
 
 `T2`. Module headers. A translated module is a module of the module system, as its source.
 `prelude` is removed. The line `module`, the imports and the modifiers `public` and `meta` stay.
@@ -229,7 +231,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D12`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D13`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -388,7 +390,9 @@ A hole `?F k` at a closed key `k` of a type with more than one value waits for a
 (`wpPostponedHole?`). Presume that the run reaches `?F 1`, `?F 2` and `?F 3`, as for the cells of
 `Regress/ClosedKeySplit`. The goal of `?F 2` decides the test `2 = 1` with the simp set of the run
 and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context of `?F` through a proof hole
-`?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of that key. After the run,
+`?e₂ : ?F 2 = ?G₂`. `decideKeyTest` runs this simp set on the persistent simp state, as the private
+function `runCachedSimp` of core's `VCGen/Simp.lean` does. A goal at a recorded key continues at the
+cell of that key. After the run,
 `closePostponedHoles` assigns `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃`,
 where `Classical.propDecidable` decides the tests, and proves each `?eᵢ` from the decided tests. A
 single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct free variables `xs`
@@ -626,17 +630,34 @@ local context as an equation, so that the engine substitutes it.
 
 **Change.** `normalizePre?` rewrites a precondition `⌜φ⌝ s₁ … sₙ` to `⌜φ⌝` by
 `CompleteLattice.ofProp_apply`, before `barePreIntro?`. `ofPropPreIntro?` then lifts `φ`, and
-`introPre` substitutes its equations. Example: after the rule `refines_lift` for `monadLift get`,
+`D13` substitutes its equations. Example: after the rule `refines_lift` for `monadLift get`,
 the precondition `⌜cv = av⌝ s` becomes `⌜cv = av⌝`, and the engine substitutes `cv := av`.
 `reducePointwiseAppliedPre?` folds `ofProp_apply` over the state arguments, as core's
 `reduceTopAppliedPre?` folds `top_apply`.
 
 **Acceptance.** Test: `Regress/OfPropAppliedPre`.
 
+### D13. Lifted equations
+
+**Intent.** An equation of a lifted precondition rewrites the goal, as the two-sided split of `D7`
+needs. An equation among the binders of a postcondition stays a hypothesis, so that the value solver
+of `D6` abstracts its variable by the entry of the next binder.
+
+**Change.** `forallIntro?` records the hypotheses `x = t` in `Scope.substs` only for `liftPre`.
+After the introduction, `substLiftedEq` rewrites the target by each new entry with
+`Lean.Sym.imp_subst`, and `liftPre` removes the new entries from `Scope.substs`. Example: the
+precondition `⌜bc = ba⌝` of `if bc < n then x else y ⪯ if ba < n then x' else y'` rewrites `bc` to
+`ba`, and the split applies.
+The postcondition `∀ a x, a = 7 → PureRefinement a x True Eq → …` of `Refinement.pure_rel` keeps
+`a`, and the value solver abstracts `a + 1` to `x + 1`.
+
+**Acceptance.** Test: `Regress/LiftedEquations`. Bench: with the entries in `Scope.substs`, the
+instructions of `solve` in `X64Array` double for each copied word, 40.6 G at `n = 20`.
+
 ### Covered by core
 
 Core vcgen covers these earlier deviations, which the series no longer contains: the product
-binder split and the list membership split, through rintro rules (the built-in `Prod.forall_intro`,
+binder split and the list membership split, through rintro rules (core's `Prod.forall_intro`,
 and list membership rules such as `forall_mem_cons_intro` of `DistilleryTests.Setup.Blocks`, which a
 user tags with `@[distill_rintro]`), and the head
 reduction of the entailment, through `instantiateGoal?`, which reduces assigned head

@@ -1,8 +1,8 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.592227195 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.627832248 +0000
-@@ -10,6 +10,7 @@
- public import Lean.Elab.Tactic.VCGen.Context
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:06.375070203 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:00:53.765417347 +0000
+@@ -11,6 +11,7 @@
+ public import Lean.Elab.Tactic.VCGen.Simp
  public import Lean.Elab.Tactic.VCGen.RuleCache
  public import Distillery.Tactic.Distill.RuleCache
 +public import Distillery.Tactic.Distill.PureRefinement
@@ -10,9 +10,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Distillery.Tactic.Distill.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.594139538 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 20:06:54.630044796 +0000
-@@ -84,10 +84,13 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:01:06.375364600 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:01:06.229198451 +0000
+@@ -78,11 +78,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
  Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
@@ -20,33 +20,33 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +so they never reach this path. A condition that an entry of the value solver's environment `env`
 +states closes by that entry.
  -/
--public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (record := true) : VCGenM Unit := do
-+public def emitVC (goal : Grind.Goal) (reason : SolveResult.StopReason) (env : PureEnv) (record := true) :
-+    VCGenM Unit := do
+ public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason)
+-    (record := true) : VCGenM Unit := do
++    (env : PureEnv) (record := true) : VCGenM Unit := do
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
 +  if ← closeByEntry env goal.mvarId then return
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -139,8 +142,14 @@
+@@ -134,8 +136,14 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
--      emitVC goal reason (record := !s.dead)
-+      emitVC goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
+-      emitVC s.scope goal reason (record := !s.dead)
++      emitVC s.scope goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
      | .goals scope subgoals =>
 +      -- A `PureRefinement` subgoal is solved at once, so that the continuation sees the abstract
 +      -- value and the precondition.
 +      let subgoals ← subgoals.flatMapM fun mv => do
 +        if ← isPureRefinementGoal mv then
-+          solvePureRefinement (← scope.collectLocalSpecs mv).pureEnv mv
++          solvePureRefinement scope (← scope.collectLocalSpecs mv).pureEnv mv
 +        else return [mv]
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.596301111 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.632253960 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:01:06.375431199 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:00:53.769747864 +0000
 @@ -481,8 +481,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)

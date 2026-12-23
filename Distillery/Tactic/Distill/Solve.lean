@@ -8,6 +8,7 @@ module
 
 public import Distillery.Tactic.Distill.Shim
 public import Lean.Elab.Tactic.VCGen.Context
+public import Lean.Elab.Tactic.VCGen.Simp
 public import Lean.Elab.Tactic.VCGen.RuleCache
 public import Distillery.Tactic.Distill.RuleCache
 public import Distillery.Tactic.Distill.PureRefinement
@@ -19,6 +20,7 @@ public import Lean.Elab.Tactic.VCGen.BinderName
 public import Lean.Meta.Sym.InstantiateS
 public import Lean.Meta.Sym.Simp.App
 public import Lean.Meta.Sym.AbstractS
+import Lean.Meta.Sym.MaxFVar
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.LitValues
 import Lean.Meta.Sym.InstantiateMVarsS
@@ -104,13 +106,24 @@ def applyRIntroRules (goal : MVarId) (entries : Array RIntroEntry) :
     trace[Elab.Tactic.Do.vcgen] "Rintro rule {entry.declName} does not apply"
   return none
 
-/-- Record in `scope.splitEqs` the hypotheses `h : x = t` for a local `x` among the local
-declarations of `goal` from index `start` on. -/
-def recordSplitEqs (scope : Scope) (goal : MVarId) (start : Nat) : MetaM Scope := goal.withContext do
-  return (← getLCtx).foldl (start := start) (init := scope) fun scope d =>
+/-- Record in `scope.eqs` the hypotheses `h : x = t` for a local `x` among the local
+declarations of `goal` from index `start` on, and in `scope.substs` those that no other local
+mentions `x` in, if `subst` holds. -/
+def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCGenM Scope :=
+    goal.withContext do
+  let lctx ← getLCtx
+  let scope' := lctx.foldl (start := start) (init := scope) fun scope d =>
     match fvarEq? d.type with
-    | some (xId, t) => { scope with splitEqs := scope.splitEqs.insert xId (t, d.fvarId) }
+    | some (xId, t) =>
+      let scope := { scope with eqs := scope.eqs.insert xId (t, d.fvarId) }
+      let start := (lctx.find? xId).elim 0 (·.index + 1)
+      let mentioned := lctx.foldl (start := start) (init := false) fun b d' => b ||
+        d'.fvarId != d.fvarId && (d'.type.containsFVar xId || d'.value?.any (·.containsFVar xId))
+      -- A metavariable in `t` can later be assigned a term that mentions `x`.
+      if !subst || mentioned || t.hasMVar then scope
+      else { scope with substs := scope.substs.insert xId (t, d.fvarId) }
     | none => scope
+  return scope'
 
 /-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
 `aValue` and `value` are the abstract and the concrete result types of the program that dropped the
@@ -153,14 +166,14 @@ def recordVacuous (target : Expr) : VCGenM Unit := do
 
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
-the binders between two matches are introduced at once. The introduced equations `x = t` for a
-local `x` are recorded in `Scope.splitEqs`. -/
-def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
+the binders between two matches are introduced at once. The introduced equations `x = t` are
+recorded in `Scope.eqs`, and in `Scope.substs` if `subst` holds. -/
+def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
     VCGenM (Option (Scope × List MVarId)) := do
   unless target.isForall do return none
   let oldGoal ← instantiateBinderDomains oldGoal
   let start := (← oldGoal.getDecl).lctx.numIndices
-  let mut goal ← match ← simpGoalTelescope oldGoal with
+  let mut goal ← match ← scope.simpGoal Sym.Simp.simpTelescope oldGoal with
     | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
     | .goal goal => pure goal
     | .noProgress => pure oldGoal
@@ -174,7 +187,8 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
       unless entries.isEmpty do
         goal ← introsHygienicN goal n
         n := 0
-        if let some gs ← applyRIntroRules goal entries then return some (scope, gs)
+        if let some gs ← applyRIntroRules goal entries then
+          return some (← recordEqs scope goal start subst, gs)
       n := n + 1
       e := b
     | .letE _ _ _ b _ =>
@@ -184,7 +198,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) :
   goal ← introsHygienicN goal n
   if goal == oldGoal then
     throwError "Failed to intro forall target {goal}"
-  return some (← recordSplitEqs scope goal start, [goal])
+  return some (← recordEqs scope goal start subst, [goal])
 
 /-- Strategy 2: zeta-substitute a duplicable top-level `let` in the target, otherwise
 introduce it into the local context. -/
@@ -287,17 +301,17 @@ def stripMeetTopPre? (goal : MVarId) (pre : Expr) : VCGenM (Option MVarId) := do
     | throwError "Failed to cancel the `⊓ ⊤` precondition of {goal}"
   return some g
 
-/-- Strategy 5: lift an embedded pure precondition `⌜φ⌝` into the local context, leaving `⊤`
-as the residual precondition. Runs before state-argument introduction, which would otherwise
-leave `⌜φ⌝` applied to the introduced arguments. Returns the new goal and the hypothesis, if any. -/
-def ofPropPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
+/-- Strategy 5: turn an embedded pure precondition `⌜φ⌝` into the hypothesis `φ`, leaving `⊤` as the
+residual precondition. Runs before state-argument introduction, which would otherwise leave `⌜φ⌝`
+applied to the introduced arguments. -/
+def ofPropPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option MVarId) := do
   let_expr CompleteLattice.ofProp _l _inst φ := pre | return none
   if φ.isTrue then return none
   return some (← introPre (← read).backwardRules.ofPropPreIntro goal)
 
-/-- Strategy 5: lift the pure `φ` of a `⌜φ⌝ ⊓ P` precondition into the local context, leaving
+/-- Strategy 5: turn the pure `φ` of a `⌜φ⌝ ⊓ P` precondition into the hypothesis `φ`, leaving
 `P ⊑ rhs`. -/
-def ofPropMeetPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
+def ofPropMeetPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option MVarId) := do
   let_expr Lean.Order.meet _l _inst lhs _rest := pre | return none
   let_expr CompleteLattice.ofProp _l' _inst' _φ := lhs | return none
   return some (← introPre (← read).backwardRules.ofPropMeetPreIntro goal)
@@ -310,10 +324,10 @@ def iSupPreIntro? (goal : MVarId) (pre : Expr) : VCGenM (Option MVarId) := do
     | throwError "Failed to eliminate the `iSup` precondition of {goal}"
   return some g
 
-/-- Strategy 7: move a bare `Prop` precondition `φ ⊑ rhs` into the local context via
-`le_of_imp_top_le`, leaving `⊤ ⊑ rhs`. Runs after `True` and `⊤` preconditions are handled, so
-`φ` carries information worth keeping. Returns the new goal and the introduced hypothesis, if any. -/
-def barePreIntro? (goal : MVarId) (α pre : Expr) : VCGenM (Option (MVarId × Option FVarId)) := do
+/-- Strategy 7: turn a bare `Prop` precondition `φ ⊑ rhs` into the hypothesis `φ` via
+`le_of_imp_top_le`, leaving `φ → ⊤ ⊑ rhs`. Runs after `True` and `⊤` preconditions are handled, so
+`φ` carries information worth keeping. -/
+def barePreIntro? (goal : MVarId) (α pre : Expr) : VCGenM (Option MVarId) := do
   unless α.isProp do return none
   if pre.isAppOf ``Lean.Order.top then return none
   return some (← introPre (← read).backwardRules.propPreIntro goal)
@@ -392,17 +406,17 @@ def _root_.Lean.Meta.MatcherApp.toExprS (m : MatcherApp) : SymM Expr := do
   mkAppNS (← mkConstS m.matcherName m.matcherLevels.toList)
     (m.params ++ #[m.motive] ++ m.discrs ++ m.alts ++ m.remaining)
 
-/-- Reduce the matcher application `e` with a hypothesis `h : x = t` of `scope.splitEqs` for one of
+/-- Reduce the matcher application `e` with a hypothesis `h : x = t` of `scope.eqs` for one of
 its discriminants `x`, when the matcher reduces once `t` replaces `x`. Returns the reduct `e'` and a
 proof of `e = e'`. -/
-def reduceMatchBySplitEq? (scope : Scope) (splitInfo : Lean.Elab.Tactic.Do.SplitInfo) (e : Expr) :
+def reduceMatchByEq? (scope : Scope) (splitInfo : Lean.Elab.Tactic.Do.SplitInfo) (e : Expr) :
     VCGenM (Option (Expr × Expr)) := do
   let .matcher matcherApp := splitInfo | return none
-  if scope.splitEqs.isEmpty || splitInfo.resTy.isNone then return none
+  if scope.eqs.isEmpty || splitInfo.resTy.isNone then return none
   for h : i in [:matcherApp.discrs.size] do
     let x := matcherApp.discrs[i]
     let .fvar xId := x | continue
-    let some (t, hId) := scope.splitEqs.get? xId | continue
+    let some (t, hId) := scope.eqs.get? xId | continue
     let withDiscr (d : Expr) : MatcherApp := { matcherApp with discrs := matcherApp.discrs.set! i d }
     let some e' ← reduceHead? (← (withDiscr t).toExprS) | continue
     let xTy ← Sym.inferType x
@@ -421,22 +435,6 @@ def replaceTargetCongr (goal : MVarId) (α a a' C target' prf : Expr) : VCGenM M
   let hEq := mkApp6 (mkConst ``congrArg [← Sym.getLevel α, Level.one]) α (mkSort Level.zero) a a' C prf
   goal.assign (mkApp4 (mkConst ``Eq.mpr [Level.zero]) target target' hEq g')
   return g'.mvarId!
-
-/-- Apply the split rule `rule` for the split application `e` to `goal`, and simplify the
-hypotheses of each alternative. -/
-def applySplitRule (goal : MVarId) (rule : BackwardRule) (e : Expr) :
-    VCGenM (Option (List MVarId)) := do
-  let .goals goals ← Profile.measure (fun _ => "apply split") <|
-      rule.applyChecked goal m!"split rule for{indentExpr e}"
-    | throwError "Failed to apply split rule for {indentExpr e}"
-  let mut simpGoals := #[]
-  for g in goals do
-    let ty ← g.getType
-    match ← simpGoalTelescope g with
-    | .goal g' => simpGoals := simpGoals.push g'
-    | .noProgress => simpGoals := simpGoals.push g
-    | .closed => g.withContext <| recordVacuous ty
-  return some simpGoals.toList
 
 /-- The binder domains of the first `n` binders of `ty`, when none of them depends on an earlier
 one and the type after them depends on none of them. -/
@@ -457,7 +455,7 @@ def assertionMatch? (scope : Scope) (goal : MVarId) (target : Expr) (inPre : Boo
   let_expr c@PartialOrder.rel α inst pre rhs := target | return none
   let e := if inPre then pre else rhs
   let some splitInfo ← liftMetaM <| Lean.Elab.Tactic.Do.getSplitInfo? e | return none
-  if let some (e', prf) ← reduceMatchBySplitEq? scope splitInfo e then
+  if let some (e', prf) ← reduceMatchByEq? scope splitInfo e then
     let target' ← if inPre then mkAppNS c #[α, inst, e', rhs] else mkAppNS c #[α, inst, pre, e']
     let targetC := if inPre then mkApp4 c α inst (.bvar 0) rhs else mkApp4 c α inst pre (.bvar 0)
     return some [← replaceTargetCongr goal α e e' (mkLambda `a .default α targetC) target' prf]
@@ -469,7 +467,49 @@ def assertionMatch? (scope : Scope) (goal : MVarId) (target : Expr) (inPre : Boo
   if (nonDependentDomains? resTy numStates).isNone then return none
   let rel ← mkAppNS c #[α, inst]
   let rule ← mkBackwardRuleForAssertionSplitCached splitInfo rel numStates inPre
-  applySplitRule goal rule e
+  let .goals goals ← Profile.measure (fun _ => "apply split") <|
+      rule.applyChecked goal m!"split rule for{indentExpr e}"
+    | throwError "Failed to apply split rule for {indentExpr e}"
+  return some goals
+
+-- Rewrite `x` to `t` in the target `G` of `goal` by `h : x = t`, if `G` mentions `x` and not `h`.
+def substLiftedEq (goal : MVarId) (x : FVarId) (t : Expr) (h : FVarId) : VCGenM MVarId :=
+    goal.withContext do
+  let G ← goal.getType
+  let some maxFVarId ← getMaxFVar? G | return goal
+  let decl ← x.getDecl
+  if (← maxFVarId.getDecl).index < decl.index then return goal
+  let xe ← mkFVarS x
+  let body ← abstractFVarsRange G 0 #[xe, ← mkFVarS h, xe]
+  unless body.looseBVarRange == 1 do return goal
+  let u ← Sym.getLevel decl.type
+  let motive ← mkLambdaS decl.userName .default decl.type body
+  let k ← shareCommon (← mkFreshExprSyntheticOpaqueMVar (← instantiateRevBetaS body #[t]))
+  let kPrf := mkLambda `h .default (← h.getType) k
+  goal.assign (mkApp6 (mkConst ``Lean.Sym.imp_subst [u]) decl.type xe t motive kPrf (mkFVar h))
+  trace[Elab.Tactic.Do.vcgen] "subst: {xe} := {t}"
+  return k.mvarId!
+
+/-- Introduce the hypothesis `φ` of the goal `φ → rhs` that a precondition-intro rule leaves, and
+record the newest local in `Scope.lastLiftedPre?`. -/
+def liftPre (scope : Scope) (goal : MVarId) : VCGenM (Scope × List MVarId) := do
+  let n := (← goal.getDecl).lctx.numIndices
+  let substs := scope.substs
+  let mut scope := scope
+  let mut g := goal
+  -- A `@[vcgen_rintro]` rule such as `And.forall_intro` leaves a `∀` to introduce.
+  while (← g.getType).isForall do
+    let some (scope', gs) ← forallIntro? scope g (← g.getType) (subst := true)
+      | throwError "Failed to intro the lifted precondition of {goal}"
+    scope := scope'
+    let [g'] := gs | return ({ scope with substs }, gs)
+    g := g'
+  g ← scope.substs.foldlM (init := g) fun g x (t, h) =>
+    if substs.contains x then pure g else substLiftedEq g x t h
+  scope := { scope with substs }
+  let lctx := (← g.getDecl).lctx
+  if lctx.numIndices == n then return (scope, [g])
+  return ({ scope with lastLiftedPre? := lctx.lastDecl.map (·.fvarId) }, [g])
 
 /-- Phase 2: drive the precondition of `pre ⊑ rhs` toward `⊤`, lifting any pure content into the
 local context so a later spec application sees a `⊤` precondition. In order: cancel a redundant
@@ -482,10 +522,10 @@ def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
     VCGenM (Option (Scope × List MVarId)) := do
   if let some g ← stripMeetTopPre? goal pre then
     return some (scope, [g])
-  if let some (g, h) ← ofPropPreIntro? goal pre then
-    return some ({ scope with lastLiftedPre? := h <|> scope.lastLiftedPre? }, [g])
-  if let some (g, h) ← ofPropMeetPreIntro? goal pre then
-    return some ({ scope with lastLiftedPre? := h <|> scope.lastLiftedPre? }, [g])
+  if let some g ← ofPropPreIntro? goal pre then
+    return some (← liftPre scope g)
+  if let some g ← ofPropMeetPreIntro? goal pre then
+    return some (← liftPre scope g)
   if let some g ← iSupPreIntro? goal pre then
     return some (scope, [g])
   if let some gs ← assertionMatch? scope goal target (inPre := true) then
@@ -495,8 +535,8 @@ def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
     return some (scope, gs)
   if let some g ← reduceOfPropAppliedPre? goal target pre then
     return some (scope, [g])
-  if let some (g, h) ← barePreIntro? goal α pre then
-    return some ({ scope with lastLiftedPre? := h <|> scope.lastLiftedPre? }, [g])
+  if let some g ← barePreIntro? goal α pre then
+    return some (← liftPre scope g)
   return none
 
 /-- Replace the right-hand side of the entailment in `goal`'s target with `rhs` (which must be
@@ -527,13 +567,12 @@ def introLet (goal : MVarId) (name : Name) (type val body : Expr) (nondep : Bool
   return (decls[0]!, goal')
 
 /-- Simplify the value `val` of `goal`'s target `pre ⊑ have name : type := val; body` with
-`Context.simpMethods`. Returns the new goal and the simplified value. The value of a dependent `let`
+`runSimp`. Returns the new goal and the simplified value. The value of a dependent `let`
 (`nondep = false`) stays as written, since `body` can depend on it definitionally. -/
-def simpHaveValue (goal : MVarId) (name : Name) (type val body : Expr) (nondep : Bool) :
+def simpHaveValue (scope : Scope) (goal : MVarId) (name : Name) (type val body : Expr) (nondep : Bool) :
     VCGenM (MVarId × Expr) := do
   unless nondep do return (goal, val)
-  let some methods := (← read).simpMethods | return (goal, val)
-  let .step val' h .. ← runSimp methods (Sym.Simp.simp val) | return (goal, val)
+  let .step val' h .. ← runSimp scope Sym.Simp.simp val | return (goal, val)
   let target ← goal.getType
   let relArgs := target.getAppArgs
   let rel ← mkAppNS target.getAppFn (relArgs.set! (relArgs.size - 1) body)
@@ -575,34 +614,35 @@ def wpLet? (scope : Scope) (goal : MVarId) (info : WRPApp) :
 /-- Strategy 6: substitute or introduce a `let` or `have` at the head of the right-hand side of
 `pre ⊑ rhs`. A spec precondition `fun s => have v := e s; P v s` gives such a right-hand side. The
 value of a `have` is simplified first. -/
-def rhsLet? (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
+def rhsLet? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
   let .letE name type val body nondep := rhs | return none
-  let (goal, val) ← simpHaveValue goal name type (← reduceHead val) body nondep
+  let (goal, val) ← simpHaveValue scope goal name type (← reduceHead val) body nondep
   if isDuplicable (← getEnv) val then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
   return some (← introLet goal name type val body nondep).2
 
-/-- Strategy 11b: fold the state arguments of the program's `wp` application, so the symbolic
-state a spec application threads through the goal is normalized as it is produced rather than left
-to the discharging tactic. Rewrites with `Context.simpMethods`; the program, the postcondition and
-the precondition are left untouched. -/
-def wpSimpStateArgs? (goal : MVarId) (info : WRPApp) :
-    VCGenM (Option (List MVarId)) := goal.withContext do
-  if info.excessArgs.isEmpty then return none
-  let some methods := (← read).simpMethods | return none
-  let start := info.args.size
-  let target ← goal.getType
+/-- Simplify the arguments in `[start, stop)` of the `wp` application on the right-hand side of the
+entailment `target`. -/
+def simpWPArgs (start stop : Nat) (target : Expr) : Sym.Simp.SimpM Sym.Simp.Result := do
   match h : target with
   | .app f rhs =>
-    let result ← runSimp methods do
-      let ar ← Sym.Simp.simpAppArgRange rhs start (start + info.excessArgs.size)
-      Sym.Simp.mkCongr target f rhs .rfl ar h
-    match ← result.toSimpGoalResult goal with
-    | .closed => return some []
-    | .goal g => return some [g]
-    | .noProgress => return none
-  | _ => return none
+    let ar ← Sym.Simp.simpAppArgRange rhs start stop
+    Sym.Simp.mkCongr target f rhs .rfl ar h
+  | _ => return .rfl
+
+/-- Strategy 11b: fold the state arguments of the program's `wp` application, so the symbolic
+state a spec application threads through the goal is normalized as it is produced rather than left
+to the discharging tactic. Rewrites with `runSimp`; the program, the postcondition and the
+precondition are left untouched. -/
+def wpSimpStateArgs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
+    VCGenM (Option (List MVarId)) := do
+  if info.excessArgs.isEmpty then return none
+  let start := info.args.size
+  match ← scope.simpGoal (simpWPArgs start (start + info.excessArgs.size)) goal with
+  | .closed => return some []
+  | .goal g => return some [g]
+  | .noProgress => return none
 
 /-- The argument `x` of a hole as seen by `fillAbstractHole`: a free variable stays an argument, a
 closed term of a subsingleton type (`Unit`, `PUnit`, a proof) is dropped, and a structure
@@ -895,7 +935,11 @@ def decideKeyTest (r : PostponedHole) (args key : Array Expr) :
   if r.tested.all fun i => args[i]! == key[i]! then return (some (true, refl), c)
   let some methods := (← read).simpMethods | return (none, c)
   let methods := { methods with post := methods.post >> Grind.NormSym.reduceCtorEq }
-  let .step c' h .. ← runSimp methods (Sym.Simp.simp c) | return (none, c)
+  -- The run shares the persistent simp state of `runSimp`.
+  let st ← modifyGet fun s => (s.simpState, { s with simpState := {} })
+  let (r, st) ← Sym.Simp.SimpM.run (Sym.Simp.simp c) methods (← read).simpConfig st
+  modify fun s => { s with simpState := st }
+  let .step c' h .. := r | return (none, c)
   if c'.isConstOf ``True then return (some (true, mkApp2 (mkConst ``of_eq_true) c h), c)
   if c'.isConstOf ``False then return (some (false, mkApp2 (mkConst ``of_eq_false) c h), c)
   return (none, c')
@@ -1102,7 +1146,7 @@ def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
         mkForallFVarsS #[x', hx] rel
     let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
     goal.assign (mkApp2 cont e' hpr)
-    let vcs ← solvePureRefinement scope.pureEnv hpr.mvarId!
+    let vcs ← solvePureRefinement scope scope.pureEnv hpr.mvarId!
     let .goal _ g ← Sym.introN cont.mvarId! 2
       | throwError "distill: failed to introduce the abstract value of the `have` {name}"
     trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
@@ -1237,7 +1281,7 @@ def wpWeakenPost? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)
 /-- Close a goal `pre ⊑ ?H cv av ss` of a leaf that reaches the weakened postcondition `?H` of
 `wpWeakenPost?` by the proof `?pf : ?H cv av ss`, which `finalizeJoinPoint` assigns, and record the
 leaf as a jump. -/
-def wpPostJump? (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := do
+def wpPostJump? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := do
   let rhs ← instantiateMVarsS rhs
   let .mvar h := rhs.getAppFn | return none
   let some jp := (← postJoinPointsExt.getState)[h]? | return none
@@ -1247,7 +1291,7 @@ def wpPostJump? (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := 
   goal.assign (mkApp3 (mkConst ``le_of_holds) pre rhs pf)
   modify fun s => { s with
     pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-      (jp, jumps.push { proof := pf.mvarId!, args }) }
+      (jp, jumps.push { proof := pf.mvarId!, args, scope }) }
   trace[Elab.Tactic.Do.vcgen] "postcondition jump: {rhs}"
   return some []
 
@@ -1389,7 +1433,7 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       let a' ← shareCommon (← mkFreshExprMVar τ)
       let T ← Sym.inferType a
       let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-      vcs := vcs ++ (← solvePureRefinement scope.pureEnv h.mvarId!)
+      vcs := vcs ++ (← solvePureRefinement scope scope.pureEnv h.mvarId!)
       let a' ← instantiateMVarsS a'
       absArgs := absArgs.push a'
       bs := bs.push a' |>.push h
@@ -1399,7 +1443,7 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     goal.assign (mkAppN jp.spec (args ++ info.excessArgs ++ bs |>.push pf))
     modify fun s => { s with
       pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-        (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs }) }
+        (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs, scope }) }
     trace[Elab.Tactic.Do.vcgen] "abstract jump: {info.prog} ↦ {← instantiateMVarsS b}"
     return some vcs.toList
 
@@ -1481,7 +1525,7 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let vcs ← solvePureRefinement scope.pureEnv g.mvarId!
+  let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
   let ad ← instantiateMVarsS ad
   if outside ad || ad.hasExprMVar then return none
   -- `hc : d = ad`
@@ -1527,7 +1571,7 @@ concrete discriminant. -/
 def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) := do
   let some splitInfo ← liftMetaM <| Lean.Elab.Tactic.Do.getSplitInfo? info.prog | return none
-  if let some (prog', prf) ← reduceMatchBySplitEq? scope splitInfo info.prog then
+  if let some (prog', prf) ← reduceMatchByEq? scope splitInfo info.prog then
     let_expr c@PartialOrder.rel α inst pre _ := (← goal.getType) | return none
     let rhs' ← mkAppNS (← mkAppNS info.head (info.args.set! WRPApp.progIdx prog')) info.excessArgs
     let target' ← mkAppNS c #[α, inst, pre, rhs']
@@ -1536,9 +1580,11 @@ def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
   let rule ← mkBackwardRuleForSplitCached splitInfo info
   let (goal, filled) ← fillAbstractHole goal info
-  let gs ← applySplitRule goal rule info.prog
+  let .goals goals ← Profile.measure (fun _ => "apply split") <|
+      rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
+    | throwError "Failed to apply split rule for {indentExpr info.prog}"
   restoreHoleScope filled
-  return gs
+  return some goals
 
 /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
 def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
@@ -1647,6 +1693,13 @@ def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
   -- The run restores the state only when it stops on a goal that no spec solves, so solving never
   -- backtracks.
   unless (← read).errorOnMissingSpec do (saved.restore : MetaM Unit)
+  if info.prog.hasAnyFVar scope.substs.contains then
+    -- The program is the argument at index 7 of the `wp` application.
+    let r ← goal.withContext do
+      (← runSubsts scope (simpWPArgs WRPApp.progIdx (WRPApp.progIdx + 1)) (← goal.getType)).toSimpGoalResult goal
+    if let .goal g := r then
+      burnOne
+      return .goals scope [g]
   stopOrErrorOnMissingSpec info.prog info.M candidates
 
 /--
@@ -1706,8 +1759,8 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
 
   -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
   -- forall, then discharge a residual entailment against the lifted hypothesis).
-  if let some g ← rhsLet? goal rhs then return .goals scope [g]
-  if let some gs ← wpPostJump? goal rhs then return .goals scope gs
+  if let some g ← rhsLet? scope goal rhs then return .goals scope [g]
+  if let some gs ← wpPostJump? scope goal rhs then return .goals scope gs
   if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
   if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
   if let some gs ← splitForallLe? goal rhs then return .goals scope gs
@@ -1737,7 +1790,7 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
     if let some (scope, gs) ← wpLet? scope goal info then
       burnOne
       return .goals scope gs
-    if let some gs ← wpSimpStateArgs? goal info then
+    if let some gs ← wpSimpStateArgs? scope goal info then
       return .goals scope gs
     if let some g ← wpMatchChain? goal info then
       return .goals scope [g]

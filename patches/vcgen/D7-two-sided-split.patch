@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.540534334 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 19:43:28.549448124 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-23 15:01:15.863263582 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-23 15:01:06.400744663 +0000
 @@ -429,6 +429,169 @@
  
  /-! ## Split rules -/
@@ -267,28 +267,25 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.542534306 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 19:43:28.550919812 +0000
-@@ -1427,7 +1427,9 @@
-     return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
-   let rule ← mkBackwardRuleForSplitCached splitInfo info
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:15.873971087 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:15.722354727 +0000
+@@ -1495,6 +1495,7 @@
    let (goal, filled) ← fillAbstractHole goal info
--  applySplitRule goal rule info.prog
-+  let gs ← applySplitRule goal rule info.prog
+   let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
+     | throwError "Failed to apply split rule for {indentExpr info.prog}"
 +  restoreHoleScope filled
-+  return gs
+   return some goals
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
- def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
-@@ -1593,6 +1595,7 @@
+@@ -1666,6 +1667,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
-   if let some g ← rhsLet? goal rhs then return .goals scope [g]
-+  if let some gs ← wpPostJump? goal rhs then return .goals scope gs
+   if let some g ← rhsLet? scope goal rhs then return .goals scope [g]
++  if let some gs ← wpPostJump? scope goal rhs then return .goals scope gs
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1612,14 +1615,29 @@
+@@ -1685,14 +1687,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]
@@ -301,7 +298,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      if let some (scope, gs) ← wpLet? scope goal info then
        burnOne
        return .goals scope gs
-     if let some gs ← wpSimpStateArgs? goal info then
+     if let some gs ← wpSimpStateArgs? scope goal info then
        return .goals scope gs
 +    if let some g ← wpMatchChain? goal info then
 +      return .goals scope [g]
