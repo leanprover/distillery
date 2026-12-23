@@ -120,3 +120,20 @@ them in `bench/results.csv` and compares two commits (`dev/bench.md`, section "R
   `public section` after its imports. A definition is `@[expose]` if a `rfl` statement, an exposed
   definition or another module unfolds it. Code that an attribute runs at elaboration time, such as
   an elaborator or an unexpander, is `meta`.
+
+## Library additions
+
+- A lemma states the most general form that its proof supports. A form for one state, one monad,
+  one concretization or one exception layer is no addition when a general lemma covers it.
+  Instantiate the general lemma at the use site.
+- A meaning has one statement. Two lemmas whose types differ only in fixed, applied or curried
+  arguments, or in the layers of the monad, state one meaning. Keep the general lemma and delete the
+  variants.
+- A spec exists once for each program form that the engine matches. Specs for the forms `c >>= k`
+  and `c` are different specs, because the rule matcher keys on the program.
+- A test or a demo does not restate a library lemma as a wrapper.
+- A user-facing statement is a `Refinement` triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. `wrp` is the form of the
+  engine and of the proofs inside the library.
+- A name states what is specific about the lemma, such as `ext_wp_Demonic`.
+- Each declaration lives with its subject: the primitives; their `wp` and the `_eq` lemmas; the
+  specs; the RefSpecs. General theory does not go into the library of one monad.
