@@ -1,6 +1,7 @@
 import DistilleryTests.WordAbstraction
 import DistilleryTests.TypeStrengthen
 import DistilleryTests.Profile
+import DistilleryTests.EarlyReturnLoop
 import DistilleryTests.LoopCorres
 import DistilleryTests.ForkTracer
 import DistilleryTests.WordAbsEngine

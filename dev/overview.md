@@ -78,7 +78,8 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec
   `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
   and the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception
-  layer. `Distillery/Refinement.lean` imports both modules.
+  layer. `RefSpec.forIn_fixLoop_earlyReturn` and `RefSpec.forIn_fixLoop_exit_earlyReturn` are the forms
+  for an abstract loop with an early return. `Distillery/Refinement.lean` imports both modules.
 * `Distillery/Spec/Basic.lean`: the `@[distill]` registrations of the specs of
   `Distillery/WRP.lean`, and the `@[distill_pure]` registration of `PureRefinement.punit`.
 * `Distillery/Spec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
