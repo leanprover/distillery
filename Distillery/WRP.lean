@@ -88,18 +88,6 @@ theorem wrp_mono_epost {E' : ERels} (hE : E ⊑ E') : wrp γ c a Q E ⊑ wrp γ 
 
 end
 
-theorem wrp_transport_apply {CProg AProg : Type _} {CVal AVal σ : Type _} {APred : Type w}
-    {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice APred]
-    [CompleteLattice CEPosts] [CompleteLattice AEPosts] [WP CProg CVal (σ → Prop) CEPosts]
-    [WP AProg AVal APred AEPosts] [CompleteLattice ERels]
-    [EPostsConcretization (σ → Prop) APred AVal CEPosts AEPosts ERels]
-    {γ : Concretization (σ → Prop) APred} {c : CProg} {a : AProg} {Q : CVal → AVal → σ → Prop}
-    {E : ERels} {s : σ} {Qa : AVal → APred} {Ea : AEPosts}
-    (h : wrp γ c a Q E s) (ha : γ.pred (wp a Qa Ea) s) :
-    wp c (γ.post Q Qa) (EPostsConcretization.ePosts γ E Qa Ea) s :=
-  wrp_transport (P := wrp γ c a Q E) PartialOrder.rel_refl Qa Ea s
-    (by rw [meet_apply, meet_prop_eq_and]; exact ⟨h, ha⟩)
-
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
   {ERels : Type u} {CV AV CV₂ AV₂ : Type w}
