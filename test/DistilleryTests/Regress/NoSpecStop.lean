@@ -20,10 +20,10 @@ namespace Distillery.Blocks.NoSpecStop
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
 @[local distill] theorem wrp_clear_true :
-    (fun s => True ∧ Q () () ⟨s.r, false⟩)
-      ⊑ wrp (ofStateRepr view) (modifyIf (fun _ => True) fun s => ⟨s.r, false⟩)
-          (pure () : BlockM (BitVec 64) Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => True ∧ Q () () ⟨s.r, false⟩⦄
+      (modifyIf (fun _ => True) fun s => ⟨s.r, false⟩) ⪯[ofStateRepr view]
+          (pure () : BlockM (BitVec 64) Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hg, hq⟩, hw⟩ := hs

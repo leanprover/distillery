@@ -28,8 +28,8 @@ theorem wp_throwThe_M {α : Type} (e : Nat) (Q : α → String → Nat → Prop)
     wp (throwThe Nat e : M α) Q E r s = E.1 e s := rfl
 
 @[distill] theorem wrp_throwThe_M {α : Type} (e : Nat) {Q : α → α → String → Nat → Prop} {E : ER} :
-    (fun _ s => E.1 e e s) ⊑ wrp γ (throwThe Nat e : M α) (throwThe Nat e : M α) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun _ s => E.1 e e s⦄ (throwThe Nat e : M α) ⪯[γ] (throwThe Nat e : M α) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro r s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_throwThe_M] at h ⊢
   show Concretization.id.post E.1 Ea.1 e s

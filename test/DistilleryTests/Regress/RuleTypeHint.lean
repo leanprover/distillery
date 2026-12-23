@@ -27,14 +27,14 @@ def throwC : Except Nat Int := MonadExceptOf.throw 3
 abbrev IsThree (n : Nat) : Prop := n = 3
 
 theorem wrp_throwC {Q : Int → Int → Prop} :
-    (⊤ : Prop) ⊑ wrp Concretization.id throwC throwC Q (fun ec ea => ec = 3 ∧ ea = 3) := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃(⊤ : Prop)⦄ throwC ⪯[Concretization.id] throwC ⦃Q; fun ec ea => ec = 3 ∧ ea = 3⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   simp only [throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun,
     Concretization.post_prop, Concretization.id_pred, Lean.Order.top_meet]
   exact fun h => ⟨3, by simp, h⟩
 
 theorem wrp_throwC_abbrev {Q : Int → Int → Prop} :
-    (⊤ : Prop) ⊑ wrp Concretization.id throwC throwC Q (fun ec ea => IsThree ec ∧ ea = 3) :=
+    ⦃(⊤ : Prop)⦄ throwC ⪯[Concretization.id] throwC ⦃Q; fun ec ea => IsThree ec ∧ ea = 3⦄ :=
   wrp_throwC
 
 distill_def progA : Except Nat Int from

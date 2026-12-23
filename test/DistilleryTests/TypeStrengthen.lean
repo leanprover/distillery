@@ -28,9 +28,9 @@ theorem refines_lift {σ α : Type} (P : σ → Prop) (x : StateT σ Id α) :
 
 theorem wrp_lift {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
     {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
-    (fun s => wp x (fun a s' => Q a a s') ⊥ s)
-      ⊑ wrp Concretization.id (MonadLift.monadLift x : TS σ α) x Q E := by
-  refine wrp_intro fun Qa Ea s hs => ?_
+    ⦃fun s => wp x (fun a s' => Q a a s') ⊥ s⦄
+      (MonadLift.monadLift x : TS σ α) ⪯[Concretization.id] x ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred] at hs
   refine MonadicWP.le_wp_monadLift_ExceptT_apply (ε := Unit) x _ _ s ?_
   simp only [StateT.wp_apply_eq, Id.wp_apply_eq, Concretization.post_pi] at hs ⊢
@@ -66,9 +66,9 @@ abbrev OptS (σ : Type) := OptionT (StateT σ Id)
 
 theorem wrp_liftOption {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ → Prop}
     {E : (Unit → α → σ → Prop) × EStack⟨⟩} :
-    (fun s => wp x (fun a s' => Q a a s') ⊥ s)
-      ⊑ wrp Concretization.id (MonadLift.monadLift x : OptS σ α) x Q E := by
-  refine wrp_intro fun Qa Ea s hs => ?_
+    ⦃fun s => wp x (fun a s' => Q a a s') ⊥ s⦄
+      (MonadLift.monadLift x : OptS σ α) ⪯[Concretization.id] x ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea s hs => ?_⟩
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred] at hs
   refine MonadicWP.le_wp_monadLift_OptionT_apply (post := _) (eposts := _) x s ?_
   simp only [StateT.wp_apply_eq, Id.wp_apply_eq, Concretization.post_pi] at hs ⊢

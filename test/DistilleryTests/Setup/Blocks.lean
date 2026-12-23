@@ -85,13 +85,13 @@ section
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
 @[distill] theorem wrp_decC {Qb : Unit → Bool → CS → Prop} :
-    (fun s => ∀ z, PureRefinement (s.r - 1 == 0) z True Eq → Qb () z ⟨s.r - 1, s.r - 1 == 0⟩)
-      ⊑ wrp (ofStateRepr view) decC
+    ⦃fun s => ∀ z, PureRefinement (s.r - 1 == 0) z True Eq → Qb () z ⟨s.r - 1, s.r - 1 == 0⟩⦄
+      decC ⪯[ofStateRepr view]
           (do
             let z ← peek fun (a : BitVec 64) => a - 1 == 0
             modifyIf (fun _ => True) (· - 1)
-            pure z : BlockM (BitVec 64) Bool) Qb E := by
-  refine wrp_intro fun Qa Ea => ?_
+            pure z : BlockM (BitVec 64) Bool) ⦃Qb; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_bind_eq, wp_peek,
     wp_modifyIf, MonadicWP.wp_pure_eq] at hs
@@ -101,10 +101,10 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
   exact ⟨_, hk _ (PureRefinement.of_rel rfl), hw⟩
 
 @[distill] theorem wrp_jnzC (l : Nat) (b : Bool) :
-    (fun s => PureRefinement (!s.zf) b True Eq ∧ (b = true → E.1 (.lbl l) (.lbl l) s) ∧
-      (b = false → Q () () s))
-      ⊑ wrp (ofStateRepr view) (jnzC l) (branch (fun _ => b) (.lbl l)) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => PureRefinement (!s.zf) b True Eq ∧ (b = true → E.1 (.lbl l) (.lbl l) s) ∧
+      (b = false → Q () () s)⦄
+      (jnzC l) ⪯[ofStateRepr view] (branch (fun _ => b) (.lbl l)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch] at hs
   obtain ⟨⟨hb, hjmp, hfall⟩, hw⟩ := hs
@@ -120,10 +120,10 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
     exact ⟨.lbl l, hjmp rfl, hw⟩
 
 @[distill] theorem wrp_setC (v : BitVec 64) :
-    (fun s => Q () () ⟨v, s.zf⟩)
-      ⊑ wrp (ofStateRepr view) (setC v) (modifyIf (fun _ => True) fun _ => v : BlockM (BitVec 64) Unit)
-          Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => Q () () ⟨v, s.zf⟩⦄
+      (setC v) ⪯[ofStateRepr view] (modifyIf (fun _ => True) fun _ => v : BlockM (BitVec 64) Unit)
+          ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_modifyIf, true_and] at hs
   simp only [setC, wp_modifyIf, true_and]
@@ -155,13 +155,12 @@ attribute [distill_rintro] forall_mem_cons_intro forall_mem_nil_intro
 @[distill] theorem wrp_cells {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
     (h : ∀ kc ∈ ctbl, ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
-    I ⊑ wrp (ofStateRepr view) (cells ctbl) (cellsAt F (ctbl.map Prod.fst)) (fun _ _ => I) E := by
+    ⦃I⦄ (cells ctbl) ⪯[ofStateRepr view] (cellsAt F (ctbl.map Prod.fst)) ⦃fun _ _ => I; E⦄ := by
   induction ctbl with
-  | nil => exact wrp_pure (Q := fun _ _ => I) () ()
+  | nil => exact Refinement.pure_pure PartialOrder.rel_refl
   | cons kc rest ih =>
     simp only [cells, cellsAt, List.map_cons] at ih ⊢
-    refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
-    exact PartialOrder.rel_trans (h kc List.mem_cons_self).le_wrp
-      (wrp_mono_post fun _ _ => ih fun x hx => h x (List.mem_cons_of_mem _ hx))
+    exact Refinement.bind (h kc List.mem_cons_self) fun _ _ =>
+      ih fun x hx => h x (List.mem_cons_of_mem _ hx)
 
 end Distillery.Blocks

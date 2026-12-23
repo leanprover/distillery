@@ -21,9 +21,9 @@ def wrapAll {σ : Type} (x : BitVec 64 → BlockM σ Unit) : BlockM σ Unit := x
 
 theorem wrp_wrapAll {c : BitVec 64 → BlockM CS Unit} {a : BitVec 64 → BlockM (BitVec 64) Unit}
     {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    (fun t => ∀ v, wrp (ofStateRepr view) (c v) (a v) Q E t)
-      ⊑ wrp (ofStateRepr view) (wrapAll c) (wrapAll a) Q E :=
-  (Refinement.intro fun _ h => h 0).le_wrp
+    ⦃fun t => ∀ v, wrp (ofStateRepr view) (c v) (a v) Q E t⦄
+      (wrapAll c) ⪯[ofStateRepr view] (wrapAll a) ⦃Q; E⦄ :=
+  ⟨fun _ h => h 0⟩
 
 noncomputable def innerC (w : BitVec 64) : BlockM CS Unit := setC w
 

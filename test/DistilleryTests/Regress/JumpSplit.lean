@@ -28,17 +28,17 @@ theorem wp_set_EM (v : Nat) (Q : PUnit → Nat → Prop) (E : (String → Nat �
 variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
 
 @[local distill] theorem wrp_get_EM {Q : Nat → Nat → Nat → Prop} :
-    (fun s => ∀ x, PureRefinement s x True Eq → Q s x s) ⊑ wrp (γ Nat) (get : EM Nat) (get : EM Nat) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ x, PureRefinement s x True Eq → Q s x s⦄ (get : EM Nat) ⪯[γ Nat] (get : EM Nat) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_EM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
 @[local distill] theorem wrp_set_EM (v w : Nat) {Q : PUnit → PUnit → Nat → Prop} :
-    (fun _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ v)
-      ⊑ wrp (γ Nat) (set v : EM PUnit) (set w : EM PUnit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ v⦄
+      (set v : EM PUnit) ⪯[γ Nat] (set w : EM PUnit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_EM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
@@ -48,9 +48,8 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
 
 @[local distill high] theorem wrp_throw_bind_EM {α β : Type} (e : String) (k : α → EM β)
     {Q : β → β → Nat → Prop} :
-    (fun s => E.1 e e s) ⊑ wrp (γ Nat) (throw e >>= k : EM β) (throw e : EM β) Q E :=
-  PartialOrder.rel_trans (RefSpec.throw_ExceptT e e).le_wrp (wrp_le_wrp_of_eq (γ := γ Nat) (a := (throw e : EM β))
-    (rfl : (throw e >>= k : EM β) = throw e) Q E)
+    ⦃fun s => E.1 e e s⦄ (throw e >>= k : EM β) ⪯[γ Nat] (throw e : EM β) ⦃Q; E⦄ :=
+  RefSpec.throw_ExceptT e e
 
 
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)

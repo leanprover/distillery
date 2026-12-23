@@ -19,9 +19,9 @@ namespace Distillery.Blocks.ClosedHoleArg
 
 @[local distill] theorem wrp_pure_B {α : Type} (c a : α) {Q : α → α → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    (fun s => PureRefinement c a True Eq ∧ Q c a s)
-      ⊑ wrp (ofStateRepr view) (pure c : BlockM CS α) (pure a : BlockM (BitVec 64) α) Q E :=
-  fun s h => wrp_pure (Q := Q) (E := E) c a s h.2
+    ⦃fun s => PureRefinement c a True Eq ∧ Q c a s⦄
+      (pure c : BlockM CS α) ⪯[ofStateRepr view] (pure a : BlockM (BitVec 64) α) ⦃Q; E⦄ :=
+  Refinement.pure_pure fun _ h => h.2
 
 noncomputable def prog : BlockM CS Unit := do
   let x ← (pure 5 : BlockM CS (BitVec 64))

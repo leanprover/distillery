@@ -18,7 +18,7 @@ namespace Distillery.Blocks.ProjReduce
 theorem wrp_cell {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (kc : κ × BlockM CS Unit) {F : κ → BlockM (BitVec 64) Unit}
     (h : ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
-    I ⊑ wrp (ofStateRepr view) (cells [kc]) (cellsAt F [kc.1]) (fun _ _ => I) E :=
+    ⦃I⦄ (cells [kc]) ⪯[ofStateRepr view] (cellsAt F [kc.1]) ⦃fun _ _ => I; E⦄ :=
   wrp_cells [kc] fun _ hm => by
     rw [List.mem_singleton] at hm
     subst hm

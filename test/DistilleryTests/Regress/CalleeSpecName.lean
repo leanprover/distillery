@@ -29,9 +29,9 @@ def callA (a : BitVec 64 → BlockM (BitVec 64) Unit) : BlockM (BitVec 64) Unit 
 
 @[distill] theorem wrp_callC {f : String} {a : BitVec 64 → BlockM (BitVec 64) Unit}
     {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    (fun t => ∀ v, v = t.r → wrp (ofStateRepr view) (body f) (a v) Q E ⟨v, t.zf⟩)
-      ⊑ wrp (ofStateRepr view) (callC f) (callA a) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun t => ∀ v, v = t.r → wrp (ofStateRepr view) (body f) (a v) Q E ⟨v, t.zf⟩⦄
+      (callC f) ⪯[ofStateRepr view] (callA a) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, callA, MonadicWP.wp_bind_eq,
     wp_peek] at ht

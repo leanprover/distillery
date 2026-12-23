@@ -22,10 +22,10 @@ variable {Q : Unit → Unit → CS → Prop}
 def jmpC (l : Nat) : BlockM CS Unit := branch (fun _ => true) (.lbl l)
 
 @[local distill] theorem wrp_jmpC (l : Nat) :
-    (fun _ => True)
-      ⊑ wrp (ofStateRepr view) (jmpC l) (branch (fun _ => true) (.lbl l) : BlockM (BitVec 64) Unit)
-          Q (fun l l' _ => l = l', estack⟨⟩) := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun _ => True⦄
+      (jmpC l) ⪯[ofStateRepr view] (branch (fun _ => true) (.lbl l) : BlockM (BitVec 64) Unit)
+          ⦃Q; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_branch, ↓reduceIte] at hs
   simp only [jmpC, wp_branch, ↓reduceIte]

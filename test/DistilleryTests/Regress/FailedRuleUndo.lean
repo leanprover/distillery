@@ -20,9 +20,9 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
 
 @[local distill high] theorem wrp_clear_bind {k : Unit → BlockM CS Unit}
     {a : BlockM (BitVec 64) Unit} :
-    (fun s => wrp (ofStateRepr view) (k ()) a Q E ⟨s.r, false⟩)
-      ⊑ wrp (ofStateRepr view) (modifyIf (fun _ => True) (fun s => ⟨s.r, false⟩) >>= k) a Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => wrp (ofStateRepr view) (k ()) a Q E ⟨s.r, false⟩⦄
+      (modifyIf (fun _ => True) (fun s => ⟨s.r, false⟩) >>= k) ⪯[ofStateRepr view] a ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at ht
   obtain ⟨hk, hw⟩ := ht
@@ -33,10 +33,10 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
   exact ⟨hk, hw⟩
 
 @[local distill] theorem wrp_clear (g : CS → Prop) :
-    (fun s => g s ∧ Q () () ⟨s.r, false⟩)
-      ⊑ wrp (ofStateRepr view) (modifyIf g fun s => ⟨s.r, false⟩)
-          (pure () : BlockM (BitVec 64) Unit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => g s ∧ Q () () ⟨s.r, false⟩⦄
+      (modifyIf g fun s => ⟨s.r, false⟩) ⪯[ofStateRepr view]
+          (pure () : BlockM (BitVec 64) Unit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s hs
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, MonadicWP.wp_pure_eq] at hs
   obtain ⟨⟨hg, hq⟩, hw⟩ := hs

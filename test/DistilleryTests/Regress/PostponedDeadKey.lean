@@ -29,11 +29,11 @@ def cellsAtWhen {σ κ : Type} (c : κ → Bool) (F : κ → BlockM σ Unit) (ks
 theorem wrp_cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
     (c : κ → Bool) (ctbl : List (κ × BlockM CS Unit)) {F : κ → BlockM (BitVec 64) Unit}
     (h : ∀ kc ∈ ctbl, c kc.1 = true →
-      I ⊑ wrp (ofStateRepr view) kc.2 (F kc.1) (fun _ _ => I) E) :
-    I ⊑ wrp (ofStateRepr view) (cellsWhen c ctbl) (cellsAtWhen c F (ctbl.map Prod.fst))
-      (fun _ _ => I) E := by
+      ⦃I⦄ kc.2 ⪯[ofStateRepr view] (F kc.1) ⦃fun _ _ => I; E⦄) :
+    ⦃I⦄ (cellsWhen c ctbl) ⪯[ofStateRepr view] (cellsAtWhen c F (ctbl.map Prod.fst))
+      ⦃fun _ _ => I; E⦄ := by
   induction ctbl with
-  | nil => exact wrp_pure (Q := fun _ _ => I) () ()
+  | nil => exact Refinement.pure_pure PartialOrder.rel_refl
   | cons kc rest ih =>
     have ih' := ih fun x hx => h x (List.mem_cons_of_mem _ hx)
     simp only [cellsWhen, cellsAtWhen, List.map_cons] at ih' ⊢
@@ -42,8 +42,7 @@ theorem wrp_cellsWhen {κ : Type} {I : CS → Prop} {E : (Lbl → Lbl → CS →
     · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
       exact ih'
     · simp only [↓reduceIte]
-      refine PartialOrder.rel_trans ?_ RefSpec.bind.le_wrp
-      exact PartialOrder.rel_trans (h kc List.mem_cons_self hc) (wrp_mono_post fun _ _ => ih')
+      exact Refinement.bind (h kc List.mem_cons_self hc) fun _ _ => ih'
 
 distill_def kd : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cellsWhen (fun k => k != 0) [(0, setC 4), (1, setC 5), (2, setC 6)])

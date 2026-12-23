@@ -21,8 +21,8 @@ def wrap {σ α : Type} (x : BlockM σ α) : BlockM σ α := x
 
 theorem wrp_wrap {c : BlockM CS Unit} {a : BlockM (BitVec 64) Unit}
     {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    wrp (ofStateRepr view) c a Q E ⊑ wrp (ofStateRepr view) (wrap c) (wrap a) Q E :=
-  (Refinement.intro PartialOrder.rel_refl).le_wrp
+    ⦃wrp (ofStateRepr view) c a Q E⦄ (wrap c) ⪯[ofStateRepr view] (wrap a) ⦃Q; E⦄ :=
+  ⟨PartialOrder.rel_refl⟩
 
 noncomputable def innerC : BlockM CS Unit := setC 7
 

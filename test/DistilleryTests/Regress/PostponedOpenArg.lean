@@ -34,13 +34,13 @@ variable {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
 theorem wrp_forM (ks : List (BitVec 64)) (c : BitVec 64 → BlockM CS Unit)
     {F : BitVec 64 → BlockM (BitVec 64) Unit}
-    (h : ∀ k ∈ ks, I ⊑ wrp (ofStateRepr view) (c k) (F k) (fun _ _ => I) E) :
-    I ⊑ wrp (ofStateRepr view) (ks.forM c) (ks.forM F) (fun _ _ => I) E := by
+    (h : ∀ k ∈ ks, ⦃I⦄ (c k) ⪯[ofStateRepr view] (F k) ⦃fun _ _ => I; E⦄) :
+    ⦃I⦄ (ks.forM c) ⪯[ofStateRepr view] (ks.forM F) ⦃fun _ _ => I; E⦄ := by
   induction ks with
-  | nil => exact wrp_pure (Q := fun _ _ => I) () ()
+  | nil => exact Refinement.pure_pure PartialOrder.rel_refl
   | cons k rest ih =>
-    exact PartialOrder.rel_trans (PartialOrder.rel_trans (h k List.mem_cons_self)
-      (wrp_mono_post fun _ _ => ih fun x hx => h x (List.mem_cons_of_mem _ hx))) RefSpec.bind.le_wrp
+    exact Refinement.bind (h k List.mem_cons_self) fun _ _ =>
+      ih fun x hx => h x (List.mem_cons_of_mem _ hx)
 
 def keysThen (ks : List (BitVec 64)) (c₁ c₂ : BitVec 64 → BlockM CS Unit) (n : BitVec 64) :
     BlockM CS Unit :=
@@ -60,19 +60,17 @@ def openThenAt (F : BitVec 64 → BlockM (BitVec 64) Unit) (ks : List (BitVec 64
 
 theorem wrp_keysThen (ks : List (BitVec 64)) (c₁ c₂ : BitVec 64 → BlockM CS Unit) (n : BitVec 64)
     {F : BitVec 64 → BlockM (BitVec 64) Unit}
-    (h : ∀ k ∈ ks, I ⊑ wrp (ofStateRepr view) (c₁ k) (F k) (fun _ _ => I) E)
-    (h' : ∀ x, I ⊑ wrp (ofStateRepr view) (c₂ x) (F x) (fun _ _ => I) E) :
-    I ⊑ wrp (ofStateRepr view) (keysThen ks c₁ c₂ n) (keysThenAt F ks n) (fun _ _ => I) E :=
-  PartialOrder.rel_trans
-    (PartialOrder.rel_trans (wrp_forM ks c₁ h) (wrp_mono_post fun _ _ => h' n)) RefSpec.bind.le_wrp
+    (h : ∀ k ∈ ks, ⦃I⦄ (c₁ k) ⪯[ofStateRepr view] (F k) ⦃fun _ _ => I; E⦄)
+    (h' : ∀ x, ⦃I⦄ (c₂ x) ⪯[ofStateRepr view] (F x) ⦃fun _ _ => I; E⦄) :
+    ⦃I⦄ (keysThen ks c₁ c₂ n) ⪯[ofStateRepr view] (keysThenAt F ks n) ⦃fun _ _ => I; E⦄ :=
+  Refinement.bind (wrp_forM ks c₁ h) fun _ _ => h' n
 
 theorem wrp_openThen (ks : List (BitVec 64)) (c₁ c₂ : BitVec 64 → BlockM CS Unit) (n : BitVec 64)
     {F : BitVec 64 → BlockM (BitVec 64) Unit}
-    (h' : ∀ x, I ⊑ wrp (ofStateRepr view) (c₂ x) (F x) (fun _ _ => I) E)
-    (h : ∀ k ∈ ks, I ⊑ wrp (ofStateRepr view) (c₁ k) (F k) (fun _ _ => I) E) :
-    I ⊑ wrp (ofStateRepr view) (openThen ks c₁ c₂ n) (openThenAt F ks n) (fun _ _ => I) E :=
-  PartialOrder.rel_trans
-    (PartialOrder.rel_trans (h' n) (wrp_mono_post fun _ _ => wrp_forM ks c₁ h)) RefSpec.bind.le_wrp
+    (h' : ∀ x, ⦃I⦄ (c₂ x) ⪯[ofStateRepr view] (F x) ⦃fun _ _ => I; E⦄)
+    (h : ∀ k ∈ ks, ⦃I⦄ (c₁ k) ⪯[ofStateRepr view] (F k) ⦃fun _ _ => I; E⦄) :
+    ⦃I⦄ (openThen ks c₁ c₂ n) ⪯[ofStateRepr view] (openThenAt F ks n) ⦃fun _ _ => I; E⦄ :=
+  Refinement.bind (h' n) fun _ _ => wrp_forM ks c₁ h
 
 distill_def ka (n : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (keysThen [5] (fun _ => setC 7) (fun _ => setC 7) n) ⪯[ofStateRepr view] ka

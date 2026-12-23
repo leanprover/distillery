@@ -32,8 +32,8 @@ theorem wp_pure_EM {α : Type} (a : α) (Q : α → Nat → Prop)
 
 @[local distill] theorem wrp_get_EM {Q : Nat → Nat → Nat → Prop}
     {E : (String → String → Nat → Prop) × EStack⟨⟩} :
-    (fun s => ∀ x, PureRefinement s x True Eq → Q s x s) ⊑ wrp (γ Nat) (get : EM Nat) (get : EM Nat) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ x, PureRefinement s x True Eq → Q s x s⦄ (get : EM Nat) ⪯[γ Nat] (get : EM Nat) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_EM] at h ⊢
   rw [Concretization.post_pi]

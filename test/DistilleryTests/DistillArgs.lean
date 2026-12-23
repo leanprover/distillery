@@ -19,7 +19,7 @@ noncomputable def setA (v : BitVec 64) : BlockM (BitVec 64) Unit := modifyIf (fu
 theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     (fun s => Q () () ⟨v, s.zf⟩) ⊑ wrp (ofStateRepr view) (setC v) (setA v) Q E :=
-  wrp_setC v
+  (wrp_setC v).le_wrp
 
 attribute [local distill high] wrp_setC_setA
 
@@ -57,7 +57,7 @@ section
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   distill (stepLimit := 2)
-  exact wrp_setC 8 _ trivial
+  exact (wrp_setC 8).le_wrp _ trivial
 
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
@@ -99,16 +99,16 @@ theorem setK_spec (v : Nat) (post : Unit → St → Prop) :
 open ForkTracer in
 @[local distill high] theorem setK_stutter {β AV : Type} (v : Nat) (k : Unit → M β)
     (a : StateT Nat Demonic AV) (Q : β → AV → St → Prop) (E : EStack⟨⟩) :
-    (fun s => wp (setK v) (fun u s' => s'.heap = s.heap ∧
-        wrp (ofStateRepr St.heap) (k u) a Q E s') E s)
-      ⊑ wrp (ofStateRepr St.heap) (setK v >>= k) a Q E :=
-  Refinement.le_wrp (Refinement.stutter (R := fun u => wrp (ofStateRepr St.heap) (k u) a Q E)
+    ⦃fun s => wp (setK v) (fun u s' => s'.heap = s.heap ∧
+        wrp (ofStateRepr St.heap) (k u) a Q E s') E s⦄
+      (setK v >>= k) ⪯[ofStateRepr St.heap] a ⦃Q; E⦄ :=
+  Refinement.stutter (R := fun u => wrp (ofStateRepr St.heap) (k u) a Q E)
     (fun X => ⟨fun s hs => by
       simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred] at hs
       refine WP.wp_mono (x := setK v) (fun u s' h => ?_) PartialOrder.rel_refl s hs.1
       simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred]
       exact ⟨h.2, h.1 ▸ hs.2⟩⟩)
-    fun _ => ⟨PartialOrder.rel_refl⟩)
+    fun _ => ⟨PartialOrder.rel_refl⟩
 
 open ForkTracer in
 example (m : Nat) :

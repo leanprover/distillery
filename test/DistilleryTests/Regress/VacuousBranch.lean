@@ -34,11 +34,11 @@ theorem wp_condB {σ α : Type} (c : σ → Bool) (x y : BlockM σ α) (Q : α �
 
 @[distill] theorem wrp_condB {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} {Q : Unit → Unit → CS → Prop}
     {c : CS → Bool} {x y : BlockM CS Unit} {ax ay : BlockM (BitVec 64) Unit} (b : Bool) (P : Prop) :
-    (fun t => PureRefinement (c t) b P Eq ∧ P ∧
+    ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
       (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
-      (b = false → wrp (ofStateRepr view) y ay Q E t))
-      ⊑ wrp (ofStateRepr view) (condB c x y) (condB (fun _ => b) ax ay) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+      (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
+      (condB c x y) ⪯[ofStateRepr view] (condB (fun _ => b) ax ay) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
   simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condB] at ht
   obtain ⟨⟨hb, hP, hx, hy⟩, hw⟩ := ht

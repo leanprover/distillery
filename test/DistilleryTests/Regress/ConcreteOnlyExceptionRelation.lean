@@ -20,9 +20,9 @@ namespace Distillery.ConcreteOnlyExceptionRelation
 def throwC : Except Nat Int := MonadExceptOf.throw 3
 
 @[local distill] theorem wrp_throwC {Q : Int → Int → Prop} :
-    (⊤ : Prop) ⊑ wrp Concretization.id throwC (pure 0 : Id Int) Q
-      (fun ec av => ec = 3 ∧ av = 0) := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃(⊤ : Prop)⦄ throwC ⪯[Concretization.id] (pure 0 : Id Int) ⦃Q;
+      fun ec av => ec = 3 ∧ av = 0⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   simp only [throwC, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_exit,
     Concretization.post_prop, Concretization.id_pred, MonadicWP.wp_pure_eq, Lean.Order.top_meet]
   exact fun h => ⟨0, by simp, h⟩

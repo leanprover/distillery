@@ -18,7 +18,7 @@ noncomputable def setA (v : BitVec 64) : BlockM (BitVec 64) Unit := modifyIf (fu
 
 theorem wrp_setC_setA (v : BitVec 64) {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
-    (fun s => Q () () ⟨v, s.zf⟩) ⊑ wrp (ofStateRepr view) (setC v) (setA v) Q E :=
+    ⦃fun s => Q () () ⟨v, s.zf⟩⦄ (setC v) ⪯[ofStateRepr view] (setA v) ⦃Q; E⦄ :=
   wrp_setC v
 
 attribute [local distill] wrp_setC_setA
@@ -28,7 +28,7 @@ attribute [local distill] wrp_setC_setA
 example : ⦃fun _ => True⦄ (setC 7 >>= fun _ => setC 8) ⪯[ofStateRepr view]
     (setA 7 >>= fun _ => setA 8) ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   distill until setC 8
-  exact wrp_setC 8 _ trivial
+  exact (wrp_setC 8).le_wrp _ trivial
 
 /-! `until setC _` stops before `setC 7`. A second run of `distill` proves the goal of `setC 7`. -/
 

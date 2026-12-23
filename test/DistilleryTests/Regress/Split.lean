@@ -60,18 +60,18 @@ theorem wp_set_SM (v : σ) (Q : PUnit → σ → Prop) (E : EStack⟨⟩) (s : �
     wp (set v : SM σ PUnit) Q E s = Q ⟨⟩ v := rfl
 
 @[distill] theorem wrp_get_SM {Q : σ → σ → σ → Prop} {E : EStack⟨⟩} :
-    (fun s => ∀ x, PureRefinement s x True Eq → Q s x s)
-      ⊑ wrp (γ σ) (get : SM σ σ) (get : SM σ σ) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ x, PureRefinement s x True Eq → Q s x s⦄
+      (get : SM σ σ) ⪯[γ σ] (get : SM σ σ) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_SM] at h ⊢
   rw [Concretization.post_pi]
   exact ⟨s, h.1 s (PureRefinement.of_rel rfl), h.2⟩
 
 @[distill] theorem wrp_set_SM (v w : σ) {Q : PUnit → PUnit → σ → Prop} {E : EStack⟨⟩} :
-    (fun _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ v)
-      ⊑ wrp (γ σ) (set v : SM σ PUnit) (set w : SM σ PUnit) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun _ => PureRefinement v w True Eq ∧ Q ⟨⟩ ⟨⟩ v⦄
+      (set v : SM σ PUnit) ⪯[γ σ] (set w : SM σ PUnit) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_set_SM] at h ⊢
   obtain ⟨⟨hv, hq⟩, ha⟩ := h
@@ -210,9 +210,9 @@ def WordNat (x : BitVec 8) (n : Nat) : Prop := x = BitVec.ofNat 8 n
 def getNat : SM (BitVec 8) Nat := do let s ← get; pure s.toNat
 
 @[distill high] theorem wrp_get_nat {Q : BitVec 8 → Nat → BitVec 8 → Prop} {E : EStack⟨⟩} :
-    (fun s => ∀ n, PureRefinement s n True WordNat → n < 2 ^ 8 → Q s n s)
-      ⊑ wrp (γ (BitVec 8)) (get : SM (BitVec 8) (BitVec 8)) getNat Q E := by
-  refine wrp_intro fun Qa Ea => ?_
+    ⦃fun s => ∀ n, PureRefinement s n True WordNat → n < 2 ^ 8 → Q s n s⦄
+      (get : SM (BitVec 8) (BitVec 8)) ⪯[γ (BitVec 8)] getNat ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro s h
   simp only [meet_apply, meet_prop_eq_and, Concretization.id_pred, wp_get_SM] at h ⊢
   rw [Concretization.post_pi]

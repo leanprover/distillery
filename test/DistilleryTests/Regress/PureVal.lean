@@ -28,11 +28,11 @@ noncomputable def setV (v : BitVec 64) : BlockM CS Unit := setC v
 
 @[local distill] theorem wrp_setV {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} (v w : BitVec 64) :
-    (fun s => PureRefinement v w True Eq ∧ Q () () ⟨v, s.zf⟩)
-      ⊑ wrp (ofStateRepr view) (setV v)
-          (modifyIf (fun _ => True) fun _ => w : BlockM (BitVec 64) Unit) Q E := fun s h => by
+    ⦃fun s => PureRefinement v w True Eq ∧ Q () () ⟨v, s.zf⟩⦄
+      (setV v) ⪯[ofStateRepr view]
+          (modifyIf (fun _ => True) fun _ => w : BlockM (BitVec 64) Unit) ⦃Q; E⦄ := ⟨fun s h => by
   obtain rfl : v = w := h.1.rel
-  exact wrp_setC (Q := Q) (E := E) v s h.2
+  exact (wrp_setC (Q := Q) (E := E) v).le_wrp s h.2⟩
 
 noncomputable def prog (x : BitVec 64) : BlockM CS Unit := do
   let y ← (pure (x + 1) : BlockM CS (BitVec 64))
