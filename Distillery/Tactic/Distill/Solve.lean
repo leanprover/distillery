@@ -1067,11 +1067,13 @@ def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   if isDuplicable (← getEnv) (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
   let abs ← instantiateMVarsIfMVarAppS info.abs
   unless abs.getAppFn.isMVar do return none
-  let saved ← (saveState : MetaM Meta.SavedState)
-  let some gs ← goal.withContext do
+  goal.withContext do
     let .sort (.succ u) ← instantiateMVarsS (← Sym.inferType type) | return none
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
+    let (g, filled) ← fillAbstractHole goal info
+    -- A hole that stays unfilled after the generalization of its arguments: the run continues on
+    -- the generalized goal.
+    let some (_, _, b) := filled | return if g == goal then none else some [g]
+    let goal := g
     let v ← mkFreshLevelMVar
     let α' ← shareCommon (← mkFreshExprMVar (← mkSortS (.succ v)))
     let e' ← shareCommon (← mkFreshExprMVar α')
@@ -1105,8 +1107,6 @@ def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       | throwError "distill: failed to introduce the abstract value of the `have` {name}"
     trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
     return some (g :: vcs)
-    | (saved.restore : MetaM Unit); return none
-  return some gs
 
 /-- An abstract join point: the join point `jp` of the concrete program, the abstract join point
 `jp'`, and for each join parameter the abstract type and the relation of its entry, or `none` for a
@@ -1188,8 +1188,11 @@ def wpWeakenPost? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)
   let n := info.excessArgs.size
   let isPropBase ← forallBoundedTelescope info.Pred n fun _ B => return B.isProp
   unless isPropBase do return none
+  -- The premise `pre ⊑ wrp γ x a ?post E ss` of the rule is the goal of the split, and its
+  -- precondition `pre` is the one of `goal`.
+  let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
+  if (← instantiateMVarsS pre).isMVar then return none
   let rule ← mkBackwardRuleForConsequenceCached info
-  let saved ← (saveState : MetaM Meta.SavedState)
   let .goals gs ← rule.apply goal | return none
   -- The goal of the split and the goal `post ⊑ Q`, whose `post` is the weakened postcondition.
   let mut split? := none
@@ -1201,7 +1204,8 @@ def wpWeakenPost? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)
       | .mvar m => if ← m.isAssigned then split? := some g else cons? := some (g, m)
       | _ => split? := some g
   let (some split, some (cons, post)) := (split?, cons?)
-    | (saved.restore : MetaM Unit); return none
+    | throwError "distill: the rule of consequence for {info.prog} has no goal of the split or \
+        no goal of the postcondition"
   let lctx ← getLCtx
   let localInsts ← getLocalInstances
   let V := info.Value
@@ -1260,8 +1264,16 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   unless Lean.Elab.Tactic.Do.isJP name && val.isLambda do return none
   let abs ← instantiateMVarsIfMVarAppS info.abs
   unless abs.getAppFn.isMVar do return none
-  let saved ← (saveState : MetaM Meta.SavedState)
-  let some r ← goal.withContext do
+  goal.withContext do
+    let_expr PartialOrder.rel α inst _ _ := (← goal.getType) | return none
+    let some top ← forallBoundedTelescope info.Pred info.excessArgs.size fun ss B' => do
+        let ss ← ss.mapM (mkFVarS ·.fvarId!)
+        let some instB ← latticeOfOrder? inst | return none
+        let some u := (← Sym.getLevel B').dec | return none
+        let top ← mkAppNS (← mkConstS ``Lean.Order.top [u]) #[← shareCommon B', instB]
+        if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
+        return some top
+      | return none
     let numParams ← Lean.Elab.Tactic.Do.getNumJoinParams type info.Prog
     -- The join parameters, with a fresh abstract type and relation for each one but a `PUnit`.
     let some paramTys ← forallBoundedTelescope type numParams fun xs _ => do
@@ -1276,8 +1288,11 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       let R ← shareCommon (← mkFreshExprMVar
         (← mkForallS `c .default T (← mkForallS `a .default τ (← mkSortS .zero))))
       return some (τ, R)
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
+    let (g, filled) ← fillAbstractHole goal info
+    -- A hole that stays unfilled after the generalization of its arguments: the run continues on
+    -- the generalized goal.
+    let some (_, _, b) := filled | return if g == goal then none else some (scope, [g])
+    let goal := g
     let AProg ← Sym.inferType b
     let absTys := (paramTys.zip params).map fun (T, p) => p.map (·.1) |>.getD T
     let jpTy' ← absTys.foldrM (fun τ acc => mkForallS `x .default τ acc) AProg
@@ -1289,24 +1304,18 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     let (jp, goal) ← introLet goal name type val (← mkAppNS wp info.excessArgs) nondep
     goal.withContext do
     let goalTy ← goal.getType
-    let_expr PartialOrder.rel α inst _ rhs := goalTy | return none
+    let rhs := goalTy.appArg!
     let jpFVar ← mkFVarS jp
     let lctx ← getLCtx
     let localInsts ← getLocalInstances
     -- `⊤`, the hypothesis `?H`, and the entailments over the join parameters `xs`, the states `ss`
     -- and the binders `x₁' h₁ … xₙ' hₙ` of the abstract parameters with a relation.
-    let some (hyp, top) ← forallBoundedTelescope type numParams fun xs _ => do
-        forallBoundedTelescope info.Pred info.excessArgs.size fun ss B' => do
+    let hyp ← forallBoundedTelescope type numParams fun xs _ => do
+        forallBoundedTelescope info.Pred info.excessArgs.size fun ss _ => do
       let xs ← xs.mapM (mkFVarS ·.fvarId!)
       let ss ← ss.mapM (mkFVarS ·.fvarId!)
-      let some instB ← latticeOfOrder? inst | return none
-      let some u := (← Sym.getLevel B').dec | return none
-      let top ← mkAppNS (← mkConstS ``Lean.Order.top [u]) #[← shareCommon B', instB]
-      if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
-      let hyp ← shareCommon (← mkFreshExprMVarAt lctx localInsts
+      shareCommon (← mkFreshExprMVarAt lctx localInsts
         (← mkForallFVarsS (xs ++ ss) (← mkSortS .zero)) .syntheticOpaque)
-      return some (hyp, top)
-      | return none
     let entails (progOf : Array Expr → VCGenM Expr) (absOf : Array Expr → VCGenM Expr) :
         VCGenM Expr :=
       forallBoundedTelescope type numParams fun xs _ => do
@@ -1352,8 +1361,6 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     absJoinPointsExt.modifyState (·.insert jp { jp := joinPoint, abs := ← mkFVarS decls[0]!, params })
     trace[Elab.Tactic.Do.vcgen] "abstract join point: {name}"
     return some (scope, [g, rhsGoal.mvarId!])
-    | (saved.restore : MetaM Unit); return none
-  return some r
 
 /-- Close the goal `⊤ ⊑ wrp γ (jp vs) A Q E ss` of a jump to an abstract join point with the spec
 `spec vs ss v₁' h₁ … vₙ' hₙ ?pf`. The value solver abstracts each argument `vᵢ` to `vᵢ'`, and the abstract
@@ -1368,10 +1375,12 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   unless pre == jp.top && info.excessArgs.size == jp.numStates do return none
   let args := info.prog.getAppArgs
   unless args.size == ajp.params.size do return none
-  let saved ← (saveState : MetaM Meta.SavedState)
-  let some r ← goal.withContext do
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
+  goal.withContext do
+    let (g, filled) ← fillAbstractHole goal info
+    -- A hole that stays unfilled after the generalization of its arguments: the run continues on
+    -- the generalized goal.
+    let some (_, _, b) := filled | return if g == goal then none else some [g]
+    let goal := g
     let mut absArgs := #[]
     let mut bs := #[]
     let mut vcs := #[]
@@ -1393,8 +1402,6 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
         (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs }) }
     trace[Elab.Tactic.Do.vcgen] "abstract jump: {info.prog} ↦ {← instantiateMVarsS b}"
     return some vcs.toList
-    | (saved.restore : MetaM Unit); return none
-  return some r
 
 /-- The `MatchChain`s of the matchers that the run has seen. -/
 initialize matchChainExt : SymExtension (Std.HashMap Name (Option MatchChain)) ←
