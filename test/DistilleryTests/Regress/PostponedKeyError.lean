@@ -4,8 +4,8 @@ import DistilleryTests.Setup.Blocks
 # Two errors of a postponed hole
 
 The cells of `ks` have the closed key `1` and the open key `k`. The run postpones the hole `?F` at
-the key `1`. The goal of the second cell reaches `?F` at the open argument `(k, setC 6).fst`, and the
-run fails with an error.
+the key `1`. The goal of the second cell reaches `?F` at the argument `(k, setC 6).fst`. This
+argument is no free variable, so no goal fills `?F` at it, and the run fails with an error.
 
 The cells of `ku` have the keys `some "a"` and `some "b"`. The simp set of the run has no entry
 `Option.some.injEq`, so it leaves the test `some "b" = some "a"` open, and the run fails with an

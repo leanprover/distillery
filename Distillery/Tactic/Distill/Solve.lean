@@ -821,7 +821,9 @@ with the simp set of the run and `reduceCtorEq`, and continues at a fresh cell `
 of `?F` through a proof hole `?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of
 that key. After the run, `closePostponedHoles` assigns
 `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` and proves each `?eᵢ` from the
-decided tests. A single key gives `?F := fun _ => ?G₁`. -/
+decided tests. A single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct free
+variables `xs` fills `?F` by the delayed assignment `?F xs := ?b`, and `closePostponedHoles` checks
+`?b[xs := kᵢ] ≡ ?Gᵢ` for each visit of a key `kᵢ`. -/
 
 structure PostponedKey where
   key : Array Expr
@@ -846,6 +848,10 @@ structure PostponedHole where
 
 initialize postponedHolesExt : SymExtension (Std.HashMap MVarId PostponedHole) ←
   registerSymExtension (pure {})
+
+-- The postponed holes that a goal reaches at distinct free variables, with their keys and visits.
+initialize openedHolesExt : SymExtension (Array (MVarId × PostponedHole)) ←
+  registerSymExtension (pure #[])
 
 def postponedHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option PostponedHole) := do
   unless (← hole.getKind) matches .natural do return none
@@ -899,9 +905,14 @@ def wpPostponedHole? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) :=
   if xs.isEmpty then return none
   let r? := (← postponedHolesExt.getState)[hole]?
   unless xs.all (fun x => !x.hasFVar && !x.hasMVar) do
-    if r?.isSome then
+    let some r := r? | return none
+    unless xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size do
       throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
         the open arguments {xs}"
+    -- The goal at the free variables `xs` fills the hole by delayed assignment (`fillAbstractHole`).
+    postponedHolesExt.modifyState (·.erase hole)
+    openedHolesExt.modifyState (·.push (hole, r))
+    trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the free variables {xs}"
     return none
   let some r ← (match r? with | some r => pure (some r) | none => postponedHole? hole xs)
     | return none
@@ -929,7 +940,28 @@ def wpPostponedHole? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) :=
   let info := { info with args := info.args.set! (WRPApp.progIdx + 1) abs }
   return some (← rewriteProg goal info G e (WRPApp.progIdx + 1))
 
+-- The value of the hole `?F` at the arguments `args`, for a hole that a goal fills by the delayed
+-- assignment `?F xs := ?b`.
+def openedHoleAt (hole : MVarId) (args : Array Expr) : SymM Expr := do
+  let some d ← getDelayedMVarAssignment? hole
+    | instantiateMVarsS (← mkAppNS (← shareCommon (mkMVar hole)) args)
+  let b ← instantiateMVarsS (mkMVar d.mvarIdPending)
+  instantiateRevS (← shareCommon (b.abstract d.fvars)) args
+
 def closePostponedHoles : SymM Unit := do
+  for (hole, r) in (← openedHolesExt.getState) do
+    let u ← Sym.getLevel r.β
+    for v in r.visits do
+      let G ← instantiateMVarsS r.keys[v.idx]!.cell
+      let inst ← openedHoleAt hole v.args
+      if inst.getAppFn.isMVar && inst.getAppFn.mvarId! == hole then
+        throwError "distill: no goal fills the hole {mkMVar hole} at its free variables"
+      unless ← isDefEqS inst G do
+        throwError "distill: the program that a goal synthesizes for the hole {mkMVar hole} at free \
+          variables differs at the key {v.args} from the cell of that key.\nThe cell:{indentExpr G}\n\
+          The program at the key:{indentExpr inst}"
+      v.proof.assign (mkApp2 (mkConst ``Eq.refl [u]) r.β G)
+  openedHolesExt.modifyState fun _ => #[]
   for (hole, r) in (← postponedHolesExt.getState) do
     if (← hole.isAssigned) || (← hole.isDelayedAssigned) then
       throwError "distill: a step of the run assigns the postponed hole {mkMVar hole}"

@@ -391,8 +391,13 @@ and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context of `?F`
 `?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of that key. After the run,
 `closePostponedHoles` assigns `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃`,
 where `Classical.propDecidable` decides the tests, and proves each `?eᵢ` from the decided tests. A
-single key gives `?F := fun _ => ?G₁`. A test that the simp set leaves open, and a goal that reaches
-a postponed hole at an open argument, are errors (`Regress/PostponedKeyError`). The dead-code
+single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct free variables `xs`
+fills `?F` by the delayed assignment `?F xs := ?b`. After the run, `closePostponedHoles` checks
+`?b[xs := kᵢ] ≡ ?Gᵢ` by `isDefEqS` for each visit of a key `kᵢ`, and proves `?eᵢ` by reflexivity
+(`Regress/PostponedOpenArg`). For the key `5` with the cell `set 5` and the program `set x` at `x`,
+the check is `set 5 ≡ set 5`. For the cell `set 6`, the check fails, and the run fails with an
+error. A test that the simp set leaves open, and a goal that reaches a postponed hole at other open
+arguments, such as `(k, setC 6).fst`, are errors (`Regress/PostponedKeyError`). The dead-code
 candidates of `D1` count a postponed hole as filled, so dead code adds no key to it
 (`Regress/PostponedDeadKey`).
 
@@ -454,7 +459,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.

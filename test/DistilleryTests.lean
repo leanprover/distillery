@@ -19,6 +19,7 @@ import DistilleryTests.Regress.ClosedKeySplit
 import DistilleryTests.Regress.PostponedDeadKey
 import DistilleryTests.Regress.TailReshape
 import DistilleryTests.Regress.PostponedKeyError
+import DistilleryTests.Regress.PostponedOpenArg
 import DistilleryTests.Regress.BinderHole
 import DistilleryTests.SymSimpSynth
 import DistilleryTests.Regress.Split

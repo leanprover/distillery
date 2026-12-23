@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 21:57:33.558928118 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 21:57:33.570158328 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 06:31:31.574642070 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 06:31:31.583457700 +0000
 @@ -20,6 +20,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -536,6 +544,874 @@
+@@ -536,6 +544,906 @@
      | .noProgress => return none
    | _ => return none
  
@@ -280,7 +280,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +of `?F` through a proof hole `?e₂ : ?F 2 = ?G₂`. A goal at a recorded key continues at the cell of
 +that key. After the run, `closePostponedHoles` assigns
 +`?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` and proves each `?eᵢ` from the
-+decided tests. A single key gives `?F := fun _ => ?G₁`. -/
++decided tests. A single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct free
++variables `xs` fills `?F` by the delayed assignment `?F xs := ?b`, and `closePostponedHoles` checks
++`?b[xs := kᵢ] ≡ ?Gᵢ` for each visit of a key `kᵢ`. -/
 +
 +structure PostponedKey where
 +  key : Array Expr
@@ -305,6 +307,10 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +
 +initialize postponedHolesExt : SymExtension (Std.HashMap MVarId PostponedHole) ←
 +  registerSymExtension (pure {})
++
++-- The postponed holes that a goal reaches at distinct free variables, with their keys and visits.
++initialize openedHolesExt : SymExtension (Array (MVarId × PostponedHole)) ←
++  registerSymExtension (pure #[])
 +
 +def postponedHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option PostponedHole) := do
 +  unless (← hole.getKind) matches .natural do return none
@@ -358,9 +364,14 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  if xs.isEmpty then return none
 +  let r? := (← postponedHolesExt.getState)[hole]?
 +  unless xs.all (fun x => !x.hasFVar && !x.hasMVar) do
-+    if r?.isSome then
++    let some r := r? | return none
++    unless xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size do
 +      throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
 +        the open arguments {xs}"
++    -- The goal at the free variables `xs` fills the hole by delayed assignment (`fillAbstractHole`).
++    postponedHolesExt.modifyState (·.erase hole)
++    openedHolesExt.modifyState (·.push (hole, r))
++    trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the free variables {xs}"
 +    return none
 +  let some r ← (match r? with | some r => pure (some r) | none => postponedHole? hole xs)
 +    | return none
@@ -388,7 +399,28 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let info := { info with args := info.args.set! (WRPApp.progIdx + 1) abs }
 +  return some (← rewriteProg goal info G e (WRPApp.progIdx + 1))
 +
++-- The value of the hole `?F` at the arguments `args`, for a hole that a goal fills by the delayed
++-- assignment `?F xs := ?b`.
++def openedHoleAt (hole : MVarId) (args : Array Expr) : SymM Expr := do
++  let some d ← getDelayedMVarAssignment? hole
++    | instantiateMVarsS (← mkAppNS (← shareCommon (mkMVar hole)) args)
++  let b ← instantiateMVarsS (mkMVar d.mvarIdPending)
++  instantiateRevS (← shareCommon (b.abstract d.fvars)) args
++
 +def closePostponedHoles : SymM Unit := do
++  for (hole, r) in (← openedHolesExt.getState) do
++    let u ← Sym.getLevel r.β
++    for v in r.visits do
++      let G ← instantiateMVarsS r.keys[v.idx]!.cell
++      let inst ← openedHoleAt hole v.args
++      if inst.getAppFn.isMVar && inst.getAppFn.mvarId! == hole then
++        throwError "distill: no goal fills the hole {mkMVar hole} at its free variables"
++      unless ← isDefEqS inst G do
++        throwError "distill: the program that a goal synthesizes for the hole {mkMVar hole} at free \
++          variables differs at the key {v.args} from the cell of that key.\nThe cell:{indentExpr G}\n\
++          The program at the key:{indentExpr inst}"
++      v.proof.assign (mkApp2 (mkConst ``Eq.refl [u]) r.β G)
++  openedHolesExt.modifyState fun _ => #[]
 +  for (hole, r) in (← postponedHolesExt.getState) do
 +    if (← hole.isAssigned) || (← hole.isDelayedAssigned) then
 +      throwError "distill: a step of the run assigns the postponed hole {mkMVar hole}"
@@ -934,7 +966,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -549,6 +1425,7 @@
+@@ -549,6 +1457,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -942,7 +974,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    applySplitRule goal rule info.prog
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -611,8 +1488,8 @@
+@@ -611,8 +1520,8 @@
  continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
  dropped and the candidate falls through.
  -/
@@ -953,7 +985,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -625,8 +1502,11 @@
+@@ -625,8 +1534,11 @@
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
@@ -966,7 +998,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -726,6 +1606,8 @@
+@@ -726,6 +1638,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -976,8 +1008,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-22 21:57:33.557711009 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-22 21:57:33.570302252 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 06:31:31.573272435 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 06:31:31.583584438 +0000
 @@ -147,13 +147,15 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -998,8 +1030,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 21:57:33.559021687 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 21:57:33.570372767 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 06:31:31.574762769 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 06:31:31.583646881 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
