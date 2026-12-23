@@ -1,5 +1,5 @@
 import Demo.Instr
-import Distillery.FixLoop
+import Distillery.FixLoop.Basic
 import Distillery.FixLoop.Delab
 
 /-!

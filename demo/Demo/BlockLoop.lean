@@ -1,4 +1,4 @@
-import Distillery.FixLoop
+import Distillery.FixLoop.Basic
 import Distillery.ExceptT
 import Distillery.Demonic.StateT
 import Distillery.Demonic.Lockstep

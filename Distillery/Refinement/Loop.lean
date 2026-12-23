@@ -1,6 +1,6 @@
 module
 
-public import Distillery.FixLoop
+public import Distillery.FixLoop.Basic
 public import Distillery.Refinement.Basic
 public import Distillery.WPCont
 

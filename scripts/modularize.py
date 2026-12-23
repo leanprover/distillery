@@ -17,8 +17,13 @@ them.
 The modules of `META` hold only code that runs at elaboration time: the elaborators, delaborators
 and simprocs that an attribute registers, and `run_meta`.
 
+Each directory `Distillery/X/` has the collecting module `Distillery/X.lean`. Its imports are
+exactly `public import` of each module `Distillery/X/Y.lean`. `Distillery.lean` is the collecting
+module of `Distillery/`.
+
 Usage: `scripts/modularize.py` rewrites the files. `scripts/modularize.py --check` fails if a file
-does not start with `module`, or if the imports of a module of `META` differ from the rule.
+does not start with `module`, if the imports of a module of `META` differ from the rule, or if the
+imports of a collecting module differ from the rule.
 """
 
 import pathlib
@@ -40,11 +45,35 @@ META = {
 }
 
 IMPORT = re.compile(r"^import ", re.M)
+ANY_IMPORT = re.compile(r"^(?:public |meta )*import .*$", re.M)
 
 
 def files() -> list[pathlib.Path]:
     out = sorted((ROOT / "Distillery").rglob("*.lean")) + [ROOT / "Distillery.lean"]
     return [p for p in out if p not in GENERATED]
+
+
+def module_name(p: pathlib.Path) -> str:
+    return ".".join(p.relative_to(ROOT).with_suffix("").parts)
+
+
+def collector_errors() -> list[str]:
+    errors = []
+    for d in [ROOT / "Distillery"] + sorted(p for p in (ROOT / "Distillery").rglob("*") if p.is_dir()):
+        rel = f"{d.relative_to(ROOT)}/"
+        c = d.with_suffix(".lean")
+        if not c.exists():
+            errors.append(f"{rel} has no collecting module {c.relative_to(ROOT)}")
+            continue
+        want = [f"public import {module_name(p)}" for p in sorted(d.glob("*.lean"))]
+        have = ANY_IMPORT.findall(c.read_text())
+        for i in want:
+            if i not in have:
+                errors.append(f"the collecting module {c.relative_to(ROOT)} of {rel} misses `{i}`")
+        for i in have:
+            if i not in want:
+                errors.append(f"the collecting module {c.relative_to(ROOT)} of {rel} has the extra import `{i}`")
+    return errors
 
 
 def header_end(text: str) -> int:
@@ -76,11 +105,14 @@ def main() -> None:
     imports = [p for p in files() if p not in todo and str(p.relative_to(ROOT)) in META
                and sync.meta_imports(p.read_text()) != p.read_text()]
     if args == ["--check"]:
+        collectors = collector_errors()
         for p in todo:
             print(f"{p.relative_to(ROOT)} is not a module")
         for p in imports:
             print(f"{p.relative_to(ROOT)} has imports that differ from the rule of `META`")
-        sys.exit(1 if todo or imports else 0)
+        for e in collectors:
+            print(e)
+        sys.exit(1 if todo or imports or collectors else 0)
     for p in todo:
         rel = str(p.relative_to(ROOT))
         p.write_text(convert(p.read_text(), rel in META))

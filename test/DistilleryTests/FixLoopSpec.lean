@@ -1,4 +1,4 @@
-import Distillery.FixLoop
+import Distillery.FixLoop.Basic
 import Distillery.Demonic
 
 open Std.WP Distillery
