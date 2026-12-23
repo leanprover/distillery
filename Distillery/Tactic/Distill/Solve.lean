@@ -731,15 +731,33 @@ def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) (i := WRPAp
 
 -- The goal at the abstract program `?h xs'` for the abstract program `?h xs` of `goal`, where
 -- `reduceHead` reduces each argument of `xs` to `xs'`, so that `?F (5, setC 5).fst` becomes `?F 5`.
--- The change is definitional. `none` if no argument reduces.
+-- The proof `?h xs = ?h xs'` is a congruence of `Eq.refl x'` for each reduced argument, so that the
+-- kernel checks `x ≡ x'` once, before it instantiates `?h`. A hole whose type depends on a reduced
+-- argument gets `?h xs'` by `setAbs`. `none` if no argument reduces.
 def reduceHoleArgs? (goal : MVarId) (info : WRPApp) : VCGenM (Option (MVarId × WRPApp)) := do
   let abs := info.abs
-  unless abs.getAppFn.isMVar do return none
+  let f := abs.getAppFn
+  unless f.isMVar do return none
   let xs := abs.getAppArgs
   let xs' ← xs.mapM (reduceHead ·)
   if (xs.zip xs').all fun (x, x') => isSameExpr x x' then return none
-  let abs' ← mkAppNS abs.getAppFn xs'
-  return some (← setAbs goal info abs', { info with args := info.args.set! (WRPApp.progIdx + 1) abs' })
+  let abs' ← mkAppNS f xs'
+  let info' := { info with args := info.args.set! (WRPApp.progIdx + 1) abs' }
+  let mut e := f
+  let mut r : Sym.Simp.Result := .rfl
+  let mut ty ← instantiateMVars (← Sym.inferType f)
+  for x in xs, x' in xs' do
+    let .forallE _ _ β _ := ty | return some (← setAbs goal info abs', info')
+    if β.hasLooseBVars then return some (← setAbs goal info abs', info')
+    ty := β
+    let ar ← if isSameExpr x x' then pure .rfl else do
+      let α ← Sym.inferType x'
+      pure (.step x' (mkApp2 (mkConst ``Eq.refl [← Sym.getLevel α]) α x'))
+    let e' := Expr.app e x
+    r ← Sym.Simp.mkCongr e' e x r ar rfl
+    e := e'
+  let .step _ h .. := r | return none
+  return some (← rewriteProg goal info abs' h (WRPApp.progIdx + 1), info')
 
 /-- Fill an unassigned hole in the abstract program of `goal` with a fresh metavariable `?b` of the
 goal's context, which a rule then assigns. A bare hole is assigned `?b`. A hole `?h xs` applied to
