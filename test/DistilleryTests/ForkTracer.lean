@@ -51,13 +51,23 @@ def setL (x : String) (v : Nat) : M Unit := fun s =>
     (fun s => wp (setL x v) (fun u s' => s'.heap = s.heap ∧
         wrp (ofStateRepr St.heap) (k u) a Q E s') E s)
       ⊑ wrp (ofStateRepr St.heap) (setL x v >>= k) a Q E :=
-  wrp_stutter St.heap (setL x v) k a Q E
+  Refinement.le_wrp (Refinement.stutter (R := fun u => wrp (ofStateRepr St.heap) (k u) a Q E)
+    (fun X => ⟨fun s hs => by
+      simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
+      refine WP.wp_mono (x := setL x v) (fun u s' h => ?_) PartialOrder.rel_refl s hs.1
+      simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
+      exact ⟨h.2, h.1 ▸ hs.2⟩⟩)
+    fun _ => ⟨PartialOrder.rel_refl⟩)
 
 @[distill] theorem getL_read (x : String) (av : Nat) (Q : Nat → Nat → St → Prop)
     (E : EStack⟨⟩) :
     (fun s => wp (getL x) (fun v s' => s'.heap = s.heap ∧ Q v av s') E s)
       ⊑ wrp (ofStateRepr St.heap) (getL x) (pure av : StateT Nat Demonic Nat) Q E :=
-  wrp_stutter_pure St.heap (getL x) av Q E
+  Refinement.le_wrp (Refinement.stutter_pure fun X => ⟨fun s hs => by
+    simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
+    refine WP.wp_mono (x := getL x) (fun v s' h => ?_) PartialOrder.rel_refl s hs.1
+    simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
+    exact ⟨h.2, h.1 ▸ hs.2⟩⟩)
 
 /-- The engine synthesizes `pure m`: the stutter spec takes `setL`, and the read spec takes
 `getL`. -/
@@ -84,7 +94,11 @@ def getH : M Nat := fun s => pure (s.heap, s)
 @[distill] theorem getH_read (av : Nat) (Q : Nat → Nat → St → Prop) (E : EStack⟨⟩) :
     (fun s => wp getH (fun v s' => s'.heap = s.heap ∧ Q v av s') E s)
       ⊑ wrp (ofStateRepr St.heap) getH (pure av : StateT Nat Demonic Nat) Q E :=
-  wrp_stutter_pure St.heap getH av Q E
+  Refinement.le_wrp (Refinement.stutter_pure fun X => ⟨fun s hs => by
+    simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred] at hs
+    refine WP.wp_mono (x := getH) (fun v s' h => ?_) PartialOrder.rel_refl s hs.1
+    simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]
+    exact ⟨h.2, h.1 ▸ hs.2⟩⟩)
 
 /-- The only abstract value for `getH` is the concrete `s.heap`, so the synthesized program would
 mention the concrete state, and the final scope check fails. -/

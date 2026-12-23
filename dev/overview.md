@@ -36,8 +36,7 @@ Three kinds of rules drive a run of `distill`:
   exit layer applies `RefSpec.throw_ExceptT`, and `distill` tries `RefSpec.throw_exit` only when
   `RefSpec.throw_ExceptT` fails. `Distillery/Spec/State.lean` registers
   `RefSpec.ofStateRepr.modify_exit`. The laws of `wrp` hold for every concrete program and have the prefix
-  `wrp_`, such as `wrp_pure` and the stutter rule `wrp_stutter`. The library registers none of
-  them.
+  `wrp_`, such as `wrp_pure`. The library registers none of them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
   the entries of the list of `vcgen [...]`: `-foo` erases a rule, `*` adds the local hypotheses, and a
   `Triple` spec applies to the `vcgen` goals of the run.
@@ -71,10 +70,11 @@ of the `Sym` unifier for the spec rules.
   state abstraction `ofStateRepr`, `Concretization.dropState`, identity and composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
-* `Distillery/WRP.lean`: `wrp`, its rules of consequence, the stutter rules of `ofStateRepr`, and
-  the specs `RefSpec.pure`, `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
+* `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the specs `RefSpec.pure`,
+  `RefSpec.pure_forInStep`, `RefSpec.bind` and `RefSpec.throw_ExceptT`.
 * `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
-  `Refinement.le_wrp_of_pre`, the triple forms of the specs, and composition of refinements.
+  `Refinement.le_wrp_of_pre`, the triple forms of the specs, the stutter rules, and composition of
+  refinements.
 * `Distillery/Refinement/Loop.lean`: fixpoint induction over `FixLoop` loops, the lockstep spec
   `RefSpec.forIn_fixLoop_lockstep` of `FixLoop` loops for every concretization that preserves suprema,
   and the spec `RefSpec.forIn_fixLoop_exit` of a loop whose body exits through a concrete-only exception

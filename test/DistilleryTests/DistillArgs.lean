@@ -102,7 +102,13 @@ open ForkTracer in
     (fun s => wp (setK v) (fun u s' => s'.heap = s.heap ∧
         wrp (ofStateRepr St.heap) (k u) a Q E s') E s)
       ⊑ wrp (ofStateRepr St.heap) (setK v >>= k) a Q E :=
-  wrp_stutter St.heap (setK v) k a Q E
+  Refinement.le_wrp (Refinement.stutter (R := fun u => wrp (ofStateRepr St.heap) (k u) a Q E)
+    (fun X => ⟨fun s hs => by
+      simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred] at hs
+      refine WP.wp_mono (x := setK v) (fun u s' h => ?_) PartialOrder.rel_refl s hs.1
+      simp only [meet_apply, meet_prop_eq_and, Concretization.ofStateRepr_pred]
+      exact ⟨h.2, h.1 ▸ hs.2⟩⟩)
+    fun _ => ⟨PartialOrder.rel_refl⟩)
 
 open ForkTracer in
 example (m : Nat) :

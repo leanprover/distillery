@@ -118,6 +118,43 @@ theorem Refinement.bind {CM AM : Type w → Type v} {CPred APred : Type w}
   ⟨PartialOrder.rel_trans h₁.le_wrp
     (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp) RefSpec.bind)⟩
 
+/-! ## Stutter steps
+
+A concrete step with no abstract counterpart is a stutter step: it keeps every assertion
+`γ.pred X`. In `Refinement.stutter`, the step `c₁` precedes the refinement of `c₂` by `a`. In
+`Refinement.stutter_pure`, the step `c` returns a value that `pure av` relates to by `R`. -/
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
+  {ERels : Type u} {CV AV CV₂ : Type w}
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts] [CompleteLattice ERels]
+  [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred} {P : CPred} {E : ERels}
+
+theorem Refinement.stutter [Monad CM] [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+    [Heyting CPred] {AProg : Type _} [WP AProg AV APred AEPosts] {c₁ : CM CV} {c₂ : CV → CM CV₂}
+    {a : AProg} {R : CV → CPred} {Q : CV₂ → AV → CPred}
+    (h₁ : ∀ X, ⦃P ⊓ γ.pred X⦄ c₁ ⦃fun v => R v ⊓ γ.pred X⦄)
+    (h₂ : ∀ v, ⦃R v⦄ (c₂ v) ⪯[γ] a ⦃Q; E⦄) :
+    ⦃P⦄ (c₁ >>= c₂) ⪯[γ] a ⦃Q; E⦄ :=
+  ⟨wrp_intro fun Qa Ea => PartialOrder.rel_trans (h₁ (wp a Qa Ea)).le_wp <|
+    PartialOrder.rel_trans
+      (WP.wp_mono (x := c₁) (fun v => wrp_transport (h₂ v).le_wrp Qa Ea) (bot_le _))
+      (MonadicWP.wp_wp_le_wp_bind c₁ c₂ _ _)⟩
+
+theorem Refinement.stutter_pure [Monad AM] [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
+    {CProg : Type _} {CVal : Type _} [WP CProg CVal CPred CEPosts] {c : CProg} {av : AV}
+    {R : CVal → AV → CPred}
+    (h : ∀ X, ⦃P ⊓ γ.pred X⦄ c ⦃fun v => R v av ⊓ γ.pred X⦄) :
+    ⦃P⦄ c ⪯[γ] (pure av : AM AV) ⦃R; E⦄ :=
+  ⟨wrp_intro fun Qa Ea => by
+    rw [MonadicWP.wp_pure_eq]
+    exact PartialOrder.rel_trans (h (Qa av)).le_wp (WP.wp_mono (x := c)
+      (fun v => le_iSup (fun av' => R v av' ⊓ γ.pred (Qa av')) av) (bot_le _))⟩
+
+end
+
 /-! ## Composition of refinements -/
 
 section Comp
