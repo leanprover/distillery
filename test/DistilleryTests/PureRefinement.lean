@@ -26,8 +26,6 @@ namespace PureRefinementTest
 @[distill_pure low] theorem abs_toNat {c : UInt64} : PureRefinement c c.toNat True (FunRel UInt64.toNat) :=
   PureRefinement.funRel
 
-attribute [local distill] RefSpec.pure_Demonic
-
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
 
 distill_def progN : Demonic Nat from

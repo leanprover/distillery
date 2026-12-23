@@ -19,8 +19,6 @@ namespace IdentityEntryTest
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq :=
   PureRefinement.of_rel rfl
 
-attribute [local distill] RefSpec.pure_Demonic
-
 def prog (c : Nat) : Demonic Nat := pure (c + 1)
 
 distill_def progA (c : Nat) : Demonic Nat from

@@ -21,7 +21,6 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 abbrev wordAbstraction : Concretization Prop Prop :=
   Concretization.id
 
-
 namespace WordAbstraction
 
 @[local distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
@@ -39,8 +38,6 @@ namespace WordAbstraction
 @[local distill_pure low] theorem abs_wordVal {c : UInt64} :
     PureRefinement c (wordVal c) True (FunRel wordVal) :=
   PureRefinement.funRel
-
-attribute [local distill] RefSpec.pure_Demonic
 
 /-- Addition abstracts to integer addition when it does not overflow. -/
 example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :

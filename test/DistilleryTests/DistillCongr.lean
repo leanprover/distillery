@@ -121,8 +121,6 @@ distill_congr abs_id (fun (x : Nat) => x)
 
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq := fun _ => rfl
 
-attribute [local distill] RefSpec.pure_Demonic
-
 def prog (v : Nat) : Demonic (Nat × Nat) := do
   let a ← pure (v * 2)
   pure (Nat.succ a, a)

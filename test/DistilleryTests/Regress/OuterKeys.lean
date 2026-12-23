@@ -16,8 +16,6 @@ namespace OuterKeysTest
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq :=
   PureRefinement.of_rel rfl
 
-attribute [local distill] RefSpec.pure_Demonic
-
 def prog (c : Nat) : Demonic Nat := pure c
 
 distill_def progA (c d : Nat) : Demonic Nat from

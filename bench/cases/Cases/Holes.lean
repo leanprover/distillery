@@ -17,8 +17,6 @@ namespace DistillBench.Holes
 
 abbrev γp : Concretization Prop Prop := Concretization.id
 
-attribute [distill] RefSpec.pure_Demonic
-
 theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 
 distill_congr abs_add (· + · : Nat → Nat → Nat)

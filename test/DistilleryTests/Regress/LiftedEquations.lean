@@ -25,8 +25,6 @@ namespace LiftedEquationsTest
 @[distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq := fun _ => rfl
 
-attribute [local distill] RefSpec.pure_Demonic
-
 example (n bc ba : Nat) : ⦃(⌜bc = ba⌝ : Prop)⦄
     (if bc < n then pure 1 else pure 2 : Demonic Nat) ⪯[Concretization.id]
     (if ba < n then pure 1 else pure 2 : Demonic Nat) ⦃(⌜· = ·⌝)⦄ := by

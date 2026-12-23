@@ -19,8 +19,6 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 /-- Word abstraction: propositional assertions on both sides. -/
 abbrev γw : Concretization Prop Prop := Concretization.id
 
-attribute [distill] RefSpec.pure_Demonic
-
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :
     PureRefinement (a + b) (x + y) (P₁ ∧ P₂ ∧ x + y < 2 ^ 64) (FunRel wordVal) := by

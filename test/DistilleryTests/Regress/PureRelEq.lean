@@ -20,8 +20,6 @@ namespace PureRelEqTest
 @[distill_pure low] theorem abs_unit {c : Nat} : PureRefinement c () True fun _ _ => True :=
   PureRefinement.trivial
 
-attribute [local distill] RefSpec.pure_Demonic
-
 def prog : Demonic Nat := do let a ← pure 7; pure a
 
 distill_def progA : Demonic Unit from

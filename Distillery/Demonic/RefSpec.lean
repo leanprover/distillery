@@ -2,6 +2,7 @@ module
 
 public import Distillery.Refinement.Basic
 public import Distillery.Demonic.WP
+public import Distillery.Tactic.Distill.Shim
 
 /-!
 # The refinement specs of `Demonic`
@@ -17,7 +18,7 @@ open Std.WP Lean.Order Distillery Distillery.Concretization
 
 namespace Distillery
 
-theorem RefSpec.pure_Demonic {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
+@[distill] theorem RefSpec.pure_Demonic {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
     [MonadicWP.IsLaxDistrib CM]
     {CV AV : Type} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
     (h : PureRefinement cv av P R) {Q : CV → AV → Prop} {E : EStack⟨⟩} :
