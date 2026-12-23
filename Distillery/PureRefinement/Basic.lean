@@ -54,6 +54,12 @@ theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
 theorem PureRefinement.of_fun {f : CV → AV} : PureRefinement cv (f cv) True (f · = ·) :=
   PureRefinement.of_rel rfl
 
+theorem PureRefinement.prod_mk_and {α : Type u} {β : Type v} {a x : α} {b y : β}
+    (h : PureRefinement (a, b) (x, y) True Eq) :
+    PureRefinement a x True Eq ∧ PureRefinement b y True Eq := by
+  simp only [PureRefinement.true_eq, Prod.mk.injEq] at h ⊢
+  exact h
+
 end PureRefinement
 
 section Congr

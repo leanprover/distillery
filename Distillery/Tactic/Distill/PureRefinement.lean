@@ -112,11 +112,29 @@ def simpTerm (scope : Lean.Elab.Tactic.VCGen.Scope) (e : Expr) : VCGenM (Expr ×
   | .step e' proof .. => return (← shareCommon e', some (← shareCommon proof))
 
 /-- The entries `PureRefinement c x True Q` that the proof `h : type` contains, with their proofs:
-`h` itself, and the entries of both sides of a conjunction. -/
+`h` itself, the entries of both sides of a conjunction, and the entries of the components of a
+pair `PureRefinement (a, b) (x, y) True Eq`. -/
 partial def pureEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
   let type ← instantiateMVarsS type
   if type.isAppOfArity ``Distillery.PureRefinement 6 && type.getArg! 4 matches .const ``True _ then
-    return #[(type, h)]
+    let args := type.getAppArgs
+    let c := args[2]!
+    let x := args[3]!
+    let isEq := args[5]!.isAppOfArity ``Eq 1
+    unless isEq && c.isAppOfArity ``Prod.mk 4 && x.isAppOfArity ``Prod.mk 4 do
+      return #[(type, h)]
+    let us := c.getAppFn.constLevels!
+    let [u, v] := us | return #[(type, h)]
+    let (α, β, a, b) := (c.getArg! 0, c.getArg! 1, c.getArg! 2, c.getArg! 3)
+    let (x₁, x₂) := (x.getArg! 2, x.getArg! 3)
+    let tru ← mkConstS ``True
+    let ea ← mkAppNS (← mkConstS ``Eq [.succ u]) #[α]
+    let eb ← mkAppNS (← mkConstS ``Eq [.succ v]) #[β]
+    let pa ← mkAppNS (← mkConstS ``Distillery.PureRefinement [u, u]) #[α, α, a, x₁, tru, ea]
+    let pb ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v]) #[β, β, b, x₂, tru, eb]
+    let conj ← mkAppNS (← mkConstS ``And) #[pa, pb]
+    let hc ← mkAppNS (← mkConstS ``Distillery.PureRefinement.prod_mk_and us) #[α, β, a, x₁, b, x₂, h]
+    return #[(type, h)] ++ (← pureEntries conj hc)
   let_expr And a b := type | return #[]
   let ha ← mkAppNS (← mkConstS ``And.left []) #[a, b, h]
   let hb ← mkAppNS (← mkConstS ``And.right []) #[a, b, h]

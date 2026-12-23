@@ -475,9 +475,9 @@ the variable of the entry can be out of the scope of a later hole.
 
 The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 
-- **Entries.** An entry is a hypothesis `PureRefinement c x True R` of the local context, or such a
-  hypothesis inside a conjunction (`pureEntries`). Core introduces a conjunction as one hypothesis,
-  and the run meets entries in conjunctions: the postcondition
+- **Entries.** An entry is a hypothesis `PureRefinement c x True R` of the local context, such a
+  hypothesis inside a conjunction, or a component of an entry `PureRefinement (a, b) (x, y) True Eq`
+  (`pureEntries`, `Regress/PairRead`). The run meets entries in conjunctions: the postcondition
   `PureRefinement cv av True ?R ∧ ?H cv av ss` of `wpWeakenPost?` (`D5`), and the preconditions of
   callee specs and of `distill_def` statements (`Regress/MixedHole`, `Regress/JoinPoint`). The
   entries are read from the type of the hypothesis in the `simp` normal form of the run. `solve`
