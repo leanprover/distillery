@@ -187,16 +187,13 @@ partial def solveCore (rules : DiscrTree PureRule) (env : PureEnv) (goal : MVarI
   trace[Elab.Tactic.Do.vcgen] "pure goal {type}: {entries.size} entries, {candidates.size} candidates"
   for h : i in [0:candidates.size] do
     let r := candidates[i]
-    let saved ← (saveState : MetaM Meta.SavedState)
     let .goals premises ← r.rule.apply goal
       | trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} does not apply"
-        (saved.restore : MetaM Unit)
         continue
     if entries.size ≤ i && premises.isEmpty &&
         (← instantiateMVarsS (type.getArg! 3)).hasAnyFVar env.keys.contains then
       trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} abstracts to a variable of an entry"
-      (saved.restore : MetaM Unit)
-      continue
+      return some cv
     trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} applies with {premises.length} premises"
     for p in premises do
       -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and

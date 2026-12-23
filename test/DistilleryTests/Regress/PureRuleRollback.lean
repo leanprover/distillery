@@ -5,8 +5,9 @@ import Distillery.Demonic.Lockstep
 # A rule that fails after it assigned the holes of the goal
 
 On the goal `PureRefinement (p + 1) ?av ?P (Idx p)`, the rule `base` binds its pattern variable to
-`p + 1`, assigns `?av := 0` and `?P := True`, and then fails on the relation `Idx (p + 1)`. The
-solver restores the metavariable context after a failed rule, so `succ` meets the holes unassigned.
+`p + 1`, assigns `?av := 0` and `?P := True`, and then fails on the relation `Idx (p + 1)`. A
+failed rule undoes its own assignments (`Sym.BackwardRule.apply`), so `succ` meets the holes
+unassigned.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks

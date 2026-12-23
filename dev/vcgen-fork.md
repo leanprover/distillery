@@ -501,13 +501,13 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   local specs below the global ones, at `eval_prio low`: a local spec of `vcgen` states a fact about a
   program, and chooses no term.
 - **First applicable candidate.** The solver applies the first candidate whose rule unifies with
-  the goal and passes the scope check below, and then solves the premises of that rule in order,
-  depth first. A failed premise is a failure of the goal, as a failed premise of a spec is a
-  failure of a `vcgen` run. The solver restores the state after a rule that does not unify, so the
-  next candidate meets the holes of the goal unassigned (`Regress/PureRuleRollback`).
+  the goal, and then solves the premises of that rule in order, depth first. A failed premise is a
+  failure of the goal, as a failed premise of a spec is a failure of a `vcgen` run. A rule that
+  does not unify undoes its own assignments (`Sym.BackwardRule.apply`), so the next candidate meets
+  the holes of the goal unassigned (`Regress/PureRuleRollback`).
 - **Scope.** The abstract program uses only the variables of the hole's context. `outer` of the
   environment holds these variables. `keys` holds the concrete variable `c` of each entry, and for
-  a compound `c` its variables outside `outer`. A rule without premises, such as `abs_refl`, does not apply when its
+  a compound `c` its variables outside `outer`. A rule without premises, such as `abs_refl`, fails the goal when its
   abstract value mentions a variable of `keys`: that value is a concrete variable, and the entry of
   that variable gives its abstract value (`Regress/OuterKeys`, `Regress/IdentityEntry`). An entry
   is exempt, since its abstract value is in scope.
