@@ -5,7 +5,7 @@ import Distillery.Tactic.Distill.Congr
 # `Holes`: a continuation over many variables
 
 The concrete program in `Demonic Nat` binds `n` values `x₁, …, xₙ` and returns their sum. The rule
-`Refinement.pure_rel` abstracts each `pure` and binds an abstract variable, so the continuation hole
+`RefSpec.pure_Demonic` abstracts each `pure` and binds an abstract variable, so the continuation hole
 of the `k`-th bind is a hole under the `k` variables before it, and the last step abstracts a sum of
 `n` variables. The family stresses the delayed assignment of continuation holes in a growing
 context and the value solver on a wide term. No `vcgen` case corresponds to this family.
@@ -17,7 +17,7 @@ namespace DistillBench.Holes
 
 abbrev γp : Concretization Prop Prop := Concretization.id
 
-attribute [distill] Refinement.pure_rel
+attribute [distill] RefSpec.pure_Demonic
 
 theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
 

@@ -8,7 +8,7 @@ import Distillery.Tactic.Distill.Command
 Machine-word values are abstracted to mathematical integers. The assertion lattice is
 unchanged, so the concretization is `Concretization.id`. The abstraction is the return relation
 `⌜FunRel wordVal · ·⌝`, supplied per triple. `distill` proves the refinement of an addition with
-`Refinement.pure_rel` and the `@[distill_pure]` rules below. The guard of each rule is the
+`RefSpec.pure_Demonic` and the `@[distill_pure]` rules below. The guard of each rule is the
 no-overflow side-condition, and `finish` discharges it from the hypothesis of the example.
 -/
 
@@ -40,7 +40,7 @@ namespace WordAbstraction
     PureRefinement c (wordVal c) True (FunRel wordVal) :=
   PureRefinement.funRel
 
-attribute [local distill] Refinement.pure_rel
+attribute [local distill] RefSpec.pure_Demonic
 
 /-- Addition abstracts to integer addition when it does not overflow. -/
 example (a b : UInt64) (h : a.toNat + b.toNat < 2 ^ 64) :

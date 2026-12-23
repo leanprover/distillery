@@ -6,7 +6,7 @@ public import Distillery.Demonic.WP
 /-!
 # The refinement specs of `Demonic`
 
-`Refinement.pure_rel` lifts `PureRefinement` to programs: the abstract program of `pure cv` is
+`RefSpec.pure_Demonic` lifts `PureRefinement` to programs: the abstract program of `pure cv` is
 `do Demonic.assert P; pure av`, and the continuation receives `cv` as a variable `c` together with the
 hypothesis `PureRefinement c x True Q`.
 -/
@@ -17,7 +17,7 @@ open Std.WP Lean.Order Distillery Distillery.Concretization
 
 namespace Distillery
 
-theorem Refinement.pure_rel {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
+theorem RefSpec.pure_Demonic {CM : Type → Type} [Monad CM] [MonadicWP CM Prop EStack⟨⟩]
     [MonadicWP.IsLaxDistrib CM]
     {CV AV : Type} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
     (h : PureRefinement cv av P R) {Q : CV → AV → Prop} {E : EStack⟨⟩} :

@@ -23,7 +23,7 @@ def ModTwo (a x : Nat) : Prop := a % 2 = x % 2
 @[distill_pure] distill_congr abs_mul (· * · : Nat → Nat → Nat)
 @[distill_pure low] theorem abs_refl {c : Nat} : PureRefinement c c True Eq := fun _ => rfl
 
-attribute [local distill] Refinement.pure_rel
+attribute [local distill] RefSpec.pure_Demonic
 
 def progAdd (v : Nat) : Demonic Nat := do
   let a ← pure (v * 2)

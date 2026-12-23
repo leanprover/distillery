@@ -2,9 +2,9 @@ import Distillery.Demonic
 import Distillery.Tactic.Distill.Command
 
 /-!
-# The equation of the fresh variable of `Refinement.pure_rel`
+# The equation of the fresh variable of `RefSpec.pure_Demonic`
 
-`Refinement.pure_rel` gives the continuation of `pure cv` a fresh variable `c` with the hypotheses
+`RefSpec.pure_Demonic` gives the continuation of `pure cv` a fresh variable `c` with the hypotheses
 `c = cv` and `PureRefinement c x True R`. The abstract continuation is a hole applied to `x`, which
 pattern unification assigns because `x` is a variable. The equation `c = cv` keeps the value of `c`.
 
@@ -20,7 +20,7 @@ namespace PureRelEqTest
 @[distill_pure low] theorem abs_unit {c : Nat} : PureRefinement c () True fun _ _ => True :=
   PureRefinement.trivial
 
-attribute [local distill] Refinement.pure_rel
+attribute [local distill] RefSpec.pure_Demonic
 
 def prog : Demonic Nat := do let a ← pure 7; pure a
 

@@ -63,7 +63,7 @@ of the `Sym` unifier for the spec rules.
   (`select`, `unknown`) is a demonic choice; the flat order with `fail` at the bottom, the specs,
   `StateT.assert`, and extensionality for `ExceptT κ (StateT σ Demonic)`.
 * `Distillery/Demonic/RefSpec.lean`, `Distillery/Demonic/Lockstep.lean`: the triple form
-  `Refinement.pure_rel` of `PureRefinement` in `Demonic`, and the lockstep specs of `FixLoop`
+  `RefSpec.pure_Demonic` of `PureRefinement` in `Demonic`, and the lockstep specs of `FixLoop`
   loops in `ExceptT ε (StateT σ Demonic)` under `ofStateRepr`, also to a loop in `StateT σ Demonic` whose body exit stops the abstract loop.
   `Distillery/Demonic.lean` imports the six modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the

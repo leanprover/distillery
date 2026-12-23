@@ -6,7 +6,7 @@ import Distillery.RefSpec.Basic
 # Word abstraction through the engine
 
 A chain of `UInt64` additions in `Id` abstracts to a guarded `Int` chain in `Demonic`, related by
-`FunRel wordVal`. `Refinement.pure_rel` abstracts each `pure`, the `@[distill_pure]` rules below
+`FunRel wordVal`. `RefSpec.pure_Demonic` abstracts each `pure`, the `@[distill_pure]` rules below
 abstract the value inside it, and each bind relates the concrete and the abstract variable.
 -/
 
@@ -19,7 +19,7 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 /-- Word abstraction: propositional assertions on both sides. -/
 abbrev γw : Concretization Prop Prop := Concretization.id
 
-attribute [distill] Refinement.pure_rel
+attribute [distill] RefSpec.pure_Demonic
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
     (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :

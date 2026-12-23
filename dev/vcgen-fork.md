@@ -648,7 +648,7 @@ After the introduction, `substLiftedEq` rewrites the target by each new entry wi
 `Lean.Sym.imp_subst`, and `liftPre` removes the new entries from `Scope.substs`. Example: the
 precondition `⌜bc = ba⌝` of `if bc < n then x else y ⪯ if ba < n then x' else y'` rewrites `bc` to
 `ba`, and the split applies.
-The postcondition `∀ a x, a = 7 → PureRefinement a x True Eq → …` of `Refinement.pure_rel` keeps
+The postcondition `∀ a x, a = 7 → PureRefinement a x True Eq → …` of `RefSpec.pure_Demonic` keeps
 `a`, and the value solver abstracts `a + 1` to `x + 1`.
 
 **Acceptance.** Test: `Regress/LiftedEquations`. Bench: with the entries in `Scope.substs`, the

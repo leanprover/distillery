@@ -15,7 +15,7 @@ public import Distillery.PureRefinement.Basic
 The environment `PureEnv` of the solver holds the rules of the entries. An entry is a hypothesis
 `hx : PureRefinement c x True Q` of the local context, or a conjunct of such a hypothesis. It
 contributes two backward rules: `hx` itself, keyed on `c`, and `PureRefinement.rel hx : Q c x`,
-keyed on its type. `Refinement.pure_rel` introduces an entry at each bind, with a variable `c`. An
+keyed on its type. `RefSpec.pure_Demonic` introduces an entry at each bind, with a variable `c`. An
 entry with a compound `c`, such as the register read `t.regs.get64 .rsi` of a state `t`, abstracts
 that term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the
 solver applies the most recent one. The scope of a work item carries the environment of its local
