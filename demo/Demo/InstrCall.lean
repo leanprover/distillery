@@ -81,9 +81,6 @@ attribute [distill_simp] Reg64s.get64_set64
 def MachineData.pushAt (s : MachineData) (sp : BitVec 64) (v : Int64) : MachineData :=
   { s with regs := s.regs.set64 .rsp sp, dmem := Mem.storeInt s.dmem sp 8 v.toBitVec.toInt }
 
-theorem MachineData.push64_eq_pushAt (s : MachineData) (v : Int64) :
-    s.push64 v = s.pushAt (s.regs.get64 .rsp - 8#64) v := rfl
-
 @[distill_simp] theorem MachineData.regs_pushAt (s : MachineData) (sp : BitVec 64) (v : Int64) :
     (s.pushAt sp v).regs = s.regs.set64 .rsp sp := rfl
 

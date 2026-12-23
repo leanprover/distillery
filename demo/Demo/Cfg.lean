@@ -422,16 +422,6 @@ theorem wp_throw_block {σ α : Type} (l : Int64) (Q : α → σ → Prop) (E : 
     (s : σ) : wp (throw l : BlockM σ α) Q E s = E.1 l s :=
   ExceptT.wp_throw l Q E s
 
-theorem wp_tryCatch_block {σ α : Type} (x : BlockM σ α) (h : Int64 → BlockM σ α) (Q : α → σ → Prop)
-    (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp (tryCatch x h) Q E s = wp x Q (fun l => wp (h l) Q E, E.2) s :=
-  ExceptT.wp_tryCatch x h Q E s
-
-theorem wp_get {σ : Type} (Q : σ → σ → Prop) (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) :
-    wp (get : BlockM σ σ) Q E s = Q s s := by
-  rw [wp_BlockM_eq]
-  rfl
-
 theorem wp_get_bind {σ α : Type} (k : σ → BlockM σ α) (Q : α → σ → Prop)
     (E : (Int64 → σ → Prop) × EStack⟨⟩) (s : σ) : wp (get >>= k) Q E s = wp (k s) Q E s := by
   rw [wp_BlockM_eq, wp_BlockM_eq]
@@ -466,14 +456,6 @@ instance {Aσ : Type} {AVal : Type _} {AVal' : Type _} {E : Int64 → Int64 → 
   rfl
 
 /-! ## The control-flow rule -/
-
-theorem wellFounded_accRestrict {α : Type} (S : α → α → Prop) :
-    WellFounded fun y x => Acc S x ∧ S y x := by
-  refine ⟨fun x => ?_⟩
-  by_cases h : Acc S x
-  · induction h with
-    | intro x _ ih => exact Acc.intro _ fun y ⟨_, hs⟩ => ih y hs
-  · exact Acc.intro _ fun _ ⟨ha, _⟩ => absurd ha h
 
 /-- `r` on the values of two `some`s. -/
 def OptRel {α : Type} (r : α → α → Prop) : Option α → Option α → Prop

@@ -174,24 +174,6 @@ theorem wrp_modifyIf_forall {ι : Type} {d : Directive} {pre : MachineData → P
   simp only [Concretization.post_pi, ofStateRepr_pred]
   exact ⟨(), hQ hg x, habs s x hg ▸ hQa⟩
 
-theorem wrp_exitIf {d : Directive} {pre : MachineData → Prop} {ex : MachineData → Int64}
-    {upd : MachineData → MachineData}
-    (hspec : ∀ (Q : Unit → MachineData → Prop) (E : Int64 → MachineData → Prop) s,
-      pre s → E (ex s) (upd s) → wp d Q E s)
-    {g : MachineData → Prop} {f : MachineData → MachineData}
-    (hsim : ∀ s, g (abs s) → pre s ∧ abs (upd s) = f (abs s)) (l : Int64) :
-    (fun s => g (abs s) → E (ex s) l (upd s))
-      ⊑ wrp (ofStateRepr abs) d (exitIf g f l) Q E := by
-  refine wrp_intro fun Qa Ea => ?_
-  intro s hs
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_exitIf] at hs
-  obtain ⟨hE, hg, hEa⟩ := hs
-  obtain ⟨hpre, habs⟩ := hsim s hg
-  refine hspec _ _ s hpre ?_
-  show (ofStateRepr abs).post E Ea.1 (ex s) (upd s)
-  simp only [Concretization.post_pi, ofStateRepr_pred]
-  exact ⟨l, hE hg, habs ▸ hEa⟩
-
 end
 
 /-! ## Addresses, guards and the writes of a step
@@ -227,9 +209,6 @@ def loadReg (n : Nat) (r : Reg64) (a : MachineData → BitVec 64)
 
 def storeWord (n : Nat) (a v : MachineData → BitVec 64) (st : MachineData) : MachineData :=
   { st with dmem := Mem.storeInt st.dmem (a st) n (v st).toInt }
-
-theorem sib_eight (b i : Reg64) (d : Int64) (st : MachineData) :
-    sib 8 b i d st = st.regs.get64 b + st.regs.get64 i * 8 + BitVec.ofInt 64 d.toInt := rfl
 
 theorem sib_one (b i : Reg64) (d : Int64) (st : MachineData) :
     sib 1 b i d st = st.regs.get64 b + st.regs.get64 i + BitVec.ofInt 64 d.toInt := by
@@ -774,11 +753,6 @@ section
 variable [Host] [FunDecls] {Q : Unit → Unit → MachineData → Prop}
   {E : Int64 → Int64 → MachineData → Prop}
 open scoped Program.WP
-
-omit [Host] [FunDecls] in
-theorem _root_.Reg64s.get64_set64_eq (s : Reg64s) (r : Reg64) (v : BitVec 64) :
-    (s.set64 r v).get64 r = v := by
-  simp
 
 omit [Host] [FunDecls] in
 theorem _root_.BitVec.take_eq_setWidth {w : Nat} (x : BitVec w) (n : Nat) : x.take n = x.setWidth n := by
