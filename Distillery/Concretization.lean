@@ -62,7 +62,7 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
       (le_iSup (fun av => (⌜f cv = av⌝ : CPred) ⊓ r.pred (Qa av)) (f cv))
     exact le_meet _ _ _ (CompleteLattice.le_ofProp _ _ rfl) PartialOrder.rel_refl
 
-@[simp] theorem post_prop {APred : Type} [CompleteLattice APred]
+@[simp, grind norm] theorem post_prop {APred : Type} [CompleteLattice APred]
     (r : Concretization Prop APred) {CVal AVal : Type _}
     (Q : CVal → AVal → Prop) (Qa : AVal → APred) (cv : CVal) :
     r.post Q Qa cv = ∃ av, Q cv av ∧ r.pred (Qa av) := by
