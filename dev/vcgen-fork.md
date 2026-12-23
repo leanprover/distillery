@@ -395,8 +395,8 @@ single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct fr
 fills `?F` by the delayed assignment `?F xs := ?b`. After the run, `closePostponedHoles` checks
 `?b[xs := kᵢ] ≡ ?Gᵢ` by `isDefEqS` for each visit of a key `kᵢ`, and proves `?eᵢ` by reflexivity
 (`Regress/PostponedOpenArg`). For the key `5` with the cell `set 5` and the program `set x` at `x`,
-the check is `set 5 ≡ set 5`. For the cell `set 6`, the check fails, and the run fails with an
-error. A test that the simp set leaves open, and a goal that reaches a postponed hole at other open
+the check is `set 5 ≡ set 5`. For the cell `set 6`, the check fails, and the run fails with the
+error of the spec of the concrete program at the key `5`. A test that the simp set leaves open, and a goal that reaches a postponed hole at other open
 arguments, such as `(k, setC 6).fst`, are errors (`Regress/PostponedKeyError`). The dead-code
 candidates of `D1` count a postponed hole as filled, so dead code adds no key to it
 (`Regress/PostponedDeadKey`).

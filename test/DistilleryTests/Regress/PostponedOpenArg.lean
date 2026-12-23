@@ -11,7 +11,7 @@ run, each visit of a closed key `k` with the cell `?G` checks `?b[x := k] ≡ ?G
 - In `ka`, the key is `5`, and `c₁` and `c₂` ignore their argument: `?F := fun x => set 7`.
 - In `kb`, `c₁` and `c₂` are `setC`: the cell at `5` is `set 5`, and `?b[x := 5]` is `set 5`.
 - In `kc`, `c₁` is `fun _ => setC 6` and `c₂` is `setC`: the cell at `5` is `set 6`, and
-  `?b[x := 5]` is `set 5`. The run fails with an error that names the key, the cell and `?b[x := 5]`.
+  `?b[x := 5]` is `set 5`. The run fails with the error of the spec of `setC 6` at the key `5`.
 - In `kd`, the keys are `5` and `6`, with two checks.
 
 The rule `wrp_openThen` asks for the refinement at `x` first. The goal at `x` fills `?F`, and the
@@ -97,11 +97,13 @@ fun n => keysThenAt (fun x => modifyIf (fun x => True) fun x_1 => x) [5] n
 #print kb
 
 /--
-error: distill: the program that a goal synthesizes for the hole ?m.65 at free variables differs at the key [5] from the cell of that key.
-The cell:
-  modifyIf (fun x => True) fun x => 6
-The program at the key:
+error: No spec applicable to the program at the key [5] of a postponed hole: the abstract program does not match. Candidates were [SpecProof.global Distillery.Blocks.wrp_setC].
+The program:
+  setC 6
+The abstract program of the hole at the key:
   modifyIf (fun x => True) fun x => 5
+The abstract program that the goal at the key synthesizes:
+  modifyIf (fun x => True) fun x => 6
 -/
 #guard_msgs in
 distill_def kc (n : BitVec 64) : BlockM (BitVec 64) Unit from

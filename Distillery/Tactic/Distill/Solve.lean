@@ -836,6 +836,8 @@ structure PostponedVisit where
   proof : MVarId
   negs : Array Expr
   pos : Expr
+  prog : Expr
+  specs : SpecTheorems
   deriving Inhabited
 
 structure PostponedHole where
@@ -898,7 +900,8 @@ def decideKeyTest (r : PostponedHole) (args key : Array Expr) :
   if c'.isConstOf ``False then return (some (false, mkApp2 (mkConst ``of_eq_false) c h), c)
   return (none, c')
 
-def wpPostponedHole? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
+def wpPostponedHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) :
+    VCGenM (Option MVarId) := do
   let abs ← instantiateMVarsIfMVarAppS info.abs
   let .mvar hole := abs.getAppFn | return none
   let xs := abs.getAppArgs
@@ -934,8 +937,9 @@ def wpPostponedHole? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) :=
   let G := r.keys[j]!.cell
   let e ← mkFreshExprSyntheticOpaqueMVar
     (← shareCommon (← mkAppNS (← mkConstS ``Eq [← Sym.getLevel r.β]) #[r.β, abs, G]))
-  postponedHolesExt.modifyState (·.insert hole
-    { r with visits := r.visits.push { args := xs, idx := j, proof := e.mvarId!, negs, pos } })
+  let visit : PostponedVisit :=
+    { args := xs, idx := j, proof := e.mvarId!, negs, pos, prog := info.prog, specs }
+  postponedHolesExt.modifyState (·.insert hole { r with visits := r.visits.push visit })
   trace[Elab.Tactic.Do.vcgen] "postponed hole {mkMVar hole} at the key {xs}: cell {j}"
   let info := { info with args := info.args.set! (WRPApp.progIdx + 1) abs }
   return some (← rewriteProg goal info G e (WRPApp.progIdx + 1))
@@ -957,9 +961,13 @@ def closePostponedHoles : SymM Unit := do
       if inst.getAppFn.isMVar && inst.getAppFn.mvarId! == hole then
         throwError "distill: no goal fills the hole {mkMVar hole} at its free variables"
       unless ← isDefEqS inst G do
-        throwError "distill: the program that a goal synthesizes for the hole {mkMVar hole} at free \
-          variables differs at the key {v.args} from the cell of that key.\nThe cell:{indentExpr G}\n\
-          The program at the key:{indentExpr inst}"
+        let thms ← SpecTheorems.findSpecs v.specs v.prog
+        let cands := if thms.isEmpty then m!"" else m!" Candidates were {thms.map (·.proof)}."
+        throwError "No spec applicable to the program at the key {v.args} of a postponed hole: the \
+          abstract program does not match.{cands}\n\
+          The program:{indentExpr v.prog}\n\
+          The abstract program of the hole at the key:{indentExpr inst}\n\
+          The abstract program that the goal at the key synthesizes:{indentExpr G}"
       v.proof.assign (mkApp2 (mkConst ``Eq.refl [u]) r.β G)
   openedHolesExt.modifyState fun _ => #[]
   for (hole, r) in (← postponedHolesExt.getState) do
@@ -1708,7 +1716,7 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
       return .stop (.untilPatternMatched info.M)
     if let some g ← wpConsumeMData? goal info then
       return .goals scope [g]
-    if let some g ← wpPostponedHole? goal info then
+    if let some g ← wpPostponedHole? scope.specs goal info then
       return .goals scope [g]
     if let some g ← wpReduceHead? goal info then
       burnOne
