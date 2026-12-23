@@ -279,7 +279,7 @@ runs a candidate, it assigns an open abstract result type, here `?AV := String`,
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
 `DistillArgs` for a core spec in the list, `ForkTracer`, `Regress/DeadCode`,
 `Regress/ThrowResultType` for the default of the abstract result type,
-`Regress/VacuousBranch` for a vacuous branch, and `Regress/FailedRuleRestore` for the goals without
+`Regress/VacuousBranch` for a vacuous branch, and `Regress/FailedRuleUndo` for the goals without
 a proposition.
 
 ### D2. No frame rules
@@ -459,7 +459,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleRestore`, `Regress/NoSpecStop`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.

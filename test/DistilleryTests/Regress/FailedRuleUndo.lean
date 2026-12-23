@@ -14,7 +14,7 @@ The test pins the deviation "synthesis holes in their context" of `dev/vcgen-for
 open Std.WP Lean.Order Distillery Distillery.Blocks
 open Distillery.Concretization (ofStateRepr ofStateRepr_pred)
 
-namespace Distillery.Blocks.FailedRuleRestore
+namespace Distillery.Blocks.FailedRuleUndo
 
 variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
 
@@ -57,7 +57,7 @@ distill_def progA : BlockM (BitVec 64) Unit from
   using [prog]
 
 /--
-info: def Distillery.Blocks.FailedRuleRestore.progA : BlockM (BitVec 64) Unit :=
+info: def Distillery.Blocks.FailedRuleUndo.progA : BlockM (BitVec 64) Unit :=
 do
   let _ ←
     do
@@ -70,4 +70,4 @@ do
 #guard_msgs in
 #print progA
 
-end Distillery.Blocks.FailedRuleRestore
+end Distillery.Blocks.FailedRuleUndo

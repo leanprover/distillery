@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.459438844 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-22 20:06:54.489239198 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-23 13:25:34.538638999 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-23 13:25:34.570261431 +0000
 @@ -503,76 +503,4 @@
            if inPre then mkApp2 rel (mkAppN e ss) other else mkApp2 rel other (mkAppN e ss)
          hole := fun goal => (goal.getArg! argIdx).stripArgsN ss.size }
@@ -79,8 +79,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
 -
  end Distillery.Tactic.Distill
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.461079873 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-22 20:06:54.490966425 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-23 13:25:34.539241314 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-23 13:25:34.564203889 +0000
 @@ -100,20 +100,6 @@
    return rule
  
@@ -103,9 +103,9 @@ diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill
  the `e.numPremises` premises and matches the conclusion of `e`.
  
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.465398061 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-22 20:06:54.495905556 +0000
-@@ -600,103 +600,6 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 13:25:34.559042179 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 13:25:34.568552311 +0000
+@@ -600,113 +600,9 @@
      return true
    return false
  
@@ -209,7 +209,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /--
  Apply the selected `@[spec]` theorem `thm` to a spec-ready program `info.prog`. `none` when no
  backward rule fits the goal's monad, or when the rule does not apply.
-@@ -720,28 +623,6 @@
+-
+-A spec with a conjunctive precondition applies directly. Otherwise the frame procedure `fp` runs,
+-with `providedFrame?` carrying the frame a `frames` clause pinned (both selected once per goal in
+-`applySpecs`). On `decline` the spec applies directly as well. On `commit` the solver applies the
+-frame rule to a copy of the goal, applies the spec at the weakest footprint, and runs the commit
+-continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
+-dropped and the candidate falls through.
+ -/
+ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
+     (fp : FrameProc) (providedFrame? : Option Expr) : VCGenM (Option SolveResult) := do
+@@ -720,28 +616,6 @@
          Pred:{indentExpr info.Pred}\n\
          excessArgs: {info.excessArgs}"
      | return none
@@ -238,7 +248,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
    let postHoles ← openHoles info.args[20]!
    let .goals goals ← specRule.applyChecked goal m!"spec rule for{indentExpr info.prog}"
-@@ -767,12 +648,8 @@
+@@ -767,12 +641,8 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -253,8 +263,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "Failed to apply spec {thm.proof} for {info.prog}"
    stopOrErrorOnMissingSpec info.prog info.M candidates
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.468753338 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-22 20:06:54.500334860 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 13:25:34.559338880 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 13:25:34.569076690 +0000
 @@ -13,7 +13,6 @@
  public meta import Lean.Elab.Tactic.VCGen.Driver
  public import Distillery.Tactic.Distill.Driver

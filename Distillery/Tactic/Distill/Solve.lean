@@ -1592,13 +1592,6 @@ def matchesUntilPattern (prog : Expr) : VCGenM Bool := do
 /--
 Apply the selected `@[spec]` theorem `thm` to a spec-ready program `info.prog`. `none` when no
 backward rule fits the goal's monad, or when the rule does not apply.
-
-A spec with a conjunctive precondition applies directly. Otherwise the frame procedure `fp` runs,
-with `providedFrame?` carrying the frame a `frames` clause pinned (both selected once per goal in
-`applySpecs`). On `decline` the spec applies directly as well. On `commit` the solver applies the
-frame rule to a copy of the goal, applies the spec at the weakest footprint, and runs the commit
-continuation; see `FrameProc.lean`. When the spec does not apply to the footprint, the copy is
-dropped and the candidate falls through.
 -/
 def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
     (filledGoal : MVarId) (filled : Option (MetavarDecl × Array Expr × Expr))
