@@ -22,30 +22,29 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 abbrev γw : Concretization Prop Prop := Concretization.id
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂ ∧ x + y < 2 ^ 64) (FunRel wordVal) := by
+    (h₁ : PureRefinement a x P₁ (wordVal · = ·)) (h₂ : PureRefinement b y P₂ (wordVal · = ·)) :
+    PureRefinement (a + b) (x + y) (P₁ ∧ P₂ ∧ x + y < 2 ^ 64) (wordVal · = ·) := by
   intro ⟨hP₁, hP₂, h⟩
   have ha := h₁ hP₁
   have hb := h₂ hP₂
-  simp only [funRel_iff, wordVal] at ha hb h ⊢
+  simp only [wordVal] at ha hb h ⊢
   subst ha hb
   have h' : a.toNat + b.toNat < 2 ^ 64 := by omega
   simp only [UInt64.toNat_add, Nat.mod_eq_of_lt h']
   omega
 
-@[distill_pure low] theorem abs_wordVal {c : UInt64} : PureRefinement c (wordVal c) True (FunRel wordVal) :=
-  PureRefinement.funRel
+@[distill_pure low] theorem abs_wordVal {c : UInt64} : PureRefinement c (wordVal c) True (wordVal · = ·) :=
+  PureRefinement.of_fun
 
 @[distill high] theorem refines_pure_exact {c : UInt64} {x : Int} {Q : UInt64 → Int → Prop}
-    {E : EStack⟨⟩} (_h : PureRefinement c x True (FunRel wordVal)) :
+    {E : EStack⟨⟩} (_h : PureRefinement c x True (wordVal · = ·)) :
     ⦃Q c x⦄ (pure c : Id UInt64) ⪯[γw] (pure x : Demonic Int) ⦃Q; E⦄ :=
   ⟨wrp_pure c x⟩
 
 
-attribute [local grind =] funRel_iff
 
 noncomputable def succ (w : UInt64) : { a : Demonic Int //
-    ⦃w.toNat < 100⦄ (pure (w + 1) : Id UInt64) ⪯[γw] a ⦃(⌜FunRel wordVal · ·⌝)⦄ } := by
+    ⦃w.toNat < 100⦄ (pure (w + 1) : Id UInt64) ⪯[γw] a ⦃(⌜wordVal · = ·⌝)⦄ } := by
   apply Subtype.mk
   distill with finish
 

@@ -6,7 +6,7 @@ import Distillery.RefSpec.Basic
 # Word abstraction through the engine
 
 A chain of `UInt64` additions in `Id` abstracts to a guarded `Int` chain in `Demonic`, related by
-`FunRel wordVal`. `RefSpec.pure_Demonic` abstracts each `pure`, the `@[distill_pure]` rules below
+`(wordVal · = ·)`. `RefSpec.pure_Demonic` abstracts each `pure`, the `@[distill_pure]` rules below
 abstract the value inside it, and each bind relates the concrete and the abstract variable.
 -/
 
@@ -20,25 +20,25 @@ def wordVal : UInt64 → Int := fun w => (w.toNat : Int)
 abbrev γw : Concretization Prop Prop := Concretization.id
 
 @[distill_pure] theorem abs_add {a b : UInt64} {x y : Int} {P₁ P₂ : Prop}
-    (h₁ : PureRefinement a x P₁ (FunRel wordVal)) (h₂ : PureRefinement b y P₂ (FunRel wordVal)) :
-    PureRefinement (a + b) (x + y) (P₁ ∧ P₂ ∧ x + y < 2 ^ 64) (FunRel wordVal) := by
+    (h₁ : PureRefinement a x P₁ (wordVal · = ·)) (h₂ : PureRefinement b y P₂ (wordVal · = ·)) :
+    PureRefinement (a + b) (x + y) (P₁ ∧ P₂ ∧ x + y < 2 ^ 64) (wordVal · = ·) := by
   intro ⟨hP₁, hP₂, h⟩
   have ha := h₁ hP₁
   have hb := h₂ hP₂
-  simp only [funRel_iff, wordVal] at ha hb h ⊢
+  simp only [wordVal] at ha hb h ⊢
   subst ha hb
   have h' : a.toNat + b.toNat < 2 ^ 64 := by omega
   simp only [UInt64.toNat_add, Nat.mod_eq_of_lt h']
   omega
 
-@[distill_pure low] theorem abs_wordVal {c : UInt64} : PureRefinement c (wordVal c) True (FunRel wordVal) :=
-  PureRefinement.funRel
+@[distill_pure low] theorem abs_wordVal {c : UInt64} : PureRefinement c (wordVal c) True (wordVal · = ·) :=
+  PureRefinement.of_fun
 
 /-- Two dependent additions, nested to the left as unfolding a recursive chain produces them. The
 run leaves no VC. -/
 noncomputable def chain2 : { a : Demonic Int //
     ⦃(⊤ : Prop)⦄ ((pure 7 >>= fun r => pure (r + 7)) >>= fun r => pure (r + 7) : Id UInt64)
-      ⪯[γw] a ⦃(⌜FunRel wordVal · ·⌝)⦄ } := by
+      ⪯[γw] a ⦃(⌜wordVal · = ·⌝)⦄ } := by
   apply Subtype.mk
   distill
 

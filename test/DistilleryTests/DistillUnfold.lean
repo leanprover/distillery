@@ -23,7 +23,7 @@ noncomputable def chainA (c : UInt64) : Nat → Demonic Int
 
 /-- `distill [chainC]` unfolds the recursive concrete program at a literal depth. -/
 noncomputable def chain3 :
-    { a : Demonic Int // ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] a ⦃(⌜FunRel wordVal · ·⌝)⦄ } := by
+    { a : Demonic Int // ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] a ⦃(⌜wordVal · = ·⌝)⦄ } := by
   apply Subtype.mk
   distill [chainC]
 

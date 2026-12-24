@@ -13,11 +13,6 @@ public section
 
 namespace Distillery
 
-/-- The relation `f a = b` of the function `f`. -/
-def FunRel (f : α → β) : α → β → Prop := fun a b => f a = b
-
-@[simp] theorem funRel_iff {f : α → β} {a : α} {b : β} : FunRel f a b ↔ f a = b := Iff.rfl
-
 /-- Under the precondition `P`, the concrete value `cv` and the abstract value `av` are related
 by `Q`. -/
 @[expose] def PureRefinement {CV : Type u} {AV : Type v} (cv : CV) (av : AV) (P : Prop) (Q : CV → AV → Prop) :
@@ -56,7 +51,7 @@ theorem PureRefinement.punit : PureRefinement (PUnit.unit : PUnit.{u + 1}) PUnit
 theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
   fun _ => True.intro
 
-theorem PureRefinement.funRel {f : CV → AV} : PureRefinement cv (f cv) True (FunRel f) :=
+theorem PureRefinement.of_fun {f : CV → AV} : PureRefinement cv (f cv) True (f · = ·) :=
   PureRefinement.of_rel rfl
 
 end PureRefinement

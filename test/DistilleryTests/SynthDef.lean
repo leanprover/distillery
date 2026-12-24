@@ -15,17 +15,17 @@ open Std.WP Lean.Order Distillery WordAbsEngine DistillUnfold
 
 namespace SynthDef
 
-distill_def chainA3 : Demonic Int from ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜FunRel wordVal · ·⌝)⦄
+distill_def chainA3 : Demonic Int from ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜wordVal · = ·⌝)⦄
   using [chainC]
 
-example : ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜FunRel wordVal · ·⌝)⦄ := chainA3.synth_spec
+example : ⦃(⊤ : Prop)⦄ (chainC 7 3) ⪯[γw] chainA3 ⦃(⌜wordVal · = ·⌝)⦄ := chainA3.synth_spec
 
 example : chainA3 = chainA 7 3 := rfl
 
 /-- Each addition reads the output of the previous one. -/
 def prog : Id UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
 
-distill_def progA : Demonic Int from ⦃(⊤ : Prop)⦄ prog ⪯[γw] progA ⦃(⌜FunRel wordVal · ·⌝)⦄
+distill_def progA : Demonic Int from ⦃(⊤ : Prop)⦄ prog ⪯[γw] progA ⦃(⌜wordVal · = ·⌝)⦄
   using [prog]
 
 example : progA = (do
