@@ -10,9 +10,8 @@ Distillery is inspired by and a generalization of
 ## Requirements
 
 Distillery builds on the weakest-precondition theory `Std.WP` and on the tactic `vcgen` of the Lean
-toolchain. Read the
-[vcgen chapter of the Lean reference manual](https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/)
-first.
+toolchain. Read the [vcgen chapter of the Lean
+reference manual](https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/) first.
 
 ## Installation
 
@@ -38,11 +37,11 @@ def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a +
 
 ```lean
 distill_def progN : Demonic Nat from
-  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progN ⦃(⌜UInt64.toNat · = ·⌝)⦄
+  ⦃True⦄ prog ⪯[Concretization.id] progN ⦃(⌜UInt64.toNat · = ·⌝)⦄
   using [prog]
 ```
 
-The triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P`, the concrete program `c`
+The refinement triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P`, the concrete program `c`
 refines the abstract program `a`. The concretization `γ` relates the states of `c` and `a`, `Q`
 relates their return values and `E` relates their exceptions. In the triple of `progN`, `γ` is
 `Concretization.id`, because `Demonic` has no state, and `E` is absent, because neither program
@@ -62,7 +61,7 @@ A proof about `progN` must establish the condition of each `Demonic.assert`, tha
 addition of `prog` overflows. `vcgen` proves that `progN` returns `21`:
 
 ```lean
-theorem progN_spec : ⦃(⊤ : Prop)⦄ progN ⦃fun r => ⌜r = 21⌝⦄ := by
+theorem progN_spec : ⦃True⦄ progN ⦃fun r => ⌜r = 21⌝⦄ := by
   vcgen [progN]
 ```
 
@@ -70,7 +69,7 @@ From `progN.synth_spec` and `progN_spec`, `Refinement.transport` derives that `p
 result `r` with `r.toNat = 21`:
 
 ```lean
-theorem prog_spec : ⦃(⊤ : Prop)⦄ prog ⦃fun r => ⌜r.toNat = 21⌝⦄ := by
+theorem prog_spec : ⦃True⦄ prog ⦃fun r => ⌜r.toNat = 21⌝⦄ := by
   have h := Refinement.transport progN.synth_spec progN_spec
   vcgen [h] with finish
 ```
