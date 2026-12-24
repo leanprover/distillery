@@ -1,6 +1,6 @@
 name = "distillery"
 version = "0.1.0"
-description = "Automatic, proof-producing specification abstraction for Lean"
+description = "Automatic specification abstraction for Lean"
 keywords = ["refinement", "verification", "program-synthesis", "vcgen"]
 homepage = "https://github.com/leanprover/distillery"
 license = "Apache-2.0"
