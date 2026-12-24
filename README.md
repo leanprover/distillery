@@ -38,18 +38,27 @@ scope = "leanprover"
 
 ## Example
 
-The program `prog` adds numbers of type `UInt64`. `distill_def` abstracts it to a program over
-`Nat`:
+The following example abstracts a program over `UInt64` to a program over `Nat`, proves a property
+of the program over `Nat`, and transports the property back to the program over `UInt64`. The
+program `prog` adds three numbers:
 
 ```lean
 def prog : Demonic UInt64 := do let a ← pure (7 : UInt64); let b ← pure (a + 7); pure (b + 7)
+```
 
+`distill_def` defines the abstract program `progN` by the refinement that `progN` satisfies:
+
+```lean
 distill_def progN : Demonic Nat from
-  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progN ⦃(⌜FunRel UInt64.toNat · ·⌝)⦄
+  ⦃(⊤ : Prop)⦄ prog ⪯[Concretization.id] progN ⦃(⌜UInt64.toNat · = ·⌝)⦄
   using [prog]
 ```
 
-The command defines `progN` and proves `progN.synth_spec`:
+The triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P`, the concrete program `c`
+refines the abstract program `a`. In the triple of `progN`, the relation `Q` requires that
+`UInt64.toNat` maps each result of `prog` to the result of `progN`. The tactic `distill`
+synthesizes `progN` and proves the triple as `progN.synth_spec`. `#print progN` shows the
+synthesized program:
 
 ```lean
 def progN : Demonic Nat := do
@@ -59,8 +68,25 @@ def progN : Demonic Nat := do
   pure (x + 7)
 ```
 
-Each `Demonic.assert` states a condition of the concrete program. Here the condition is that the
-addition does not overflow. A property of `progN` holds of `prog` on every run whose conditions hold.
+A proof about `progN` must establish the condition of each `Demonic.assert`, that is, that no
+addition of `prog` overflows. `vcgen` proves that `progN` returns `21`:
+
+```lean
+theorem progN_spec : ⦃(⊤ : Prop)⦄ progN ⦃fun r => ⌜r = 21⌝⦄ := by
+  vcgen [progN]
+```
+
+From `progN.synth_spec` and `progN_spec`, `Refinement.transport` derives that `prog` returns a
+result `r` with `r.toNat = 21`:
+
+```lean
+theorem prog_spec : ⦃(⊤ : Prop)⦄ prog ⦃fun r => ⌜r.toNat = 21⌝⦄ := by
+  have h := Refinement.transport progN.synth_spec progN_spec
+  vcgen [h] with finish
+```
+
+`Refinement.comp` composes refinements, so that a chain of `distill_def` steps leads from machine
+code to a pure function.
 
 ## Contributing
 
