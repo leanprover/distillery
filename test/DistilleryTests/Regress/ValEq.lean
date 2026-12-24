@@ -5,7 +5,7 @@ import Distillery.Demonic.Lockstep
 # A given abstract value that differs from the computed one
 
 The loop starts at the abstract value `v + 0`. The solver computes `v` for the register. The
-solution meets `v + 0` by `PureRefinement.of_val_eq`, and the verification condition `v = v + 0`
+solution meets `v + 0` by `PureRefinement.of_abs_eq`, and the verification condition `v = v + 0`
 goes to `grind`.
 -/
 

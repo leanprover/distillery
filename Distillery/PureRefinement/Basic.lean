@@ -37,15 +37,15 @@ theorem PureRefinement.weaken_pre (h : PureRefinement cv av P Q) (hpre : P' → 
     PureRefinement cv av P' Q :=
   fun h' => h (hpre h')
 
-theorem PureRefinement.of_val_eq {av' : AV} (h : PureRefinement cv av P Q) (e : av = av') :
+theorem PureRefinement.of_abs_eq {av' : AV} (h : PureRefinement cv av P Q) (e : av = av') :
     PureRefinement cv av' P Q :=
   e ▸ h
 
-theorem PureRefinement.of_cv_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e : cv = cv') :
+theorem PureRefinement.of_conc_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e : cv = cv') :
     PureRefinement cv av P Q :=
   e ▸ h
 
-theorem PureRefinement.punit : PureRefinement (PUnit.unit : PUnit.{u + 1}) PUnit.unit True Eq :=
+theorem PureRefinement.punit : PureRefinement PUnit.unit PUnit.unit True Eq :=
   PureRefinement.of_rel rfl
 
 theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=

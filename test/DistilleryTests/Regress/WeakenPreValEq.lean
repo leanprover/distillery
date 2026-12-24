@@ -7,7 +7,7 @@ import Distillery.Demonic.Lockstep
 The loop starts at the abstract value `v + 0`. The second conjunct of the invariant asks for
 `PureRefinement (t.r - 1) (v + 0 - 1) True Eq`. The rule `sub` abstracts `t.r - 1` to `v - 1` under
 the precondition `0 < v`. The solution meets the abstract value `v + 0 - 1` by
-`PureRefinement.of_val_eq` and the precondition `True` by `PureRefinement.weaken_pre`, whose
+`PureRefinement.of_abs_eq` and the precondition `True` by `PureRefinement.weaken_pre`, whose
 abstract value is the one of the goal.
 -/
 

@@ -171,7 +171,7 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
       let args := type.getAppArgs
       let type' ← mkAppNS type.getAppFn (args.set! 2 cv)
       let g ← shareCommon (← mkFreshExprMVar type')
-      let ofCvEq ← mkConstS ``Distillery.PureRefinement.of_cv_eq type.getAppFn.constLevels!
+      let ofCvEq ← mkConstS ``PureRefinement.of_conc_eq type.getAppFn.constLevels!
       goal.assign (← mkAppNS ofCvEq #[args[0]!, args[1]!, cv₀, args[3]!, args[4]!, args[5]!, cv, g, e])
       pure (g.mvarId!, type')
   let mctx ← getMCtx
@@ -217,7 +217,7 @@ simplified with the `simp` methods of the run. The solution's precondition `P` m
 the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the premise
 `hpre : P_goal → P` is a new goal. If the abstract value `av'` of the goal is an unassigned
 metavariable, the solver assigns `av` to it. Otherwise the solution meets `av'` by
-`PureRefinement.of_val_eq`, with the new goal `av = av'`.
+`PureRefinement.of_abs_eq`, with the new goal `av = av'`.
 Throws if no rule abstracts a subterm of `cv`. -/
 def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (goal : MVarId) :
     VCGenM (List MVarId) := do
@@ -241,7 +241,7 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
       prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_pre_eq us)
         #[args[0]!, args[1]!, args[2]!, av₀, P₀, P, args[5]!, prf, eP]
     if let some eav := eav? then
-      prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_val_eq us)
+      prf ← mkAppNS (← mkConstS ``PureRefinement.of_abs_eq us)
         #[args[0]!, args[1]!, args[2]!, av₀, P, args[5]!, av, prf, eav]
     if P.isConstOf ``True && av.hasFVar && !av.isFVar then
       let ty ← mkAppNS head (((args.set! 3 av).set! 4 P))
@@ -251,7 +251,7 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
     unless av'.isMVar && (← isDefEqS av' av) do
       let eqType ← mkAppNS (← mkConstS ``Eq [.succ us[1]!]) #[args[1]!, av, av']
       let hval ← shareCommon (← mkFreshExprSyntheticOpaqueMVar eqType (tag := `hval))
-      prf ← mkAppNS (← mkConstS ``Distillery.PureRefinement.of_val_eq us)
+      prf ← mkAppNS (← mkConstS ``PureRefinement.of_abs_eq us)
         #[args[0]!, args[1]!, args[2]!, av, P, args[5]!, av', prf, hval]
       newGoals := [hval.mvarId!]
     if ← isDefEqS args[4]! P then
