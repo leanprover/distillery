@@ -7,24 +7,12 @@ concrete program as well.
 Distillery is inspired by and a generalization of
 [AutoCorres2](https://www.isa-afp.org/entries/AutoCorres2.html).
 
-You use Distillery in three steps:
-
-1. `distill_def` states a refinement whose abstract program is unknown. The tactic `distill`
-   synthesizes the abstract program and its proof.
-2. `Refinement.comp` chains refinements, for example from machine code to a program over arrays and
-   then to a pure function.
-3. `Refinement.transport` turns a refinement and a Hoare triple of the abstract program into a Hoare
-   triple of the concrete program.
-
-The judgment `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P` the concrete program
-`c` refines the abstract program `a`. The concretization `γ` relates the two states, `Q` relates
-the return values and `E` relates the exceptions.
-
 ## Requirements
 
 Distillery builds on the weakest-precondition theory `Std.WP` and on the tactic `vcgen` of the Lean
-toolchain. Read the vcgen chapter of the Lean reference manual first. `lean-toolchain` pins the
-toolchain that Distillery needs.
+toolchain. Read the
+[vcgen chapter of the Lean reference manual](https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/)
+first. Distillery builds with Lean `v4.38.0-rc2`, which `lean-toolchain` pins.
 
 ## Installation
 
@@ -55,10 +43,12 @@ distill_def progN : Demonic Nat from
 ```
 
 The triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` states that under the precondition `P`, the concrete program `c`
-refines the abstract program `a`. In the triple of `progN`, the relation `Q` requires that
-`UInt64.toNat` maps each result of `prog` to the result of `progN`. The tactic `distill`
-synthesizes `progN` and proves the triple as `progN.synth_spec`. `#print progN` shows the
-synthesized program:
+refines the abstract program `a`. The concretization `γ` relates the states of `c` and `a`, `Q`
+relates their return values and `E` relates their exceptions. In the triple of `progN`, `γ` is
+`Concretization.id`, because `Demonic` has no state, and `E` is absent, because neither program
+throws. The relation `Q` requires that `UInt64.toNat` maps each result of `prog` to the result of
+`progN`. The tactic `distill` synthesizes `progN` and proves the triple as `progN.synth_spec`.
+`#print progN` shows the synthesized program:
 
 ```lean
 def progN : Demonic Nat := do
@@ -86,7 +76,8 @@ theorem prog_spec : ⦃(⊤ : Prop)⦄ prog ⦃fun r => ⌜r.toNat = 21⌝⦄ :=
 ```
 
 `Refinement.comp` composes refinements, so that a chain of `distill_def` steps leads from machine
-code to a pure function.
+code to a pure function. `demo/Demo/Zip` runs such a chain from x86-64 machine code to a program
+over arrays whose result is `Array.zipWith (· + ·) a b`.
 
 ## Contributing
 
