@@ -12,7 +12,7 @@ Distillery is inspired by and a generalization of
 Distillery builds on the weakest-precondition theory `Std.WP` and on the tactic `vcgen` of the Lean
 toolchain. Read the
 [vcgen chapter of the Lean reference manual](https://lean-lang.org/doc/reference/latest/The--vcgen--tactic/)
-first. Distillery builds with Lean `v4.38.0-rc2`, which `lean-toolchain` pins.
+first.
 
 ## Installation
 
