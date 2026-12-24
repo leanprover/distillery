@@ -4,6 +4,9 @@ Distillery turns a concrete program into a simpler abstract program, and proves 
 program refines the abstract one. A property that you prove of the abstract program holds of the
 concrete program as well.
 
+Distillery is inspired by and a generalization of
+[AutoCorres2](https://www.isa-afp.org/entries/AutoCorres2.html).
+
 You use Distillery in three steps:
 
 1. `distill_def` states a refinement whose abstract program is unknown. The tactic `distill`
