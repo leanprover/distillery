@@ -2,9 +2,7 @@ This file is AI-generated.
 
 # The distill fork of vcgen
 
-`distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen`). `vcgen` decomposes goals
-`pre ⊑ wp x Q E s⃗`. `distill` decomposes goals `pre ⊑ wrp γ c a Q E s⃗`, where `a` contains the
-synthesis hole of the abstract program. The fork consists of four parts:
+`distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen`). The fork consists of four parts:
 
 1. modules of `vcgen` that `distill` imports and calls unchanged,
 2. modules that a fixed translation table (`T1` to `T6` below) derives from the toolchain: the
@@ -15,27 +13,6 @@ synthesis hole of the abstract program. The fork consists of four parts:
 
 Every change to `vcgen` code that is not in the translation table is a deviation, and this
 document lists it with its intent, the place it changes, and its acceptance test.
-
-## Example
-
-The concrete program is `setSize "n" m >>= fun _ => getSize "n"` and the concretization is
-`ofStateRepr (·.heap)`. The run has one worklist with two kinds of goals:
-
-```
-P s ⊑ wrp γ (setSize "n" m >>= fun _ => getSize "n") ?a Q E s       -- distill goal
-  stutter spec:
-P s ⊑ wp (setSize "n" m) (fun _ s' => ⌜s'.heap = s.heap⌝ ⊓ wrp γ (getSize "n") ?a Q E s') ⊥ s
-                                                                      -- vcgen goal
-  setSize_spec, state simp:   s₁ := { s with locals := … }, ⌜s₁.heap = s.heap⌝ ↝ True
-P' ⊑ wrp γ (getSize "n") ?a Q E s₁                                    -- distill goal
-  read spec:                  ?a := pure ?av
-  getSize_spec, match iota:   Q m ?av s₁
-  VC cleanup:                 ?av := m
-```
-
-The `vcgen` goals go to `vcgen`'s own `solve`. The `distill` goals go to the forked `solve`. The
-value of the local `"n"` comes from the state term `s₁`, and the abstract value comes from
-unification.
 
 ## Layout
 
@@ -589,10 +566,7 @@ after the assignments of the unification.
 **Change.** `applySpec` applies the spec rule through the unifier `Vendor/SymUnify` (`T6`), and
 the patch changes two functions of it. `processPending` checks the pending expression pairs before
 the pending instance pairs. `processPendingInst` instantiates the assigned metavariables of the
-goal side `s` by `instantiateMVarsS` before `isDefEqI t s`. Example: the rule `wrp_get_EM` has the
-abstract value type `Nat` and the closed instance `t := instWPOfMonadicWP … Nat`. The goal has
-`?AV` and `s := instWPOfMonadicWP … ?AV`. The pending expression pair `Nat =?= ?AV` assigns
-`?AV := Nat`. After the instantiation, `t` and `s` are the same pointer. Under `distill.profile`,
+goal side `s` by `instantiateMVarsS` before `isDefEqI t s`. Under `distill.profile`,
 the counter `unify: distinct instance pair` counts the calls of `isDefEqI` on two distinct
 pointers.
 
@@ -630,8 +604,7 @@ local context as an equation, so that the engine substitutes it.
 
 **Change.** `normalizePre?` rewrites a precondition `⌜φ⌝ s₁ … sₙ` to `⌜φ⌝` by
 `CompleteLattice.ofProp_apply`, before `barePreIntro?`. `ofPropPreIntro?` then lifts `φ`, and
-`D13` substitutes its equations. Example: after the rule `refines_lift` for `monadLift get`,
-the precondition `⌜cv = av⌝ s` becomes `⌜cv = av⌝`, and the engine substitutes `cv := av`.
+`D13` substitutes its equations.
 `reducePointwiseAppliedPre?` folds `ofProp_apply` over the state arguments, as core's
 `reduceTopAppliedPre?` folds `top_apply`.
 
@@ -645,11 +618,7 @@ of `D6` abstracts its variable by the entry of the next binder.
 
 **Change.** `forallIntro?` records the hypotheses `x = t` in `Scope.substs` only for `liftPre`.
 After the introduction, `substLiftedEq` rewrites the target by each new entry with
-`Lean.Sym.imp_subst`, and `liftPre` removes the new entries from `Scope.substs`. Example: the
-precondition `⌜bc = ba⌝` of `if bc < n then x else y ⪯ if ba < n then x' else y'` rewrites `bc` to
-`ba`, and the split applies.
-The postcondition `∀ a x, a = 7 → PureRefinement a x True Eq → …` of `RefSpec.pure_Demonic` keeps
-`a`, and the value solver abstracts `a + 1` to `x + 1`.
+`Lean.Sym.imp_subst`, and `liftPre` removes the new entries from `Scope.substs`.
 
 **Acceptance.** Test: `Regress/LiftedEquations`. Bench: with the entries in `Scope.substs`, the
 instructions of `solve` in `X64Array` double for each copied word, 40.6 G at `n = 20`.
