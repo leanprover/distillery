@@ -11,3 +11,4 @@ D10-vendored-sym-unify.patch
 D11-distill-frontend.patch
 D12-ofprop-applied-pre.patch
 D13-lifted-equations.patch
+D14-reversed-equations.patch

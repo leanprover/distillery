@@ -208,7 +208,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D13`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D14`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -624,6 +624,19 @@ After the introduction, `substLiftedEq` rewrites the target by each new entry wi
 
 **Acceptance.** Test: `Regress/LiftedEquations`. Bench: with the entries in `Scope.substs`, the
 instructions of `solve` in `X64Array` double for each copied word, 40.6 G at `n = 20`.
+
+### D14. Equations with the variable on the right side
+
+**Intent.** A rule states `t = x` to keep the variable `x` in the goal, such as `cv = c` in
+`RefSpec.pure_Demonic`. The value of `x` still reduces a match on `x`. For `pure (some 3)` and the
+postcondition `match c with | some v => v = 3 | none => False`, the hypothesis `some 3 = c` reduces
+the match to `3 = 3`.
+
+**Change.** `recordEqs` records `h : t = x` in `Scope.eqs` as well, and `reduceMatchByEq?` applies
+`Eq.symm` to such an `h`. `recordEqs` records no equation `x = y` between two variables, so that an
+earlier entry `x = some 3` stays. `Scope.substs` contains only equations `x = t`.
+
+**Acceptance.** Test: `Regress/MatchBoundValue`.
 
 ### Covered by core
 

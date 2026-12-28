@@ -66,6 +66,7 @@ import DistilleryTests.Regress.ConcreteOnlyExceptionRelation
 import DistilleryTests.Regress.ExitBind
 import DistilleryTests.Regress.ExitLoop
 import DistilleryTests.Regress.LoopValueScope
+import DistilleryTests.Regress.MatchBoundValue
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.RuleTypeHint
 import DistilleryTests.Regress.ProjReduce
