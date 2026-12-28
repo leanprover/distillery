@@ -11,6 +11,8 @@ second premise `true = false → …` simplifies to `True`. Without the hole `?a
 the `else` branch of `if true = true then setC 1 else setC 2` open, since the split closes that
 branch by its hypothesis `¬true = true`.
 
+The premise of a vacuous branch can also be a triple, as in the rule `RefSpec.pick`.
+
 The run distills such a vacuous branch as dead code, as it distills the continuation of a `throw`:
 the run discards the proof of the branch, and the abstract program keeps both branches of the
 concrete program. The test pins the deviation "one worklist" of `dev/vcgen-fork.md`.
@@ -75,5 +77,27 @@ if true = true then modifyIf (fun x => True) fun x => 1 else modifyIf (fun x => 
 -/
 #guard_msgs in
 #print vacIte
+
+noncomputable def one : BlockM CS Unit := setC 1
+
+def pick (a _b : BlockM (BitVec 64) Unit) : BlockM (BitVec 64) Unit := a
+
+theorem RefSpec.pick {I : CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
+    {a b : BlockM (BitVec 64) Unit}
+    (h : ⦃I⦄ (setC 1) ⪯[ofStateRepr view] a ⦃fun _ _ => I; E⦄)
+    (_ : true = false → ⦃I⦄ (setC 2) ⪯[ofStateRepr view] b ⦃fun _ _ => I; E⦄) :
+    ⦃I⦄ one ⪯[ofStateRepr view] (VacuousBranchTest.pick a b) ⦃fun _ _ => I; E⦄ := h
+
+distill_def vacTriple : BlockM (BitVec 64) Unit from
+  ⦃fun _ => True⦄ one ⪯[ofStateRepr view] vacTriple
+    ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  using [RefSpec.pick (I := fun _ => True)] with finish
+
+/--
+info: def VacuousBranchTest.vacTriple : BlockM (BitVec 64) Unit :=
+pick (modifyIf (fun x => True) fun x => 1) (modifyIf (fun x => True) fun x => 2)
+-/
+#guard_msgs in
+#print vacTriple
 
 end VacuousBranchTest

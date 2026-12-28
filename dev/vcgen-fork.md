@@ -245,7 +245,8 @@ verification conditions, which assigns the holes of their equations, without rec
 A branch whose hypotheses simplify to `False` is dead code as well. For the premise
 `b = false → wrp γ y ay Q E s` of a rule and the value `b := true`, the simplification of the goal
 `true = false → ⊤ ⊑ wrp γ y ?ay Q E s` closes it. `recordVacuous` records the candidate
-`⊤ ⊑ wrp γ y ?ay Q E s`, which is the goal without the propositions among its binders. The split of
+`⊤ ⊑ wrp γ y ?ay Q E s`, which is the goal without the propositions among its binders. A premise
+`b = false → ⦃P⦄ y ⪯[γ] ay ⦃Q; E⦄` gives the candidate `⦃P⦄ y ⪯[γ] ?ay ⦃Q; E⦄`. The split of
 `if true = true then x else y` closes the `else` branch the same way. So the abstract program keeps
 both branches of the concrete program, and the hole of each branch gets the abstract program of the
 branch.

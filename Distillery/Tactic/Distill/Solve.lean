@@ -144,18 +144,21 @@ def openHoles (e : Expr) : VCGenM (Array MVarId) := do
     return (← m.getKind) matches .natural && !(← m.isAssigned)
 
 -- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. If `B` is
--- `pre ⊑ wrp …` with open holes, the run distills `B` without the propositions among `ys`. For
--- `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
+-- `pre ⊑ wrp …` or a triple `⦃P⦄ y ⪯[γ] ?ay ⦃Q; E⦄`, and has open holes, the run distills `B`
+-- without the propositions among `ys`. For `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the dead-code
+-- goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
 def recordVacuous (target : Expr) : VCGenM Unit := do
   let some ty ← forallTelescope target fun ys B => do
-      let_expr PartialOrder.rel _ _ _ rhs := B | return none
-      let some info := isWRPApp? rhs | return none
+      -- `Refinement` and `wrp` both start with the arguments `CProg AProg CVal AVal`.
+      let e := if B.isAppOfArity ``PartialOrder.rel 4 then B.appArg! else B
+      unless e.isAppOf ``Distillery.Refinement || (isWRPApp? e).isSome do return none
+      let (value, aValue) := (e.getArg! 2, e.getArg! 3)
       let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
       if xs.size == ys.size then return none
       let ty ← mkForallFVarsS xs B
-      if [ty, info.AValue, info.Value].any (·.hasAnyFVar fun x => ys.any (·.fvarId! == x)) then
+      if [ty, aValue, value].any (·.hasAnyFVar fun x => ys.any (·.fvarId! == x)) then
         return none
-      return some (ty, info.AValue, info.Value)
+      return some (ty, aValue, value)
     | return
   let (ty, aValue, value) := ty
   let holes ← openHoles ty
