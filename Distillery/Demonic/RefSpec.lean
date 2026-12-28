@@ -22,7 +22,7 @@ namespace Distillery
     [MonadicWP.IsLaxDistrib CM]
     {CV AV : Type} {cv : CV} {av : AV} {P : Prop} {R : CV → AV → Prop}
     (h : PureRefinement cv av P R) {Q : CV → AV → Prop} {E : EStack⟨⟩} :
-    ⦃(∀ c x, c = cv → PureRefinement c x True R → Q c x)⦄ (Pure.pure cv : CM CV)
+    ⦃(∀ c x, cv = c → PureRefinement c x True R → Q c x)⦄ (Pure.pure cv : CM CV)
       ⪯[Concretization.id] (Demonic.assert P >>= fun _ => Pure.pure av) ⦃Q; E⦄ := by
   by_cases hP : P
   · rw [Demonic.assert_bind_of_pos hP]

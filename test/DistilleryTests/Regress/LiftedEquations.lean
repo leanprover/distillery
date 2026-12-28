@@ -13,9 +13,9 @@ and the two-sided split applies. Without the substitution, the split rule fails 
 `ba < n`.
 
 In `progA`, the postcondition of `RefSpec.pure_Demonic` for `pure 7` binds `a`, the equation
-`a = 7` and the entry `PureRefinement a x True Eq`. The value solver abstracts `a + 1` by that
-entry to `x + 1`. If the engine substituted `a := 7`, the entry would become
-`PureRefinement 7 x True Eq`, and `simp` would fold `a + 1` to `8`.
+`7 = a` and the entry `PureRefinement a x True Eq`. The engine substitutes only a variable on the
+left side of an equation, so `a` stays, and the value solver abstracts `a + 1` by that entry to
+`x + 1`.
 -/
 
 open Std.WP Lean.Order Distillery
