@@ -1511,8 +1511,10 @@ def wpMatchChain? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := go
 matcher, that mentions a variable outside the context of the abstract hole, such as a value that the
 run read from the concrete state. The value solver gives the abstract value `ad` with `d = ad` under
 the relation `Eq`, and the concrete program is rewritten to split on `ad`, so the split of
-`wpMatch?` gives the abstract program a condition in the hole's context. The guards of the
-solution are verification conditions. A matcher whose motive depends on its discriminants, or
+`wpMatch?` gives the abstract program a condition in the hole's context. If the abstract program is
+a given split of the same kind with another condition `ad`, the value solver proves `d = ad`. For the
+entry `PureRefinement bc ba True Eq`, the programs `if bc < n then …` and `if ba < n then …` then
+split on `ba < n`. The guards of the solution are verification conditions. A matcher whose motive depends on its discriminants, or
 that names an equation of a discriminant, stays as it is. -/
 def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) :=
@@ -1521,7 +1523,17 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let isIte := prog.isAppOfArity ``ite 5
   let isDite := prog.isAppOfArity ``dite 5
   let isCond := prog.isAppOfArity ``cond 4
-  let some outside ← outsideHole? info | return none
+  let abs ← instantiateMVarsIfMVarAppS info.abs
+  let outside? ← outsideHole? info
+  if outside?.isNone then
+    unless prog.getAppFn.isConst && abs.getAppFn.isConstOf prog.getAppFn.constName! &&
+      abs.getAppNumArgs == prog.getAppNumArgs do return none
+  let abstracts (i : Nat) : VCGenM Bool := do
+    let d := prog.getArg! i
+    if let some outside := outside? then return outside d
+    let ad := abs.getArg! i
+    if d.hasExprMVar || ad.hasExprMVar then return false
+    return (← isDefEqS (← Sym.inferType d) (← Sym.inferType ad)) && !(← isDefEqS d ad)
   -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
   -- whose motive does not depend on the discriminants.
   let mut idx? : Option Nat := none
@@ -1532,22 +1544,22 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       pure (ys.size == m.discrs.size && !body.hasAnyFVar (ys.map (·.fvarId!)).contains)
     if independent && m.discrInfos.all (·.hName?.isNone) then
       let off := m.params.size + 1
-      if let some i := m.discrs.findIdx? outside then
-        idx? := some (off + i)
+      idx? ← (List.range m.discrs.size).findSomeM? fun i => do
+        return if ← abstracts (off + i) then some (off + i) else none
   let some idx := idx? | return none
   let d := prog.getArg! idx
-  unless outside d do return none
+  unless ← abstracts idx do return none
   let T ← Sym.inferType d
   let l ← Sym.getLevel T
   let v := l.dec.getD Level.zero
-  let ad ← shareCommon (← mkFreshExprMVar T)
+  let ad ← if outside?.isSome then shareCommon (← mkFreshExprMVar T) else pure (abs.getArg! idx)
   let eqT ← mkAppNS (← mkConstS ``Eq [l]) #[T]
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
   let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
   let ad ← instantiateMVarsS ad
-  if outside ad || ad.hasExprMVar then return none
+  if outside?.any (· ad) || ad.hasExprMVar then return none
   -- `hc : d = ad`
   let hc := mkApp g (mkConst ``True.intro)
   let fn := prog.getAppFn
@@ -1561,7 +1573,8 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
       pure (prog', mkApp6 (mkConst ``congrArg [l, ← Sym.getLevel progTy]) T progTy d ad motive hc)
     else do
       let α := args[0]!
-      let inst ← mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
+      let inst ← if outside?.isSome then mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
+        else pure (abs.getArg! 2)
       if isIte then
         let prog' ← mkAppNS fn #[α, ad, inst, args[3]!, args[4]!]
         let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α args[3]!)

@@ -525,7 +525,10 @@ discriminant that mentions a variable outside the context of the abstract hole, 
 the run read from the concrete state: the value solver gives its abstract value `ad` with `d = ad`
 under `Eq`, and the concrete program is rewritten to split on `ad` (`ite_congr`, `dite_congr`, or
 `congrArg` for a matcher whose motive does not depend on its discriminants). The rewritten `ite`
-and `dite` decide `ad` by `Classical.propDecidable`.
+and `dite` decide `ad` by `Classical.propDecidable`. If the
+abstract program is a given split of the same kind, `ad` is its condition or discriminant, and the
+rewritten `ite` and `dite` take its `Decidable` instance. For the entry `PureRefinement bc ba True Eq`,
+`if bc < n then …` and the given `if ba < n then …` split on `ba < n`.
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into
 a chain of `dite`s, if the matcher has one discriminant, a motive that does not depend on it, no
@@ -540,7 +543,7 @@ the relation of the value solver: for `w` with the number `n` under `WordNat`, `
 After the split of a hole `?h xs`, the holes of the branches take the context of `?h` extended by
 `xs`, so that the split of a later `dite` of the chain recognizes `w` as outside of the hole.
 
-**Acceptance.** Test: `Regress/Split`. Bench: without the η-reduction of the matcher alternatives,
+**Acceptance.** Tests: `Regress/Split`, `Regress/GivenSplit`. Bench: without the η-reduction of the matcher alternatives,
 the kernel takes 11 % more instructions on `MatchSplit`.
 
 ### D8. Existential witness

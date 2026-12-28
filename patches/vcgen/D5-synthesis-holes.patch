@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-28 13:50:38.808396257 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-28 13:50:38.818323212 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-28 15:47:17.722547521 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-28 15:47:17.732697983 +0000
 @@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -32,7 +32,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /-- Strip an annotation, such as the `noImplicitLambda` metadata a tactic `have`/`let`/`suffices`
  leaves on the goal, so later strategies and the backward rules they invoke see the bare target. -/
-@@ -192,7 +200,7 @@
+@@ -204,7 +212,7 @@
  introduce it into the local context. -/
  def targetLetIntro? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
    let .letE name _ val body _ := target | return none
@@ -41,7 +41,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← goal.replaceTargetDefEqFast (← Sym.instantiateRevBetaS body #[val]))
    else
-@@ -508,7 +516,7 @@
+@@ -520,7 +528,7 @@
    let .letE name type val body nondep := info.prog.getAppFn | return none
    let appArgs := info.prog.getAppRevArgs
    let val ← reduceHead val
@@ -50,7 +50,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      let body' ← Sym.instantiateRevBetaS body #[val]
      return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
-@@ -525,7 +533,7 @@
+@@ -537,7 +545,7 @@
  def rhsLet? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
    let .letE name type val body nondep := rhs | return none
    let (goal, val) ← simpHaveValue scope goal name type (← reduceHead val) body nondep
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -552,6 +560,928 @@
+@@ -564,6 +572,941 @@
    | .goal g => return some [g]
    | .noProgress => return none
  
@@ -910,8 +910,10 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +matcher, that mentions a variable outside the context of the abstract hole, such as a value that the
 +run read from the concrete state. The value solver gives the abstract value `ad` with `d = ad` under
 +the relation `Eq`, and the concrete program is rewritten to split on `ad`, so the split of
-+`wpMatch?` gives the abstract program a condition in the hole's context. The guards of the
-+solution are verification conditions. A matcher whose motive depends on its discriminants, or
++`wpMatch?` gives the abstract program a condition in the hole's context. If the abstract program is
++a given split of the same kind with another condition `ad`, the value solver proves `d = ad`. For the
++entry `PureRefinement bc ba True Eq`, the programs `if bc < n then …` and `if ba < n then …` then
++split on `ba < n`. The guards of the solution are verification conditions. A matcher whose motive depends on its discriminants, or
 +that names an equation of a discriminant, stays as it is. -/
 +def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
 +    VCGenM (Option (List MVarId)) :=
@@ -920,7 +922,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let isIte := prog.isAppOfArity ``ite 5
 +  let isDite := prog.isAppOfArity ``dite 5
 +  let isCond := prog.isAppOfArity ``cond 4
-+  let some outside ← outsideHole? info | return none
++  let abs ← instantiateMVarsIfMVarAppS info.abs
++  let outside? ← outsideHole? info
++  if outside?.isNone then
++    unless prog.getAppFn.isConst && abs.getAppFn.isConstOf prog.getAppFn.constName! &&
++      abs.getAppNumArgs == prog.getAppNumArgs do return none
++  let abstracts (i : Nat) : VCGenM Bool := do
++    let d := prog.getArg! i
++    if let some outside := outside? then return outside d
++    let ad := abs.getArg! i
++    if d.hasExprMVar || ad.hasExprMVar then return false
++    return (← isDefEqS (← Sym.inferType d) (← Sym.inferType ad)) && !(← isDefEqS d ad)
 +  -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
 +  -- whose motive does not depend on the discriminants.
 +  let mut idx? : Option Nat := none
@@ -931,22 +943,22 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      pure (ys.size == m.discrs.size && !body.hasAnyFVar (ys.map (·.fvarId!)).contains)
 +    if independent && m.discrInfos.all (·.hName?.isNone) then
 +      let off := m.params.size + 1
-+      if let some i := m.discrs.findIdx? outside then
-+        idx? := some (off + i)
++      idx? ← (List.range m.discrs.size).findSomeM? fun i => do
++        return if ← abstracts (off + i) then some (off + i) else none
 +  let some idx := idx? | return none
 +  let d := prog.getArg! idx
-+  unless outside d do return none
++  unless ← abstracts idx do return none
 +  let T ← Sym.inferType d
 +  let l ← Sym.getLevel T
 +  let v := l.dec.getD Level.zero
-+  let ad ← shareCommon (← mkFreshExprMVar T)
++  let ad ← if outside?.isSome then shareCommon (← mkFreshExprMVar T) else pure (abs.getArg! idx)
 +  let eqT ← mkAppNS (← mkConstS ``Eq [l]) #[T]
 +  let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
 +    #[T, T, d, ad, ← mkConstS ``True, eqT]
 +  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
 +  let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
 +  let ad ← instantiateMVarsS ad
-+  if outside ad || ad.hasExprMVar then return none
++  if outside?.any (· ad) || ad.hasExprMVar then return none
 +  -- `hc : d = ad`
 +  let hc := mkApp g (mkConst ``True.intro)
 +  let fn := prog.getAppFn
@@ -960,7 +972,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      pure (prog', mkApp6 (mkConst ``congrArg [l, ← Sym.getLevel progTy]) T progTy d ad motive hc)
 +    else do
 +      let α := args[0]!
-+      let inst ← mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
++      let inst ← if outside?.isSome then mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
++        else pure (abs.getArg! 2)
 +      if isIte then
 +        let prog' ← mkAppNS fn #[α, ad, inst, args[3]!, args[4]!]
 +        let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α args[3]!)
@@ -988,7 +1001,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -565,6 +1495,7 @@
+@@ -577,6 +1520,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -996,7 +1009,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    return some goals
-@@ -623,7 +1554,8 @@
+@@ -635,7 +1579,8 @@
  backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
@@ -1006,7 +1019,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -635,9 +1567,9 @@
+@@ -647,9 +1592,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -1018,7 +1031,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -659,10 +1591,17 @@
+@@ -671,10 +1616,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -1037,7 +1050,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -744,6 +1683,8 @@
+@@ -756,6 +1708,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1047,9 +1060,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-28 13:50:38.807383541 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-28 13:50:38.818469369 +0000
-@@ -142,13 +142,16 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-28 15:47:17.721497470 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-28 15:47:17.732838161 +0000
+@@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
          { goal := { goal with mvarId := mv }, scope, dead := s.dead })
@@ -1070,8 +1083,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 13:50:38.808490517 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 13:50:38.818541797 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 15:47:17.722653378 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 15:47:17.732906282 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
