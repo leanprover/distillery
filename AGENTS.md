@@ -131,6 +131,10 @@ them in `bench/results.csv` and compares two commits (`dev/bench.md`, section "R
   variants.
 - A spec exists once for each program form that the engine matches. Specs for the forms `c >>= k`
   and `c` are different specs, because the rule matcher keys on the program.
+- A spec states the obligation for its continuation as `wrp` in its precondition, as `Spec.bind` of
+  `vcgen` does with `wp`. For `getVar x >>= k`, the precondition is
+  `fun s => s.locals x ≐ᵥ v ∧ wrp memOf (k v) b Q E s`. A spec has a premise `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`
+  only if matching its conclusion determines `P`, as for the invariant `I` of `RefSpec.cells`.
 - A test or a demo does not restate a library lemma as a wrapper.
 - A user-facing statement is a `Refinement` triple `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`. `wrp` is the form of the
   engine and of the proofs inside the library.
