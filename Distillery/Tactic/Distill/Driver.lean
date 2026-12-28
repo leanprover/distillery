@@ -160,7 +160,8 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   let postponed ← postponedHolesExt.getState
   let mut found := false
   for c in cands do
-    if ← c.holes.anyM fun h => return !(← h.isAssigned) && !postponed.contains h then
+    if ← c.holes.anyM fun h =>
+        return !(← h.isAssigned) && !(← h.isDelayedAssigned) && !postponed.contains h then
       let aValue ← instantiateMVarsS c.aValue
       if aValue.isMVar then discard <| isDefEqS aValue c.value
       worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }

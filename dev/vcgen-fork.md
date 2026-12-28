@@ -380,7 +380,8 @@ the check is `set 5 ≡ set 5`. For the cell `set 6`, the check fails, and the r
 error of the spec of the concrete program at the key `5`. A test that the simp set leaves open, and a goal that reaches a postponed hole at other open
 arguments, such as `(k, setC 6).fst`, are errors (`Regress/PostponedKeyError`). The dead-code
 candidates of `D1` count a postponed hole as filled, so dead code adds no key to it
-(`Regress/PostponedDeadKey`).
+(`Regress/PostponedDeadKey`). A hole with a delayed assignment `?F xs := ?b` counts as filled as well
+(`Regress/DeadFilledHole`).
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -440,7 +441,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.

@@ -19,6 +19,7 @@ import DistilleryTests.Regress.LiftedEquations
 import DistilleryTests.Regress.CongrArity
 import DistilleryTests.Regress.ClosedKeySplit
 import DistilleryTests.Regress.PostponedDeadKey
+import DistilleryTests.Regress.DeadFilledHole
 import DistilleryTests.Regress.TailReshape
 import DistilleryTests.Regress.PostponedKeyError
 import DistilleryTests.Regress.PostponedOpenArg
