@@ -96,8 +96,9 @@ public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.Stop
     | .closed => return
     | .goal mvarId => goal := { goal with mvarId }
     | .noProgress => pure ()
-  goal ← processHypotheses goal
-  if goal.inconsistent then return
+  if record then
+    goal ← processHypotheses goal
+    if goal.inconsistent then return
   let some mvarId ← cleanupVC goal.mvarId | return
   unless record do return
   mvarId.setKind .syntheticOpaque
@@ -124,8 +125,15 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
     -- A rule also returns the arguments that its unification leaves open, such as the parts of an
     -- abstract program. They are no conditions: other goals assign them.
     unless ← Meta.isProp (← s.goal.mvarId.getType) do continue
-    let goal ← processHypotheses { s.goal with mvarId := ← finalizeJoinPoint s.goal.mvarId }
-    if goal.inconsistent then continue
+    let mvarId ← finalizeJoinPoint s.goal.mvarId
+    -- `grind` closes a goal with contradictory hypotheses, which is dead code. A goal of dead code
+    -- skips `grind`, so that the run distills its program.
+    let mut goal := { s.goal with mvarId }
+    unless s.dead do
+      goal ← processHypotheses goal
+      if goal.inconsistent then
+        mvarId.withContext do recordDead (← mvarId.getType)
+        continue
     if ← isWPGoal goal.mvarId then
       match ← Profile.measure (fun _ => "solve wp") <|
           Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with

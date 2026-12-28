@@ -251,6 +251,11 @@ A branch whose hypotheses simplify to `False` is dead code as well. For the prem
 both branches of the concrete program, and the hole of each branch gets the abstract program of the
 branch.
 
+The `grind` step of `with` closes a branch whose hypotheses contradict each other, such as the `none`
+arm of `do let a ← pure (some 3); match a with | some v => pure v | none => pure 0`. `work` records
+the goal of this branch as a candidate (`recordDead`). A candidate and its subgoals skip the `grind`
+step, which would close them by the same contradiction.
+
 A candidate also records the abstract and the concrete result types of the program that dropped
 `Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `RefSpec.bind` gives the abstract part
 `?x : EM ?AV`, and `RefSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
@@ -259,7 +264,8 @@ runs a candidate, it assigns an open abstract result type, here `?AV := String`,
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:
 `DistillArgs` for a core spec in the list, `ForkTracer`, `Regress/DeadCode`,
 `Regress/ThrowResultType` for the default of the abstract result type,
-`Regress/VacuousBranch` for a vacuous branch, and `Regress/FailedRuleUndo` for the goals without
+`Regress/VacuousBranch` for a vacuous branch, `Regress/ContradictoryBranch` for a branch with
+contradictory hypotheses, and `Regress/FailedRuleUndo` for the goals without
 a proposition.
 
 ### D2. No frame rules

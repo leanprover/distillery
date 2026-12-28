@@ -149,29 +149,38 @@ def openHoles (e : Expr) : VCGenM (Array MVarId) := do
   (← getMVars (← instantiateMVarsS e)).filterM fun m => do
     return (← m.getKind) matches .natural && !(← m.isAssigned)
 
--- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. If `B` is
--- `pre ⊑ wrp …` or a triple `⦃P⦄ y ⪯[γ] ?ay ⦃Q; E⦄`, and has open holes, the run distills `B`
--- without the propositions among `ys`. For `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the dead-code
--- goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
-def recordVacuous (target : Expr) : VCGenM Unit := do
-  let some ty ← forallTelescope target fun ys B => do
-      -- `Refinement` and `wrp` both start with the arguments `CProg AProg CVal AVal`.
-      let e := if B.isAppOfArity ``PartialOrder.rel 4 then B.appArg! else B
-      unless e.isAppOf ``Distillery.Refinement || (isWRPApp? e).isSome do return none
-      let (value, aValue) := (e.getArg! 2, e.getArg! 3)
-      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
-      if xs.size == ys.size then return none
-      let ty ← mkForallFVarsS xs B
-      if [ty, aValue, value].any (·.hasAnyFVar fun x => ys.any (·.fvarId! == x)) then
-        return none
-      return some (ty, aValue, value)
-    | return
-  let (ty, aValue, value) := ty
+/-- The abstract and the concrete result types of the program of the goal `∀ ys, pre ⊑ rhs` or
+`∀ ys, ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`: those of the outermost `wrp` in `rhs`, or those of the triple. `wrp` and
+`Refinement` take the arguments `CProg AProg CVal AVal` first. -/
+def programResultTypes? (e : Expr) : Option (Expr × Expr) := do
+  let B := e.getForallBody
+  let rhs := if B.isAppOfArity ``PartialOrder.rel 4 then B.appArg! else B
+  let e ← rhs.find? fun e => (isWRPApp? e).isSome || e.isAppOfArity ``Distillery.Refinement 23
+  let (value, aValue) := (e.getArg! 2, e.getArg! 3)
+  if value.hasLooseBVars || aValue.hasLooseBVars then none
+  return (aValue, value)
+
+/-- Record the goal `ty` of dead code, if it has a program and open holes. -/
+def recordDead (ty : Expr) : VCGenM Unit := do
+  let some (aValue, value) := programResultTypes? ty | return
   let holes ← openHoles ty
   if holes.isEmpty then return
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
   deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes, aValue, value })
   trace[Elab.Tactic.Do.vcgen] "dead branch {ty}"
+
+-- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. The run distills
+-- `B` without the propositions among `ys`. For `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the
+-- dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
+def recordVacuous (target : Expr) : VCGenM Unit := do
+  let some ty ← forallTelescope target fun ys B => do
+      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
+      if xs.size == ys.size then return none
+      let ty ← mkForallFVarsS xs B
+      if ty.hasAnyFVar fun x => ys.any (·.fvarId! == x) then return none
+      return some ty
+    | return
+  recordDead ty
 
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
