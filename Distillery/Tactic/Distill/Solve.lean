@@ -1327,7 +1327,7 @@ the spec, and `finalizeJoinPoint` assigns `?H` before the run reaches the join R
 def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (Scope × List MVarId)) := do
   let .letE name type val body nondep := info.prog | return none
-  unless Lean.Elab.Tactic.Do.isJP name && val.isLambda do return none
+  unless Lean.Elab.Tactic.Do.isJP name do return none
   let abs ← instantiateMVarsIfMVarAppS info.abs
   unless abs.getAppFn.isMVar do return none
   goal.withContext do

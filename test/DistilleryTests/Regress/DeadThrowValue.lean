@@ -6,8 +6,8 @@ import DistilleryTests.Setup.Blocks
 In `let x ← if c = n then throw e else pure v; k x`, the branch `throw e >>= k` has the dead
 continuation `k`, and the abstract program keeps `k` as dead code. The concrete result `x` of the
 `throw` has the abstract result as its abstract value under every relation, so the abstract
-continuation mentions no concrete variable. The specs of `k` ask for the value of `x` (`elseA`,
-`matchA`), of the parameter of a join point (`joinA`), and of the components of a pair (`pairA`). The
+continuation mentions no concrete variable. The specs of `k` ask for the value of `x` (`elseA`), of
+the parameter of a join point (`matchA`, `joinA`), and of the components of a pair (`pairA`). The
 test pins the deviation "one worklist" of `dev/vcgen-fork.md`.
 -/
 
@@ -35,8 +35,11 @@ variable {α : Type}
   exact wrp_transport h Qa Ea s (by simp only [meet_apply, meet_prop_eq_and]; exact ⟨hs.1.2, hs.2⟩)
 
 noncomputable def elseP (n c : BitVec 64) : BlockM CS Unit := do
-  let x : BitVec 64 ← if c = n then throw (.lbl 3) else pure (c + 1)
-  setC x
+  if c = n then
+    let x : BitVec 64 ← throw (.lbl 3)
+    setC x
+  else
+    setC (c + 1)
 
 distill_def elseA (n c : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (elseP n c) ⪯[ofStateRepr view] elseA
@@ -49,9 +52,7 @@ fun n c =>
   if c = n then do
     let av ← throw (Lbl.lbl 3)
     modifyIf (fun x => True) fun x => av
-  else do
-    let y ← pure (c + 1)
-    modifyIf (fun x => True) fun x => y
+  else modifyIf (fun x => True) fun x => c + 1
 -/
 #guard_msgs in
 #print elseA
@@ -70,13 +71,14 @@ distill_def matchA (o : Option (BitVec 64)) : BlockM (BitVec 64) Unit from
 /--
 info: def Distillery.Blocks.DeadThrowValue.matchA : Option (BitVec 64) → BlockM (BitVec 64) Unit :=
 fun o =>
+  have __do_jp := fun x => modifyIf (fun x => True) fun x_1 => x;
   match o with
   | none => do
     let av ← throw (Lbl.lbl 3)
-    modifyIf (fun x => True) fun x => av
+    __do_jp av
   | some v => do
     let v ← pure v
-    modifyIf (fun x => True) fun x => v
+    __do_jp v
 -/
 #guard_msgs in
 #print matchA

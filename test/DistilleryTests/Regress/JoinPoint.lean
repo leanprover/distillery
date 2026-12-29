@@ -14,8 +14,12 @@ The program `wide` jumps to its join point after `pick x`, which returns one of 
 continuation of `pick x` is the postcondition of the split of `pick x`, and the run weakens it to a
 hypothesis `?H r r' s` that each of the three results establishes. So the run proves the
 continuation once, for a result `r` with the abstract value `r'`, and the abstract program has one
-jump after `pick x`. The test pins the deviation "synthesis holes" of
-`dev/vcgen-fork.md`.
+jump after `pick x`.
+
+The do-elaborator stores the code after an `if` as the constant `store` in `constP`, and as the
+partial application `storeAt v` in `partialP`. The program `chainP` has three `if`s with such join
+points, and its abstract program has one copy of `store`. The join point of `zeroP` has no
+parameter. The test pins the deviation "synthesis holes" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest
@@ -93,5 +97,130 @@ do
 -/
 #guard_msgs in
 #print wideA
+
+def store (x : Nat) : SM Nat Unit := do set x; set (x + 1)
+
+def constP (v : Nat) : SM Nat Unit := do
+  let s ← get
+  let x ← if 0 < s then pure (s + v) else pure v
+  store x
+
+distill_def constA (v : Nat) : SM Nat Unit from
+  ⦃fun _ => True⦄ (constP v) ⪯[γ Nat] constA ⦃fun _ _ _ => True⦄
+  using [constP, store]
+
+/--
+info: def JoinPointTest.constA : Nat → SM Nat Unit :=
+fun v => do
+  let x ← get
+  have __do_jp : Nat → StateT Nat Demonic PUnit := fun x => do
+    set x
+    set (x + 1)
+  if 0 < x then do
+      let _ ← pure (x + v)
+      __do_jp (x + v)
+    else do
+      let v ← pure v
+      __do_jp v
+-/
+#guard_msgs in
+#print constA
+
+def storeAt (v x : Nat) : SM Nat Unit := do set x; set (x + v)
+
+def partialP (v : Nat) : SM Nat Unit := do
+  let s ← get
+  let x ← if 0 < s then pure (s + v) else pure v
+  storeAt v x
+
+distill_def partialA (v : Nat) : SM Nat Unit from
+  ⦃fun _ => True⦄ (partialP v) ⪯[γ Nat] partialA ⦃fun _ _ _ => True⦄
+  using [partialP, storeAt]
+
+/--
+info: def JoinPointTest.partialA : Nat → SM Nat Unit :=
+fun v => do
+  let x ← get
+  have __do_jp : Nat → StateT Nat Demonic PUnit := fun x => do
+    set x
+    set (x + v)
+  if 0 < x then do
+      let _ ← pure (x + v)
+      __do_jp (x + v)
+    else do
+      let v ← pure v
+      __do_jp v
+-/
+#guard_msgs in
+#print partialA
+
+def step₃ (v x : Nat) : SM Nat Unit := do
+  let x ← if 3 < x then pure (x + v) else pure v
+  store x
+
+def step₂ (v x : Nat) : SM Nat Unit := do
+  let x ← if 2 < x then pure (x + v) else pure v
+  step₃ v x
+
+def chainP (v : Nat) : SM Nat Unit := do
+  let s ← get
+  let x ← if 1 < s then pure (s + v) else pure v
+  step₂ v x
+
+distill_def chainA (v : Nat) : SM Nat Unit from
+  ⦃fun _ => True⦄ (chainP v) ⪯[γ Nat] chainA ⦃fun _ _ _ => True⦄
+  using [chainP, step₂, step₃, store]
+
+/--
+info: def JoinPointTest.chainA : Nat → SM Nat Unit :=
+fun v => do
+  let x ← get
+  have __do_jp : Nat → StateT Nat Demonic PUnit := fun x =>
+    have __do_jp := fun x =>
+      have __do_jp := fun x => do
+        set x
+        set (x + 1);
+      if 3 < x then do
+        let _ ← pure (x + v)
+        __do_jp (x + v)
+      else do
+        let v ← pure v
+        __do_jp v;
+    if 2 < x then do
+      let _ ← pure (x + v)
+      __do_jp (x + v)
+    else do
+      let v ← pure v
+      __do_jp v
+  if 1 < x then do
+      let _ ← pure (x + v)
+      __do_jp (x + v)
+    else do
+      let v ← pure v
+      __do_jp v
+-/
+#guard_msgs in
+#print chainA
+
+def zeroP (v : Nat) : SM Nat Unit := do
+  let s ← get
+  have __do_jp : SM Nat Unit := store v
+  if 0 < s then __do_jp else __do_jp
+
+distill_def zeroA (v : Nat) : SM Nat Unit from
+  ⦃fun _ => True⦄ (zeroP v) ⪯[γ Nat] zeroA ⦃fun _ _ _ => True⦄
+  using [zeroP, store]
+
+/--
+info: def JoinPointTest.zeroA : Nat → SM Nat Unit :=
+fun v => do
+  let x ← get
+  have __do_jp : StateT Nat Demonic PUnit := do
+    set v
+    set (v + 1)
+  if 0 < x then __do_jp else __do_jp
+-/
+#guard_msgs in
+#print zeroA
 
 end JoinPointTest

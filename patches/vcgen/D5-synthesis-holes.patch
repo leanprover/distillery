@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:36.503152407 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:36.514515893 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 11:35:15.510231014 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 11:35:15.523701594 +0000
 @@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -724,7 +724,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
 +    VCGenM (Option (Scope × List MVarId)) := do
 +  let .letE name type val body nondep := info.prog | return none
-+  unless Lean.Elab.Tactic.Do.isJP name && val.isLambda do return none
++  unless Lean.Elab.Tactic.Do.isJP name do return none
 +  let abs ← instantiateMVarsIfMVarAppS info.abs
 +  unless abs.getAppFn.isMVar do return none
 +  goal.withContext do
@@ -1060,8 +1060,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 09:29:36.502128464 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 09:29:36.514735068 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 11:35:15.509078842 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 11:35:15.524379641 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1083,8 +1083,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 09:29:36.503275430 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 09:29:36.514860245 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 11:35:15.510330292 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 11:35:15.524482234 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

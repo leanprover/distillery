@@ -408,7 +408,8 @@ the read `have __s := (b, c)` of two loop variables leaves no binding in the abs
 (`Regress/PairRead`), and neither does `have p := Point.mk s v` (`Regress/StructRead`).
 
 A join point `have jp := fun xs => k xs; body` of the do-elaborator distills into an abstract join
-point (`wpJoinPoint?`). The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
+point (`wpJoinPoint?`). The value `k` can also be a constant or a partial application, such as
+`have jp := store; body`. The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
 `xᵢ` gets an abstract parameter `xᵢ'` with the entry `PureRefinement xᵢ xᵢ' True Rᵢ`, and a `PUnit`
 parameter stays as it is. The goal for `body` receives `jp'` and the spec
 `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (jp xs) (jp' xs') Q E ss`, and the goal for the
