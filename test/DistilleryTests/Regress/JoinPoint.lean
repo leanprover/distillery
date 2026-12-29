@@ -16,10 +16,11 @@ hypothesis `?H r r' s` that each of the three results establishes. So the run pr
 continuation once, for a result `r` with the abstract value `r'`, and the abstract program has one
 jump after `pick x`.
 
-The do-elaborator stores the code after an `if` as the constant `store` in `constP`, and as the
-partial application `storeAt v` in `partialP`. The program `chainP` has three `if`s with such join
-points, and its abstract program has one copy of `store`. The join point of `zeroP` has no
-parameter. The test pins the deviation "synthesis holes" of `dev/vcgen-fork.md`.
+The run eta-reduces the join point `fun x => store x` of `constP` to the constant `store`, and the
+join point `fun x => storeAt v x` of `partialP` to `storeAt v`. The program `chainP` has three `if`s
+with such join points, and its abstract program has one copy of `store`. The join point of `zeroP`
+has no parameter. The type `Cont` of the join point of `contP` hides its parameter, so the run
+substitutes the join point. The test pins the deviation "synthesis holes" of `dev/vcgen-fork.md`.
 -/
 
 open Std.WP Lean.Order Distillery SplitTest
@@ -222,5 +223,28 @@ fun v => do
 -/
 #guard_msgs in
 #print zeroA
+
+def Cont := Nat → SM Nat Unit
+
+def contP (v : Nat) : SM Nat Unit :=
+  have __do_jp : Cont := fun x => store x
+  if 0 < v then __do_jp v else __do_jp 1
+
+distill_def contA (v : Nat) : SM Nat Unit from
+  ⦃fun _ => True⦄ (contP v) ⪯[γ Nat] contA ⦃fun _ _ _ => True⦄
+  using [contP, store]
+
+/--
+info: def JoinPointTest.contA : Nat → SM Nat Unit :=
+fun v =>
+  if 0 < v then do
+    set v
+    set (v + 1)
+  else do
+    set 1
+    set 2
+-/
+#guard_msgs in
+#print contA
 
 end JoinPointTest

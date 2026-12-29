@@ -1340,7 +1340,9 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
         if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
         return some top
       | return none
-    let numParams ← Lean.Elab.Tactic.Do.getNumJoinParams type info.Prog
+    let some numParams ← liftMetaM <| observing? <|
+        Lean.Elab.Tactic.Do.getNumJoinParams type info.Prog
+      | return none
     -- The join parameters, with a fresh abstract type and relation for each one but a `PUnit`.
     let some paramTys ← forallBoundedTelescope type numParams fun xs _ => do
         let tys ← xs.mapM fun x => do instantiateMVars (← Sym.inferType x)
