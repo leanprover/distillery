@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:01:06.375070203 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-23 15:00:53.765417347 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:48.000252793 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:48.010648605 +0000
 @@ -11,6 +11,7 @@
  public import Lean.Elab.Tactic.VCGen.Simp
  public import Lean.Elab.Tactic.VCGen.RuleCache
@@ -10,15 +10,15 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Distillery.Tactic.Distill.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:01:06.375364600 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-23 15:01:06.229198451 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:42:48.000577886 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:42:48.009019974 +0000
 @@ -78,11 +78,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
  Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
 -so they never reach this path.
 +so they never reach this path. A condition that an entry of the value solver's environment `env`
-+states closes by that entry.
++states closes by that entry, and an equation of definitionally equal terms closes by `rfl`.
  -/
  public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason)
 -    (record := true) : VCGenM Unit := do
@@ -28,7 +28,15 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -134,8 +136,14 @@
+@@ -94,6 +96,7 @@
+     | .closed => return
+     | .goal mvarId => goal := { goal with mvarId }
+     | .noProgress => pure ()
++  if ← closeByRefl goal.mvarId then return
+   if record then
+     goal ← processHypotheses goal
+     if goal.inconsistent then return
+@@ -142,8 +145,14 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -45,8 +53,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:01:06.375431199 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:00:53.769747864 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:42:48.000656122 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:42:48.009138380 +0000
 @@ -481,8 +481,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)

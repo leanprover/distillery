@@ -23,6 +23,7 @@ namespace LoopVarsTest
 @[local distill_pure] distill_congr abs_eq (· = · : Nat → Nat → Prop)
 @[local distill_pure] distill_congr abs_lt (· < · : Nat → Nat → Prop)
 @[local distill_pure] distill_congr abs_not Not
+@[local distill_pure] distill_congr abs_some (Option.some · : Nat → Option Nat)
 
 section
 @[local distill_pure] distill_congr abs_pair Prod.mk
@@ -222,6 +223,60 @@ fun n => do
 #guard_msgs in
 #print nestedA
 
+/-! ## A program that matches on the loop value
+
+The `match` on the variable `c` reduces by the η rule of pairs to its alternative at `c.1`, `c.2.1`
+and `c.2.2`. -/
+
+noncomputable def matchVar (n : Nat) : BlockM CS Nat :=
+  forIn FixLoop.mk (0, 0, 1) (fun _ p => match p with
+    | (i, s, o) => if ¬ i = n then setC 7 >>= fun _ => pure (.yield (i + 1, s + i, o + s))
+      else pure (.done (i, s, o))) >>= fun p => pure p.2.1
+
+distill_loop matchVarA from matchVar
+
+/--
+info: def LoopVarsTest.matchVarA : Nat → BlockM (BitVec 64) Nat :=
+fun n => do
+  let mut a := (0, 0, 1)
+  repeat'
+    if ¬a.fst = n then 
+      modifyIf (fun x => True) fun x => 7
+      a := (a.fst + 1, a.snd.fst + a.fst, a.snd.snd + a.snd.fst)
+    else
+      a := (a.fst, a.snd.fst, a.snd.snd)
+      break
+  pure a.snd.fst
+-/
+#guard_msgs in
+#print matchVarA
+
+noncomputable def pairPattern (n : Nat) : BlockM CS Nat := do
+  let mut i := 0
+  let mut q := (0, 1)
+  while' i ≠ n do
+    setC 7
+    let (x, y) := q
+    q := (y, x + i)
+    i := i + 1
+  return q.1
+
+distill_loop pairPatternA from pairPattern
+
+/-! ## An early return -/
+
+noncomputable def early (n : Nat) : BlockM CS Nat := do
+  let mut i := 0
+  let mut s := 0
+  while' i ≠ n do
+    if s < 3 then return i
+    setC 7
+    s := s + i
+    i := i + 1
+  return s
+
+distill_loop earlyA from early
+
 /-! ## A given abstract program -/
 
 noncomputable def two (n : Nat) : BlockM CS Nat := do
@@ -286,6 +341,67 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoMatch
   distill [two]
+
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (matchVar n) ⪯[ofStateRepr view] (matchVarA n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold matchVarA
+  distill [matchVar]
+
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (pairPattern n) ⪯[ofStateRepr view] (pairPatternA n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold pairPatternA
+  distill [pairPattern]
+
+noncomputable def threeMatch (n : Nat) : BlockM (BitVec 64) Nat :=
+  forIn FixLoop.mk (0, 0, 1) (fun _ p => match p with
+    | (i, s, o) => if ¬ i = n then do
+        modifyIf (fun _ => True) fun _ => 7
+        pure (.yield (i + 1, s + i, o + (s + i)))
+      else pure (.done (i, s, o))) >>= fun p => pure p.2.2
+
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (three n) ⪯[ofStateRepr view] (threeMatch n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold threeMatch
+  distill [three]
+
+/-! The programs return the loop value as `p` and as `(p.1, p.2)`. -/
+
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (early n) ⪯[ofStateRepr view] (earlyA n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold earlyA
+  distill [early]
+
+noncomputable def twoWhole (n : Nat) : BlockM (BitVec 64) Nat :=
+  forIn FixLoop.mk (0, 0) (fun _ p => if ¬ p.1 = n then do
+      modifyIf (fun _ => True) fun _ => 7
+      pure (.yield (p.1 + 1, p.2 + p.1))
+    else pure (.done p)) >>= fun p => pure p.2
+
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (twoWhole n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold twoWhole
+  distill [two]
+
+/-! No rule abstracts `Nat.log2`, and the error names the term. -/
+
+noncomputable def noRule (n : Nat) : BlockM CS Nat := do
+  let mut i := 0
+  let mut s := 0
+  while' i ≠ n do
+    setC 7
+    s := Nat.log2 i
+    i := i + 1
+  return s
+
+/--
+error: distill: no `@[distill_pure]` rule abstracts
+  i✝.log2
+-/
+#guard_msgs in
+example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (noRule n) ⪯[ofStateRepr view] (twoA n)
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  unfold twoA
+  distill [noRule]
 
 end
 

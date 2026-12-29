@@ -79,7 +79,7 @@ With `record := false`, as for a goal of dead code, the condition is simplified 
 assigns the holes of its equations, and then dropped.
 Invariant subgoals are handled separately by `handleInvariantSubgoals` directly inside `work`,
 so they never reach this path. A condition that an entry of the value solver's environment `env`
-states closes by that entry.
+states closes by that entry, and an equation of definitionally equal terms closes by `rfl`.
 -/
 public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.StopReason)
     (env : PureEnv) (record := true) : VCGenM Unit := do
@@ -96,6 +96,7 @@ public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.Stop
     | .closed => return
     | .goal mvarId => goal := { goal with mvarId }
     | .noProgress => pure ()
+  if ← closeByRefl goal.mvarId then return
   if record then
     goal ← processHypotheses goal
     if goal.inconsistent then return

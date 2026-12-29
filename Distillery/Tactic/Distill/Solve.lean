@@ -627,8 +627,16 @@ def wpConsumeMData? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := 
   let .mdata .. := info.prog | return none
   return some (← replaceProgDefEq goal info info.prog.consumeMData)
 
+/-- Reduce the head of the program `prog` with `reduceHead?`. A `match` on a pair variable `c`
+reduces by the η rule of pairs to its alternative at the kernel projections of `c`, which become
+`c.1` and `c.2`. -/
+def reduceProgHead? (prog : Expr) : VCGenM (Option Expr) := do
+  let some prog' ← reduceHead? prog | return none
+  unless prog.getAppFn.isConst && (prog'.find? (·.isProj)).isSome do return some prog'
+  return some (← shareCommonInc (← Sym.foldProjs prog'))
+
 def wpReduceHead? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
-  let some prog ← reduceHead? info.prog | return none
+  let some prog ← reduceProgHead? info.prog | return none
   return some (← replaceProgDefEq goal info prog)
 
 /-- Reduce the head of a given abstract program, and substitute the `let` and `have` at its head. The
@@ -639,7 +647,7 @@ def wpReduceAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
     | .mvar _ => return none
     | .letE _ _ val body _ => mkAppRevS (← Sym.instantiateRevBetaS body #[val]) abs.getAppRevArgs
     | _ =>
-      let some abs' ← reduceHead? abs | return none
+      let some abs' ← reduceProgHead? abs | return none
       pure abs'
   return some (← setAbs goal info abs')
 
@@ -1562,7 +1570,7 @@ the relation `Eq`, and the concrete program is rewritten to split on `ad`, so th
 `wpMatch?` gives the abstract program a condition in the hole's context. If the abstract program is
 a given split of the same kind with another condition `ad`, the value solver proves `d = ad`. For the
 entry `PureRefinement bc ba True Eq`, the programs `if bc < n then …` and `if ba < n then …` then
-split on `ba < n`. The guards of the solution are verification conditions. A matcher whose motive depends on its discriminants, or
+split on `ba < n`. The concrete `if` also takes the `Decidable` instance of the given `if`. The guards of the solution are verification conditions. A matcher whose motive depends on its discriminants, or
 that names an equation of a discriminant, stays as it is. -/
 def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) :=
@@ -1581,7 +1589,11 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     if let some outside := outside? then return outside d
     let ad := abs.getArg! i
     if d.hasExprMVar || ad.hasExprMVar then return false
-    return (← isDefEqS (← Sym.inferType d) (← Sym.inferType ad)) && !(← isDefEqS d ad)
+    unless ← isDefEqS (← Sym.inferType d) (← Sym.inferType ad) do return false
+    if isIte || isDite then
+      -- The split decides both conditions by one instance.
+      return !((← isDefEqS d ad) && (← isDefEqS (prog.getArg! 2) (abs.getArg! 2)))
+    return !(← isDefEqS d ad)
   -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
   -- whose motive does not depend on the discriminants.
   let mut idx? : Option Nat := none
@@ -1607,13 +1619,17 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let vcs ← if optional then
+  let same ← pure outside?.isNone <&&> isDefEqS d ad
+  let vcs ← if same then
+      g.mvarId!.assign (mkLambda `h .default (mkConst ``True) (mkApp2 (mkConst ``Eq.refl [l]) T d))
+      pure []
+    else if optional then
       let saved ← (saveState : MetaM Meta.SavedState)
       try solvePureRefinement scope scope.pureEnv g.mvarId!
       catch _ => (saved.restore : MetaM Unit); return none
     else solvePureRefinement scope scope.pureEnv g.mvarId!
   let ad ← instantiateMVarsS ad
-  if outside?.any (· ad) || ad.hasExprMVar || ad == d then return none
+  if outside?.any (· ad) || ad.hasExprMVar || (ad == d && !same) then return none
   -- `hc : d = ad`
   let hc := mkApp g (mkConst ``True.intro)
   let fn := prog.getAppFn

@@ -511,6 +511,11 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 The `grind` step `distill` of the frontend sets `outer` of `pureEnv` to the variables of the
 context of the hole.
 
+A condition closes by the entry that states it, and an equation between terms without holes closes by
+`rfl` at reducible transparency (`emitVC`). If a program returns the loop value `p` and the other
+returns `(p.1, p.2)`, the condition `ForInStep.done a = ForInStep.done (a.1, a.2)` closes by the η
+rule of pairs (`Regress/LoopVars`).
+
 **Acceptance.** `D5` uses the solver. Tests: `Regress/IdentityEntry`, `Regress/OuterKeys`,
 `Regress/PureRuleRollback`, `Regress/PureVal`, `Regress/ValEq`, `Regress/SimpEntry`.
 
@@ -538,6 +543,9 @@ rewritten `ite` and `dite` take its `Decidable` instance. For the entry `PureRef
 `if bc < n then …` and the given `if ba < n then …` split on `ba < n`. `wpReduceAbs?` first reduces
 the head of a given abstract program and substitutes its `have`s: the abstract body
 `have i := a.1; if i < n then …` becomes `if a.1 < n then …`, which is a split (`Regress/LoopVars`).
+`wpReduceHead?` and `wpReduceAbs?` fold the kernel projections that the reduction of a `match` on a
+pair variable leaves (`reduceProgHead?`). The rewritten `ite` takes the instance of a given `ite` also
+if both conditions are equal, since the split rule decides both by one instance.
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into
 a chain of `dite`s, if the matcher has one discriminant, a motive that does not depend on it, no

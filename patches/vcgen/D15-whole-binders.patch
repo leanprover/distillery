@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:29:25.144287628 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:29:25.145075589 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:02.068233407 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:02.069057172 +0000
 @@ -182,10 +182,27 @@
      | return
    recordDead ty
@@ -55,7 +55,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if goal == oldGoal then
      throwError "Failed to intro forall target {goal}"
    return some (← recordEqs scope goal start subst, [goal])
-@@ -1106,11 +1124,13 @@
+@@ -1114,11 +1132,13 @@
    mkAppNS (← mkConstS ctor.name us) (params ++ fields)
  
  /-- Strategy 9b: introduce an existential on the `Prop` lattice. The witness of `pre ⊑ ∃ x, p x` is a

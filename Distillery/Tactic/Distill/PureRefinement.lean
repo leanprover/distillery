@@ -27,7 +27,8 @@ normal form of each `cv`, and also under a `⊤ ⊑` precondition. It applies th
 unifies with the goal, in this order: the environment rules for `cv`, and then the
 `@[distill_pure]` rules by priority. It then solves the premises of that rule in order. A failed
 premise is a failure of the goal. An `@[distill_pure]` rule without premises applies only if its
-abstract value mentions no free variable of the `c` of an environment entry.
+abstract value mentions no free variable of the `c` of an environment entry, also not through a
+local definition.
 
 The solver solves the goal at a fresh precondition `?P₀` and simplifies `?P₀` to `P` with the
 `simp` methods of the run. A goal whose guard is a hole gets `P`. A goal with a guard `P_goal`
@@ -244,6 +245,18 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
         else env.pairs }
   return env
 
+/-- `true` iff `e` mentions a variable of `env.keys`, also through the value of a local definition,
+such as `some i` with `i := c.1` for the entry of `c`. -/
+def PureEnv.mentionsKey (env : PureEnv) (e : Expr) : MetaM Bool := do
+  let mut s := collectFVars {} e
+  let mut i := 0
+  repeat
+    let some x := s.fvarIds[i]? | break
+    if env.keys.contains x then return true
+    if let some val ← x.getValue? then s := collectFVars s val
+    i := i + 1
+  return false
+
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
 on success, and otherwise the subterm of `cv` that no rule abstracts. -/
 partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree PureRule)
@@ -281,7 +294,7 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
       | trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} does not apply"
         continue
     if entries.size ≤ i && premises.isEmpty &&
-        (← instantiateMVarsS (type.getArg! 3)).hasAnyFVar env.keys.contains then
+        (← env.mentionsKey (← instantiateMVarsS (type.getArg! 3))) then
       trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} abstracts to a variable of an entry"
       return some cv
     trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} applies with {premises.length} premises"
@@ -363,6 +376,16 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
     goal.assign (← mkAppNS (← mkConstS ``Distillery.PureRefinement.weaken_pre us)
       #[args[0]!, args[1]!, args[2]!, av', P, Pgoal, args[5]!, prf, hpre])
     return hpre.mvarId! :: newGoals
+
+/-- Close a verification condition `a = b` between terms without holes that are definitionally equal
+with reducible unfolding, such as `ForInStep.done a = ForInStep.done (a.1, a.2)`. -/
+def closeByRefl (goal : MVarId) : MetaM Bool := goal.withContext do
+  let type ← instantiateMVars (← goal.getType)
+  let_expr f@Eq α a b := type | return false
+  if type.hasExprMVar then return false
+  unless ← withReducible <| Meta.isDefEq a b do return false
+  goal.assign (mkApp2 (mkConst ``Eq.refl f.constLevels!) α a)
+  return true
 
 /-- Close a verification condition `Q c x` with the rule `PureRefinement.rel hx` of an entry `hx` of
 `env`, or of a component of a pair with an entry. -/
