@@ -34,22 +34,28 @@ sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) : StateT FState Demonic 
 /--
 info: def Distillery.Kraken.memmoveFrame : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic Unit :=
 fun rdi rsi rdx rsp =>
-  St.condState (fun x => CondCode.nc.cmp rdi rsi)
-    (St.condState (fun x => CondCode.z.cmp (rdx &&& rdx) 0#64) (pure PUnit.unit) do
-      let _ ←
-        forIn { } rdx fun x i => do
-            let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64 + BitVec.ofInt 64 (-1).toInt)
-            St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64 + BitVec.ofInt 64 (-1).toInt) x
-            St.condState (fun x => !i - 1#64 == 0#64) (pure (ForInStep.yield (i - 1#64))) (pure (ForInStep.done i))
-      pure PUnit.unit)
-    (St.condState (fun x => CondCode.z.cmp (rdx &&& rdx) 0#64) (pure PUnit.unit) do
-      let _ ←
-        forIn { } 0#64 fun x i => do
-            let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64)
-            St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64) x
-            St.condState (fun x => CondCode.nz.cmp rdx (i + 1#64)) (pure (ForInStep.yield (i + 1#64)))
-                (pure (ForInStep.done i))
-      pure PUnit.unit)
+  if CondCode.nc.cmp rdi rsi = true then
+    if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
+    else do
+      let mut i := rdx
+      repeat'
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64 + BitVec.ofInt 64 (-1).toInt)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64 + BitVec.ofInt 64 (-1).toInt) x
+        if (!i - 1#64 == 0#64) = true then 
+          i := i - 1#64
+        else
+          break
+  else
+    if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
+    else do
+      let mut i := 0#64
+      repeat'
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64) x
+        if CondCode.nz.cmp rdx (i + 1#64) = true then 
+          i := i + 1#64
+        else
+          break
 -/
 #guard_msgs in
 #print memmoveFrame

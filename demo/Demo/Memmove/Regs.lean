@@ -24,7 +24,7 @@ distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra 
   (memmoveLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] memmoveRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rax = rdi ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (),
     estack⟨⟩)⦄
-  using [memmoveLoops, St.RefSpec.forIn_exit (R := _)]
+  using [memmoveLoops, condState, St.RefSpec.forIn_exit (R := _)]
   invariants
   · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, i)] t
   · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, rdx)] t
@@ -32,7 +32,7 @@ distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra 
 
 sym_simp_def memmoveRegs (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
     StateT DataMem Demonic Unit from memmoveRegs₀ rdi rsi rdx rsp rsp ra
-  using kraken [memmoveRegs₀, St.condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_z_eq_true,
+  using kraken [memmoveRegs₀, CondCode.cmp_nz_eq_true, CondCode.cmp_z_eq_true,
     CondCode.cmp_nc_eq_true, BitVec.and_self, BitVec.mul_one, Bool.not_eq_true', beq_eq_true_eq,
     beq_eq_false_iff_ne, add_ofInt_neg_one, BitVec.sub_self, BitVec.toInt_zero, BitVec.reduceSLT,
     Bool.not_false]

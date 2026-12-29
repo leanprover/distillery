@@ -216,15 +216,17 @@ info: zipWithAddFrame.refines : ∀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : I
 info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic Unit :=
 fun rdi rsi rdx rcx rsp =>
-  St.condState (fun x => CondCode.le.cmp (rcx &&& rcx) 0#64) (pure PUnit.unit) do
-    let _ ←
-      forIn { } 0#64 fun x i => do
-          let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
-          let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
-          St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
-          St.condState (fun x => CondCode.nz.cmp rcx (i + 1#64)) (pure (ForInStep.yield (i + 1#64)))
-              (pure (ForInStep.done i))
-    pure PUnit.unit
+  if CondCode.le.cmp (rcx &&& rcx) 0#64 = true then pure PUnit.unit
+  else do
+    let mut i := 0#64
+    repeat'
+      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
+      let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
+      St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
+      if CondCode.nz.cmp rcx (i + 1#64) = true then 
+        i := i + 1#64
+      else
+        break
 -/
 #guard_msgs in
 #print zipWithAddFrame

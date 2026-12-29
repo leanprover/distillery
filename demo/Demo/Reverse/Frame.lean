@@ -46,29 +46,32 @@ theorem reverseFrame.refines [Host] [FunDecls] [Embeds swap]
 info: def Distillery.Kraken.reverseFrame : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic Unit :=
 fun rdi rsi rax rbx r12 r14 r15 rsp =>
-  St.condState (fun x => CondCode.c.cmp rsi 2#64) (pure PUnit.unit) do
+  if CondCode.c.cmp rsi 2#64 = true then pure PUnit.unit
+  else do
     St.zoom Region.frame (St.store 8 (rsp - 8#64) r15)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64) r14)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64) r12)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64) rbx)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) rax)
     let _ ←
-      forIn { } (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64) fun x a => do
+      do
+        let mut a := (rdi, rdi + rsi * 8#64 + 18446744073709551608#64, rsi - 1#64, 1#64)
+        repeat'
           let _ ← pushUnknownFrame (Fr rsp 6 0) (Region.frame, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
           let x ← St.loadIn (Fr rsp 6 0) Region.dmem 8 a.fst
           let x_1 ← St.loadIn (Fr rsp 6 0) Region.dmem 8 a.snd.fst
           St.storeIn (Fr rsp 6 0) Region.dmem 8 a.fst x_1
           St.storeIn (Fr rsp 6 0) Region.dmem 8 a.snd.fst x
-          St.condState (fun x => CondCode.c.cmp a.snd.snd.snd (a.snd.snd.fst - 1#64))
-              (pure
-                (ForInStep.yield
-                  (a.fst + 8#64, a.snd.fst + 18446744073709551608#64, a.snd.snd.fst - 1#64, a.snd.snd.snd + 1#64)))
-              do
-              let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64))
-              let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64))
-              let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64))
-              let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64))
-              pure (ForInStep.done (a.fst, a.snd.fst, a.snd.snd.fst, a.snd.snd.snd))
+          if CondCode.c.cmp a.snd.snd.snd (a.snd.snd.fst - 1#64) = true then 
+            a := (a.fst + 8#64, a.snd.fst + 18446744073709551608#64, a.snd.snd.fst - 1#64, a.snd.snd.snd + 1#64)
+          else
+            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64))
+            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64))
+            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64))
+            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64))
+            a := (a.fst, a.snd.fst, a.snd.snd.fst, a.snd.snd.snd)
+            break
+        pure a
     pure PUnit.unit
 -/
 #guard_msgs in

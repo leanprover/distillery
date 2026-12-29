@@ -33,22 +33,27 @@ distill_def bsearchFrame₀ (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
 
 sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : StateT FState Demonic (BitVec 64) from
     bsearchFrame₀ rdi rsi rdx rax rsp
-  using kraken [bsearchFrame₀, St.condState_true, St.condState_false, BitVec.take_eq_setWidth]
+  using kraken [bsearchFrame₀, BitVec.take_eq_setWidth]
 
 /--
 info: def Distillery.Kraken.bsearchFrame : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp => do
-  let a ←
-    forIn { } (0#64, rsi, rax) fun x a =>
-        St.condState (fun x => CondCode.be.cmp a.snd.fst a.fst)
-          (pure (ForInStep.done (a.fst, a.snd.fst, 18446744073709551615#64))) do
-          let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
-          St.condState (fun x_1 => CondCode.l.cmp x rdx)
-              (pure (ForInStep.yield (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)))
-              (St.condState (fun x_1 => CondCode.le.cmp x rdx)
-                (pure (ForInStep.done (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)))
-                (pure (ForInStep.yield (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd))))
+  let mut a := (0#64, rsi, rax)
+  repeat'
+    if CondCode.be.cmp a.snd.fst a.fst = true then 
+      a := (a.fst, a.snd.fst, 18446744073709551615#64)
+      break
+    else
+      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+      if CondCode.l.cmp x rdx = true then 
+        a := (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)
+      else
+        if CondCode.le.cmp x rdx = true then 
+          a := (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)
+          break
+        else
+          a := (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd)
   pure a.snd.snd
 -/
 #guard_msgs in

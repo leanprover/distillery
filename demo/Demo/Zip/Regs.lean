@@ -26,7 +26,7 @@ distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 6
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp)]⦄
   (zipWithAddLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] zipWithAddRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄
-  using [zipWithAddLoops, St.RefSpec.forIn_exit (R := _)]
+  using [zipWithAddLoops, condState, St.RefSpec.forIn_exit (R := _)]
   invariants
   · fun _ t rax => RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp),
       (.rax, rax)] t
@@ -34,7 +34,7 @@ distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 6
 sym_simp_def zipWithAddRegs (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
     StateT DataMem Demonic Unit from
     zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra
-  using kraken [zipWithAddRegs₀, St.condState_const, CondCode.cmp_nz_eq_true, CondCode.cmp_le_eq_true,
+  using kraken [zipWithAddRegs₀, CondCode.cmp_nz_eq_true, CondCode.cmp_le_eq_true,
     BitVec.and_self, BitVec.toInt_zero, BitVec.sub_self, BitVec.reduceSLT, Bool.not_false]
 
 theorem zipWithAddRegs.refines (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :

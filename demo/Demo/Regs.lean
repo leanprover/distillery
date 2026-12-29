@@ -527,8 +527,9 @@ exit relation relates the exit to the return value of `ka i`. For a function tha
 register, such as the binary search, the loop value holds that register, and `ka` returns it.
 `St.RefSpec.forIn_exit` is the case of a function without a return value.
 
-`St.condState c x y` is the branch on the state in `StateT`. `St.RefSpec.forIn_lockstep_bind` is the
-lockstep spec of a loop and its continuation in `StateT`, for the later layers. The namespace `St`
+`St.RefSpec.get_bind` continues a read `get >>= k` with the current concrete state, so the abstract
+program has no counterpart of the read. The branch `condState c x y` is a read followed by an `if`:
+the run unfolds it and splits the `if`. `St.RefSpec.forIn_lockstep_bind` is the lockstep spec of a loop and its continuation in `StateT`, for the later layers. The namespace `St`
 separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
 
 namespace St
@@ -582,16 +583,6 @@ noncomputable def store (n : Nat) (a v : BitVec 64) : StateT DataMem Demonic Uni
 section
 variable {σ α : Type}
 
-def condState (c : σ → Bool) (x y : StateT σ Demonic α) : StateT σ Demonic α :=
-  get >>= fun s => if c s then x else y
-
-theorem wp_condState (c : σ → Bool) (x y : StateT σ Demonic α) (Q : α → σ → Prop) (E : EStack⟨⟩)
-    (s : σ) : wp (condState c x y) Q E s = if c s then wp x Q E s else wp y Q E s := by
-  have h : (condState c x y).run s = (if c s then x else y).run s := by
-    rw [condState, StateT.run_bind, StateT.run_get, pure_bind]
-  by_cases hc : c s = true <;>
-    simp only [hc, ↓reduceIte, Bool.false_eq_true, StateT.wp_apply_eq, h] at h ⊢
-
 theorem wp_get_bind (k : σ → StateT σ Demonic α) (Q : α → σ → Prop) (E : EStack⟨⟩) (s : σ) :
     wp (get >>= k) Q E s = wp (k s) Q E s := by
   have h : (get >>= k).run s = (k s).run s := by
@@ -609,17 +600,6 @@ theorem modify_bind_modify (f g : σ → σ) (k : PUnit → StateT σ Demonic α
 theorem get_bind_modify (f : σ → σ → σ) (k : PUnit → StateT σ Demonic α) :
     (get >>= fun x => modify (f x) >>= k) = modify (fun o => f o o) >>= k :=
   ext_wp fun Q E s => by rw [wp_get_bind]; simp only [MonadicWP.wp_bind_eq, wp_modify]
-
-theorem condState_const (b : Bool) (x y : StateT σ Demonic α) :
-    condState (fun _ => b) x y = if b = true then x else y := by
-  funext s
-  cases b <;> rfl
-
-theorem condState_true (x y : StateT σ Demonic α) : condState (fun _ => true) x y = x := by
-  rw [condState_const]; rfl
-
-theorem condState_false (x y : StateT σ Demonic α) : condState (fun _ => false) x y = y := by
-  rw [condState_const]; rfl
 
 end
 
@@ -756,51 +736,15 @@ end
 section
 variable {σc σa : Type} {view : σc → σa}
 
-@[distill] theorem RefSpec.condState_BlockM {AV CV : Type} {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
-    {Q : CV → AV → σc → Prop} {c : σc → Bool}
-    {x y : BlockM σc CV} {ax ay : StateT σa Demonic AV} (b : Bool) (P : Prop) :
-    ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
-      (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
-      (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
-      (Kraken.condState c x y) ⪯[ofStateRepr view] (St.condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
+@[distill high] theorem RefSpec.get_bind {γ : Concretization (σc → Prop) (σa → Prop)}
+    {CV AV : Type} {Q : CV → AV → σc → Prop} {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
+    {k : σc → BlockM σc CV} {a : StateT σa Demonic AV} :
+    ⦃fun t => wrp γ (k t) a Q E t⦄ (get >>= k) ⪯[γ] a ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condState] at ht
-  obtain ⟨⟨hb, hP, hx, hy⟩, hw⟩ := ht
-  have hb : c t = b := hb hP
-  rw [Kraken.wp_condState]
-  cases b with
-  | true =>
-    simp only [hb, ↓reduceIte] at hw ⊢
-    exact wrp_transport (P := wrp (ofStateRepr view) x ax Q E) PartialOrder.rel_refl Qa Ea t
-      (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hx rfl, hw⟩)
-  | false =>
-    simp only [hb, Bool.false_eq_true, ↓reduceIte] at hw ⊢
-    exact wrp_transport (P := wrp (ofStateRepr view) y ay Q E) PartialOrder.rel_refl Qa Ea t
-      (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hy rfl, hw⟩)
-
-@[distill] theorem RefSpec.condState {AV CV : Type} {E : EStack⟨⟩}
-    {Q : CV → AV → σc → Prop} {c : σc → Bool}
-    {x y : StateT σc Demonic CV} {ax ay : StateT σa Demonic AV} (b : Bool) (P : Prop) :
-    ⦃fun t => PureRefinement (c t) b P Eq ∧ P ∧
-      (b = true → wrp (ofStateRepr view) x ax Q E t) ∧
-      (b = false → wrp (ofStateRepr view) y ay Q E t)⦄
-      (St.condState c x y) ⪯[ofStateRepr view] (St.condState (fun _ => b) ax ay) ⦃Q; E⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred, wp_condState] at ht
-  obtain ⟨⟨hb, hP, hx, hy⟩, hw⟩ := ht
-  have hb : c t = b := hb hP
-  rw [wp_condState]
-  cases b with
-  | true =>
-    simp only [hb, ↓reduceIte] at hw ⊢
-    exact wrp_transport (P := wrp (ofStateRepr view) x ax Q E) PartialOrder.rel_refl Qa Ea t
-      (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hx rfl, hw⟩)
-  | false =>
-    simp only [hb, Bool.false_eq_true, ↓reduceIte] at hw ⊢
-    exact wrp_transport (P := wrp (ofStateRepr view) y ay Q E) PartialOrder.rel_refl Qa Ea t
-      (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hy rfl, hw⟩)
+  rw [show wp (get >>= k) _ _ t = wp (k t) _ _ t from rfl]
+  exact wrp_transport (P := wrp γ (k t) a Q E) PartialOrder.rel_refl Qa Ea t
+    (by simpa only [meet_apply] using ht)
 
 theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa)
     (X : LockstepInvariant Int64 σc βa) (D : LockstepInvariant PUnit σc βa) (ab : βa)

@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:36.749895266 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:36.758585868 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:03:37.160339077 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:03:37.168081376 +0000
 @@ -429,6 +429,169 @@
  
  /-! ## Split rules -/
@@ -268,8 +268,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:36.751789463 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:36.760306716 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:03:37.161914116 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:03:37.169476348 +0000
 @@ -1104,6 +1104,7 @@
  `post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
  states `ss`, both postconditions, the exception postcondition and the precondition. -/
@@ -288,7 +288,56 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      let prf ← mkAppM ``PartialOrder.rel_trans #[h', mkAppN M ss]
      mkLambdaFVars (#[x, a] ++ ss ++ #[post, post', eposts, pre, h, h']) prf
    let res ← abstractMVars (← instantiateMVars prf)
-@@ -1524,6 +1526,7 @@
+@@ -1358,7 +1360,11 @@
+     let mut bs := #[]
+     let mut vcs := #[]
+     for a in args, p in ajp.params do
+-      let some (τ, R) := p | absArgs := absArgs.push a; continue
++      let some (τ, R) := p |
++        -- A parameter of type `PUnit`.
++        let u := (← Sym.inferType a).getAppFn.constLevels!
++        absArgs := absArgs.push (← mkConstS ``PUnit.unit u)
++        continue
+       let a' ← shareCommon (← mkFreshExprMVar τ)
+       let T ← Sym.inferType a
+       let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
+@@ -1446,8 +1452,10 @@
+   -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
+   -- whose motive does not depend on the discriminants.
+   let mut idx? : Option Nat := none
++  let mut optional := false
+   if isIte || isDite || isCond then
+     idx? := some 1
++    if let some outside := outside? then optional := !outside (prog.getArg! 1)
+   else if let some m ← liftMetaM <| Meta.matchMatcherApp? prog then
+     let independent ← liftMetaM <| Meta.lambdaTelescope m.motive fun ys body =>
+       pure (ys.size == m.discrs.size && !body.hasAnyFVar (ys.map (·.fvarId!)).contains)
+@@ -1457,7 +1465,7 @@
+         return if ← abstracts (off + i) then some (off + i) else none
+   let some idx := idx? | return none
+   let d := prog.getArg! idx
+-  unless ← abstracts idx do return none
++  unless optional || (← abstracts idx) do return none
+   let T ← Sym.inferType d
+   let l ← Sym.getLevel T
+   let v := l.dec.getD Level.zero
+@@ -1466,9 +1474,13 @@
+   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
+     #[T, T, d, ad, ← mkConstS ``True, eqT]
+   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
+-  let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
++  let vcs ← if optional then
++      let saved ← (saveState : MetaM Meta.SavedState)
++      try solvePureRefinement scope scope.pureEnv g.mvarId!
++      catch _ => (saved.restore : MetaM Unit); return none
++    else solvePureRefinement scope scope.pureEnv g.mvarId!
+   let ad ← instantiateMVarsS ad
+-  if outside?.any (· ad) || ad.hasExprMVar then return none
++  if outside?.any (· ad) || ad.hasExprMVar || ad == d then return none
+   -- `hc : d = ad`
+   let hc := mkApp g (mkConst ``True.intro)
+   let fn := prog.getAppFn
+@@ -1524,6 +1536,7 @@
    let (goal, filled) ← fillAbstractHole goal info
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
@@ -296,7 +345,27 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return some goals
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -1695,6 +1698,7 @@
+@@ -1536,7 +1549,7 @@
+   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
+   return some (← replaceProgDefEq goal info prog)
+ 
+-/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
++/-- Record the dead-code goal `∀ cv av ss, ⊤ ⊑ Q cv av ss` for the postcondition `Q` of `info`, if a
+ rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
+ postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
+ goal. -/
+@@ -1547,7 +1560,9 @@
+         unless B.isProp do return none
+         let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
+         let body ← betaS (← instantiateMVarsS info.args[20]!) xs
+-        return some (← mkForallFVarsS xs body)
++        let top ← mkAppOptM ``Lean.Order.top #[mkSort 0, none]
++        let goal ← shareCommon (← mkAppM ``PartialOrder.rel #[top, body])
++        return some (← mkForallFVarsS xs goal)
+     | return
+   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
+   deadCandidatesExt.modifyState
+@@ -1695,6 +1710,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? scope goal rhs then return .goals scope [g]
@@ -304,7 +373,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1714,14 +1718,29 @@
+@@ -1714,14 +1730,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

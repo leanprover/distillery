@@ -35,7 +35,7 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
 
 sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     StateT Unit Demonic (Option Nat) from bsearchArrays₀ key n a
-  using kraken [bsearchArrays₀, St.condState_const, Nat.ble_eq, CondCode.cmp_l_eq_true,
+  using kraken [bsearchArrays₀, Nat.ble_eq, CondCode.cmp_l_eq_true,
     CondCode.cmp_le_eq_true]
 
 /--

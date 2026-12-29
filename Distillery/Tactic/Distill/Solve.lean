@@ -1451,7 +1451,11 @@ def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     let mut bs := #[]
     let mut vcs := #[]
     for a in args, p in ajp.params do
-      let some (τ, R) := p | absArgs := absArgs.push a; continue
+      let some (τ, R) := p |
+        -- A parameter of type `PUnit`.
+        let u := (← Sym.inferType a).getAppFn.constLevels!
+        absArgs := absArgs.push (← mkConstS ``PUnit.unit u)
+        continue
       let a' ← shareCommon (← mkFreshExprMVar τ)
       let T ← Sym.inferType a
       let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
@@ -1539,8 +1543,10 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
   -- whose motive does not depend on the discriminants.
   let mut idx? : Option Nat := none
+  let mut optional := false
   if isIte || isDite || isCond then
     idx? := some 1
+    if let some outside := outside? then optional := !outside (prog.getArg! 1)
   else if let some m ← liftMetaM <| Meta.matchMatcherApp? prog then
     let independent ← liftMetaM <| Meta.lambdaTelescope m.motive fun ys body =>
       pure (ys.size == m.discrs.size && !body.hasAnyFVar (ys.map (·.fvarId!)).contains)
@@ -1550,7 +1556,7 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
         return if ← abstracts (off + i) then some (off + i) else none
   let some idx := idx? | return none
   let d := prog.getArg! idx
-  unless ← abstracts idx do return none
+  unless optional || (← abstracts idx) do return none
   let T ← Sym.inferType d
   let l ← Sym.getLevel T
   let v := l.dec.getD Level.zero
@@ -1559,9 +1565,13 @@ def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
     #[T, T, d, ad, ← mkConstS ``True, eqT]
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let vcs ← solvePureRefinement scope scope.pureEnv g.mvarId!
+  let vcs ← if optional then
+      let saved ← (saveState : MetaM Meta.SavedState)
+      try solvePureRefinement scope scope.pureEnv g.mvarId!
+      catch _ => (saved.restore : MetaM Unit); return none
+    else solvePureRefinement scope scope.pureEnv g.mvarId!
   let ad ← instantiateMVarsS ad
-  if outside?.any (· ad) || ad.hasExprMVar then return none
+  if outside?.any (· ad) || ad.hasExprMVar || ad == d then return none
   -- `hc : d = ad`
   let hc := mkApp g (mkConst ``True.intro)
   let fn := prog.getAppFn
@@ -1631,7 +1641,7 @@ def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
   return some (← replaceProgDefEq goal info prog)
 
-/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
+/-- Record the dead-code goal `∀ cv av ss, ⊤ ⊑ Q cv av ss` for the postcondition `Q` of `info`, if a
 rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
 postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
 goal. -/
@@ -1642,7 +1652,9 @@ def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
         unless B.isProp do return none
         let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
         let body ← betaS (← instantiateMVarsS info.args[20]!) xs
-        return some (← mkForallFVarsS xs body)
+        let top ← mkAppOptM ``Lean.Order.top #[mkSort 0, none]
+        let goal ← shareCommon (← mkAppM ``PartialOrder.rel #[top, body])
+        return some (← mkForallFVarsS xs goal)
     | return
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
   deadCandidatesExt.modifyState

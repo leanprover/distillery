@@ -38,7 +38,7 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   with finish
 
 sym_simp_def reverseArrays (n : Nat) : StateT (Array (BitVec 64)) Demonic Unit from reverseArrays₀ n
-  using kraken [reverseArrays₀, bind_assoc, Nat.zero_add, St.condState_const, St.get_bind_get,
+  using kraken [reverseArrays₀, bind_assoc, Nat.zero_add, St.get_bind_get,
     St.modify_bind_modify, St.get_bind_modify, Prod.eta]
 
 /--

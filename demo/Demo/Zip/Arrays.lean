@@ -43,7 +43,7 @@ distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (n : Nat)
 
 sym_simp_def zipWithAddArrays (n : Nat) (a b : Array (BitVec 64)) :
     StateT (Array (BitVec 64)) Demonic Unit from zipWithAddArrays₀ n a b
-  using kraken [zipWithAddArrays₀, St.condState_const, beq_eq_true_eq, bne_eq_true_eq]
+  using kraken [zipWithAddArrays₀, beq_eq_true_eq, bne_eq_true_eq]
 
 #print zipWithAddArrays
 

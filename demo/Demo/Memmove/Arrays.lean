@@ -46,7 +46,7 @@ distill_def memmoveArrays₀ (O S : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a :
 
 sym_simp_def memmoveArrays (n : Nat) (a : Array (BitVec 8)) (back : Bool) :
     StateT (Array (BitVec 8)) Demonic Unit from memmoveArrays₀ n a back
-  using kraken [memmoveArrays₀, BitVec.setWidth_setWidth_of_le, St.condState_const, beq_eq_true_eq,
+  using kraken [memmoveArrays₀, BitVec.setWidth_setWidth_of_le, beq_eq_true_eq,
     bne_eq_true_eq, beq_eq_false_iff_ne, Bool.not_eq_true']
 
 /--
