@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 16:51:49.787581647 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 16:51:49.870578984 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.583746262 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.596826357 +0000
 @@ -21,6 +21,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -628,7 +628,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -756,6 +1286,8 @@
+@@ -682,6 +1212,9 @@
+     if let .goal g := r then
+       burnOne
+       return .goals scope [g]
++  if let some g ← wpDecideAbs? goal info then
++    burnOne
++    return .goals scope [g]
+   stopOrErrorOnMissingSpec info.prog info.M candidates
+ 
+ /--
+@@ -756,6 +1289,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -638,8 +648,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 16:51:49.780761479 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 16:51:49.879539539 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 17:57:08.582134857 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 17:57:08.596963871 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -670,9 +680,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
    _ ← state.vcs.mapIdxM fun idx g => do
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 16:51:49.788283542 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 16:51:49.879727999 +0000
-@@ -421,6 +421,56 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 17:57:08.583853211 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 17:57:08.597041777 +0000
+@@ -421,6 +421,53 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
  
@@ -702,10 +712,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 +        go v
 +      else if let some d ← getDelayedMVarAssignment? mv then
 +        go (mkMVar d.mvarIdPending)
-+        let b ← instantiateMVars (mkMVar d.mvarIdPending)
-+        let val ← withLCtx' (← d.mvarIdPending.getDecl).lctx (mkLambdaFVars d.fvars b)
-+        modifyMCtx fun mctx => { mctx with dAssignment := mctx.dAssignment.erase mv }
-+        mv.assign val
++        resolveDelayedHole mv d
 +
 +/-- Restore the local context of the hole, and check that the synthesized program uses only the
 +free variables of that context. The unassigned metavariables of the program, which the run
@@ -729,7 +736,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  /-- `vcgen` step inside `sym => …` blocks. -/
  @[grind_tactic Grind.distillTac]
  def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
-@@ -428,6 +478,8 @@
+@@ -428,6 +475,8 @@
    -- remain visible when a `with` clause discharges them.
    Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do
    let goal ← Lean.Elab.Tactic.Grind.getMainGoal
@@ -738,7 +745,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let args ← parseArgs stx goal.mvarId
    let result ← Lean.Elab.Tactic.Grind.liftGrindM <|
      run goal args.ctx args.scope args.config.stepLimit
-@@ -480,12 +532,16 @@
+@@ -480,12 +529,16 @@
      | some g => `(grind| $core <;> $g)
      | none   => pure core
    let goal ← getMainGoal

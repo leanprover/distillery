@@ -379,7 +379,12 @@ A hole `?F k` at a closed key `k` waits for all its keys. For the cells `?F 1`, 
 `Classical.propDecidable` decides the tests. `HolePattern.decide` runs the simp set of the run and
 `reduceCtorEq` on the persistent simp state, as the private function `runCachedSimp` of core's
 `VCGen/Simp.lean` does. If a goal reaches the waiting hole at a pattern without a key, this pattern defines
-`?F`, and `closeWaitingHoles` compares the programs at the keys with it (`Regress/PostponedOpenArg`). A test
+`?F`, and `closeWaitingHoles` compares the programs at the keys with it (`Regress/PostponedOpenArg`). The run
+reads the program of a hole at a second goal and in this comparison. `finishHoles` first gives the
+holes of a program without open metavariables an ordinary assignment: the continuation `?k` of a bind occurs
+unapplied, and an inner hole can still wait. The worklist is depth-first, so all goals of these inner
+holes are done. The program of a waiting hole at a key is an `if` on closed conditions. If no spec takes it,
+`wpDecideAbs?` continues at the branch that the simp set of the run selects (`Regress/HolePatterns`). A test
 that the simp set leaves open, and two programs that differ, are errors (`Regress/PostponedKeyError`). The
 dead-code candidates of `D1` count a waiting hole as filled, so dead code adds no key to it
 (`Regress/PostponedDeadKey`). A hole with a delayed assignment `?G ys := ?b` counts as filled as well
@@ -540,6 +545,9 @@ the head of a given abstract program and substitutes its `have`s: the abstract b
 `wpReduceHead?` and `wpReduceAbs?` fold the kernel projections that the reduction of a `match` on a
 pair variable leaves (`reduceHeadFold?`). The rewritten `ite` takes the instance of a given `ite` also
 if both conditions are equal, since the split rule decides both by one instance.
+A given `if` whose condition the simp set of the run decides, as in `if 2 = 1 then a else b`, is no split of
+the concrete program if the concrete condition is another, open one. `wpDecideAbs?` (`D5`) then continues at the
+branch.
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into
 a chain of `dite`s, if the matcher has one discriminant, a motive that does not depend on it, no

@@ -1381,6 +1381,9 @@ def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
     if let .goal g := r then
       burnOne
       return .goals scope [g]
+  if let some g ← wpDecideAbs? goal info then
+    burnOne
+    return .goals scope [g]
   stopOrErrorOnMissingSpec info.prog info.M candidates
 
 /--
@@ -1478,6 +1481,10 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
       return .goals scope gs
     if let some g ← wpMatchChain? goal info then
       return .goals scope [g]
+    if info.prog.isAppOf ``ite || info.prog.isAppOf ``dite then
+      if let some g ← wpDecideAbs? goal info then
+        burnOne
+        return .goals scope [g]
     if let some gs ← wpAbstractCond? scope goal info then
       return .goals scope gs
     if let some gs ← wpWeakenPost? goal info then

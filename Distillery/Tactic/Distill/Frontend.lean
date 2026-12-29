@@ -453,10 +453,7 @@ where
         go v
       else if let some d ← getDelayedMVarAssignment? mv then
         go (mkMVar d.mvarIdPending)
-        let b ← instantiateMVars (mkMVar d.mvarIdPending)
-        let val ← withLCtx' (← d.mvarIdPending.getDecl).lctx (mkLambdaFVars d.fvars b)
-        modifyMCtx fun mctx => { mctx with dAssignment := mctx.dAssignment.erase mv }
-        mv.assign val
+        resolveDelayedHole mv d
 
 /-- Restore the local context of the hole, and check that the synthesized program uses only the
 free variables of that context. The unassigned metavariables of the program, which the run
