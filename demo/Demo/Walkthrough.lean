@@ -199,9 +199,9 @@ fun rdi rsi rdx rcx rsp ra =>
 
 The state splits the memory at the frame of the function into `frame` and `dmem`. The frame of
 `zipWithAdd` is `Fr rsp 0 0`, the return slot alone. An address computed from the stack pointer goes
-to `frame`; every other address goes to `dmem` and assumes that it misses the frame. The precondition
-states the return address in the return slot, and the frame layer keeps that slot, so the
-assertion of the return holds and vanishes: -/
+to `frame`; every other address goes to `dmem` and assumes that it misses the frame. The
+concretization has the invariant that the return slot holds the return address, so `distill` keeps
+this fact through the loop, and the assertion of the return holds and vanishes: -/
 
 /--
 info: zipWithAddFrame.refines : ∀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64),
@@ -218,13 +218,13 @@ info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →
 fun rdi rsi rdx rcx rsp =>
   if CondCode.le.cmp (rcx &&& rcx) 0#64 = true then pure PUnit.unit
   else do
-    let mut i := 0#64
+    let mut a := 0#64
     repeat'
-      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
-      let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
-      St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
-      if CondCode.nz.cmp rcx (i + 1#64) = true then 
-        i := i + 1#64
+      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + a * 8#64)
+      let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + a * 8#64)
+      St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + a * 8#64) (x_1 + x)
+      if CondCode.nz.cmp rcx (a + 1#64) = true then 
+        a := a + 1#64
       else
         break
 -/

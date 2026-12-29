@@ -177,6 +177,19 @@ theorem InRegion.split_storeInt {a : BitVec 64} {n : Nat} {r : Region} (h : InRe
 
 end
 
+/-! ## Programs that keep an invariant
+
+A refinement under `γ.withInv I` is a refinement under `γ` whose precondition states `I`. -/
+
+theorem Refinement.of_withInv {σc σa CV AV : Type} {γ : Concretization (σc → Prop) (σa → Prop)}
+    {I P : σc → Prop} {c : StateT σc Demonic CV} {a : StateT σa Demonic AV}
+    {Q : CV → AV → σc → Prop} {E : EStack⟨⟩} (h : ⦃P⦄ c ⪯[γ.withInv I] a ⦃Q; E⦄) :
+    ⦃fun s => P s ∧ I s⦄ c ⪯[γ] a ⦃Q; E⦄ := by
+  refine ⟨PartialOrder.rel_trans ?_ (PartialOrder.rel_trans (Refinement.withInv_iff.mp h).le_wrp
+    (wrp_mono_post fun _ _ => meet_le_right _ _))⟩
+  intro s hs
+  simpa only [meet_apply, meet_prop_eq_and] using And.symm hs
+
 /-! ## Programs over one region -/
 
 /-- Run the program `x` over the data memory on the region `r` of the state. -/
@@ -275,11 +288,11 @@ variable {a b x y : BitVec 64} {P₁ P₂ : Prop} {bs : List (BitVec 64 × Nat)}
     (h₂ : PureRefinement b y P₂ Eq) : PureRefinement (a - b) (r, x - y) (P₁ ∧ P₂) Addr :=
   fun ⟨hp₁, hp₂⟩ => show _ - _ = _ - _ from (h₁ hp₁) ▸ (h₂ hp₂) ▸ rfl
 
-@[distill_pure low] theorem addr_dmem (h : PureRefinement a x P₁ Eq) :
+@[distill_pure 40] theorem addr_dmem (h : PureRefinement a x P₁ Eq) :
     PureRefinement a (Region.dmem, x) P₁ Addr :=
   h
 
-@[distill_pure] theorem loc {r : Region} (h : PureRefinement a (r, x) P₁ Addr) :
+@[distill_pure 50] theorem loc {r : Region} (h : PureRefinement a (r, x) P₁ Addr) :
     PureRefinement a (r, x) (P₁ ∧ FrameOk bs a n r) (Located bs n) :=
   fun ⟨hp, hf⟩ => ⟨h hp, hf⟩
 

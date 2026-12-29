@@ -260,7 +260,7 @@ def Unrelated (_ : α) (_ : β) : Prop := True
 @[distill_pure high] theorem absIdx_none : PureRefinement (18446744073709551615#64) none True IdxWord :=
   fun _ => rfl
 
-@[distill_pure] theorem absIdx_some (h : PureRefinement x j P₁ WordNat) :
+@[distill_pure 50] theorem absIdx_some (h : PureRefinement x j P₁ WordNat) :
     PureRefinement x (some j) P₁ IdxWord := h
 
 theorem absN_ushiftRight (k : Nat) (h : PureRefinement a n P₁ WordNat) :

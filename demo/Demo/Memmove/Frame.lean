@@ -6,26 +6,24 @@ import Demo.Frame
 
 `memmoveFrame₀` is `memmoveRegs₀` over the split state `FState`, synthesized by `distill`, for the
 frame `Fr rsp 0 0` of the return slot alone. Every access goes to `dmem` and assumes that it misses
-the frame. The precondition marks `rsp` as the stack address `sp` and states the return address in
-the return slot, so the assertion of the return holds and vanishes. `memmoveFrame` takes `rsp` for
-`sp`.
+the frame. The precondition marks `rsp` as the stack address `sp`. The concretization has the
+invariant that the return slot holds the return address, so the assertion of the return holds and
+vanishes. `memmoveFrame` takes `rsp` for `sp`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
 open Distillery.Concretization (ofStateRepr)
+open scoped Distillery.WithInv
 
 namespace Distillery.Kraken
 
 distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
     StateT FState Demonic Unit from
-  ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
-  (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] memmoveFrame₀
+  ⦃fun _ => rsp ≐ₛ sp⦄
+  (memmoveRegs₀ rdi rsi rdx rsp rsp ra)
+    ⪯[ofStateRepr (FState.split (Fr rsp 0 0)) |>.withInv fun m => retAddrAt m rsp = some ra] memmoveFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [memmoveRegs₀, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
-  invariants
-  · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra
-  · fun (v : BitVec 64) m (v' : BitVec 64) => v ≐ v' ∧ retAddrAt m rsp = some ra
-  with finish
+  using [memmoveRegs₀] with finish
 
 sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) : StateT FState Demonic Unit from
     memmoveFrame₀ rdi rsi rdx rsp
@@ -37,23 +35,23 @@ fun rdi rsi rdx rsp =>
   if CondCode.nc.cmp rdi rsi = true then
     if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
     else do
-      let mut i := rdx
+      let mut a := rdx
       repeat'
-        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64 + BitVec.ofInt 64 (-1).toInt)
-        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64 + BitVec.ofInt 64 (-1).toInt) x
-        if (!i - 1#64 == 0#64) = true then 
-          i := i - 1#64
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + a * 1#64 + BitVec.ofInt 64 (-1).toInt)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + a * 1#64 + BitVec.ofInt 64 (-1).toInt) x
+        if (!a - 1#64 == 0#64) = true then 
+          a := a - 1#64
         else
           break
   else
     if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
     else do
-      let mut i := 0#64
+      let mut a := 0#64
       repeat'
-        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64)
-        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64) x
-        if CondCode.nz.cmp rdx (i + 1#64) = true then 
-          i := i + 1#64
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + a * 1#64)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + a * 1#64) x
+        if CondCode.nz.cmp rdx (a + 1#64) = true then 
+          a := a + 1#64
         else
           break
 -/
@@ -65,6 +63,6 @@ theorem memmoveFrame.refines (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
       (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
       (memmoveFrame rdi rsi rdx rsp)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
-  memmoveFrame.synth_spec rdi rsi rdx rsp ▸ memmoveFrame₀.synth_spec rdi rsi rdx rsp sp ra
+  memmoveFrame.synth_spec rdi rsi rdx rsp ▸ Refinement.of_withInv (memmoveFrame₀.synth_spec rdi rsi rdx rsp sp ra)
 
 end Distillery.Kraken
