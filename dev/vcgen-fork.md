@@ -376,19 +376,29 @@ loop variable from the concrete body by `binderNameHint a (fc ())` (`Regress/Loo
 A hole `?F k` at a closed key `k` waits for all its keys. For the cells `?F 1`, `?F 2` and `?F 3` of
 `Regress/ClosedKeySplit`, `closeWaitingHoles` assigns
 `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` after the run, where
-`Classical.propDecidable` decides the tests. `HolePattern.decide` runs the simp set of the run and
+`Classical.propDecidable` decides the tests. `HoleClause.decide` runs the simp set of the run and
 `reduceCtorEq` on the persistent simp state, as the private function `runCachedSimp` of core's
 `VCGen/Simp.lean` does. If a goal reaches the waiting hole at a pattern without a key, this pattern defines
 `?F`, and `closeWaitingHoles` compares the programs at the keys with it (`Regress/PostponedOpenArg`). The run
 reads the program of a hole at a second goal and in this comparison. `finishHoles` first gives the
 holes of a program without open metavariables an ordinary assignment: the continuation `?k` of a bind occurs
 unapplied, and an inner hole can still wait. The worklist is depth-first, so all goals of these inner
-holes are done. The program of a waiting hole at a key is an `if` on closed conditions. If no spec takes it,
-`wpDecideAbs?` continues at the branch that the simp set of the run selects (`Regress/HolePatterns`). A test
+holes are done. A program that mentions a variable of the run is an error at this read. The comparison
+after the run can assign the program of a goal that stopped without a spec (`Regress/HoleSteps`).
+The program of a waiting hole at a key is an `if` on closed conditions. If no spec takes it, or if the
+concrete program is a split, `wpSimpAbs?` continues at the branch that the simp set of the run selects
+(`Regress/HolePatterns`). The same step reduces the projections of constructors in a given abstract
+program, so a spec can state such a projection (`Regress/HoleSteps`). A test
 that the simp set leaves open, and two programs that differ, are errors (`Regress/PostponedKeyError`). The
 dead-code candidates of `D1` count a waiting hole as filled, so dead code adds no key to it
 (`Regress/PostponedDeadKey`). A hole with a delayed assignment `?G ys := ?b` counts as filled as well
 (`Regress/DeadFilledHole`).
+
+The type of one part of the arguments can depend on another part. `mkClause?` checks that the program
+`?G (r xs)` has a type, and the test compares two parts of different types by `HEq`: for the keys
+`⟨64, 5⟩` and `⟨32, 5⟩` of type `(k : Nat) × BitVec k`, the test of the first key is `a.1 = 64 ∧ HEq a.2 5`.
+A variable that the type of `?F` mentions is a constant for `?F`, and the pattern treats it as a key
+(`isRigidFVar`, `Regress/HoleTypes`).
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
 (`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
@@ -451,7 +461,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/InvariantNames`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HolePatterns`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HolePatterns`, `Regress/HoleTypes`, `Regress/HoleSteps`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.
@@ -546,8 +556,8 @@ the head of a given abstract program and substitutes its `have`s: the abstract b
 pair variable leaves (`reduceHeadFold?`). The rewritten `ite` takes the instance of a given `ite` also
 if both conditions are equal, since the split rule decides both by one instance.
 A given `if` whose condition the simp set of the run decides, as in `if 2 = 1 then a else b`, is no split of
-the concrete program if the concrete condition is another, open one. `wpDecideAbs?` (`D5`) then continues at the
-branch.
+the concrete program if the concrete program is a `match` or a `cond`, or if its condition is another, open
+one. `wpSimpAbs?` (`D5`) then continues at the branch.
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into
 a chain of `dite`s, if the matcher has one discriminant, a motive that does not depend on it, no

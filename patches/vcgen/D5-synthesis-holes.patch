@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.583746262 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.596826357 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 21:44:06.043534000 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 21:44:06.053649213 +0000
 @@ -21,6 +21,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -632,7 +632,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      if let .goal g := r then
        burnOne
        return .goals scope [g]
-+  if let some g ← wpDecideAbs? goal info then
++  if let some g ← wpSimpAbs? goal info then
 +    burnOne
 +    return .goals scope [g]
    stopOrErrorOnMissingSpec info.prog info.M candidates
@@ -648,8 +648,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 17:57:08.582134857 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 17:57:08.596963871 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 21:44:06.042593332 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 21:44:06.053781579 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -680,9 +680,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
    _ ← state.vcs.mapIdxM fun idx g => do
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 17:57:08.583853211 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 17:57:08.597041777 +0000
-@@ -421,6 +421,53 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 21:44:06.043632516 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 21:44:06.053857252 +0000
+@@ -421,6 +421,34 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }
  
@@ -696,24 +696,6 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 +    mvarId.setKind .natural
 +  return some mvarId
 +
-+/-- Replace the delayed assignment of each hole in `e` by an ordinary one: `?h xs := ?b` becomes
-+`?h := fun xs => b`, where `b` is the value of `?b`. An unapplied occurrence of `?h`, such as the
-+continuation of a bind, needs the ordinary assignment. The walk follows the raw assignment of each
-+metavariable and resolves the innermost hole first, so that each pending value is instantiated once
-+and every outer abstraction skips the closed lambdas below it. -/
-+partial def resolveDelayedHoles (e : Expr) : MetaM Unit := do
-+  let _ ← go e |>.run {}
-+where
-+  go (e : Expr) : StateRefT (Std.HashSet MVarId) MetaM Unit := do
-+    for mv in (e.collectMVars {}).result do
-+      if (← get).contains mv then continue
-+      modify (·.insert mv)
-+      if let some v ← getExprMVarAssignment? mv then
-+        go v
-+      else if let some d ← getDelayedMVarAssignment? mv then
-+        go (mkMVar d.mvarIdPending)
-+        resolveDelayedHole mv d
-+
 +/-- Restore the local context of the hole, and check that the synthesized program uses only the
 +free variables of that context. The unassigned metavariables of the program, which the run
 +emitted as sealed goals, take the same context. -/
@@ -725,8 +707,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
 +  let val ← instantiateMVars (mkMVar hole)
 +  let outOfScope (e : Expr) := (e.find? fun e => e.isFVar && !decl.lctx.contains e.fvarId!).isSome
 +  if outOfScope val then
-+    throwError "distill: the synthesized abstract program mentions a variable that the run \
-+      introduced, such as the concrete state:{indentExpr val}"
++    throwRunVariable val
 +  for mv in ← getMVars val do
 +    if outOfScope (← instantiateMVars (← mv.getType)) then
 +      throwError "distill: a hole of the synthesized abstract program has a type that mentions a \
@@ -736,7 +717,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
  /-- `vcgen` step inside `sym => …` blocks. -/
  @[grind_tactic Grind.distillTac]
  def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
-@@ -428,6 +475,8 @@
+@@ -428,6 +456,8 @@
    -- remain visible when a `with` clause discharges them.
    Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do
    let goal ← Lean.Elab.Tactic.Grind.getMainGoal
@@ -745,7 +726,7 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    let args ← parseArgs stx goal.mvarId
    let result ← Lean.Elab.Tactic.Grind.liftGrindM <|
      run goal args.ctx args.scope args.config.stepLimit
-@@ -480,12 +529,16 @@
+@@ -480,12 +510,16 @@
      | some g => `(grind| $core <;> $g)
      | none   => pure core
    let goal ← getMainGoal

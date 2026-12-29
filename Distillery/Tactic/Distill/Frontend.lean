@@ -437,24 +437,6 @@ def unsealAbstractHole (goal : MVarId) : MetaM (Option MVarId) := do
     mvarId.setKind .natural
   return some mvarId
 
-/-- Replace the delayed assignment of each hole in `e` by an ordinary one: `?h xs := ?b` becomes
-`?h := fun xs => b`, where `b` is the value of `?b`. An unapplied occurrence of `?h`, such as the
-continuation of a bind, needs the ordinary assignment. The walk follows the raw assignment of each
-metavariable and resolves the innermost hole first, so that each pending value is instantiated once
-and every outer abstraction skips the closed lambdas below it. -/
-partial def resolveDelayedHoles (e : Expr) : MetaM Unit := do
-  let _ ← go e |>.run {}
-where
-  go (e : Expr) : StateRefT (Std.HashSet MVarId) MetaM Unit := do
-    for mv in (e.collectMVars {}).result do
-      if (← get).contains mv then continue
-      modify (·.insert mv)
-      if let some v ← getExprMVarAssignment? mv then
-        go v
-      else if let some d ← getDelayedMVarAssignment? mv then
-        go (mkMVar d.mvarIdPending)
-        resolveDelayedHole mv d
-
 /-- Restore the local context of the hole, and check that the synthesized program uses only the
 free variables of that context. The unassigned metavariables of the program, which the run
 emitted as sealed goals, take the same context. -/
@@ -466,8 +448,7 @@ def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
   let val ← instantiateMVars (mkMVar hole)
   let outOfScope (e : Expr) := (e.find? fun e => e.isFVar && !decl.lctx.contains e.fvarId!).isSome
   if outOfScope val then
-    throwError "distill: the synthesized abstract program mentions a variable that the run \
-      introduced, such as the concrete state:{indentExpr val}"
+    throwRunVariable val
   for mv in ← getMVars val do
     if outOfScope (← instantiateMVars (← mv.getType)) then
       throwError "distill: a hole of the synthesized abstract program has a type that mentions a \

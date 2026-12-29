@@ -58,10 +58,14 @@ def projectCtor? (env : Environment) (f s : Expr) : Option Expr := do
   guard <| !info.fromClass && f.getAppNumArgs == info.numParams && s.isAppOf info.ctorName
   s.getAppArgs[info.numParams + info.i]?
 
-/-- The projection function `f`, applied to its parameters, at the structure `s`. -/
-def mkProjS (f s : Expr) : SymM Expr := do
-  if let some a := projectCtor? (← getEnv) f s then return a
-  mkAppS f s
+/-- The field of the structure `s` that the projection function `proj` selects. The type of `s` gives the
+parameters of `proj`. -/
+def readField (s : Expr) (proj : Name) : MetaM Expr := do
+  let some info ← getProjectionFnInfo? proj | throwError "distill: {proj} is no projection function"
+  if s.isAppOf info.ctorName then
+    if let some a := s.getAppArgs[info.numParams + info.i]? then return a
+  let ty ← whnf (← Meta.inferType s)
+  return .app (mkAppN (.const proj ty.getAppFn.constLevels!) (ty.getAppArgs.extract 0 info.numParams)) s
 
 /-- The results of `reduceCtorProjs`. The goals of a run share their abstract programs, so each step
 visits only the new terms. -/
@@ -103,16 +107,16 @@ partial def reduceCtorProjs (e : Expr) : SymM Expr := do
 def isDistinctFVars (xs : Array Expr) : Bool :=
   xs.all (·.isFVar) && (xs.toList.map (·.fvarId!)).eraseDups.length == xs.size
 
-/-- The position of a leaf of a pattern: the index of its argument, and the projection functions,
-applied to the structure parameters, that select it from the argument, outermost structure first. -/
+/-- The position of a leaf of a pattern: the index of its argument, and the projection functions that
+select it from the argument, outermost structure first. -/
 structure HolePath where
   arg : Nat
-  projs : Array Expr := #[]
+  projs : Array Name := #[]
   deriving Inhabited
 
 /-- The leaf at the position `path` of the arguments `xs`. -/
-def HolePath.read (path : HolePath) (xs : Array Expr) : SymM Expr :=
-  path.projs.foldlM (fun s f => mkProjS f s) xs[path.arg]!
+def HolePath.read (path : HolePath) (xs : Array Expr) : MetaM Expr :=
+  path.projs.foldlM readField xs[path.arg]!
 
 /-- The pattern of the arguments of a hole: its variables with their positions, and its keys with
 their positions. -/
@@ -127,35 +131,43 @@ def isSubsingletonType (type : Expr) : SymM Bool := do
   if type.isConstOf ``Unit || type.isConstOf ``PUnit then return true
   return (← Sym.getLevel type).isZero
 
+/-- `true` iff `t` is a variable that the type of the hole `hole` mentions. Such a variable is a constant for
+the hole: for `?F : Nat × Nat → StateM (BitVec n) Unit`, a program of `?F` that abstracts `n` is
+ill-typed. -/
+def isRigidFVar (hole : MVarId) (t : Expr) : SymM Bool := do
+  let .fvar x := t | return false
+  let decl ← hole.getDecl
+  return decl.lctx.contains x && (← instantiateMVars decl.type).hasAnyFVar (· == x)
+
 /-- Extend the pattern `p` by the term `t` at the position `path`. `none` if `t` is no pattern, such as
-`v + 1`, or if it repeats a variable. `outer` is the context of the hole. -/
-partial def HolePattern.add? (outer : LocalContext) (p : HolePattern) (path : HolePath) (t : Expr) :
+`v + 1`, or if it repeats a variable. A variable with `isRigidFVar` is a key. -/
+partial def HolePattern.add? (hole : MVarId) (p : HolePattern) (path : HolePath) (t : Expr) :
     SymM (Option HolePattern) := do
-  if t.isFVar && !p.vars.any (·.2 == t) then return some { p with vars := p.vars.push (path, t) }
-  if t.hasMVar then return none
+  if t.isFVar then
+    if ← isRigidFVar hole t then return some { p with keys := p.keys.push (path, t) }
+    if !p.vars.any (·.2 == t) then return some { p with vars := p.vars.push (path, t) }
   if ← isSubsingletonType (← Sym.inferType t) then return some p
-  if let .const ctor us := t.getAppFn then
+  if t.hasMVar then return none
+  if let .const ctor _ := t.getAppFn then
     let env ← getEnv
     if let some (.ctorInfo cv) := env.find? ctor then
       if let some info := getStructureInfo? env cv.induct then
-        let ps := t.getAppArgs.extract 0 cv.numParams
         let fs := t.getAppArgs.extract cv.numParams t.getAppNumArgs
-        if fs.size == cv.numFields && !ps.any (·.hasAnyFVar (!outer.contains ·)) then
+        if fs.size == cv.numFields then
           let mut p := p
           for f in info.fieldNames, a in fs do
             let some proj := getProjFnForField? env cv.induct f | return none
-            let proj ← mkAppNS (← mkConstS proj us) ps
-            let some p' ← p.add? outer { path with projs := path.projs.push proj } a | return none
+            let some p' ← p.add? hole { path with projs := path.projs.push proj } a | return none
             p := p'
           return some p
   if t.hasFVar then return none
   return some { p with keys := p.keys.push (path, t) }
 
-/-- The pattern of the arguments `xs`. -/
-def holePattern? (outer : LocalContext) (xs : Array Expr) : SymM (Option HolePattern) := do
+/-- The pattern of the arguments `xs` of `hole`. -/
+def holePattern? (hole : MVarId) (xs : Array Expr) : SymM (Option HolePattern) := do
   let mut p := {}
   for h : i in [0:xs.size] do
-    let some p' ← p.add? outer { arg := i } xs[i] | return none
+    let some p' ← p.add? hole { arg := i } xs[i] | return none
     p := p'
   return some p
 
@@ -188,36 +200,6 @@ partial def tupleReads (t : Expr) (x : Nat) (depth : Nat) (reads : Array (Name �
     return (reads.push (← y.getUserName, β, proj ``Prod.snd depth), levels.push depth)
   tupleReads b depth (depth + 1) (reads.push (`__s, β, proj ``Prod.snd depth)) levels
 
-/-- The binders of the hole `hole` for its arguments `xs` with the pattern `p`, the type of `hole xs`, and
-`true` iff the test `π₁ xs = k₁ ∧ … ∧ πₙ xs = kₙ` of the keys is well-typed. `none` if the program
-`?G (r xs)` is ill-typed: the type of `hole xs` depends on `xs`, or a key fixes the type of a variable, as in
-`⟨64, y⟩ : (k : Nat) × BitVec k`. For `⟨64, 5⟩`, only the test is ill-typed. A binder takes the
-`accessibleName?` of its argument. -/
-def holeBinders? (hole : MVarId) (xs : Array Expr) (p : HolePattern) :
-    SymM (Option (Array (Name × Expr) × Expr × Bool)) := do
-  let outer := (← hole.getDecl).lctx
-  let type ← instantiateMVars (← hole.getType)
-  let mut ty := type
-  let mut doms := #[]
-  let mut dependent := false
-  for x in xs do
-    let .forallE nm d body _ := ty | return none
-    dependent := dependent || d.hasLooseBVars
-    doms := doms.push ((← accessibleName? outer x).getD nm, d)
-    ty := body
-  if ty.hasLooseBVars then return none
-  if !dependent && (p.vars ++ p.keys).all (·.1.projs.isEmpty) then return some (doms, ty, true)
-  let (varsTyped, keysTyped) ← forallBoundedTelescope type xs.size fun zs _ => do
-    let read (path : HolePath) := path.projs.foldl (fun s f => .app f s) zs[path.arg]!
-    let ys := p.vars.map (·.2)
-    let reads := p.vars.map (read ·.1)
-    let typed (leaf : HolePath × Expr) : SymM Bool := do
-      let τ ← instantiateMVars (← Meta.inferType leaf.2)
-      isDefEq (← Meta.inferType (read leaf.1)) (τ.replaceFVars ys reads)
-    return (← p.vars.allM typed, ← p.keys.allM typed)
-  unless varsTyped do return none
-  return some (doms, ty, keysTyped)
-
 /-- A fresh cell `?G` in the context of `hole` for the variables of `p`. The type of `?G ys` is `β`. -/
 def mkCell (hole : MVarId) (p : HolePattern) (β : Expr) : SymM Expr := do
   let decl ← hole.getDecl
@@ -226,26 +208,47 @@ def mkCell (hole : MVarId) (p : HolePattern) (β : Expr) : SymM Expr := do
   shareCommon (← mkFreshExprMVarAt decl.lctx decl.localInstances ty)
 
 /-- The program `?G (r xs)` for the cell `G` of the pattern `p` of the arguments `xs`, under one binder for
-each argument. For a tuple `(i, o)` that `isNamedTuple` accepts, the program binds the reads by these
-names: `have i := x.1; have o := x.2; ?G i o`. -/
-def HolePattern.body (p : HolePattern) (outer : LocalContext) (xs : Array Expr) (G : Expr) :
-    MetaM Expr := do
+each argument. The term `reads[i]` is the read `r xs` of the variable `p.vars[i]`. For a tuple `(i, o)`
+that `isNamedTuple` accepts, the program binds the reads by these names:
+`have i := x.1; have o := x.2; ?G i o`. The types of these bindings come from the tuple, so an
+argument whose binder type in `doms` depends on the other arguments has none. -/
+def HolePattern.body (p : HolePattern) (outer : LocalContext) (xs : Array Expr)
+    (doms : Array (Name × Expr)) (reads : Array Expr) (G : Expr) : MetaM Expr := do
   let n := xs.size
   let mut haves := #[]
   -- The argument of `G` for each variable, as a term at a depth.
   let mut args : Array (Nat → Expr) := #[]
   for h : i in [0:n] do
-    let paths := p.vars.filterMap fun (path, _) => if path.arg == i then some path else none
-    if ← isNamedTuple outer xs[i] then
+    let reads := (p.vars.zip reads).filterMap fun ((path, _), r) => if path.arg == i then some r else none
+    if ← pure !doms[i]!.2.hasLooseBVars <&&> isNamedTuple outer xs[i] then
       let (haves', levels) ← tupleReads xs[i] i (n + haves.size) haves #[]
-      if levels.size == paths.size then
+      if levels.size == reads.size then
         haves := haves'
         args := args ++ levels.map fun l depth => .bvar (depth - 1 - l)
         continue
-    args := args ++ paths.map fun path depth =>
-      path.projs.foldl (fun s f => .app f s) (.bvar (depth - 1 - i))
+    args := args ++ reads.map fun r depth => r.liftLooseBVars 0 (depth - n)
   let body := mkAppN G (args.map (· (n + haves.size)))
   return haves.foldr (fun (nm, ty, v) acc => .letE nm ty v acc true) body
+
+/-- The test of the pattern `p` at the arguments `args`: the conjunction of the equations `π args = k`,
+and its proof by reflexivity for arguments that have the keys of `p`. The equation is `HEq (π args) k` if
+`hetero` holds for the key: for `?F : (k : Nat) → BitVec k → _` at `?F 64 5`, the test is
+`k = 64 ∧ HEq b 5`. -/
+def HolePattern.test (p : HolePattern) (hetero : Array Bool) (args : Array Expr) :
+    SymM (Expr × Expr) := do
+  let mut acc : Option (Expr × Expr) := none
+  for ((path, k), het) in (p.keys.zip hetero).reverse do
+    let κ ← Meta.inferType k
+    let v ← Meta.getLevel κ
+    let a ← path.read args
+    let eq ← if het then pure (mkApp4 (mkConst ``HEq [v]) (← Meta.inferType a) a κ k)
+      else pure (mkApp3 (mkConst ``Eq [v]) κ a k)
+    let refl := mkApp2 (mkConst (if het then ``HEq.refl else ``Eq.refl) [v]) κ k
+    acc := some <| match acc with
+      | none => (eq, refl)
+      | some (c, h) => (mkAnd eq c, mkApp4 (mkConst ``And.intro) eq c refl h)
+  let some (t, h) := acc | return (← mkConstS ``True, mkConst ``True.intro)
+  return (← shareCommon t, h)
 
 /-- The function with the binders `doms` and the body `body`. -/
 def mkHoleValue (doms : Array (Name × Expr)) (body : Expr) : SymM Expr :=
@@ -302,16 +305,48 @@ def rewriteProg (goal : MVarId) (info : WRPApp) (prog' hprog : Expr) (i := WRPAp
 
 /-! ## Holes that wait -/
 
-/-- The clause of a waiting hole `?F` for the pattern `p` of the arguments `args`: the goals at these
-arguments continue at `cell`. The term `body` is `HolePattern.body`. `testable` iff the test of `pat` is
-well-typed. -/
+/-- The clause of a hole `?F` for the pattern `pat` of the arguments `args`: the goals at these arguments
+continue at `cell`. The terms `body` (`HolePattern.body`) and `test` (`HolePattern.test`) are under one
+binder for each argument. -/
 structure HoleClause where
   pat : HolePattern
+  hetero : Array Bool
   args : Array Expr
   cell : Expr
   body : Expr
-  testable : Bool
+  test : Expr
   deriving Inhabited
+
+/-- The binders of the hole `hole` for its arguments `xs`, the type of `hole xs`, and the clause of the
+pattern `p` of `xs`. `none` if the program `?G (r xs)` is ill-typed: the type of `hole xs` depends on `xs`,
+or a key fixes the type of a variable, as in `⟨64, y⟩ : (k : Nat) × BitVec k`. Also `none` if the type of a
+variable mentions a variable that `p` leaves out, as in `⟨x, h.1, y⟩` for a type of `y` that mentions
+`h.1`. A binder takes the `accessibleName?` of its argument. -/
+def mkClause? (hole : MVarId) (xs : Array Expr) (p : HolePattern) :
+    SymM (Option (Array (Name × Expr) × Expr × HoleClause)) := do
+  let outer := (← hole.getDecl).lctx
+  let type ← instantiateMVars (← hole.getType)
+  let mut ty := type
+  let mut doms := #[]
+  for x in xs do
+    let .forallE nm d body _ := ty | return none
+    doms := doms.push ((← accessibleName? outer x).getD nm, d)
+    ty := body
+  let β := ty
+  if β.hasLooseBVars then return none
+  let simple := !doms.any (·.2.hasLooseBVars) && (p.vars ++ p.keys).all (·.1.projs.isEmpty)
+  let cell ← mkCell hole p β
+  if (← cell.mvarId!.getType).hasAnyFVar (!outer.contains ·) then return none
+  let β ← shareCommon β
+  forallBoundedTelescope type xs.size fun zs _ => do
+    let reads ← p.vars.mapM fun (path, _) => do shareCommon (← path.read zs)
+    unless simple || (← isTypeCorrect (mkAppN cell reads)) do return none
+    let hetero ← p.keys.mapM fun (path, k) => do
+      if simple then return false
+      return !(← isDefEq (← Meta.inferType (← path.read zs)) (← Meta.inferType k))
+    let test ← shareCommon ((← p.test hetero zs).1.abstract zs)
+    let body ← shareCommon (← p.body outer xs doms (reads.map (·.abstract zs)) cell)
+    return some (doms, β, { pat := p, hetero, args := xs, cell, body, test })
 
 /-- A goal at the arguments `args` of a waiting hole that continues at `cell`, by the clause `idx`.
 The proof hole `proof` has the type `?F args = cell`. The proofs `negs` refute the tests of the earlier
@@ -349,26 +384,18 @@ def stopWaiting (hole : MVarId) : SymM Unit := do
   waitingHolesExt.modifyState (·.erase hole)
   definedHolesExt.modifyState (·.push (hole, r))
 
-/-- The test of the pattern `p` at the arguments `args`: the conjunction of the equations `π args = k`,
-and its proof by reflexivity for arguments that have the keys of `p`. -/
-def HolePattern.test (p : HolePattern) (args : Array Expr) : SymM (Expr × Expr) := do
-  let mut acc : Option (Expr × Expr) := none
-  for (path, k) in p.keys.reverse do
-    let κ ← Sym.inferType k
-    let v ← Sym.getLevel κ
-    let eq ← mkAppNS (← mkConstS ``Eq [v]) #[κ, ← path.read args, k]
-    let refl := mkApp2 (mkConst ``Eq.refl [v]) κ k
-    acc := some <| ← match acc with
-      | none => pure (eq, refl)
-      | some (c, h) => do
-        pure (← mkAppNS (← mkConstS ``And) #[eq, c], mkApp4 (mkConst ``And.intro) eq c refl h)
-  return acc.getD (← mkConstS ``True, mkConst ``True.intro)
+/-- Simplify `HEq a b` to `a = b` for terms `a` and `b` of one type. -/
+def reduceHEq : Sym.Simp.Simproc := fun e => do
+  let_expr f@HEq α a β b := e | return .rfl
+  unless α == β do return .rfl
+  let us := f.constLevels!
+  return .step (← mkAppNS (← mkConstS ``Eq us) #[α, a, b]) (mkApp3 (mkConst ``heq_eq_eq us) α a b)
 
 /-- `some (true, h : t)`, `some (false, h : ¬ t)`, or `none` if the simp set of the run leaves the
 proposition `t` open. The second component is the simplified proposition. -/
 def decideTest (t : Expr) : VCGenM (Option (Bool × Expr) × Expr) := do
   let some methods := (← read).simpMethods | return (none, t)
-  let methods := { methods with post := methods.post >> Grind.NormSym.reduceCtorEq }
+  let methods := { methods with post := methods.post >> reduceHEq >> Grind.NormSym.reduceCtorEq }
   -- The run shares the persistent simp state of `runSimp`.
   let st ← modifyGet fun s => (s.simpState, { s with simpState := {} })
   let (r, st) ← Sym.Simp.SimpM.run (Sym.Simp.simp t) methods (← read).simpConfig st
@@ -379,30 +406,38 @@ def decideTest (t : Expr) : VCGenM (Option (Bool × Expr) × Expr) := do
   return (none, t')
 
 /-- `decideTest` for the test of the clause `c` at `args`. The arguments that have the keys of `c` pass
-without a test, and an ill-typed test stays open. -/
+without a test. -/
 def HoleClause.decide (c : HoleClause) (args : Array Expr) :
     VCGenM (Option (Bool × Expr) × Expr) := do
-  let p := c.pat
-  let (t, refl) ← p.test args
-  if ← p.keys.allM fun (path, k) => return (← path.read args) == k then return (some (true, refl), t)
-  unless c.testable do return (none, t)
+  let (t, refl) ← c.pat.test c.hetero args
+  if ← c.pat.keys.allM fun (path, k) => return (← path.read args) == k then return (some (true, refl), t)
   decideTest t
 
-/-- For the abstract program `if t then a else b`, continue at `a` or `b` if the simp set of the run decides
-`t`, as in `if 2 = 1 then a else b`. The step applies if no spec of the concrete program takes the `if`. A
-concrete `if` with the same condition, or with a condition that the simp set decides, stays for the
-split, which relates the two conditions. -/
-def wpDecideAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := goal.withContext do
+/-- Simplify the abstract program of a goal that no spec takes in its present form. The step reduces the
+projections of constructors, so a given program `set (x, y).1` matches `set x`. For the program
+`if t then a else b`, it continues at `a` or `b` if the simp set of the run decides `t`, as in
+`if 2 = 1 then a else b`. A concrete `if` with the same condition, or with a condition that the simp set
+decides, stays for the split, which relates the two conditions. -/
+def wpSimpAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := goal.withContext do
   let abs := info.abs
-  unless abs.isAppOfArity ``ite 5 do return none
+  let abs' ← reduceCtorProjs abs
+  unless isSameExpr abs abs' do return some (← setAbs goal info abs')
+  let isDite := abs.isAppOfArity ``dite 5
+  unless isDite || abs.isAppOfArity ``ite 5 do return none
   let #[β, t, inst, a, b] := abs.getAppArgs | return none
   if info.prog.isAppOf ``ite || info.prog.isAppOf ``dite then
     let c := info.prog.getArg! 1
     if (← isDefEqS c t) || (← decideTest c).1.isSome then return none
   let (some (pos, h), _) ← decideTest t | return none
+  let us := abs.getAppFn.constLevels!
+  let branch := if pos then a else b
+  if isDite then
+    let eq := if pos then ``dite_eq_left else ``dite_eq_right
+    let proof := mkAppN (mkConst eq us) #[t, inst, h, β, a, b]
+    return some (← rewriteProg goal info (← betaS branch #[← shareCommon h]) proof (WRPApp.progIdx + 1))
   let eq := if pos then ``ite_eq_left else ``ite_eq_right
-  let proof := mkAppN (mkConst eq abs.getAppFn.constLevels!) #[t, inst, h, β, a, b]
-  return some (← rewriteProg goal info (if pos then a else b) proof (WRPApp.progIdx + 1))
+  let proof := mkAppN (mkConst eq us) #[t, inst, h, β, a, b]
+  return some (← rewriteProg goal info branch proof (WRPApp.progIdx + 1))
 
 theorem ite_eq_of_not {α : Sort u} {c : Prop} {inst : Decidable c} {a b d : α} (hc : ¬c)
     (h : b = d) : @ite α c inst a b = d := (ite_eq_right hc).trans h
@@ -414,13 +449,10 @@ def closeWaitingHole (hole : MVarId) (r : WaitingHole) : SymM Unit := do
     throwError "distill: a step of the run assigns the postponed hole of the program at the key \
       {v.args}:{indentExpr v.prog}"
   let n := r.clauses.size
-  let m := r.doms.size
   let u ← Sym.getLevel r.β
-  let bvars ← (List.range m).toArray.mapM fun i => mkBVarS (m - 1 - i)
   -- The test, its instance and the body of each clause, under the binders for `xs`.
   let parts ← r.clauses.mapM fun c => do
-    let t := (← c.pat.test bvars).1
-    return (t, ← mkAppNS (← mkConstS ``Classical.propDecidable) #[t], c.body)
+    return (c.test, ← mkAppNS (← mkConstS ``Classical.propDecidable) #[c.test], c.body)
   -- The suffixes `if testⱼ then bodyⱼ else … else bodyₙ`.
   let suffixes (parts : Array (Expr × Expr × Expr)) : SymM (Array Expr) := do
     let mut acc := parts[n - 1]!.2.2
@@ -455,6 +487,24 @@ def resolveDelayedHole (h : MVarId) (d : DelayedMetavarAssignment) : MetaM Unit 
   modifyMCtx fun mctx => { mctx with dAssignment := mctx.dAssignment.erase h }
   h.assign val
 
+/-- Replace the delayed assignment of each hole in `e` by an ordinary one: `?h xs := ?b` becomes
+`?h := fun xs => b`, where `b` is the value of `?b`. An unapplied occurrence of `?h`, such as the
+continuation of a bind, needs the ordinary assignment. The walk follows the raw assignment of each
+metavariable and resolves the innermost hole first, so that each pending value is instantiated once
+and every outer abstraction skips the closed lambdas below it. -/
+partial def resolveDelayedHoles (e : Expr) : MetaM Unit := do
+  let _ ← go e |>.run {}
+where
+  go (e : Expr) : StateRefT (Std.HashSet MVarId) MetaM Unit := do
+    for mv in (e.collectMVars {}).result do
+      if (← get).contains mv then continue
+      modify (·.insert mv)
+      if let some v ← getExprMVarAssignment? mv then
+        go v
+      else if let some d ← getDelayedMVarAssignment? mv then
+        go (mkMVar d.mvarIdPending)
+        resolveDelayedHole mv d
+
 /-- Give each finished hole of the program `e` an ordinary assignment, so that `instantiateMVarsS` reads its
 program. A hole is finished if its program has no open metavariable. The worklist of the run is
 depth-first, so the goals of the waiting holes in a finished program are done, and these holes close. -/
@@ -475,45 +525,47 @@ where
         if ← r.clauses.allM fun c => return !(← instantiateMVars c.cell).hasExprMVar then
           closeWaitingHole h r
 
+/-- Raise the error for the abstract program `prog` with a variable of the run. -/
+def throwRunVariable {α : Type} (prog : Expr) : MetaM α :=
+  throwError "distill: the synthesized abstract program mentions a variable that the run \
+    introduced, such as the concrete state:{indentExpr prog}"
+
 /-- Turn the goal at a hole `?F xs` into a goal at a hole `?G ys` with distinct variables `ys`, or into a
-goal at an earlier cell of `?F`. If `?F` is finished, the goal continues at its program. An argument that has a free variable, and that has a key or is no pattern,
-first becomes a variable if the value solver recorded its solution (`generalizeHoleArg?`): for
-`pure (x + 1) >>= k`, the hole `?k (x + 1)` becomes `?k y`. The step also reduces the projections of
-constructors in the abstract program, so a given program `set (x, y).1` matches `set x`. -/
+goal at an earlier cell of `?F`. If `?F` is finished, the goal continues at its program. An argument that
+has a free variable, and that has a key or is no pattern, first becomes a variable if the value solver
+recorded its solution (`generalizeHoleArg?`): for `pure (x + 1) >>= k`, the hole `?k (x + 1)` becomes
+`?k y`. The step also reduces the projections of constructors in `xs` and in a finished program. -/
 def wpHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) :=
     goal.withContext do
+  let .mvar hole := info.abs.getAppFn | return none
   let mut abs := info.abs
-  if let .mvar hole := abs.getAppFn then
-    if (← hole.isAssigned) || (← hole.isDelayedAssigned) then
-      finishHoles abs
-    abs ← instantiateMVarsS abs
-  abs ← reduceCtorProjs abs
-  unless isSameExpr info.abs abs do return some (← setAbs goal info abs)
-  let .mvar hole := abs.getAppFn | return none
+  if (← hole.isAssigned) || (← hole.isDelayedAssigned) then finishHoles abs
+  abs ← reduceCtorProjs (← instantiateMVarsS abs)
+  unless isSameExpr info.abs abs do
+    let lctx ← getLCtx
+    if abs.hasAnyFVar (!lctx.contains ·) then throwRunVariable abs
+    return some (← setAbs goal info abs)
   unless (← hole.getKind) matches .natural && !(← hole.isDelayedAssigned) do return none
   let xs := abs.getAppArgs
-  if isDistinctFVars xs then
+  if ← pure (isDistinctFVars xs) <&&> xs.allM fun x => return !(← isRigidFVar hole x) then
     unless xs.isEmpty do stopWaiting hole
     return none
-  let decl ← hole.getDecl
   for h : i in [0:xs.size] do
     if xs[i].isFVar || !xs[i].hasFVar then continue
-    if let some p ← HolePattern.add? decl.lctx {} { arg := i } xs[i] then
+    if let some p ← HolePattern.add? hole {} { arg := i } xs[i] then
       if p.keys.isEmpty then continue
     if let some g ← generalizeHoleArg? goal info xs i then return some g
   let r? := (← waitingHolesExt.getState)[hole]?
-  let some p ← holePattern? decl.lctx xs
+  let some p ← holePattern? hole xs
     | if r?.isSome then
         throwError "distill: the run postpones a hole at closed keys, and a goal reaches the hole at \
           the open arguments {xs}"
       return none
-  let some (doms, β, testable) ← holeBinders? hole xs p | return none
+  let some (doms, β, clause) ← mkClause? hole xs p | return none
   if p.keys.isEmpty then
-    let G ← mkCell hole p β
     stopWaiting hole
-    hole.assign (← mkHoleValue doms (← p.body decl.lctx xs G))
-    return some (← setAbs goal info (← mkAppNS G (p.vars.map (·.2))))
-  let β ← shareCommon β
+    hole.assign (← mkHoleValue doms clause.body)
+    return some (← setAbs goal info (← mkAppNS clause.cell (p.vars.map (·.2))))
   let mut r := r?.getD { doms, β }
   let mut negs := #[]
   let mut found := none
@@ -530,12 +582,10 @@ def wpHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) : VCGenM (Opt
   let (idx, pos) ← match found with
     | some res => pure res
     | none => do
-      let cell ← mkCell hole p β
-      let body ← shareCommon (← p.body decl.lctx xs cell)
-      r := { r with clauses := r.clauses.push { pat := p, args := xs, cell, body, testable } }
-      pure (r.clauses.size - 1, (← p.test xs).2)
+      r := { r with clauses := r.clauses.push clause }
+      pure (r.clauses.size - 1, (← p.test clause.hetero xs).2)
   let c := r.clauses[idx]!
-  let cell ← mkAppNS c.cell (← c.pat.vars.mapM (·.1.read xs))
+  let cell ← mkAppNS c.cell (← c.pat.vars.mapM fun (path, _) => do shareCommon (← path.read xs))
   let e ← mkFreshExprSyntheticOpaqueMVar
     (← shareCommon (← mkAppNS (← mkConstS ``Eq [← Sym.getLevel r.β]) #[r.β, abs, cell]))
   let visit : HoleVisit :=
@@ -545,32 +595,32 @@ def wpHole? (specs : SpecTheorems) (goal : MVarId) (info : WRPApp) : VCGenM (Opt
   let info := { info with args := info.args.set! (WRPApp.progIdx + 1) abs }
   return some (← rewriteProg goal info cell e (WRPApp.progIdx + 1))
 
-/-- A proof of `a = b` for programs of type `β`, by reflexivity after the simp set of the run. -/
+/-- A proof of `a = b` for programs of type `β`, by reflexivity after the simp set of the run. The
+unification can assign the open metavariables of `b`. -/
 def proveProgEq? (specs : SpecTheorems) (β a b : Expr) : VCGenM (Option Expr) := do
   let u ← Sym.getLevel β
-  if ← isDefEqS a b then return some (mkApp2 (mkConst ``Eq.refl [u]) β b)
+  if ← isDefEqS b a then return some (mkApp2 (mkConst ``Eq.refl [u]) β b)
   let simp (e : Expr) : VCGenM (Expr × Expr) := do
     match ← runSimp { specs } Sym.Simp.simp e with
     | .rfl .. => return (e, mkApp2 (mkConst ``Eq.refl [u]) β e)
     | .step e' h .. => return (← shareCommon e', h)
   let (a', ha) ← simp a
   let (b', hb) ← simp b
-  unless ← isDefEqS a' b' do return none
+  unless ← isDefEqS b' a' do return none
   return some (mkApp6 (mkConst ``Eq.trans [u]) β a b' b ha (mkApp4 (mkConst ``Eq.symm [u]) β b b' hb))
 
-/-- Prove the equations of the goals of the holes that a pattern without a key defined, and close the
-holes that still wait. -/
+/-- Close the holes that still wait, and prove the equations of the goals of the holes that a pattern
+without a key defined. A goal that stops without a spec leaves an open metavariable in its program, and
+the equation assigns it. -/
 def closeWaitingHoles : VCGenM Unit := do
+  for (hole, r) in (← waitingHolesExt.getState) do closeWaitingHole hole r
   for (hole, r) in (← definedHolesExt.getState) do
+    resolveDelayedHoles (mkMVar hole)
     for v in r.visits do
       v.proof.withContext do
-      finishHoles (mkMVar hole)
-      finishHoles v.cell
+      resolveDelayedHoles v.cell
       let cell ← instantiateMVarsS v.cell
       let inst ← reduceCtorProjs (← instantiateMVarsS (← mkAppNS (← shareCommon (mkMVar hole)) v.args))
-      if inst.hasExprMVar || cell.hasExprMVar then
-        throwError "distill: the run leaves the program of a postponed hole open, so it cannot compare it with \
-          the program at the key {v.args}:{indentExpr v.prog}"
       let some h ← proveProgEq? v.specs r.β inst cell
         | let thms ← SpecTheorems.findSpecs v.specs v.prog
           let cands := if thms.isEmpty then m!"" else m!" Candidates were {thms.map (·.proof)}."
@@ -581,8 +631,6 @@ def closeWaitingHoles : VCGenM Unit := do
             The abstract program that the goal at the key synthesizes:{indentExpr cell}"
       v.proof.assign h
   definedHolesExt.modifyState fun _ => #[]
-  for (hole, _) in (← waitingHolesExt.getState) do
-    if let some r := (← waitingHolesExt.getState)[hole]? then closeWaitingHole hole r
 
 /-! ## The assignment -/
 

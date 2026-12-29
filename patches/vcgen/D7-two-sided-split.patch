@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 17:57:08.740346944 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 17:57:08.750504614 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 21:44:06.162795119 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 21:44:06.171377925 +0000
 @@ -429,6 +429,169 @@
  
  /-! ## Split rules -/
@@ -268,8 +268,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.742526164 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 17:57:08.751790416 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 21:44:06.164284222 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 21:44:06.172576786 +0000
 @@ -289,13 +289,20 @@
    if isSameExpr prog prog' then return none
    return some (← shareCommon (setAppArg rhs WRPApp.progIdx n prog'))
@@ -480,8 +480,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        return .goals scope gs
 +    if let some g ← wpMatchChain? goal info then
 +      return .goals scope [g]
-+    if info.prog.isAppOf ``ite || info.prog.isAppOf ``dite then
-+      if let some g ← wpDecideAbs? goal info then
++    if (← liftMetaM <| Lean.Elab.Tactic.Do.getSplitInfo? info.prog).isSome then
++      if let some g ← wpSimpAbs? goal info then
 +        burnOne
 +        return .goals scope [g]
 +    if let some gs ← wpAbstractCond? scope goal info then
