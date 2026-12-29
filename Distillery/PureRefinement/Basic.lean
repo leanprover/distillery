@@ -7,11 +7,22 @@ module
 abstract value `av`: under the precondition `P`, the values are related by `Q`. The
 `@[distill_pure]` rules derive it by recursion over `cv`, and each bind of a concrete value `c` to
 an abstract value `x` contributes the hypothesis `PureRefinement c x True Q`.
+
+The relation of two pairs is `Eq` or a `ProdRel R S`, which relates the components. For a pair of a
+`BitVec 64` and a `Nat` with the abstract values `n : Nat` and `m : Nat`, `R` is `(·.toNat = ·)` and
+`S` is `Eq`. The rule `PureRefinement.prod_mk` derives `ProdRel R S`, and
+`attribute [local distill_pure] PureRefinement.prod_mk` selects it for the pairs of a file.
 -/
 
 public section
 
 namespace Distillery
+
+/-- The type `α`, as the type of a bound variable that `distill` introduces as one variable. The
+loop specs bind the value of the loop variables with it: for `∀ c : Whole (Nat × Nat), G c`, the
+run continues on `G c`, and the program reads the loop variables as `c.1` and `c.2`. For
+`∃ a : Whole (Nat × Nat), G a`, the witness is one hole. -/
+@[expose] def Whole (α : Type u) : Type u := α
 
 /-- Under the precondition `P`, the concrete value `cv` and the abstract value `av` are related
 by `Q`. -/
@@ -62,11 +73,33 @@ theorem PureRefinement.snd_of_forall {α α' : Type u} {β β' : Type v} {a : α
     (h : ∀ R, PureRefinement (a, b) (x, y) True R) (R : β → β' → Prop) : PureRefinement b y True R :=
   h fun p q => R p.2 q.2
 
-theorem PureRefinement.prod_mk_and {α : Type u} {β : Type v} {a x : α} {b y : β}
-    (h : PureRefinement (a, b) (x, y) True Eq) :
-    PureRefinement a x True Eq ∧ PureRefinement b y True Eq := by
-  simp only [PureRefinement.true_eq, Prod.mk.injEq] at h ⊢
-  exact h
+theorem PureRefinement.prod_eq {α : Type u} {β : Type v} {c x : α × β}
+    (h : PureRefinement c x True Eq) :
+    PureRefinement c.1 x.1 True Eq ∧ PureRefinement c.2 x.2 True Eq := by
+  cases h.rel
+  exact ⟨.of_rel rfl, .of_rel rfl⟩
+
+/-- The relation of the pairs `c` and `x` whose first components are related by `R` and whose second
+components are related by `S`. -/
+@[expose] def ProdRel {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'} (R : α → α' → Prop)
+    (S : β → β' → Prop) (c : α × β) (x : α' × β') : Prop :=
+  R c.1 x.1 ∧ S c.2 x.2
+
+@[simp, grind =] theorem ProdRel.mk_iff {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'}
+    {R : α → α' → Prop} {S : β → β' → Prop} {c : α × β} {x : α' × β'} :
+    ProdRel R S c x ↔ R c.1 x.1 ∧ S c.2 x.2 := Iff.rfl
+
+theorem PureRefinement.prod_rel {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'}
+    {R : α → α' → Prop} {S : β → β' → Prop} {c : α × β} {x : α' × β'}
+    (h : PureRefinement c x True (ProdRel R S)) :
+    PureRefinement c.1 x.1 True R ∧ PureRefinement c.2 x.2 True S :=
+  ⟨.of_rel h.rel.1, .of_rel h.rel.2⟩
+
+theorem PureRefinement.prod_mk {α : Type u} {β : Type v} {α' : Type u} {β' : Type v}
+    {R : α → α' → Prop} {S : β → β' → Prop} {a : α} {b : β} {x : α'} {y : β'} {P P' : Prop}
+    (h : PureRefinement a x P R) (h' : PureRefinement b y P' S) :
+    PureRefinement (a, b) (x, y) (P ∧ P') (ProdRel R S) :=
+  fun ⟨hp, hp'⟩ => ⟨h hp, h' hp'⟩
 
 end PureRefinement
 

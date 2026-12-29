@@ -6,6 +6,7 @@ public import Lean.Elab.Tactic.VCGen.Util
 public import Lean.Elab.Tactic.VCGen.Entails
 public import Lean.Meta.Sym.Grind
 public import Lean.Meta.Sym.InferType
+public import Lean.Meta.Sym.InstantiateS
 public import Distillery.PureRefinement.Basic
 
 /-!
@@ -95,6 +96,9 @@ structure PureEnv where
   entries : DiscrTree PureRule := DiscrTree.empty
   /-- The rule `PureRefinement.rel hx`, keyed on `Q c x`. -/
   rels : DiscrTree PureRule := DiscrTree.empty
+  /-- The type and the proof of the most recent entry of each pair `c`, keyed on `c`. The entry of a
+  component such as `c.2.1` follows from it (`pairEntry?`). -/
+  pairs : Std.HashMap ExprPtr (Expr × Expr) := {}
   deriving Inhabited
 
 /-- The solutions of the value solver without a guard: for an abstract value `t`, the proof of
@@ -111,30 +115,51 @@ def simpTerm (scope : Lean.Elab.Tactic.VCGen.Scope) (e : Expr) : VCGenM (Expr ×
   | .rfl .. => return (e, none)
   | .step e' proof .. => return (← shareCommon e', some (← shareCommon proof))
 
+/-- The components of the pair `c : α × β`: the arguments of a `Prod.mk`, and otherwise the
+projections `c.1` and `c.2`. -/
+def pairComponents (us : List Level) (α β c : Expr) : SymM (Expr × Expr) := do
+  if c.isAppOfArity ``Prod.mk 4 then return (c.getArg! 2, c.getArg! 3)
+  return (← mkAppNS (← mkConstS ``Prod.fst us) #[α, β, c],
+    ← mkAppNS (← mkConstS ``Prod.snd us) #[α, β, c])
+
+/-- The entries of the two components of a pair, each with its proof, from the entry `h : type` of the
+pair, or `none` if `type` relates no pairs by `Eq` or `ProdRel`. From
+`h : PureRefinement c x True Eq` for `c : Nat × Nat`, the entries are `PureRefinement c.1 x.1 True Eq`
+and `PureRefinement c.2 x.2 True Eq`. From an entry under `ProdRel R S`, the relations are `R` and
+`S`. -/
+def componentEntries? (type h : Expr) : SymM (Option ((Expr × Expr) × (Expr × Expr))) := do
+  unless type.isAppOfArity ``Distillery.PureRefinement 6 do return none
+  let #[T, T', c, x, tru, rel] := type.getAppArgs | return none
+  let_expr f@Prod α β := T | return none
+  let_expr f'@Prod α' β' := T' | return none
+  let us := f.constLevels!
+  let us' := f'.constLevels!
+  let ([u, v], [u', v']) := (us, us') | return none
+  let (R, S, hc) ←
+    if rel.isAppOfArity ``Eq 1 then
+      pure (← mkAppNS (← mkConstS ``Eq [.succ u]) #[α], ← mkAppNS (← mkConstS ``Eq [.succ v]) #[β],
+        ← mkAppNS (← mkConstS ``Distillery.PureRefinement.prod_eq us) #[α, β, c, x, h])
+    else if rel.isAppOfArity ``Distillery.ProdRel 6 then
+      let (R, S) := (rel.getArg! 4, rel.getArg! 5)
+      pure (R, S, ← mkAppNS (← mkConstS ``Distillery.PureRefinement.prod_rel (us ++ us'))
+        #[α, β, α', β', R, S, c, x, h])
+    else return none
+  let (c₁, c₂) ← pairComponents us α β c
+  let (x₁, x₂) ← pairComponents us' α' β' x
+  let p₁ ← mkAppNS (← mkConstS ``Distillery.PureRefinement [u, u']) #[α, α', c₁, x₁, tru, R]
+  let p₂ ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v']) #[β, β', c₂, x₂, tru, S]
+  return some ((p₁, ← mkAppNS (← mkConstS ``And.left []) #[p₁, p₂, hc]),
+    (p₂, ← mkAppNS (← mkConstS ``And.right []) #[p₁, p₂, hc]))
+
 /-- The entries `PureRefinement c x True Q` that the proof `h : type` contains, with their proofs:
-`h` itself, the entries of both sides of a conjunction, and the entries of the components of a
-pair `PureRefinement (a, b) (x, y) True Eq`. -/
+`h` itself, the entries of both sides of a conjunction, and the entries of `a` and `b` for an entry
+of a pair `(a, b)`. -/
 partial def pureEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
   let type ← instantiateMVarsS type
   if type.isAppOfArity ``Distillery.PureRefinement 6 && type.getArg! 4 matches .const ``True _ then
-    let args := type.getAppArgs
-    let c := args[2]!
-    let x := args[3]!
-    let isEq := args[5]!.isAppOfArity ``Eq 1
-    unless isEq && c.isAppOfArity ``Prod.mk 4 && x.isAppOfArity ``Prod.mk 4 do
-      return #[(type, h)]
-    let us := c.getAppFn.constLevels!
-    let [u, v] := us | return #[(type, h)]
-    let (α, β, a, b) := (c.getArg! 0, c.getArg! 1, c.getArg! 2, c.getArg! 3)
-    let (x₁, x₂) := (x.getArg! 2, x.getArg! 3)
-    let tru ← mkConstS ``True
-    let ea ← mkAppNS (← mkConstS ``Eq [.succ u]) #[α]
-    let eb ← mkAppNS (← mkConstS ``Eq [.succ v]) #[β]
-    let pa ← mkAppNS (← mkConstS ``Distillery.PureRefinement [u, u]) #[α, α, a, x₁, tru, ea]
-    let pb ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v]) #[β, β, b, x₂, tru, eb]
-    let conj ← mkAppNS (← mkConstS ``And) #[pa, pb]
-    let hc ← mkAppNS (← mkConstS ``Distillery.PureRefinement.prod_mk_and us) #[α, β, a, x₁, b, x₂, h]
-    return #[(type, h)] ++ (← pureEntries conj hc)
+    unless (type.getArg! 2).isAppOfArity ``Prod.mk 4 do return #[(type, h)]
+    let some ((p₁, h₁), (p₂, h₂)) ← componentEntries? type h | return #[(type, h)]
+    return #[(type, h)] ++ (← pureEntries p₁ h₁) ++ (← pureEntries p₂ h₂)
   let_expr And a b := type | return #[]
   let ha ← mkAppNS (← mkConstS ``And.left []) #[a, b, h]
   let hb ← mkAppNS (← mkConstS ``And.right []) #[a, b, h]
@@ -153,6 +178,31 @@ partial def anyRelEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
     let h ← shareCommon (← mkAppM n #[h])
     hs := hs ++ (← anyRelEntries (← shareCommon (← instantiateMVars (← Meta.inferType h))) h)
   return hs
+
+/-- The type and the proof of the entry of `c`, for a pair `c` with an entry, a component of such a
+pair, or a local definition of one. For the entry `PureRefinement c x True Eq` and the term `c.2.1`, the type is
+`PureRefinement c.2.1 x.2.1 True Eq`. -/
+partial def PureEnv.pairEntry? (env : PureEnv) (c : Expr) : SymM (Option (Expr × Expr)) := do
+  if let some e := env.pairs[ExprPtr.mk c]? then return some e
+  if let .fvar x := c then
+    let some val ← x.getValue? | return none
+    let some (type, h) ← env.pairEntry? (← shareCommon val) | return none
+    return some (← mkAppNS type.getAppFn (type.getAppArgs.set! 2 c), h)
+  let fst := c.isAppOfArity ``Prod.fst 3
+  unless fst || c.isAppOfArity ``Prod.snd 3 do return none
+  let some (type, h) ← env.pairEntry? c.appArg! | return none
+  let some (e₁, e₂) ← componentEntries? type h | return none
+  return some (if fst then e₁ else e₂)
+
+/-- The proof `h : type` of an entry, stated at `type`. The pattern builders infer the type of the
+proof, and the declared type of a hypothesis can mention assigned metavariables. -/
+def mkEntryProof (type h : Expr) : SymM Expr := do
+  mkAppNS (← mkConstS ``id [0]) #[type, h]
+
+/-- The solver rule of the entry `hx : PureRefinement c x True Q`. -/
+def mkEntryRule (hx : Expr) (index : Nat) : SymM PureRule := do
+  let (key, _) ← Sym.mkPatternFromExprWithKey hx [] selectCV
+  return { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index }
 
 /-- Add the entries of the local declaration `decl` to `env`. The entries are read from the type of
 `decl` in the `simp` normal form of the run: a precondition that `solve` lifts into a hypothesis,
@@ -178,12 +228,8 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
     -- The rules abstract a closed term, such as a state that a precondition fixes to a literal,
     -- and the variable of its entry can be out of the scope of a later hole.
     unless c.hasFVar do continue
-    -- The pattern builders infer the type of `hx`, and the declared type can mention assigned
-    -- metavariables, so `hx` is stated at its instantiated type.
-    let hx ← mkAppNS (← mkConstS ``id [0]) #[type, h]
-    let (key, _) ← Sym.mkPatternFromExprWithKey hx [] selectCV
-    let entry : PureRule :=
-      { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index := decl.index }
+    let hx ← mkEntryProof type h
+    let entry ← mkEntryRule hx decl.index
     let args := type.getAppArgs
     let rel ← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel type.getAppFn.constLevels!)
       #[args[0]!, args[1]!, args[2]!, args[3]!, args[5]!, hx]
@@ -193,7 +239,9 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
         (collectFVars {} c).fvarIds.foldl (fun ks x => if env.outer.contains x then ks else ks.insert x)
           env.keys
       entries := Sym.insertPattern env.entries entry.key entry
-      rels := Sym.insertPattern env.rels relRule.pattern { key := relRule.pattern, rule := relRule } }
+      rels := Sym.insertPattern env.rels relRule.pattern { key := relRule.pattern, rule := relRule }
+      pairs := if (type.getArg! 0).isAppOfArity ``Prod 2 then env.pairs.insert (ExprPtr.mk c) (type, h)
+        else env.pairs }
   return env
 
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
@@ -214,7 +262,10 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
       pure (g.mvarId!, type')
   let mctx ← getMCtx
   -- The most recent entry of a concrete term comes first: a later read of the state rebinds it.
-  let entries := (Sym.getMatch mctx env.entries cv).insertionSort (·.index > ·.index)
+  let mut entries := (Sym.getMatch mctx env.entries cv).insertionSort (·.index > ·.index)
+  if entries.isEmpty then
+    if let some (type, h) ← env.pairEntry? cv then
+      entries := #[← mkEntryRule (← mkEntryProof type h) 0]
   if entries.isEmpty then
     if let some val ← cv.fvarId?.bindM (·.getValue?) then
       let val ← shareCommon val
@@ -250,7 +301,9 @@ def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
       && (← instantiateMVarsIfMVarAppS rhs).isAppOfArity ``Distillery.PureRefinement 6
   return type.isAppOfArity ``Distillery.PureRefinement 6
 
-/-- Close the goal `PureRefinement cv ?av P_goal Q`. The precondition and the abstract value are
+/-- Close the goal `PureRefinement cv ?av P_goal Q`. The rules create their metavariables in the
+context of the goal, so the solver runs at fresh holes for the abstract value, the precondition and an
+open relation `Q`, and unifies their solutions with the goal. The precondition and the abstract value are
 simplified with the `simp` methods of the run. The solution's precondition `P` meets `P_goal` by
 the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the premise
 `hpre : P_goal → P` is a new goal. If the abstract value `av'` of the goal is an unassigned
@@ -263,12 +316,21 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
   goal.withContext do
     let type ← instantiateMVarsS (← goal.getType)
     let head := type.getAppFn
-    let args := type.getAppArgs
-    let av₀ ← shareCommon (← mkFreshExprMVar args[1]!)
+    let mut args := type.getAppArgs
+    let mut (T₀, R₀) := (args[1]!, args[5]!)
+    if R₀.isMVar then
+      if T₀.isMVar then T₀ ← shareCommon (← mkFreshExprMVar (← Sym.inferType T₀))
+      R₀ ← shareCommon (← mkFreshExprMVar
+        (← mkForallS `c .default args[0]! (← mkForallS `a .default T₀ (← mkSortS .zero))))
+    let av₀ ← shareCommon (← mkFreshExprMVar T₀)
     let P₀ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
-    let aux ← shareCommon (← mkFreshExprMVar (← mkAppNS head ((args.set! 3 av₀).set! 4 P₀)))
+    let aux ← shareCommon (← mkFreshExprMVar (← mkAppNS head #[args[0]!, T₀, args[2]!, av₀, P₀, R₀]))
     if let some t ← solveCore scope (distillPureExt.getState (← getEnv)) env aux.mvarId! then
       throwError "distill: no `@[distill_pure]` rule abstracts{indentExpr t}"
+    let (T, R) := (← instantiateMVarsS T₀, ← instantiateMVarsS R₀)
+    unless (← isDefEqS args[1]! T) && (← isDefEqS args[5]! R) do
+      throwError "distill: the relation{indentExpr R}\nof{indentExpr args[2]!}\nis out of scope"
+    args ← args.mapM (instantiateMVarsS ·)
     let av₀ ← instantiateMVarsS av₀
     let P₀ ← instantiateMVarsS P₀
     let (av, eav?) ← simpTerm scope av₀
@@ -303,12 +365,18 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
     return hpre.mvarId! :: newGoals
 
 /-- Close a verification condition `Q c x` with the rule `PureRefinement.rel hx` of an entry `hx` of
-`env`. -/
+`env`, or of a component of a pair with an entry. -/
 def closeByEntry (env : PureEnv) (goal : MVarId) : VCGenM Bool := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   for r in Sym.getMatch (← getMCtx) env.rels type do
     if let .goals gs ← r.rule.apply goal then
       if ← gs.allM (·.isAssigned) then return true
-  return false
+  unless type.isApp && type.appFn!.isApp do return false
+  let some (entry, h) ← env.pairEntry? type.appFn!.appArg! | return false
+  let args := entry.getAppArgs
+  unless ← isDefEqS type (← betaS args[5]! #[args[2]!, args[3]!]) do return false
+  goal.assign (← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel entry.getAppFn.constLevels!)
+    #[args[0]!, args[1]!, args[2]!, args[3]!, args[5]!, h])
+  return true
 
 end Distillery.Tactic.Distill

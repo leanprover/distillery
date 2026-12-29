@@ -19,6 +19,10 @@ Example. For `forIn FixLoop.mk 0 fun _ c => if c = n then pure (.done c) else pu
 the solver gives `ainit := 0` and `Rel := Eq`. The body runs with the entry
 `PureRefinement c a True Eq`, so the condition `c = n` becomes `a = n`.
 
+The specs bind `c` and `a` at the types `Whole βc` and `Whole βa`, so a loop with the variables `i` and
+`s` runs with one loop value `c`. Its body starts with `have i := c.1; have s := c.2`, and the
+abstract body gets `have i := a.1; have s := a.2`.
+
 * `RefSpec.forIn_fixLoop_lockstep` relates two loops. At the stop, the entry of the final values
   establishes the return relation `Q`. Under `RefSpec.bind`, `Q` is the refinement of the two
   continuations.
@@ -150,11 +154,11 @@ variable {CM AM : Type w → Type v} {σc APred : Type w} {CEPosts AEPosts : Typ
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : (x : Unit) → (a : βa) → AM (ForInStep βa)}
     (hinit : PureRefinement cinit ainit True Rel)
-    (hbody : ∀ c a, ⦃fun _ => PureRefinement c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
+    (hbody : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra _ => match rc with
-        | .yield c' => ∃ a', PureRefinement c' a' True Rel ∧ ra = .yield a'
-        | .done c' => ∃ a', PureRefinement c' a' True Rel ∧ ra = .done a'; E⦄)
-    (hdone : ∀ c a, (fun _ => PureRefinement c a True Rel) ⊑ Q c a) :
+        | .yield c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .yield a'
+        | .done c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .done a'; E⦄)
+    (hdone : ∀ (c : Whole βc) (a : Whole βa), (fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel) ⊑ Q c a) :
     ⦃⊤⦄ (forIn FixLoop.mk cinit fc) ⪯[γ] (forIn FixLoop.mk ainit fa) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
   refine ⟨PartialOrder.rel_trans (fun _ _ => hinit) (PartialOrder.rel_trans
@@ -176,13 +180,13 @@ variable {CM AM : Type w → Type v} {σc APred : Type w} {CEPosts AEPosts : Typ
     {fa : (x : Unit) → (a : βa) → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
     (hinit : PureRefinement cinit ainit True Rel)
     (hret : ∀ v c, kc (some v, c) = Pure.pure v)
-    (hbody : ∀ c a, ⦃fun _ => PureRefinement c a True Rel⦄ (fc () (none, c)) ⪯[γ] (fa () a)
+    (hbody : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (fc () (none, c)) ⪯[γ] (fa () a)
       ⦃fun rc ra s => match rc with
-        | .yield (none, c') => ∃ a', PureRefinement c' a' True Rel ∧ ra = .yield (none, a')
-        | .done (none, c') => ∃ a', PureRefinement c' a' True Rel ∧ ra = .done (none, a')
+        | .yield (none, c') => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .yield (none, a')
+        | .done (none, c') => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .done (none, a')
         | .done (some v, _) => ∃ v', Q v v' s ∧ ra = .done (some v', a)
         | .yield (some _, _) => False; E⦄)
-    (hk : ∀ c a, ⦃fun _ => PureRefinement c a True Rel⦄ (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    (hk : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃⊤⦄ (forIn FixLoop.mk (none, cinit) fc >>= kc) ⪯[γ]
       (forIn FixLoop.mk (none, ainit) (fun x r => fa x r.2) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
@@ -233,12 +237,12 @@ variable {CM AM : Type w → Type v} {σc APred : Type w} {C : Type w'} {A : Typ
     {fc : Unit → βc → CM (ForInStep βc)} {kc : βc → CM CV}
     {fa : (x : Unit) → (a : βa) → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
     (hinit : PureRefinement cinit ainit True Rel)
-    (hbody : ∀ c a, ⦃fun _ => PureRefinement c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
+    (hbody : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra _ => match rc with
-        | .yield c' => ∃ a', PureRefinement c' a' True Rel ∧ ra = .yield (none, a')
-        | .done c' => ∃ a', PureRefinement c' a' True Rel ∧ ra = .done (none, a');
+        | .yield c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .yield (none, a')
+        | .done c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .done (none, a');
        ((fun e ra s => ∃ v, E.1 e v s ∧ ra = .done (some v, a)), E.2)⦄)
-    (hk : ∀ c a, ⦃fun _ => PureRefinement c a True Rel⦄ (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    (hk : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃⊤⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[γ]
       (forIn FixLoop.mk (none, ainit) (fun x r => fa x r.2) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))

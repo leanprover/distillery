@@ -208,7 +208,7 @@ The test `Until` pins `until`. The test `DistillArgs` pins `-foo`, `*`, `simp [.
 
 ## Deviations
 
-The series applies `D1` to `D14`, in this order, to the sources of the toolchain in
+The series applies `D1` to `D15`, in this order, to the sources of the toolchain in
 `lean-toolchain`. Each deviation is in the series because a test fails without it, or because
 the code of a later deviation does not compile without it, or because the bench
 takes significantly more instructions without it. The acceptance of a deviation names that
@@ -480,8 +480,11 @@ the variable of the entry can be out of the scope of a later hole.
 The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 
 - **Entries.** An entry is a hypothesis `PureRefinement c x True R` of the local context, such a
-  hypothesis inside a conjunction, or a component of an entry `PureRefinement (a, b) (x, y) True Eq`
-  (`pureEntries`, `Regress/PairRead`). The run meets entries in conjunctions: the postcondition
+  hypothesis inside a conjunction, or a component of an entry of a pair (`pureEntries`,
+  `Regress/PairRead`). The entry `PureRefinement c x True Eq` of a pair gives the entries of `c.1` and
+  `c.2` under `Eq`, and an entry under `ProdRel R S` gives them under `R` and `S`
+  (`Regress/LoopVars`). The components of a pair `(a, b)` are entries of the environment, and
+  `PureEnv.pairEntry?` derives the entry of `c.1` for a variable `c` on demand. The run meets entries in conjunctions: the postcondition
   `PureRefinement cv av True ?R ∧ ?H cv av ss` of `wpWeakenPost?` (`D5`), and the preconditions of
   callee specs and of `distill_def` statements (`Regress/MixedHole`, `Regress/JoinPoint`). The
   entries are read from the type of the hypothesis in the `simp` normal form of the run. `solve`
@@ -532,7 +535,9 @@ under `Eq`, and the concrete program is rewritten to split on `ad` (`ite_congr`,
 and `dite` decide `ad` by `Classical.propDecidable`. If the
 abstract program is a given split of the same kind, `ad` is its condition or discriminant, and the
 rewritten `ite` and `dite` take its `Decidable` instance. For the entry `PureRefinement bc ba True Eq`,
-`if bc < n then …` and the given `if ba < n then …` split on `ba < n`.
+`if bc < n then …` and the given `if ba < n then …` split on `ba < n`. `wpReduceAbs?` first reduces
+the head of a given abstract program and substitutes its `have`s: the abstract body
+`have i := a.1; if i < n then …` becomes `if a.1 < n then …`, which is a split (`Regress/LoopVars`).
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into
 a chain of `dite`s, if the matcher has one discriminant, a motive that does not depend on it, no
@@ -650,6 +655,23 @@ the match to `3 = 3`.
 earlier entry `x = some 3` stays. `Scope.substs` contains only equations `x = t`.
 
 **Acceptance.** Test: `Regress/MatchBoundValue`.
+
+### D15. Binders of type `Whole`
+
+**Intent.** The value of the loop variables stays one variable `c`, so that the reads
+`have i := c.1; have s := c.2` at the start of a body become `have i := a.1; have s := a.2` in the
+abstract body. The abstract loop then has the form that the `do` elaborator gives to `let mut i` and
+`let mut s`, and prints with these names.
+
+**Change.** A spec binds the loop value by `∀ c : Whole βc` and the abstract witness by
+`∃ a' : Whole βa` (`RefSpec.forIn_fixLoop_lockstep`). `forallIntro?` applies no `@[vcgen_rintro]` rule
+to a binder of type `Whole T`, and `introsWholeN` introduces it at the type `T`. `rhsExistsIntro?`
+takes one hole of type `T` as the witness. A spec states the entry of such a binder at the type
+`T`, by `PureRefinement (CV := βc) (AV := βa) c a True Rel`. The solver of `D6` derives the entry of
+`c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
+
+**Acceptance.** Test: `Regress/LoopVars`. Cost: with an entry in the discrimination tree for each
+component, a loop with 48 variables takes 32 G instructions, and with `pairEntry?` 3.2 G.
 
 ### Covered by core
 

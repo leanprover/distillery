@@ -182,10 +182,27 @@ def recordVacuous (target : Expr) : VCGenM Unit := do
     | return
   recordDead ty
 
+/-- Introduce `n` binders of the target of `goal`. A binder type `Whole T` becomes `T`. -/
+def introsWholeN (goal : MVarId) (n : Nat) : VCGenM MVarId := do
+  let rec strip (e : Expr) : Nat → SymM Expr
+    | 0 => return e
+    | n + 1 => do
+      match e with
+      | .forallE x d b bi =>
+        let d := if d.isAppOfArity ``Whole 1 then d.appArg! else d
+        mkForallS x bi d (← strip b n)
+      | .letE x t v b nondep => mkLetS x t v (← strip b n) nondep
+      | _ => return e
+  let target ← goal.getType
+  let target' ← strip target n
+  let goal ← if isSameExpr target target' then pure goal else goal.replaceTargetDefEqFast target'
+  introsHygienicN goal n
+
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
-the binders between two matches are introduced at once. The introduced equations `x = t` are
-recorded in `Scope.eqs`, and in `Scope.substs` if `subst` holds. -/
+the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`.
+The introduced equations `x = t` are recorded in `Scope.eqs`, and in `Scope.substs` if `subst`
+holds. -/
 def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
     VCGenM (Option (Scope × List MVarId)) := do
   unless target.isForall do return none
@@ -200,10 +217,11 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
   let mut n := 0
   repeat
     match e with
-    | .forallE _ _ b _ =>
-      let entries := Sym.getMatch (← getMCtx) rintros e
+    | .forallE _ d b _ =>
+      let mctx ← getMCtx
+      let entries := if d.isAppOfArity ``Whole 1 then #[] else Sym.getMatch mctx rintros e
       unless entries.isEmpty do
-        goal ← introsHygienicN goal n
+        goal ← introsWholeN goal n
         n := 0
         if let some gs ← applyRIntroRules goal entries then
           return some (← recordEqs scope goal start subst, gs)
@@ -213,7 +231,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
       n := n + 1
       e := b
     | _ => break
-  goal ← introsHygienicN goal n
+  goal ← introsWholeN goal n
   if goal == oldGoal then
     throwError "Failed to intro forall target {goal}"
   return some (← recordEqs scope goal start subst, [goal])
@@ -612,6 +630,18 @@ def wpConsumeMData? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := 
 def wpReduceHead? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
   let some prog ← reduceHead? info.prog | return none
   return some (← replaceProgDefEq goal info prog)
+
+/-- Reduce the head of a given abstract program, and substitute the `let` and `have` at its head. The
+abstract program `have i := a.1; if i < n then …` becomes `if a.1 < n then …`. -/
+def wpReduceAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
+  let abs ← instantiateMVarsIfMVarAppS info.abs
+  let abs' ← match abs.getAppFn with
+    | .mvar _ => return none
+    | .letE _ _ val body _ => mkAppRevS (← Sym.instantiateRevBetaS body #[val]) abs.getAppRevArgs
+    | _ =>
+      let some abs' ← reduceHead? abs | return none
+      pure abs'
+  return some (← setAbs goal info abs')
 
 /-- Strategy 11a: introduce or zeta-substitute a `let` from the program head. Under `+jp`, an
 introduced join point is registered, which adds the goal for its RHS. -/
@@ -1094,11 +1124,13 @@ partial def mkWitnessHole (β : Expr) : VCGenM Expr := do
   mkAppNS (← mkConstS ctor.name us) (params ++ fields)
 
 /-- Strategy 9b: introduce an existential on the `Prop` lattice. The witness of `pre ⊑ ∃ x, p x` is a
-fresh hole `?x` in the goal's context (`mkWitnessHole`), and the goal continues as `pre ⊑ p ?x`. -/
+fresh hole `?x` in the goal's context (`mkWitnessHole`), and the goal continues as `pre ⊑ p ?x`. The
+witness of type `Whole T` is one hole of type `T`. -/
 def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId) := do
   unless α.isProp do return none
   let_expr Exists β p := rhs | return none
-  let x ← mkWitnessHole β
+  let x ← if β.isAppOfArity ``Whole 1 then shareCommon (← mkFreshExprMVar β.appArg!)
+    else mkWitnessHole β
   let px ← betaS p #[x]
   let target ← goal.getType
   let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (target.getAppArgs.set! 3 px))
@@ -1845,6 +1877,9 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
     if let some g ← wpPostponedHole? scope.specs goal info then
       return .goals scope [g]
     if let some g ← wpReduceHead? goal info then
+      burnOne
+      return .goals scope [g]
+    if let some g ← wpReduceAbs? goal info then
       burnOne
       return .goals scope [g]
     if let some (scope, gs) ← wpJoinPoint? scope goal info then
