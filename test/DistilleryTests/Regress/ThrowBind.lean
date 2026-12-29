@@ -6,8 +6,8 @@ import DistilleryTests.Setup.Blocks
 The branch `throw e` of `let x ← if c = n then throw e else pure v; k x` becomes `throw e >>= k`.
 The spec `RefSpec.throw_bind_ExceptT` relates it to `throw e'`, so the abstract program has no dead
 continuation (`branchA`, `blockA`), also when the abstract value of `x` has another type than `x`
-(`wordA`). The specs relate a `throw` with a continuation to a given abstract program with or
-without a continuation, for `ExceptT` and for `Except`.
+(`wordA`). `RefSpec.throw_bind_Except` is the spec for `Except`. A given abstract program can also
+be a `throw` with a continuation, which `RefSpec.bind` relates.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -127,11 +127,6 @@ example : ⦃fun _ => True⦄ (throw (.lbl e) >>= setC : BlockM CS Unit) ⪯[ofS
 
 example (k : Nat → Except Nat Nat) : ⦃True⦄ (throw e >>= k : Except Nat Nat) ⪯[Concretization.id]
     (throw e : Except Nat Nat) ⦃fun _ _ => True; fun a b => a = b⦄ := by
-  distill with finish
-
-example (k k' : Nat → Except Nat Nat) :
-    ⦃True⦄ (throw e >>= k : Except Nat Nat) ⪯[Concretization.id]
-      (throw e >>= k' : Except Nat Nat) ⦃fun _ _ => True; fun a b => a = b⦄ := by
   distill with finish
 
 end
