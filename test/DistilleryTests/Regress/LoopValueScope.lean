@@ -41,9 +41,9 @@ distill_def progA (n : Nat) : BlockM (BitVec 64) Nat from
 /--
 info: def Distillery.Blocks.LoopValueScope.progA : Nat → BlockM (BitVec 64) Nat :=
 fun n =>
-  forIn { } 0 fun x a => do
+  forIn { } 0 fun x i => do
     modifyIf (fun x => True) fun x => 7
-    if a = n then pure (ForInStep.done a) else pure (ForInStep.yield (a + 1))
+    if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
 -/
 #guard_msgs in
 #print progA

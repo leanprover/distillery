@@ -68,12 +68,12 @@ distill_def progA (n : BitVec 64) : BlockM (BitVec 64) Unit from
 info: def Distillery.Blocks.WithInv.progA : BitVec 64 → BlockM (BitVec 64) Unit :=
 fun n => do
   let _ ←
-    forIn { } 0 fun x a => do
+    forIn { } 0 fun x c => do
         pure PUnit.unit
         modifyIf (fun x => True) fun x => 7
         have __do_jp : PUnit → ExceptT Lbl (StateT (BitVec 64) Demonic) (ForInStep (BitVec 64)) := fun x =>
-          pure (ForInStep.yield (a + 1))
-        if a = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
+          pure (ForInStep.yield (c + 1))
+        if c = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
   pure PUnit.unit
 -/
 #guard_msgs in

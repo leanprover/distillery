@@ -218,13 +218,13 @@ info: def Distillery.Kraken.zipWithAddFrame : BitVec 64 →
 fun rdi rsi rdx rcx rsp =>
   if CondCode.le.cmp (rcx &&& rcx) 0#64 = true then pure PUnit.unit
   else do
-    let mut a := 0#64
+    let mut i := 0#64
     repeat'
-      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + a * 8#64)
-      let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + a * 8#64)
-      St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + a * 8#64) (x_1 + x)
-      if CondCode.nz.cmp rcx (a + 1#64) = true then 
-        a := a + 1#64
+      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rsi + i * 8#64)
+      let x_1 ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + i * 8#64)
+      St.storeIn (Fr rsp 0 0) Region.dmem 8 (rdx + i * 8#64) (x_1 + x)
+      if CondCode.nz.cmp rcx (i + 1#64) = true then 
+        i := i + 1#64
       else
         break
 -/
@@ -457,24 +457,26 @@ bounds and the result register, and the program returns the result after the loo
 info: def Distillery.Kraken.bsearchRegs : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → StateT DataMem Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp ra => do
-  let mut a := (0#64, rsi, rax)
+  let mut lo := 0#64
+  let mut hi := rsi
+  let mut res := rax
   repeat'
-    if a.snd.fst ≤ a.fst then 
+    if hi ≤ lo then 
       assert fun m => retAddrAt m rsp = some ra
-      a := (a.fst, a.snd.fst, 18446744073709551615#64)
+      res := 18446744073709551615#64
       break
     else
-      let x ← St.load 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+      let x ← St.load 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if x.toInt < rdx.toInt then 
-        a := (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)
+        lo := lo + (hi - lo).ushiftRight 1 + 1#64
       else
         if x.toInt ≤ rdx.toInt then 
           assert fun m => retAddrAt m rsp = some ra
-          a := (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)
+          res := lo + (hi - lo).ushiftRight 1
           break
         else
-          a := (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd)
-  pure a.snd.snd
+          hi := lo + (hi - lo).ushiftRight 1
+  pure res
 -/
 #guard_msgs in
 #print bsearchRegs
@@ -485,21 +487,23 @@ index, `none` until the loop leaves: -/
 /--
 info: def Distillery.Kraken.bsearchArrays : BitVec 64 → Nat → Array (BitVec 64) → StateT Unit Demonic (Option Nat) :=
 fun key n a => do
-  let mut a_1 := (0, n, none)
+  let mut lo := 0
+  let mut hi := n
+  let mut res := none
   repeat'
-    if a_1.snd.fst ≤ a_1.fst then 
-      a_1 := (a_1.fst, a_1.snd.fst, none)
+    if hi ≤ lo then 
+      res := none
       break
     else
-      if a[a_1.fst + (a_1.snd.fst - a_1.fst) / 2]!.toInt < key.toInt then 
-        a_1 := (a_1.fst + (a_1.snd.fst - a_1.fst) / 2 + 1, a_1.snd.fst, a_1.snd.snd)
+      if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
+        lo := lo + (hi - lo) / 2 + 1
       else
-        if a[a_1.fst + (a_1.snd.fst - a_1.fst) / 2]!.toInt ≤ key.toInt then 
-          a_1 := (a_1.fst, a_1.snd.fst, some (a_1.fst + (a_1.snd.fst - a_1.fst) / 2))
+        if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
+          res := some (lo + (hi - lo) / 2)
           break
         else
-          a_1 := (a_1.fst, a_1.fst + (a_1.snd.fst - a_1.fst) / 2, a_1.snd.snd)
-  pure a_1.snd.snd
+          hi := lo + (hi - lo) / 2
+  pure res
 -/
 #guard_msgs in
 #print bsearchArrays

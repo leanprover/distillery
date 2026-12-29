@@ -25,12 +25,12 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
   ⦃fun v o _ => PureRefinement v o True IdxWord; estack⟨⟩⦄
   using [bsearchFrame, St.RefSpec.forIn_lockstep_bind _ _ _ (_, _, none)]
     invariants
-    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) m (iko : Nat × Nat × Option Nat) => match v, iko with
-      | (c, d, res), (i, k, o) => c ≐ₙ i ∧ d ≐ₙ k ∧ PureRefinement res o True Unrelated ∧ i ≤ k ∧ k ≤ n ∧ a.size = n ∧
+    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) m ((lo, hi, res) : Nat × Nat × Option Nat) =>
+        v.1 ≐ₙ lo ∧ v.2.1 ≐ₙ hi ∧ PureRefinement v.2.2 res True Unrelated ∧ lo ≤ hi ∧ hi ≤ n ∧ a.size = n ∧
           n < 2 ^ 61 ∧ words 8 64 m.dmem A a.size = a.toList ∧ Mem.Mapped [(A, 8 * a.size)] m.dmem ∧
           Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)
-    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) _ (iko : Nat × Nat × Option Nat) => match v, iko with
-      | (c, d, res), (i, k, o) => c ≐ₙ i ∧ d ≐ₙ k ∧ PureRefinement res o True IdxWord
+    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) _ ((lo, hi, res) : Nat × Nat × Option Nat) =>
+        v.1 ≐ₙ lo ∧ v.2.1 ≐ₙ hi ∧ PureRefinement v.2.2 res True IdxWord
     with finish
 
 sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
@@ -41,21 +41,23 @@ sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
 /--
 info: def Distillery.Kraken.bsearchArrays : BitVec 64 → Nat → Array (BitVec 64) → StateT Unit Demonic (Option Nat) :=
 fun key n a => do
-  let mut a_1 := (0, n, none)
+  let mut lo := 0
+  let mut hi := n
+  let mut res := none
   repeat'
-    if a_1.snd.fst ≤ a_1.fst then 
-      a_1 := (a_1.fst, a_1.snd.fst, none)
+    if hi ≤ lo then 
+      res := none
       break
     else
-      if a[a_1.fst + (a_1.snd.fst - a_1.fst) / 2]!.toInt < key.toInt then 
-        a_1 := (a_1.fst + (a_1.snd.fst - a_1.fst) / 2 + 1, a_1.snd.fst, a_1.snd.snd)
+      if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
+        lo := lo + (hi - lo) / 2 + 1
       else
-        if a[a_1.fst + (a_1.snd.fst - a_1.fst) / 2]!.toInt ≤ key.toInt then 
-          a_1 := (a_1.fst, a_1.snd.fst, some (a_1.fst + (a_1.snd.fst - a_1.fst) / 2))
+        if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
+          res := some (lo + (hi - lo) / 2)
           break
         else
-          a_1 := (a_1.fst, a_1.fst + (a_1.snd.fst - a_1.fst) / 2, a_1.snd.snd)
-  pure a_1.snd.snd
+          hi := lo + (hi - lo) / 2
+  pure res
 -/
 #guard_msgs in
 #print bsearchArrays

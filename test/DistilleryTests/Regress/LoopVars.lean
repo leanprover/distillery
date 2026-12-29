@@ -238,15 +238,15 @@ distill_loop matchVarA from matchVar
 /--
 info: def LoopVarsTest.matchVarA : Nat → BlockM (BitVec 64) Nat :=
 fun n => do
-  let mut a := (0, 0, 1)
+  let mut p := (0, 0, 1)
   repeat'
-    if ¬a.fst = n then 
+    if ¬p.fst = n then 
       modifyIf (fun x => True) fun x => 7
-      a := (a.fst + 1, a.snd.fst + a.fst, a.snd.snd + a.snd.fst)
+      p := (p.fst + 1, p.snd.fst + p.fst, p.snd.snd + p.snd.fst)
     else
-      a := (a.fst, a.snd.fst, a.snd.snd)
+      p := (p.fst, p.snd.fst, p.snd.snd)
       break
-  pure a.snd.fst
+  pure p.snd.fst
 -/
 #guard_msgs in
 #print matchVarA

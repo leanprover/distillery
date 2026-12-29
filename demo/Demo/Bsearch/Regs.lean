@@ -27,11 +27,9 @@ distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) 
     estack⟨⟩)⦄
   using [bsearchLoops, condState, St.RefSpec.forIn_exit_bind _ _ _ (_, _, _)]
   invariants
-  · fun _ t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
-      | (lo, hi, res) =>
+  · fun _ t ((lo, hi, res) : BitVec 64 × BitVec 64 × BitVec 64) =>
         RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
-  · fun l t (v : BitVec 64 × BitVec 64 × BitVec 64) => match v with
-      | (lo, hi, res) =>
+  · fun l t ((lo, hi, res) : BitVec 64 × BitVec 64 × BitVec 64) =>
         l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ RegsRel [(.rcx, lo), (.rsi, hi), (.rax, res)] t
   · fun _ _ (_ : BitVec 64 × BitVec 64 × BitVec 64) => False
   with finish
@@ -52,24 +50,26 @@ theorem bsearchRegs.refines (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra 
 info: def Distillery.Kraken.bsearchRegs : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Int64 → StateT DataMem Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp ra => do
-  let mut a := (0#64, rsi, rax)
+  let mut lo := 0#64
+  let mut hi := rsi
+  let mut res := rax
   repeat'
-    if a.snd.fst ≤ a.fst then 
+    if hi ≤ lo then 
       StateT.assert fun m => retAddrAt m rsp = some ra
-      a := (a.fst, a.snd.fst, 18446744073709551615#64)
+      res := 18446744073709551615#64
       break
     else
-      let x ← St.load 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+      let x ← St.load 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if x.toInt < rdx.toInt then 
-        a := (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)
+        lo := lo + (hi - lo).ushiftRight 1 + 1#64
       else
         if x.toInt ≤ rdx.toInt then 
           StateT.assert fun m => retAddrAt m rsp = some ra
-          a := (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)
+          res := lo + (hi - lo).ushiftRight 1
           break
         else
-          a := (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd)
-  pure a.snd.snd
+          hi := lo + (hi - lo).ushiftRight 1
+  pure res
 -/
 #guard_msgs in
 #print bsearchRegs

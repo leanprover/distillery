@@ -529,8 +529,11 @@ register, such as the binary search, the loop value holds that register, and `ka
 
 `St.RefSpec.get_bind` continues a read `get >>= k` with the current concrete state, so the abstract
 program has no counterpart of the read. The branch `condState c x y` is a read followed by an `if`:
-the run unfolds it and splits the `if`. `St.RefSpec.forIn_lockstep_bind` is the lockstep spec of a loop and its continuation in `StateT`, for the later layers. The namespace `St`
-separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
+the run unfolds it and splits the `if`. `St.RefSpec.forIn_lockstep_bind` is the lockstep spec of a
+loop and its continuation in `StateT`, for the later layers. The invariants name the variables of
+the abstract loop: the pattern `(lo, hi, res)` of the abstract loop value gives three `let mut`. An
+invariant reads the concrete loop value by projections or by a pattern after this pattern. The
+namespace `St` separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
 
 namespace St
 
@@ -751,14 +754,14 @@ theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc
     {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
     {ka : βa → StateT σa Demonic AV} {Q : Unit → AV → σc → Prop}
     {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
-    (hbody : ∀ c i, ⦃fun t => R c t i⦄
+    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄
       (fc () c) ⪯[ofStateRepr view] (fa i) ⦃fun rc ra t => match rc with
         | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
         | .done c' => ∃ i', D c' t i' ∧ ra = .done i';
         ((fun ec ra t => ∃ i', X ec t i' ∧ ra = .done i'), estack⟨⟩)⦄)
-    (hexit : ∀ ec i, ⦃fun t => X ec t i⦄
+    (hexit : ∀ ec i, ⦃fun t => binderNameHint i (X ec t) (X ec t i)⦄
       (throw ec : BlockM σc Unit) ⪯[ofStateRepr view] (ka i) ⦃Q; E⦄)
-    (hk : ∀ c i, ⦃fun t => D c t i⦄
+    (hk : ∀ c i, ⦃fun t => binderNameHint i (D c t) (D c t i)⦄
       (Pure.pure c : BlockM σc Unit) ⪯[ofStateRepr view] (ka i) ⦃Q; E⦄) :
     ⦃fun t => R () t ab⦄ (forIn FixLoop.mk PUnit.unit fc) ⪯[ofStateRepr view]
       (forIn FixLoop.mk ab (fun _ i => fa i) >>= ka) ⦃Q; E⦄ := by
@@ -791,7 +794,7 @@ theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc
 theorem RefSpec.forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : βa)
     {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
     {Q : Unit → Unit → σc → Prop} {E : (Int64 → Unit → σc → Prop) × EStack⟨⟩}
-    (hbody : ∀ c i, ⦃fun t => R c t i⦄
+    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄
       (fc () c) ⪯[ofStateRepr view] (fa i) ⦃fun rc ra t => match rc with
         | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
         | .done _ => Q () () t ∧ ra = .done i;
@@ -828,11 +831,11 @@ theorem RefSpec.forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInva
     (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
     {fa : βa → StateT σa Demonic (ForInStep βa)} {kc : βc → StateT σc Demonic γc}
     {ka : βa → StateT σa Demonic γa} {Q : γc → γa → σc → Prop}
-    (hbody : ∀ c a, ⦃fun t => R c t a⦄ (fc () c) ⪯[ofStateRepr view] (fa a)
+    (hbody : ∀ c a, ⦃fun t => binderNameHint a (R c t) (R c t a)⦄ (fc () c) ⪯[ofStateRepr view] (fa a)
       ⦃fun rc ra t => match rc with
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
         | .done c' => ∃ a', D c' t a' ∧ ra = .done a'; E⦄)
-    (hk : ∀ c a, ⦃fun t => D c t a⦄ (kc c) ⪯[ofStateRepr view] (ka a) ⦃Q; E⦄) :
+    (hk : ∀ c a, ⦃fun t => binderNameHint a (D c t) (D c t a)⦄ (kc c) ⪯[ofStateRepr view] (ka a) ⦃Q; E⦄) :
     ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[ofStateRepr view]
       ((forIn FixLoop.mk ainit fun _ a => fa a) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
@@ -846,7 +849,7 @@ theorem RefSpec.forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInva
 theorem RefSpec.forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
     {fa : βa → StateT σa Demonic (ForInStep βa)} {Q : Unit → Unit → σc → Prop}
-    (hbody : ∀ c i, ⦃fun t => R c t i⦄ (fc () c) ⪯[ofStateRepr view] (fa i)
+    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄ (fc () c) ⪯[ofStateRepr view] (fa i)
       ⦃fun rc ra t => match rc with
         | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
         | .done _ => Q () () t ∧ ra = .done i; E⦄) :

@@ -35,23 +35,23 @@ fun rdi rsi rdx rsp =>
   if CondCode.nc.cmp rdi rsi = true then
     if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
     else do
-      let mut a := rdx
+      let mut i := rdx
       repeat'
-        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + a * 1#64 + BitVec.ofInt 64 (-1).toInt)
-        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + a * 1#64 + BitVec.ofInt 64 (-1).toInt) x
-        if (!a - 1#64 == 0#64) = true then 
-          a := a - 1#64
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64 + BitVec.ofInt 64 (-1).toInt)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64 + BitVec.ofInt 64 (-1).toInt) x
+        if (!i - 1#64 == 0#64) = true then 
+          i := i - 1#64
         else
           break
   else
     if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
     else do
-      let mut a := 0#64
+      let mut i := 0#64
       repeat'
-        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + a * 1#64)
-        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + a * 1#64) x
-        if CondCode.nz.cmp rdx (a + 1#64) = true then 
-          a := a + 1#64
+        let x ← St.loadIn (Fr rsp 0 0) Region.dmem 1 (rsi + i * 1#64)
+        St.storeIn (Fr rsp 0 0) Region.dmem 1 (rdi + i * 1#64) x
+        if CondCode.nz.cmp rdx (i + 1#64) = true then 
+          i := i + 1#64
         else
           break
 -/

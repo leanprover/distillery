@@ -364,7 +364,9 @@ subsingleton type inverts to nothing by its η rule. If a `binderNameHint` of th
 of a tuple `(i, o)`, the solution binds the reads by these names, `fun p => have i := p.1; have o :=
 p.2; ?h' i o`, in the encoding of the `do` elaborator (`tupleReads`, `Regress/InvariantNames`). The
 names come from the pattern of an invariant such as `fun c t (i, o) => …`. The variables must be new
-for the hole: a program binds no reads of its own arguments. The result is a hole applied to the free
+for the hole: a program binds no reads of its own arguments. A variable argument with such a name
+names its binder, so the loop specs take the name of a loop variable from the concrete body by
+`binderNameHint a (fc ())` (`Regress/LoopValueScope`). The result is a hole applied to the free
 variables, which takes the delayed assignment. The holes that the rule leaves in the filled program
 take the context of the filled hole, extended by the arguments `xs` of a delayed assignment `?h xs
 := ?b`, and the cache of `Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). This is the scope of

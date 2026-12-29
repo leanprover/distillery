@@ -28,11 +28,11 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   ⦃fun _ _ _ => True; estack⟨⟩⦄
   using [reverseFrame, St.RefSpec.forIn_lockstep_bind_unit _ _ _]
   invariants
-  · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) (s : FState) (pi : Nat) =>
+  · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) (s : FState) (i : Nat) =>
       match v with
-      | (p, q, k, i) =>
-        PureRefinement p pi True (Index 8 rdi) ∧ PureRefinement q (n - 1 - pi) True (Index 8 rdi) ∧
-        k ≐ₙ (n - 1 - pi) ∧ i ≐ₙ (pi + 1) ∧ pi < n - 1 - pi ∧
+      | (p, q, k, j) =>
+        PureRefinement p i True (Index 8 rdi) ∧ PureRefinement q (n - 1 - i) True (Index 8 rdi) ∧
+        k ≐ₙ (n - 1 - i) ∧ j ≐ₙ (i + 1) ∧ i < n - 1 - i ∧
         ArrayLayout 8 64 [] rdi n s.dmem ∧ Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧
         Mem.Mapped (Fr rsp 6 0) s.frame
   with finish

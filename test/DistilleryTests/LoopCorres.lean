@@ -29,7 +29,7 @@ distill_def countA (n : Nat) : StateT Nat Demonic Nat from
 
 /--
 info: def DistilleryTests.LoopCorres.countA : Nat → StateT Nat Demonic Nat :=
-fun n => forIn { } 0 fun a a_1 => if a_1 < n then pure (ForInStep.yield (a_1 + 1)) else pure (ForInStep.done a_1)
+fun n => forIn { } 0 fun a i => if i < n then pure (ForInStep.yield (i + 1)) else pure (ForInStep.done i)
 -/
 #guard_msgs in
 #print countA

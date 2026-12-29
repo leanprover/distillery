@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:55:07.471209594 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:55:07.482521073 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 16:17:15.120613014 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 16:17:15.140040212 +0000
 @@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -564,6 +572,987 @@
+@@ -564,6 +572,995 @@
    | .goal g => return some [g]
    | .noProgress => return none
  
@@ -99,15 +99,19 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +    return none
 +  return (← structPaths x).map .fields
 +
-+/-- `true` iff `t` is a right-nested tuple of variables with accessible names that `lctx` does not
-+contain, such as `(i, s, o)`. The `binderNameHint` of a spec gives such names to the variables that
-+the run introduces. -/
++/-- The name of `e` if `e` is a variable with an accessible name that `lctx` does not contain. The
++`binderNameHint` of a spec gives such names to the variables that the run introduces. -/
++def accessibleName? (lctx : LocalContext) (e : Expr) : MetaM (Option Name) := do
++  let .fvar x := e | return none
++  let name ← x.getUserName
++  return if lctx.contains x || name.hasMacroScopes then none else some name
++
++/-- `true` iff `t` is a right-nested tuple of variables with an `accessibleName?`, such as
++`(i, s, o)`. -/
 +partial def isNamedTuple (lctx : LocalContext) (t : Expr) : MetaM Bool := do
-+  let named (e : Expr) : MetaM Bool := do
-+    let .fvar x := e | return false
-+    return !lctx.contains x && !(← x.getUserName).hasMacroScopes
 +  let_expr Prod.mk _ _ a b := t | return false
-+  return (← named a) && ((← named b) || (← isNamedTuple lctx b))
++  return (← accessibleName? lctx a).isSome &&
++    ((← accessibleName? lctx b).isSome || (← isNamedTuple lctx b))
 +
 +/-- The reads of the variables of the tuple `t` off the variable `x`, in the encoding of the `do`
 +elaborator: `have i := x.1; have __s := x.2; have s := __s.1; have o := __s.2` for `(i, s, o)`. A
@@ -126,8 +130,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +
 +/-- Rewrite the hole `?h xs` whose arguments `classifyHoleArg` accepts into `?h' ys`, applied to
 +the distinct free variables `ys` of `xs`: `?h := fun x₁ … xₙ => ?h' ys'`, where `ys'` reads each
-+variable off its argument (the argument itself, or a projection of a structure argument). For a
-+tuple `(i, o)` that `isNamedTuple` accepts, the solution binds the reads by these names:
++variable off its argument (the argument itself, or a projection of a structure argument). The binder
++of an argument with an `accessibleName?` takes this name. For a tuple `(i, o)` that `isNamedTuple`
++accepts, the solution binds the reads by these names:
 +`?h := fun x => have i := x.1; have o := x.2; ?h' i o`. The type of `?h` must not depend on its
 +arguments. Returns `?h'` and `ys`. -/
 +def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Array Expr)) := do
@@ -161,7 +166,10 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let mut args : Array (Nat → Expr) := #[]
 +  for i in [0:n], c in cls do
 +    match c with
-+    | .keep _ => args := args.push fun depth => .bvar (depth - 1 - i)
++    | .keep x =>
++      if let some name ← accessibleName? decl.lctx x then
++        doms := doms.modify i fun (_, d) => (name, d)
++      args := args.push fun depth => .bvar (depth - 1 - i)
 +    | .drop => pure ()
 +    | .fields ps =>
 +      if ← isNamedTuple decl.lctx xs[i]! then
@@ -1047,7 +1055,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -577,6 +1566,7 @@
+@@ -577,6 +1574,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -1055,7 +1063,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    return some goals
-@@ -635,7 +1625,8 @@
+@@ -635,7 +1633,8 @@
  backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
@@ -1065,7 +1073,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -647,9 +1638,9 @@
+@@ -647,9 +1646,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -1077,7 +1085,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -671,10 +1662,17 @@
+@@ -671,10 +1670,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -1096,7 +1104,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -756,6 +1754,8 @@
+@@ -756,6 +1762,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1106,8 +1114,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:55:07.470057422 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:55:07.482670024 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 16:17:15.118660843 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 16:17:15.140222774 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1129,8 +1137,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:55:07.471311926 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:55:07.482745686 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 16:17:15.120740895 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 16:17:15.140312006 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

@@ -737,15 +737,19 @@ def classifyHoleArg (x : Expr) : SymM (Option HoleArg) := do
     return none
   return (← structPaths x).map .fields
 
-/-- `true` iff `t` is a right-nested tuple of variables with accessible names that `lctx` does not
-contain, such as `(i, s, o)`. The `binderNameHint` of a spec gives such names to the variables that
-the run introduces. -/
+/-- The name of `e` if `e` is a variable with an accessible name that `lctx` does not contain. The
+`binderNameHint` of a spec gives such names to the variables that the run introduces. -/
+def accessibleName? (lctx : LocalContext) (e : Expr) : MetaM (Option Name) := do
+  let .fvar x := e | return none
+  let name ← x.getUserName
+  return if lctx.contains x || name.hasMacroScopes then none else some name
+
+/-- `true` iff `t` is a right-nested tuple of variables with an `accessibleName?`, such as
+`(i, s, o)`. -/
 partial def isNamedTuple (lctx : LocalContext) (t : Expr) : MetaM Bool := do
-  let named (e : Expr) : MetaM Bool := do
-    let .fvar x := e | return false
-    return !lctx.contains x && !(← x.getUserName).hasMacroScopes
   let_expr Prod.mk _ _ a b := t | return false
-  return (← named a) && ((← named b) || (← isNamedTuple lctx b))
+  return (← accessibleName? lctx a).isSome &&
+    ((← accessibleName? lctx b).isSome || (← isNamedTuple lctx b))
 
 /-- The reads of the variables of the tuple `t` off the variable `x`, in the encoding of the `do`
 elaborator: `have i := x.1; have __s := x.2; have s := __s.1; have o := __s.2` for `(i, s, o)`. A
@@ -764,8 +768,9 @@ partial def tupleReads (t : Expr) (x : Nat) (depth : Nat) (reads : Array (Name �
 
 /-- Rewrite the hole `?h xs` whose arguments `classifyHoleArg` accepts into `?h' ys`, applied to
 the distinct free variables `ys` of `xs`: `?h := fun x₁ … xₙ => ?h' ys'`, where `ys'` reads each
-variable off its argument (the argument itself, or a projection of a structure argument). For a
-tuple `(i, o)` that `isNamedTuple` accepts, the solution binds the reads by these names:
+variable off its argument (the argument itself, or a projection of a structure argument). The binder
+of an argument with an `accessibleName?` takes this name. For a tuple `(i, o)` that `isNamedTuple`
+accepts, the solution binds the reads by these names:
 `?h := fun x => have i := x.1; have o := x.2; ?h' i o`. The type of `?h` must not depend on its
 arguments. Returns `?h'` and `ys`. -/
 def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Array Expr)) := do
@@ -799,7 +804,10 @@ def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Arr
   let mut args : Array (Nat → Expr) := #[]
   for i in [0:n], c in cls do
     match c with
-    | .keep _ => args := args.push fun depth => .bvar (depth - 1 - i)
+    | .keep x =>
+      if let some name ← accessibleName? decl.lctx x then
+        doms := doms.modify i fun (_, d) => (name, d)
+      args := args.push fun depth => .bvar (depth - 1 - i)
     | .drop => pure ()
     | .fields ps =>
       if ← isNamedTuple decl.lctx xs[i]! then

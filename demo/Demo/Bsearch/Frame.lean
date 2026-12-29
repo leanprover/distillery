@@ -33,22 +33,24 @@ sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : StateT FState Demo
 info: def Distillery.Kraken.bsearchFrame : BitVec 64 →
   BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → StateT FState Demonic (BitVec 64) :=
 fun rdi rsi rdx rax rsp => do
-  let mut a := (0#64, rsi, rax)
+  let mut lo := 0#64
+  let mut hi := rsi
+  let mut res := rax
   repeat'
-    if CondCode.be.cmp a.snd.fst a.fst = true then 
-      a := (a.fst, a.snd.fst, 18446744073709551615#64)
+    if CondCode.be.cmp hi lo = true then 
+      res := 18446744073709551615#64
       break
     else
-      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (a.fst + (a.snd.fst - a.fst).ushiftRight 1) * 8#64)
+      let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if CondCode.l.cmp x rdx = true then 
-        a := (a.fst + (a.snd.fst - a.fst).ushiftRight 1 + 1#64, a.snd.fst, a.snd.snd)
+        lo := lo + (hi - lo).ushiftRight 1 + 1#64
       else
         if CondCode.le.cmp x rdx = true then 
-          a := (a.fst, a.snd.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1)
+          res := lo + (hi - lo).ushiftRight 1
           break
         else
-          a := (a.fst, a.fst + (a.snd.fst - a.fst).ushiftRight 1, a.snd.snd)
-  pure a.snd.snd
+          hi := lo + (hi - lo).ushiftRight 1
+  pure res
 -/
 #guard_msgs in
 #print bsearchFrame

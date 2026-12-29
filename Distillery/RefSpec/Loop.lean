@@ -154,7 +154,9 @@ variable {CM AM : Type w → Type v} {σc APred : Type w} {CEPosts AEPosts : Typ
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : (x : Unit) → (a : βa) → AM (ForInStep βa)}
     (hinit : PureRefinement cinit ainit True Rel)
-    (hbody : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
+    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+      ⦃fun _ => binderNameHint a (fc ()) (PureRefinement (CV := βc) (AV := βa) c a True Rel)⦄
+      (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra _ => match rc with
         | .yield c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .yield a'
         | .done c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .done a'; E⦄)
@@ -237,12 +239,16 @@ variable {CM AM : Type w → Type v} {σc APred : Type w} {C : Type w'} {A : Typ
     {fc : Unit → βc → CM (ForInStep βc)} {kc : βc → CM CV}
     {fa : (x : Unit) → (a : βa) → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
     (hinit : PureRefinement cinit ainit True Rel)
-    (hbody : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (fc () c) ⪯[γ] (fa () a)
+    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+      ⦃fun _ => binderNameHint a (fc ()) (PureRefinement (CV := βc) (AV := βa) c a True Rel)⦄
+      (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra _ => match rc with
         | .yield c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .yield (none, a')
         | .done c' => ∃ a' : Whole βa, PureRefinement (AV := βa) c' a' True Rel ∧ ra = .done (none, a');
        ((fun e ra s => ∃ v, E.1 e v s ∧ ra = .done (some v, a)), E.2)⦄)
-    (hk : ∀ (c : Whole βc) (a : Whole βa), ⦃fun _ => PureRefinement (CV := βc) (AV := βa) c a True Rel⦄ (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    (hk : ∀ (c : Whole βc) (a : Whole βa),
+      ⦃fun _ => binderNameHint a kc (PureRefinement (CV := βc) (AV := βa) c a True Rel)⦄
+      (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃⊤⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[γ]
       (forIn FixLoop.mk (none, ainit) (fun x r => fa x r.2) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
