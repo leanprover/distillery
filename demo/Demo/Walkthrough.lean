@@ -510,25 +510,23 @@ fun key n a => do
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Demonic (Option Nat) :=
 fun key n a => do
-  let mut a_1 := (0, n, none)
+  let mut lo := 0
+  let mut hi := n
+  let mut res := none
   repeat'
-    have i : Nat × Nat × Option Nat := (a_1.fst, a_1.snd.fst, a_1.snd.snd)
-    have o : PUnit := PUnit.unit
-    if i.snd.fst ≤ i.fst then 
-      a_1 := (i.fst, i.snd.fst, none)
+    if hi ≤ lo then 
+      res := none
       break
     else
-      if a[i.fst + (i.snd.fst - i.fst) / 2]!.toInt < key.toInt then 
-        a_1 := (i.fst + (i.snd.fst - i.fst) / 2 + 1, i.snd.fst, i.snd.snd)
+      if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
+        lo := lo + (hi - lo) / 2 + 1
       else
-        if a[i.fst + (i.snd.fst - i.fst) / 2]!.toInt ≤ key.toInt then 
-          a_1 := (i.fst, i.snd.fst, some (i.fst + (i.snd.fst - i.fst) / 2))
+        if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
+          res := some (lo + (hi - lo) / 2)
           break
         else
-          a_1 := (i.fst, i.fst + (i.snd.fst - i.fst) / 2, i.snd.snd)
-  have i : Nat × Nat × Option Nat := (a_1.fst, a_1.snd.fst, a_1.snd.snd)
-  have o : PUnit := PUnit.unit
-  pure i.snd.snd
+          hi := lo + (hi - lo) / 2
+  pure res
 -/
 #guard_msgs in
 #print bsearchPure

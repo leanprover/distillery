@@ -30,10 +30,8 @@ distill_def reversePure (n : Nat) (o : Array (BitVec 64)) : Demonic (Array (BitV
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
   using [reverseArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
-    | (i, arr) => c ≐ i ∧ t ≐ arr
-  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
-    | (i, arr) => c ≐ i ∧ t ≐ arr
+  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
+  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
 
 /--
 info: def Distillery.Kraken.reversePure : Nat → Array (BitVec 64) → Demonic (Array (BitVec 64)) :=

@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 13:03:02.259646603 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 13:03:02.271891586 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:55:07.471209594 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:55:07.482521073 +0000
 @@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -564,6 +572,951 @@
+@@ -564,6 +572,987 @@
    | .goal g => return some [g]
    | .noProgress => return none
  
@@ -99,10 +99,37 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +    return none
 +  return (← structPaths x).map .fields
 +
++/-- `true` iff `t` is a right-nested tuple of variables with accessible names that `lctx` does not
++contain, such as `(i, s, o)`. The `binderNameHint` of a spec gives such names to the variables that
++the run introduces. -/
++partial def isNamedTuple (lctx : LocalContext) (t : Expr) : MetaM Bool := do
++  let named (e : Expr) : MetaM Bool := do
++    let .fvar x := e | return false
++    return !lctx.contains x && !(← x.getUserName).hasMacroScopes
++  let_expr Prod.mk _ _ a b := t | return false
++  return (← named a) && ((← named b) || (← isNamedTuple lctx b))
++
++/-- The reads of the variables of the tuple `t` off the variable `x`, in the encoding of the `do`
++elaborator: `have i := x.1; have __s := x.2; have s := __s.1; have o := __s.2` for `(i, s, o)`. A
++variable is given by its level, the number of binders outside of it. Returns the binders, extended by
++the reads, and the levels of the components. -/
++partial def tupleReads (t : Expr) (x : Nat) (depth : Nat) (reads : Array (Name × Expr × Expr))
++    (levels : Array Nat) : MetaM (Array (Name × Expr × Expr) × Array Nat) := do
++  let_expr f@Prod.mk α β a b := t | return (reads, levels)
++  let proj (n : Name) (depth : Nat) := mkApp3 (.const n f.constLevels!) α β (.bvar (depth - 1 - x))
++  let reads := reads.push (← a.fvarId!.getUserName, α, proj ``Prod.fst depth)
++  let levels := levels.push depth
++  let depth := depth + 1
++  if let .fvar y := b then
++    return (reads.push (← y.getUserName, β, proj ``Prod.snd depth), levels.push depth)
++  tupleReads b depth (depth + 1) (reads.push (`__s, β, proj ``Prod.snd depth)) levels
++
 +/-- Rewrite the hole `?h xs` whose arguments `classifyHoleArg` accepts into `?h' ys`, applied to
 +the distinct free variables `ys` of `xs`: `?h := fun x₁ … xₙ => ?h' ys'`, where `ys'` reads each
-+variable off its argument (the argument itself, or a projection of a structure argument). The type
-+of `?h` must not depend on its arguments. Returns `?h'` and `ys`. -/
++variable off its argument (the argument itself, or a projection of a structure argument). For a
++tuple `(i, o)` that `isNamedTuple` accepts, the solution binds the reads by these names:
++`?h := fun x => have i := x.1; have o := x.2; ?h' i o`. The type of `?h` must not depend on its
++arguments. Returns `?h'` and `ys`. -/
 +def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Array Expr)) := do
 +  let mut cls := #[]
 +  for x in xs do
@@ -129,14 +156,23 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  let ty' := (ys.zip yTys).foldr (fun (y, yTy) acc => .forallE `y yTy acc .default) ty
 +  let h' ← mkFreshExprMVarAt decl.lctx decl.localInstances ty'
 +  let n := xs.size
-+  let mut body := #[]
++  let mut reads := #[]
++  -- The argument of `?h'` for each variable, as a term at a depth.
++  let mut args : Array (Nat → Expr) := #[]
 +  for i in [0:n], c in cls do
 +    match c with
-+    | .keep _ => body := body.push (.bvar (n - 1 - i))
++    | .keep _ => args := args.push fun depth => .bvar (depth - 1 - i)
 +    | .drop => pure ()
-+    | .fields ps => for (ch, _) in ps do
-+        body := body.push (ch.foldl (fun acc p => .app p acc) (.bvar (n - 1 - i)))
-+  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)))
++    | .fields ps =>
++      if ← isNamedTuple decl.lctx xs[i]! then
++        let (reads', levels) ← tupleReads xs[i]! i (n + reads.size) reads #[]
++        reads := reads'
++        args := args ++ levels.map fun l depth => .bvar (depth - 1 - l)
++      else for (ch, _) in ps do
++        args := args.push fun depth => ch.foldl (fun acc p => .app p acc) (.bvar (depth - 1 - i))
++  let body := mkAppN h' (args.map (· (n + reads.size)))
++  let body := reads.foldr (fun (nm, ty, v) acc => .letE nm ty v acc true) body
++  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) body))
 +  return some (h', ys)
 +
 +/-- Generalize the argument `t := xs[i]` of the abstract hole of `goal` to a variable `y` with the
@@ -1011,7 +1047,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -577,6 +1530,7 @@
+@@ -577,6 +1566,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -1019,7 +1055,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    return some goals
-@@ -635,7 +1589,8 @@
+@@ -635,7 +1625,8 @@
  backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
@@ -1029,7 +1065,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -647,9 +1602,9 @@
+@@ -647,9 +1638,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -1041,7 +1077,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -671,10 +1626,17 @@
+@@ -671,10 +1662,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -1060,7 +1096,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -756,6 +1718,8 @@
+@@ -756,6 +1754,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1070,8 +1106,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 13:03:02.258608239 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 13:03:02.272041910 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:55:07.470057422 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:55:07.482670024 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1093,8 +1129,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 13:03:02.259744408 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 13:03:02.272127076 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:55:07.471311926 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:55:07.482745686 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

@@ -34,14 +34,10 @@ distill_def memmovePure (n : Nat) (a : Array (BitVec 8)) (back : Bool) (o : Arra
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
   using [memmoveArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 8)) (p : Nat × Array (BitVec 8)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
-  · fun (c : Nat) (t : Array (BitVec 8)) (p : Nat × Array (BitVec 8)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
-  · fun (c : Nat) (t : Array (BitVec 8)) (p : Nat × Array (BitVec 8)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
-  · fun (c : Nat) (t : Array (BitVec 8)) (p : Nat × Array (BitVec 8)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
+  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
+  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
+  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
+  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
 
 /--
 info: def Distillery.Kraken.memmovePure : Nat → Array (BitVec 8) → Bool → Array (BitVec 8) → Demonic (Array (BitVec 8)) :=

@@ -31,33 +31,33 @@ distill_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     Demonic (Option Nat) from
   ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[Concretization.dropState] bsearchPure
     ⦃fun v av _ => v ≐ av; estack⟨⟩⦄
-  using [bsearchArrays, RefSpec.forIn_bind_dropState _ _ _ _]
+  using [bsearchArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _, _)]
   invariants
-  · fun (c : Nat × Nat × Option Nat) (_ : Unit) (p : Nat × Nat × Option Nat) => c ≐ p
-  · fun (c : Nat × Nat × Option Nat) (_ : Unit) (p : Nat × Nat × Option Nat) => c ≐ p
+  · fun (c : Nat × Nat × Option Nat) (_ : Unit) ((lo, hi, res) : Nat × Nat × Option Nat) =>
+      c ≐ (lo, hi, res)
+  · fun (c : Nat × Nat × Option Nat) (_ : Unit) ((lo, hi, res) : Nat × Nat × Option Nat) =>
+      c ≐ (lo, hi, res)
 
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Demonic (Option Nat) :=
 fun key n a => do
-  let mut a_1 := (0, n, none)
+  let mut lo := 0
+  let mut hi := n
+  let mut res := none
   repeat'
-    have i : Nat × Nat × Option Nat := (a_1.fst, a_1.snd.fst, a_1.snd.snd)
-    have o : PUnit := PUnit.unit
-    if i.snd.fst ≤ i.fst then 
-      a_1 := (i.fst, i.snd.fst, none)
+    if hi ≤ lo then 
+      res := none
       break
     else
-      if a[i.fst + (i.snd.fst - i.fst) / 2]!.toInt < key.toInt then 
-        a_1 := (i.fst + (i.snd.fst - i.fst) / 2 + 1, i.snd.fst, i.snd.snd)
+      if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
+        lo := lo + (hi - lo) / 2 + 1
       else
-        if a[i.fst + (i.snd.fst - i.fst) / 2]!.toInt ≤ key.toInt then 
-          a_1 := (i.fst, i.snd.fst, some (i.fst + (i.snd.fst - i.fst) / 2))
+        if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
+          res := some (lo + (hi - lo) / 2)
           break
         else
-          a_1 := (i.fst, i.fst + (i.snd.fst - i.fst) / 2, i.snd.snd)
-  have i : Nat × Nat × Option Nat := (a_1.fst, a_1.snd.fst, a_1.snd.snd)
-  have o : PUnit := PUnit.unit
-  pure i.snd.snd
+          hi := lo + (hi - lo) / 2
+  pure res
 -/
 #guard_msgs in
 #print bsearchPure

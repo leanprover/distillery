@@ -15,12 +15,10 @@ the state `o`, with no abstract step.
 
 `RefSpec.forIn_bind_dropState` relates a loop to a loop whose value is a tuple. The invariant
 `R c t a` relates the concrete loop value `c` and the state `t` to the abstract loop value `a`, which
-holds both, and `D c t a` does the same when the loop stops. The concrete body and the concrete
-continuation start with `have i := readVar c; have o := readVar t`. `readVar` is the identity,
-and `distill` binds `readVar c` by a `have` of its abstract value. For the invariant
-`c ≐ a.1 ∧ t ≐ a.2`, the abstract body and the abstract continuation thus start with
-`have i := a.1; have o := a.2`. With `RefSpec.modify_bind_dropState`, the abstract loop is the `do`
-encoding of the two mutable variables `i` and `o`, and it prints as a loop with two `let mut`.
+holds both, and `D c t a` does the same when the loop stops. The patterns of the invariants name the
+variables of the abstract loop: for `fun c t (i, o) => c ≐ i ∧ t ≐ o`, the abstract body and the
+abstract continuation start with `have i := p.1; have o := p.2`. This is the `do` encoding of the two mutable variables `i` and `o`, and the loop prints with two `let mut`.
+`RefSpec.modify_bind_dropState` names the new state `o`, so the invariants use the name `o` as well.
 
 The value rules `abs_getElem!`, `abs_addNat`, `abs_subNat`, `abs_divNat`, `abs_set!`,
 `abs_blt`, `abs_leNat`, `abs_toInt`, `abs_ltInt`, `abs_leInt` and `abs_some`
@@ -45,11 +43,6 @@ namespace Distillery.Kraken
 @[distill_pure] distill_congr abs_some (Option.some · : Nat → Option Nat)
 
 @[distill_pure] theorem abs_unit (c : PUnit) : PureRefinement c PUnit.unit True Eq := fun _ => rfl
-
-def readVar {α : Type} (x : α) : α := x
-
-@[distill_pure] theorem abs_readVar {α β : Type} {c : α} {x : β} {P : Prop} {R : α → β → Prop}
-    (h : PureRefinement c x P R) : PureRefinement (readVar c) x P R := h
 
 section
 variable {σ : Type} {E : EStack⟨⟩}
@@ -86,38 +79,25 @@ theorem wp_set {α : Type} (s : σ) (k : PUnit → StateT σ Demonic α) (Q : α
   rw [MonadicWP.wp_bind_eq, St.wp_modify]
   exact h
 
-theorem Refinement.readVar_dropState {CV AV : Type} {x : StateT σ Demonic CV} {a : Demonic AV}
-    {Q : CV → AV → σ → Prop} :
-    ⦃fun t => wrp Concretization.dropState (have o := readVar t; set o >>= fun _ => x) a Q E t⦄
-      x ⪯[Concretization.dropState] a ⦃Q; E⦄ := by
-  refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  intro t ht
-  simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred] at ht
-  obtain ⟨hk, hw⟩ := ht
-  have h := wrp_transport (P := wrp Concretization.dropState (set t >>= fun _ => x) a Q E)
-    PartialOrder.rel_refl Qa Ea t
-    (by simp only [meet_apply, meet_prop_eq_and, Concretization.dropState_pred]; exact ⟨hk, hw⟩)
-  rwa [wp_set] at h
-
 theorem RefSpec.forIn_bind_dropState {βc βa γc γa : Type} (R D : St.LockstepInvariant βc σ βa) (cinit : βc)
     (ainit : βa) {fc : Unit → βc → StateT σ Demonic (ForInStep βc)}
     {fa : βa → Demonic (ForInStep βa)} {kc : βc → StateT σ Demonic γc} {ka : βa → Demonic γa}
     {Q : γc → γa → σ → Prop}
-    (hbody : ∀ c a, (fun t => R c t a) ⊑ fun t => wrp Concretization.dropState
-      (have i := readVar c; have o := readVar t; set o >>= fun _ => fc () i) (fa a)
-      (fun rc ra t => match rc with
-        | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E t)
-    (hk : ∀ c a, (fun t => D c t a) ⊑ fun t => wrp Concretization.dropState
-      (have i := readVar c; have o := readVar t; set o >>= fun _ => kc i) (ka a) Q E t) :
+    (hbody : ∀ c a, (fun t => binderNameHint a (R c t) (R c t a)) ⊑
+      wrp Concretization.dropState (fc () c) (fa a)
+        (fun rc ra t => match rc with
+          | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
+          | .done c' => ∃ a', D c' t a' ∧ ra = .done a') E)
+    (hk : ∀ c a, (fun t => binderNameHint a (D c t) (D c t a)) ⊑
+      wrp Concretization.dropState (kc c) (ka a) Q E) :
     ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[Concretization.dropState]
       ((forIn FixLoop.mk ainit fun _ p => fa p) >>= ka) ⦃Q; E⦄ := by
   haveI : Nonempty βa := ⟨ainit⟩
   refine Refinement.bind (Refinement.forIn_fixLoop (fa := fun _ a => fa a)
     (fun c a t => R c t a)
     (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a)
-      (PartialOrder.rel_trans Refinement.readVar_dropState.le_wrp (wrp_mono_post fun rc ra t h => ?_))⟩)
-    fun c a => ⟨PartialOrder.rel_trans (hk c a) Refinement.readVar_dropState.le_wrp⟩
+      (wrp_mono_post fun rc ra t h => ?_)⟩)
+    fun c a => ⟨hk c a⟩
   have h := (St.stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
   cases rc <;> cases ra <;> first | exact h | exact h.elim
 

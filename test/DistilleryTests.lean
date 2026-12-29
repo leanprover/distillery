@@ -16,6 +16,7 @@ import DistilleryTests.FixLoopSpec
 import DistilleryTests.Setup.Blocks
 import DistilleryTests.Regress.HoleScope
 import DistilleryTests.Regress.LoopVars
+import DistilleryTests.Regress.InvariantNames
 import DistilleryTests.Regress.LiftedEquations
 import DistilleryTests.Regress.CongrArity
 import DistilleryTests.Regress.ClosedKeySplit

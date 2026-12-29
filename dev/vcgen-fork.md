@@ -360,7 +360,11 @@ variables, closed terms of a subsingleton type and structure instances of free v
 `?f () a` or `?f (a, b)`, is solved through the partial inverse of its spine (`patternHole?`), a
 fragment of nested pattern unification (Kovács and Bocquet, WITS 2023): a pair `(a, b)` of free
 variables inverts to the projections `p.1`, `p.2` of the bound argument, and a closed argument of a
-subsingleton type inverts to nothing by its η rule. The result is a hole applied to the free
+subsingleton type inverts to nothing by its η rule. If a `binderNameHint` of the spec names the variables
+of a tuple `(i, o)`, the solution binds the reads by these names, `fun p => have i := p.1; have o :=
+p.2; ?h' i o`, in the encoding of the `do` elaborator (`tupleReads`, `Regress/InvariantNames`). The
+names come from the pattern of an invariant such as `fun c t (i, o) => …`. The variables must be new
+for the hole: a program binds no reads of its own arguments. The result is a hole applied to the free
 variables, which takes the delayed assignment. The holes that the rule leaves in the filled program
 take the context of the filled hole, extended by the arguments `xs` of a delayed assignment `?h xs
 := ?b`, and the cache of `Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). This is the scope of
@@ -450,7 +454,7 @@ the hole.
 
 **Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/RuleTieOrder` and `PureRefinement` for
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
-`Regress/PairHoleCond`, `Regress/PairRead`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
+`Regress/PairHoleCond`, `Regress/PairRead`, `Regress/InvariantNames`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
 `Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
@@ -544,7 +548,7 @@ rewritten `ite` and `dite` take its `Decidable` instance. For the entry `PureRef
 the head of a given abstract program and substitutes its `have`s: the abstract body
 `have i := a.1; if i < n then …` becomes `if a.1 < n then …`, which is a split (`Regress/LoopVars`).
 `wpReduceHead?` and `wpReduceAbs?` fold the kernel projections that the reduction of a `match` on a
-pair variable leaves (`reduceProgHead?`). The rewritten `ite` takes the instance of a given `ite` also
+pair variable leaves (`reduceHeadFold?`). The rewritten `ite` takes the instance of a given `ite` also
 if both conditions are equal, since the split rule decides both by one instance.
 
 Before that, `wpMatchChain?` rewrites a matcher whose discriminant `d` mentions such a variable into

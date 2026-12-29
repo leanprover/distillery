@@ -73,10 +73,8 @@ distill_def zipWithAddPure (n : Nat) (a b o : Array (BitVec 64)) : Demonic (Arra
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
   using [zipWithAddArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
-  · fun (c : Nat) (t : Array (BitVec 64)) (p : Nat × Array (BitVec 64)) => match p with
-    | (j, arr) => c ≐ j ∧ t ≐ arr
+  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
+  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
 
 #print zipWithAddPure
 

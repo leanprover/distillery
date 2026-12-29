@@ -317,13 +317,20 @@ def instantiateWPProg? (rhs : Expr) : VCGenM (Option Expr) := do
   if isSameExpr prog prog' then return none
   return some (← shareCommon (setAppArg rhs WRPApp.progIdx n prog'))
 
+/-- Reduce the head of `e` with `reduceHead?`. A `match` on a pair variable `c` reduces by the η rule
+of pairs to its alternative at the kernel projections of `c`, which become `c.1` and `c.2`. -/
+def reduceHeadFold? (e : Expr) : VCGenM (Option Expr) := do
+  let some e' ← reduceHead? e | return none
+  unless e.getAppFn.isConst && (e'.find? (·.isProj)).isSome do return some e'
+  return some (← shareCommonInc (← Sym.foldProjs e'))
+
 /-- Instantiate assigned head metavariables in the goal's entailment, so the shape tests in the
 following steps see the assigned form. -/
 def instantiateGoal? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
   let_expr c@PartialOrder.rel α inst pre rhs := target | return none
   let α' ← reduceHead α
-  let pre' ← reduceHead pre
-  let rhs' ← reduceHead rhs
+  let pre' := (← reduceHeadFold? pre).getD pre
+  let rhs' := (← reduceHeadFold? rhs).getD rhs
   let rhs' := (← instantiateWPProg? rhs').getD rhs'
   if isSameExpr α α' && isSameExpr pre pre' && isSameExpr rhs rhs' then return none
   return some (← goal.replaceTargetDefEqFast (← mkAppNS c #[α', inst, pre', rhs']))
@@ -627,16 +634,8 @@ def wpConsumeMData? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := 
   let .mdata .. := info.prog | return none
   return some (← replaceProgDefEq goal info info.prog.consumeMData)
 
-/-- Reduce the head of the program `prog` with `reduceHead?`. A `match` on a pair variable `c`
-reduces by the η rule of pairs to its alternative at the kernel projections of `c`, which become
-`c.1` and `c.2`. -/
-def reduceProgHead? (prog : Expr) : VCGenM (Option Expr) := do
-  let some prog' ← reduceHead? prog | return none
-  unless prog.getAppFn.isConst && (prog'.find? (·.isProj)).isSome do return some prog'
-  return some (← shareCommonInc (← Sym.foldProjs prog'))
-
 def wpReduceHead? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
-  let some prog ← reduceProgHead? info.prog | return none
+  let some prog ← reduceHeadFold? info.prog | return none
   return some (← replaceProgDefEq goal info prog)
 
 /-- Reduce the head of a given abstract program, and substitute the `let` and `have` at its head. The
@@ -647,7 +646,7 @@ def wpReduceAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
     | .mvar _ => return none
     | .letE _ _ val body _ => mkAppRevS (← Sym.instantiateRevBetaS body #[val]) abs.getAppRevArgs
     | _ =>
-      let some abs' ← reduceProgHead? abs | return none
+      let some abs' ← reduceHeadFold? abs | return none
       pure abs'
   return some (← setAbs goal info abs')
 
@@ -738,10 +737,37 @@ def classifyHoleArg (x : Expr) : SymM (Option HoleArg) := do
     return none
   return (← structPaths x).map .fields
 
+/-- `true` iff `t` is a right-nested tuple of variables with accessible names that `lctx` does not
+contain, such as `(i, s, o)`. The `binderNameHint` of a spec gives such names to the variables that
+the run introduces. -/
+partial def isNamedTuple (lctx : LocalContext) (t : Expr) : MetaM Bool := do
+  let named (e : Expr) : MetaM Bool := do
+    let .fvar x := e | return false
+    return !lctx.contains x && !(← x.getUserName).hasMacroScopes
+  let_expr Prod.mk _ _ a b := t | return false
+  return (← named a) && ((← named b) || (← isNamedTuple lctx b))
+
+/-- The reads of the variables of the tuple `t` off the variable `x`, in the encoding of the `do`
+elaborator: `have i := x.1; have __s := x.2; have s := __s.1; have o := __s.2` for `(i, s, o)`. A
+variable is given by its level, the number of binders outside of it. Returns the binders, extended by
+the reads, and the levels of the components. -/
+partial def tupleReads (t : Expr) (x : Nat) (depth : Nat) (reads : Array (Name × Expr × Expr))
+    (levels : Array Nat) : MetaM (Array (Name × Expr × Expr) × Array Nat) := do
+  let_expr f@Prod.mk α β a b := t | return (reads, levels)
+  let proj (n : Name) (depth : Nat) := mkApp3 (.const n f.constLevels!) α β (.bvar (depth - 1 - x))
+  let reads := reads.push (← a.fvarId!.getUserName, α, proj ``Prod.fst depth)
+  let levels := levels.push depth
+  let depth := depth + 1
+  if let .fvar y := b then
+    return (reads.push (← y.getUserName, β, proj ``Prod.snd depth), levels.push depth)
+  tupleReads b depth (depth + 1) (reads.push (`__s, β, proj ``Prod.snd depth)) levels
+
 /-- Rewrite the hole `?h xs` whose arguments `classifyHoleArg` accepts into `?h' ys`, applied to
 the distinct free variables `ys` of `xs`: `?h := fun x₁ … xₙ => ?h' ys'`, where `ys'` reads each
-variable off its argument (the argument itself, or a projection of a structure argument). The type
-of `?h` must not depend on its arguments. Returns `?h'` and `ys`. -/
+variable off its argument (the argument itself, or a projection of a structure argument). For a
+tuple `(i, o)` that `isNamedTuple` accepts, the solution binds the reads by these names:
+`?h := fun x => have i := x.1; have o := x.2; ?h' i o`. The type of `?h` must not depend on its
+arguments. Returns `?h'` and `ys`. -/
 def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Array Expr)) := do
   let mut cls := #[]
   for x in xs do
@@ -768,14 +794,23 @@ def patternHole? (hole : MVarId) (xs : Array Expr) : VCGenM (Option (Expr × Arr
   let ty' := (ys.zip yTys).foldr (fun (y, yTy) acc => .forallE `y yTy acc .default) ty
   let h' ← mkFreshExprMVarAt decl.lctx decl.localInstances ty'
   let n := xs.size
-  let mut body := #[]
+  let mut reads := #[]
+  -- The argument of `?h'` for each variable, as a term at a depth.
+  let mut args : Array (Nat → Expr) := #[]
   for i in [0:n], c in cls do
     match c with
-    | .keep _ => body := body.push (.bvar (n - 1 - i))
+    | .keep _ => args := args.push fun depth => .bvar (depth - 1 - i)
     | .drop => pure ()
-    | .fields ps => for (ch, _) in ps do
-        body := body.push (ch.foldl (fun acc p => .app p acc) (.bvar (n - 1 - i)))
-  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) (mkAppN h' body)))
+    | .fields ps =>
+      if ← isNamedTuple decl.lctx xs[i]! then
+        let (reads', levels) ← tupleReads xs[i]! i (n + reads.size) reads #[]
+        reads := reads'
+        args := args ++ levels.map fun l depth => .bvar (depth - 1 - l)
+      else for (ch, _) in ps do
+        args := args.push fun depth => ch.foldl (fun acc p => .app p acc) (.bvar (depth - 1 - i))
+  let body := mkAppN h' (args.map (· (n + reads.size)))
+  let body := reads.foldr (fun (nm, ty, v) acc => .letE nm ty v acc true) body
+  hole.assign (← shareCommon (doms.foldr (fun (nm, d) acc => .lam nm d acc .default) body))
   return some (h', ys)
 
 /-- Generalize the argument `t := xs[i]` of the abstract hole of `goal` to a variable `y` with the
