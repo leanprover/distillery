@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:03:37.160339077 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:03:37.168081376 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:25:11.087303948 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 10:25:11.098869525 +0000
 @@ -429,6 +429,169 @@
  
  /-! ## Split rules -/
@@ -268,8 +268,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:03:37.161914116 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:03:37.169476348 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:25:11.089606900 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 10:25:11.100539817 +0000
 @@ -1104,6 +1104,7 @@
  `post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
  states `ss`, both postconditions, the exception postcondition and the precondition. -/
@@ -345,27 +345,46 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return some goals
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -1536,7 +1549,7 @@
+@@ -1536,18 +1549,29 @@
    let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
    return some (← replaceProgDefEq goal info prog)
  
 -/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
-+/-- Record the dead-code goal `∀ cv av ss, ⊤ ⊑ Q cv av ss` for the postcondition `Q` of `info`, if a
- rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
- postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
- goal. -/
-@@ -1547,7 +1560,9 @@
-         unless B.isProp do return none
-         let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
-         let body ← betaS (← instantiateMVarsS info.args[20]!) xs
+-rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
+-postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
+-goal. -/
++/-- Record the dead-code goal
++`∀ cv av, (∀ R, PureRefinement cv av True R) → ∀ ss, ⊤ ⊑ Q cv av ss` for the postcondition `Q` of
++`info`, if a rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal
++without its postcondition, and the continuation in `Q` is dead code. The abstract value of the result
++`cv` is `av` under every relation `R`. Only a base lattice `Prop` has the goal. -/
+ def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
+   let n := info.excessArgs.size
++  let relTy ← mkForallS `c .default info.Value (← mkForallS `a .default info.AValue (← mkSortS .zero))
+   let some ty ← withLocalDeclD `cv info.Value fun cv => withLocalDeclD `av info.AValue fun av => do
+-      forallBoundedTelescope info.Pred n fun ss B => do
+-        unless B.isProp do return none
+-        let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
+-        let body ← betaS (← instantiateMVarsS info.args[20]!) xs
 -        return some (← mkForallFVarsS xs body)
-+        let top ← mkAppOptM ``Lean.Order.top #[mkSort 0, none]
-+        let goal ← shareCommon (← mkAppM ``PartialOrder.rel #[top, body])
-+        return some (← mkForallFVarsS xs goal)
++      let cv ← mkFVarS cv.fvarId!
++      let av ← mkFVarS av.fvarId!
++      let some goal ← forallBoundedTelescope info.Pred n fun ss B => do
++          unless B.isProp do return none
++          let ss ← ss.mapM (mkFVarS ·.fvarId!)
++          let body ← betaS (← instantiateMVarsS info.args[20]!) (#[cv, av] ++ ss)
++          let top ← mkAppOptM ``Lean.Order.top #[mkSort 0, none]
++          let goal ← shareCommon (← mkAppM ``PartialOrder.rel #[top, body])
++          return some (← mkForallFVarsS ss goal)
++        | return none
++      let entry ← withLocalDeclD `R relTy fun R => do
++        let R ← mkFVarS R.fvarId!
++        mkForallFVarsS #[R] (← mkEntryType info.Value info.AValue cv av R)
++      return some (← mkForallFVarsS #[cv, av] (← mkForallS `h .default entry goal))
      | return
    let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
    deadCandidatesExt.modifyState
-@@ -1695,6 +1710,7 @@
+@@ -1695,6 +1719,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? scope goal rhs then return .goals scope [g]
@@ -373,7 +392,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -1714,14 +1730,29 @@
+@@ -1714,14 +1739,29 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

@@ -54,6 +54,14 @@ theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
 theorem PureRefinement.of_fun {f : CV → AV} : PureRefinement cv (f cv) True (f · = ·) :=
   PureRefinement.of_rel rfl
 
+theorem PureRefinement.fst_of_forall {α α' : Type u} {β β' : Type v} {a : α} {b : β} {x : α'} {y : β'}
+    (h : ∀ R, PureRefinement (a, b) (x, y) True R) (R : α → α' → Prop) : PureRefinement a x True R :=
+  h fun p q => R p.1 q.1
+
+theorem PureRefinement.snd_of_forall {α α' : Type u} {β β' : Type v} {a : α} {b : β} {x : α'} {y : β'}
+    (h : ∀ R, PureRefinement (a, b) (x, y) True R) (R : β → β' → Prop) : PureRefinement b y True R :=
+  h fun p q => R p.2 q.2
+
 theorem PureRefinement.prod_mk_and {α : Type u} {β : Type v} {a x : α} {b y : β}
     (h : PureRefinement (a, b) (x, y) True Eq) :
     PureRefinement a x True Eq ∧ PureRefinement b y True Eq := by

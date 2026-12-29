@@ -140,6 +140,20 @@ partial def pureEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
   let hb ← mkAppNS (← mkConstS ``And.right []) #[a, b, h]
   return (← pureEntries a ha) ++ (← pureEntries b hb)
 
+/-- The entries `∀ R, PureRefinement c x True R` that the proof `h : type` contains, with `c`: `h`
+itself, and the entries of the components of a pair. The result of dead code has such an entry
+(`recordDeadPost`). -/
+partial def anyRelEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
+  let .forallE _ _ b _ := type | return #[]
+  unless b.isAppOfArity ``Distillery.PureRefinement 6 && b.getArg! 5 == .bvar 0 do return #[]
+  let (c, x) := (b.getArg! 2, b.getArg! 3)
+  unless c.isAppOfArity ``Prod.mk 4 && x.isAppOfArity ``Prod.mk 4 do return #[(c, h)]
+  let mut hs := #[(c, h)]
+  for n in [``PureRefinement.fst_of_forall, ``PureRefinement.snd_of_forall] do
+    let h ← shareCommon (← mkAppM n #[h])
+    hs := hs ++ (← anyRelEntries (← shareCommon (← instantiateMVars (← Meta.inferType h))) h)
+  return hs
+
 /-- Add the entries of the local declaration `decl` to `env`. The entries are read from the type of
 `decl` in the `simp` normal form of the run: a precondition that `solve` lifts into a hypothesis,
 such as `RegsRel [(.rsp, rsp)] t` of the demo, states its entries only after `simp` unfolds it. -/
@@ -153,6 +167,12 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
     | some e => mkAppNS (← mkConstS ``Eq.mp [0]) #[type, type', e, h]
     | none => pure h
   let mut env := env
+  for (c, h) in ← anyRelEntries type' h do
+    let (key, _) ← Sym.mkPatternFromExprWithKey h [] selectCV
+    let rule ← (← mkBackwardRuleFromExpr h).shareCommon
+    env := { env with
+      keys := if c.isFVar then env.keys.insert c.fvarId! else env.keys
+      entries := Sym.insertPattern env.entries key { key, rule, index := decl.index } }
   for (type, h) in ← pureEntries type' h do
     let c := type.getArg! 2
     -- The rules abstract a closed term, such as a state that a precondition fixes to a literal,
