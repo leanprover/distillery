@@ -11,6 +11,11 @@ to concrete assertions.
 Example. `ofStateRepr st` for `st : Nat × Nat → Nat` has `pred P cs = P (st cs)`. For
 `st cs = cs.1 + cs.2`, the abstract assertion `fun as => as < 10` becomes the concrete assertion
 `fun cs => cs.1 + cs.2 < 10`.
+
+`γ.withInv I` restricts `γ` to the concrete states that satisfy the invariant `I`. For
+`I cs = (cs.2 = 0)`, the assertion `fun as => as < 10` becomes
+`fun cs => cs.2 = 0 ∧ cs.1 + cs.2 < 10` under `(ofStateRepr st).withInv I`. A refinement under
+`γ.withInv I` assumes `I` in the initial state and establishes `I` in every final state.
 -/
 
 public section
@@ -131,6 +136,42 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
 
 @[simp, grind norm] theorem id_pred {Pred : Type w} [CompleteLattice Pred] (X : Pred) :
     (Concretization.id (Pred := Pred)).pred X = X := rfl
+
+/-- The concretization `γ` restricted to the concrete states that satisfy the invariant `I`:
+`(γ.withInv I).pred P = I ⊓ γ.pred P`. After `open scoped Distillery.WithInv`, `distill` applies the
+specs of `γ` under `γ.withInv I`. -/
+@[expose] noncomputable def withInv (γ : Concretization CPred APred) (I : CPred) :
+    Concretization CPred APred where
+  pred P := I ⊓ γ.pred P
+  pred_mono h := meet_mono_right (γ.pred_mono h)
+
+@[simp, grind norm] theorem withInv_pred (γ : Concretization CPred APred) (I : CPred) (P : APred) :
+    (γ.withInv I).pred P = I ⊓ γ.pred P := rfl
+
+theorem withInv_post (γ : Concretization CPred APred) (I : CPred) {CVal AVal : Type _}
+    (Q : CVal → AVal → CPred) (Qa : AVal → APred) :
+    (γ.withInv I).post Q Qa = γ.post (fun cv av => I ⊓ Q cv av) Qa := by
+  funext cv
+  simp only [post, withInv_pred]
+  congr 1
+  funext av
+  refine PartialOrder.rel_antisymm ?_ ?_
+  · exact le_meet _ _ _
+      (le_meet _ _ _ (PartialOrder.rel_trans (meet_le_right _ _) (meet_le_left _ _)) (meet_le_left _ _))
+      (PartialOrder.rel_trans (meet_le_right _ _) (meet_le_right _ _))
+  · exact le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (meet_le_right _ _))
+      (le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (meet_le_left _ _)) (meet_le_right _ _))
+
+instance [Heyting CPred] (γ : Concretization CPred APred) [PreservesSup' γ.pred] (I : CPred) :
+    PreservesSup' (γ.withInv I).pred where
+  map_sup s := by
+    refine PartialOrder.rel_antisymm ?_ (sup_le _ fun q ⟨x, hx, hq⟩ => ?_)
+    · rw [withInv_pred, PreservesSup'.map_sup (f := γ.pred)]
+      refine PartialOrder.rel_trans meet_le_comm (meet_le_of_le_himp (sup_le _ fun q ⟨x, hx, hq⟩ => ?_))
+      subst hq
+      exact le_himp_of_meet_le_left (le_sup _ ⟨x, hx, rfl⟩)
+    · subst hq
+      exact meet_mono_right (γ.pred_mono (le_sup _ hx))
 
 end Concretization
 

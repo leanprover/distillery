@@ -64,6 +64,33 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
 
 end
 
+/-! ## Invariants
+
+`RefSpec.withInv` lifts every spec under `γ` to `γ.withInv I`. The command
+`open scoped Distillery.WithInv` registers it, with a priority below the priorities of the specs of
+`bind`, `pure` and loops, which hold for every concretization. So `distill` keeps `γ.withInv I`
+through the control flow and proves that each operation keeps `I`. -/
+
+theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {σc APred : Type w}
+    {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice APred] [CompleteLattice CEPosts]
+    [CompleteLattice AEPosts] [WP CProg CV (σc → Prop) CEPosts] [WP AProg AV APred AEPosts]
+    [CompleteLattice ERels] [EPostsConcretization (σc → Prop) APred AV CEPosts AEPosts ERels]
+    {γ : Concretization (σc → Prop) APred} {I : σc → Prop} {c : CProg} {a : AProg}
+    {Q : CV → AV → σc → Prop} {E : ERels}
+    {opE : (σc → Prop) → ERels → ERels}
+    [EPostsConcretization.WithInv (σc → Prop) APred AV CEPosts AEPosts opE] :
+    ⦃fun s => I s → wrp γ c a (fun cv av s => I s ∧ Q cv av s) (opE I E) s⦄
+      c ⪯[γ.withInv I] a ⦃Q; E⦄ := by
+  refine Refinement.withInv_iff.mpr ⟨fun s hs => ?_⟩
+  simp only [meet_apply, meet_prop_eq_and] at hs
+  refine wrp_mono_post (Q := fun cv av s => I s ∧ Q cv av s) (fun cv av => ?_) s (hs.2 hs.1)
+  intro s h
+  simpa only [meet_apply, meet_prop_eq_and] using h
+
+namespace WithInv
+attribute [scoped distill 10] RefSpec.withInv
+end WithInv
+
 /-! ## The exit layer
 
 A layer `εc` that only the concrete program has returns its exceptions as abstract values. Its
