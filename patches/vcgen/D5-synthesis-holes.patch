@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 12:05:57.324585712 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 12:05:57.336357266 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 13:03:02.259646603 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 13:03:02.271891586 +0000
 @@ -21,6 +21,8 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -564,6 +572,943 @@
+@@ -564,6 +572,951 @@
    | .goal g => return some [g]
    | .noProgress => return none
  
@@ -714,6 +714,16 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +  trace[Elab.Tactic.Do.vcgen] "postcondition jump: {rhs}"
 +  return some []
 +
++/-- The number of parameters of a join point of type `joinTy` that returns a program of type `resTy`,
++or `none` if `joinTy` is not syntactically a function type into `resTy`. -/
++def getNumJoinParams (joinTy resTy : Expr) : Option Nat :=
++  if joinTy == resTy then
++    some 0
++  else match joinTy with
++    | .mdata _ joinTy => getNumJoinParams joinTy resTy
++    | .forallE _ _ joinTy _ => (· + 1) <$> getNumJoinParams joinTy resTy
++    | _ => none
++
 +/-- Distill the join point `have jp := fun xs => k xs; body` of the do-elaborator into an abstract
 +join point. The abstract hole becomes `have jp' := ?k'; ?B jp'`. The goal for `body` receives `jp'`
 +and the spec `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (jp xs) (jp' xs') Q E ss`, where
@@ -737,9 +747,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +        if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
 +        return some top
 +      | return none
-+    let some numParams ← liftMetaM <| observing? <|
-+        Lean.Elab.Tactic.Do.getNumJoinParams type info.Prog
-+      | return none
++    let some numParams := getNumJoinParams type info.Prog | return none
 +    -- The join parameters, with a fresh abstract type and relation for each one but a `PUnit`.
 +    let some paramTys ← forallBoundedTelescope type numParams fun xs _ => do
 +        let tys ← xs.mapM fun x => do instantiateMVars (← Sym.inferType x)
@@ -1003,7 +1011,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
  concrete discriminant. -/
  def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-@@ -577,6 +1522,7 @@
+@@ -577,6 +1530,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -1011,7 +1019,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    return some goals
-@@ -635,7 +1581,8 @@
+@@ -635,7 +1589,8 @@
  backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
@@ -1021,7 +1029,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -647,9 +1594,9 @@
+@@ -647,9 +1602,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -1033,7 +1041,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -671,10 +1618,17 @@
+@@ -671,10 +1626,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -1052,7 +1060,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -756,6 +1710,8 @@
+@@ -756,6 +1718,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -1062,8 +1070,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 12:05:57.323592466 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 12:05:57.336534028 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 13:03:02.258608239 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 13:03:02.272041910 +0000
 @@ -150,13 +150,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -1085,8 +1093,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 12:05:57.324689086 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 12:05:57.336641979 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 13:03:02.259744408 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 13:03:02.272127076 +0000
 @@ -421,6 +421,56 @@
      untilPat? }
    return { config, ctx, scope, invariantAlts? }

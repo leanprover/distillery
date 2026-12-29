@@ -1317,6 +1317,16 @@ def wpPostJump? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option (L
   trace[Elab.Tactic.Do.vcgen] "postcondition jump: {rhs}"
   return some []
 
+/-- The number of parameters of a join point of type `joinTy` that returns a program of type `resTy`,
+or `none` if `joinTy` is not syntactically a function type into `resTy`. -/
+def getNumJoinParams (joinTy resTy : Expr) : Option Nat :=
+  if joinTy == resTy then
+    some 0
+  else match joinTy with
+    | .mdata _ joinTy => getNumJoinParams joinTy resTy
+    | .forallE _ _ joinTy _ => (· + 1) <$> getNumJoinParams joinTy resTy
+    | _ => none
+
 /-- Distill the join point `have jp := fun xs => k xs; body` of the do-elaborator into an abstract
 join point. The abstract hole becomes `have jp' := ?k'; ?B jp'`. The goal for `body` receives `jp'`
 and the spec `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (jp xs) (jp' xs') Q E ss`, where
@@ -1340,9 +1350,7 @@ def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
         if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
         return some top
       | return none
-    let some numParams ← liftMetaM <| observing? <|
-        Lean.Elab.Tactic.Do.getNumJoinParams type info.Prog
-      | return none
+    let some numParams := getNumJoinParams type info.Prog | return none
     -- The join parameters, with a fresh abstract type and relation for each one but a `PUnit`.
     let some paramTys ← forallBoundedTelescope type numParams fun xs _ => do
         let tys ← xs.mapM fun x => do instantiateMVars (← Sym.inferType x)
