@@ -105,8 +105,8 @@ fun n c =>
     let av ← throw (Lbl.lbl 3)
     __do_jp av
   else do
-    let _ ← pure (c + 1)
-    __do_jp (c + 1)
+    let y ← pure (c + 1)
+    __do_jp y
 -/
 #guard_msgs in
 #print joinA

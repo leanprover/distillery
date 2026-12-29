@@ -495,7 +495,6 @@ def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>
   for (n, alt) in args.ctx.invariantAlts do
     if n > result.invariants.size then
       logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
-  Lean.Elab.Tactic.Grind.liftGrindM closePostponedHoles
   let invariants ← result.invariants.filterM (not <$> ·.isAssigned)
   let newGoals ← Lean.Elab.Tactic.Grind.liftGrindM do
     let invGoals ← invariants.toList.mapM Grind.mkGoalCore

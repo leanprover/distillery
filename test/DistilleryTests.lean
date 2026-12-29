@@ -38,6 +38,7 @@ import DistilleryTests.Regress.ThrowBind
 import DistilleryTests.Regress.ThrowResultType
 import DistilleryTests.Regress.InnerException
 import DistilleryTests.Regress.HoleArg
+import DistilleryTests.Regress.HolePatterns
 import DistilleryTests.Regress.ListLiteral
 import DistilleryTests.Regress.Lockstep
 import DistilleryTests.Regress.Commands

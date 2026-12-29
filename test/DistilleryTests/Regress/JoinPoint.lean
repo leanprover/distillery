@@ -118,8 +118,8 @@ fun v => do
     set x
     set (x + 1)
   if 0 < x then do
-      let _ ← pure (x + v)
-      __do_jp (x + v)
+      let y ← pure (x + v)
+      __do_jp y
     else do
       let v ← pure v
       __do_jp v
@@ -146,8 +146,8 @@ fun v => do
     set x
     set (x + v)
   if 0 < x then do
-      let _ ← pure (x + v)
-      __do_jp (x + v)
+      let y ← pure (x + v)
+      __do_jp y
     else do
       let v ← pure v
       __do_jp v
@@ -182,20 +182,20 @@ fun v => do
         set x
         set (x + 1);
       if 3 < x then do
-        let _ ← pure (x + v)
-        __do_jp (x + v)
+        let y ← pure (x + v)
+        __do_jp y
       else do
         let v ← pure v
         __do_jp v;
     if 2 < x then do
-      let _ ← pure (x + v)
-      __do_jp (x + v)
+      let y ← pure (x + v)
+      __do_jp y
     else do
       let v ← pure v
       __do_jp v
   if 1 < x then do
-      let _ ← pure (x + v)
-      __do_jp (x + v)
+      let y ← pure (x + v)
+      __do_jp y
     else do
       let v ← pure v
       __do_jp v

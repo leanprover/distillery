@@ -29,7 +29,7 @@ distill_def progA : BlockM (BitVec 64) Unit from
   using [prog]
 
 /--
-info: solve wrp: 8
+info: solve wrp: 9
 fill hole: 4
 rule construction: schematic: 3
 rule construction: instantiate: 3

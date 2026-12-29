@@ -62,7 +62,7 @@ rules by priorities or by narrower keys.
   `Solve`, `SpecDB`, `Vendor/SymUnify`): `scripts/sync-vcgen.py` derives them from the sources of
   the toolchain by the translation table of `dev/vcgen-fork.md`, then applies
   `patches/vcgen/series`. Every other change in these modules is a deviation.
-- **Hand-written modules** (`Command`, `Congr`, `Profile`, `PureRefinement`, `Sets`, `SetsInit`,
+- **Hand-written modules** (`Command`, `Congr`, `Holes`, `Profile`, `PureRefinement`, `Sets`, `SetsInit`,
   `Shim`, `SymSimpVariant`, `WRPApp`): ordinary code, outside the series.
 
 To change a translated module:

@@ -17,8 +17,8 @@ After the run, each visit of a closed key `k` with the cell `?G` checks `?b[x :=
 The rule `RefSpec.openThen` asks for the refinement at `x` first. The goal at `x` fills `?F`, and
 the goals at the closed keys meet the filled hole: `kr` gives `?F := fun x => set x`. In `krc`, the
 goal at the key `5` meets `set 5` for the concrete `setC 6`, and no spec applies. In `kp`, the goal
-of the cell at the open key `k` reaches `?F` at the argument `(k, setC k).fst`. This argument is no
-free variable, so no goal fills `?F` at it, and no spec applies to `setC k`.
+of the cell at the open key `k` has the argument `(k, setC k).fst`, which reduces to `k`. The goal at
+`k` fills `?F`, and the goal at the key `5` meets `set 5`.
 
 Here `set v` stands for `modifyIf (fun _ => True) fun _ => v`.
 
@@ -145,14 +145,16 @@ distill_def krc (n : BitVec 64) : BlockM (BitVec 64) Unit from
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [RefSpec.openThen (I := fun _ => True)] with finish
 
-/--
-error: No spec applicable to program setC
-  k in monad ExceptT Lbl (StateT CS Demonic). Candidates were [SpecProof.global Distillery.Blocks.RefSpec.setC].
--/
-#guard_msgs in
 distill_def kp (k : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (cells [(k, setC k), (5, setC 5)]) ⪯[ofStateRepr view] kp
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [RefSpec.cells (I := fun _ => True)] with finish
+
+/--
+info: def Distillery.Blocks.PostponedOpenArg.kp : BitVec 64 → BlockM (BitVec 64) Unit :=
+fun k => cellsAt (fun k => modifyIf (fun x => True) fun x => k) (List.map Prod.fst [(k, setC k), (5, setC 5)])
+-/
+#guard_msgs in
+#print kp
 
 end Distillery.Blocks.PostponedOpenArg

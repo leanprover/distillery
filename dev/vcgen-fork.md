@@ -9,7 +9,7 @@ This file is AI-generated.
    modules of `vcgen`, its frontend, and the `Sym` unifier,
 3. a list of deviations, one patch each, in the order of `patches/vcgen/series`,
 4. hand-written modules: the goal metadata `WRPApp`, the counterparts `Shim` of the `vcgen` lemmas,
-   the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and `sym_simp_synth`.
+   the holes of the abstract program `Holes`, the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and `sym_simp_synth`.
 
 Every change to `vcgen` code that is not in the translation table is a deviation, and this
 document lists it with its intent, the place it changes, and its acceptance test.
@@ -196,8 +196,8 @@ Six deviations change the frontend:
 - `D1`: `mkContext` fills two spec databases, `@[distill]` for the `wrp` goals and `@[spec]` for
   the `wp` goals.
 - `D2`: no clause `frames`, no frame procedures, and no `Std.Do` check.
-- `D5`: the tactic unseals the hole of the abstract program before the run, and assigns its
-  postponed holes and checks its scope after the run.
+- `D5`: the tactic unseals the hole of the abstract program before the run, and checks
+  its scope after the run.
 - `D6`: the `grind` step records the context of the hole for the value solver.
 - `D9`: the run counts its steps under `distill.profile`.
 - `D11`: the option `distill.maxExponent`, no warning about the experimental status, no
@@ -353,50 +353,36 @@ relation over the concrete and the abstract value.
 
 **Intent.** The run fills a hole of the abstract program only with terms in the hole's context.
 
-**Change.** `applySpecs` fills an unassigned hole through a fresh metavariable of the goal's context:
-a bare hole directly, a hole applied to distinct free variables by delayed assignment, and a hole
-applied to closed terms of a subsingleton type by a constant function. A hole whose spine mixes free
-variables, closed terms of a subsingleton type and structure instances of free variables, such as
-`?f () a` or `?f (a, b)`, is solved through the partial inverse of its spine (`patternHole?`), a
-fragment of nested pattern unification (Kovács and Bocquet, WITS 2023): a pair `(a, b)` of free
-variables inverts to the projections `p.1`, `p.2` of the bound argument, and a closed argument of a
-subsingleton type inverts to nothing by its η rule. If a `binderNameHint` of the spec names the variables
-of a tuple `(i, o)`, the solution binds the reads by these names, `fun p => have i := p.1; have o :=
-p.2; ?h' i o`, in the encoding of the `do` elaborator (`tupleReads`, `Regress/InvariantNames`). The
-names come from the pattern of an invariant such as `fun c t (i, o) => …`. The variables must be new
-for the hole: a program binds no reads of its own arguments. A variable argument with such a name
-names its binder, so the loop specs take the name of a loop variable from the concrete body by
-`binderNameHint a (fc ())` (`Regress/LoopValueScope`). The result is a hole applied to the free
-variables, which takes the delayed assignment. The holes that the rule leaves in the filled program
-take the context of the filled hole, extended by the arguments `xs` of a delayed assignment `?h xs
-:= ?b`, and the cache of `Sym.getMaxFVar?` starts afresh (`restoreHoleScope`). This is the scope of
-a solution of the pattern `?h xs`, as core's `?H` of a join point has the context of the join point.
-So a variable that the run introduced after `?h`, such as a concrete loop value, is outside of every
-later hole of `?b`, and the run abstracts it through its entry (`Regress/LoopValueScope`). The
-context of a hole `?h xs` also holds the variables that `patternHole?` reads off `xs`, so the
-condition `a = n` of an `if` at the start of a body `?fa (a, b)` is inside of the hole
-(`outsideHole?`, `Regress/PairHoleCond`). `applySpecs` fills the hole once for all candidates, and
-restores the state only on a stop without spec (`Regress/NoSpecStop`). The hunk also defines `rhsExistsIntro?`
-and `mkWitnessHole`.
+**Change.** The module `Distillery/Tactic/Distill/Holes.lean` states and implements the solution of a
+hole. `solve` calls `wpHole?` before the other steps on a program. For the goal at a hole `?F ts`, it returns
+the goal at a hole `?G ys` with distinct variables `ys`. For the pattern `() (a, b)` it assigns
+`?F := fun _ p => ?G p.1 p.2` (`Regress/MixedHole`, `Regress/HolePatterns`). `applySpecs` fills `?G ys` through a
+fresh metavariable `?b` of the goal's context (`fillAbstractHole`), once for all candidates, and restores
+the state only on a stop without spec (`Regress/NoSpecStop`). `applySpecs` also restores the scope of the
+holes that the rule leaves in the filled program (`restoreHoleScope`): they take the context of `?G`,
+extended by `ys`, as core's `?H` of a join point has the context of the join point. So a variable that the
+run introduced after `?G`, such as a concrete loop value, is outside of every later hole of `?b`, and the
+run abstracts it through its entry (`Regress/LoopValueScope`). The variables `ys` are inside of the hole,
+such as `a` in the condition `a = n` of an `if` at the start of a body `?fa (a, b)` (`outsideHole?`,
+`Regress/PairHoleCond`). The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
 
-A hole `?F k` at a closed key `k` of a type with more than one value waits for all its keys
-(`wpPostponedHole?`). Presume that the run reaches `?F 1`, `?F 2` and `?F 3`, as for the cells of
-`Regress/ClosedKeySplit`. The goal of `?F 2` decides the test `2 = 1` with the simp set of the run
-and `reduceCtorEq`, and continues at a fresh cell `?G₂` of the context of `?F` through a proof hole
-`?e₂ : ?F 2 = ?G₂`. `decideKeyTest` runs this simp set on the persistent simp state, as the private
-function `runCachedSimp` of core's `VCGen/Simp.lean` does. A goal at a recorded key continues at the
-cell of that key. After the run,
-`closePostponedHoles` assigns `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃`,
-where `Classical.propDecidable` decides the tests, and proves each `?eᵢ` from the decided tests. A
-single key gives `?F := fun _ => ?G₁`. A goal that reaches `?F` at distinct free variables `xs`
-fills `?F` by the delayed assignment `?F xs := ?b`. After the run, `closePostponedHoles` checks
-`?b[xs := kᵢ] ≡ ?Gᵢ` by `isDefEqS` for each visit of a key `kᵢ`, and proves `?eᵢ` by reflexivity
-(`Regress/PostponedOpenArg`). For the key `5` with the cell `set 5` and the program `set x` at `x`,
-the check is `set 5 ≡ set 5`. For the cell `set 6`, the check fails, and the run fails with the
-error of the spec of the concrete program at the key `5`. A test that the simp set leaves open, and a goal that reaches a postponed hole at other open
-arguments, such as `(k, setC 6).fst`, are errors (`Regress/PostponedKeyError`). The dead-code
-candidates of `D1` count a postponed hole as filled, so dead code adds no key to it
-(`Regress/PostponedDeadKey`). A hole with a delayed assignment `?F xs := ?b` counts as filled as well
+If a `binderNameHint` of the spec names the variables of a tuple `(i, o)`, the program binds the reads by these
+names, `fun p => have i := p.1; have o := p.2; ?G i o`, in the encoding of the `do` elaborator
+(`tupleReads`, `Regress/InvariantNames`). The names come from the pattern of an invariant such as
+`fun c t (i, o) => …`. The variables must be new for the hole: a program binds no reads of its own
+arguments. A variable argument with such a name names its binder, so the loop specs take the name of a
+loop variable from the concrete body by `binderNameHint a (fc ())` (`Regress/LoopValueScope`).
+
+A hole `?F k` at a closed key `k` waits for all its keys. For the cells `?F 1`, `?F 2` and `?F 3` of
+`Regress/ClosedKeySplit`, `closeWaitingHoles` assigns
+`?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` after the run, where
+`Classical.propDecidable` decides the tests. `HolePattern.decide` runs the simp set of the run and
+`reduceCtorEq` on the persistent simp state, as the private function `runCachedSimp` of core's
+`VCGen/Simp.lean` does. If a goal reaches the waiting hole at a pattern without a key, this pattern defines
+`?F`, and `closeWaitingHoles` compares the programs at the keys with it (`Regress/PostponedOpenArg`). A test
+that the simp set leaves open, and two programs that differ, are errors (`Regress/PostponedKeyError`). The
+dead-code candidates of `D1` count a waiting hole as filled, so dead code adds no key to it
+(`Regress/PostponedDeadKey`). A hole with a delayed assignment `?G ys := ?b` counts as filled as well
 (`Regress/DeadFilledHole`).
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
@@ -444,13 +430,15 @@ A hole applied to a compound abstract value, such as the continuation `?k (x + 1
 records each solution `PureRefinement c t True Eq` without a guard. For a compound argument `t` with
 such a solution, `generalizeHoleArg?` proves the goal `G[t]` from `∀ y, PureRefinement c y True Eq →
 G[y]` at `t` and the recorded proof, and the hole is `?k y`. Under `Eq` the entry determines `y`, so
-the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`.
+the new goal says no more than `G[t]`. The continuation then abstracts `set (x + 1)` to `set y`
+(`Regress/HoleArg`). The pair `(5, v + 1)` has a key and a recorded solution, and becomes a variable as
+well, so the continuation tests no key.
 
 In the frontend, the tactic `distill` and the `grind` step `distill` make the hole of the abstract
 program assignable before the run (`unsealAbstractHole`). After the `grind` step
 `distill … <;> g`, the tactic `distill` runs `checkHoleScope`, which checks that the program uses
-only the variables of the context of the hole. The `grind` step `distill` assigns the postponed
-holes after the run, so `g` meets them assigned. The step `g` can assign a hole through a
+only the variables of the context of the hole. The run assigns the waiting holes before it
+returns, so `g` meets them assigned. The step `g` can assign a hole through a
 verification condition, so the check follows `g`. The `grind` step `distill` alone does not check
 the hole.
 
@@ -458,7 +446,7 @@ the hole.
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/InvariantNames`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HolePatterns`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
 `Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.

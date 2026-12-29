@@ -103,7 +103,7 @@ structure PureEnv where
   deriving Inhabited
 
 /-- The solutions of the value solver without a guard: for an abstract value `t`, the proof of
-`PureRefinement c t True R` and its type. `fillAbstractHole` gives a hole applied to `t` the entry
+`PureRefinement c t True R` and its type. `wpHole?` gives a hole applied to `t` the entry
 of a variable `y := t` from it. -/
 initialize pureSolutionsExt : SymExtension (Std.HashMap Expr (Expr × Expr)) ←
   registerSymExtension (pure {})

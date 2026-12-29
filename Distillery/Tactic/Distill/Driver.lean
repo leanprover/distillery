@@ -166,7 +166,7 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   -- concrete one.
   let cands ← deadCandidatesExt.getState
   deadCandidatesExt.modifyState fun _ => #[]
-  let postponed ← postponedHolesExt.getState
+  let postponed ← waitingHolesExt.getState
   let mut found := false
   for c in cands do
     if ← c.holes.anyM fun h =>
@@ -203,7 +203,7 @@ public partial def run (goal : Grind.Goal) (ctx : Lean.Elab.Tactic.VCGen.Context
   -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
   -- exposes kernel projections in intermediate terms and restores the invariant in its
   -- final result, so the `shareCommon` kernel-projection check is disabled.
-  let ((), state) ← Sym.withoutFoldProjsCheck <| StateRefT'.run (ReaderT.run (work scope goal) ctx) initState
+  let ((), state) ← Sym.withoutFoldProjsCheck <| StateRefT'.run (ReaderT.run (do work scope goal; closeWaitingHoles) ctx) initState
   _ ← state.invariants.mapIdxM fun idx mv => do
     mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
   _ ← state.vcs.mapIdxM fun idx g => do
