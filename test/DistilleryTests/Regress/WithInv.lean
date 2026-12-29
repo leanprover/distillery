@@ -73,10 +73,7 @@ fun n => do
         modifyIf (fun x => True) fun x => 7
         have __do_jp : PUnit → ExceptT Lbl (StateT (BitVec 64) Demonic) (ForInStep (BitVec 64)) := fun x =>
           pure (ForInStep.yield (a + 1))
-        if a = n then do
-            throw (Lbl.lbl 3)
-            __do_jp PUnit.unit
-          else __do_jp PUnit.unit
+        if a = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
   pure PUnit.unit
 -/
 #guard_msgs in
@@ -155,7 +152,7 @@ example : ⦃fun _ _ => True⦄ bump
     bump ⦃fun _ _ _ b => b = false; estack⟨⟩⦄ := by
   distill with finish
 
-/-! The continuation of a `throw` is dead code, and the abstract program keeps it. -/
+/-! A `throw` discards its continuation, so the abstract program has no jump after it. -/
 
 noncomputable def jump (n c : BitVec 64) : BlockM CS Unit := do
   if c = n then throw (.lbl 3)
@@ -170,10 +167,7 @@ distill_def jumpA (n c : BitVec 64) : BlockM (BitVec 64) Unit from
 info: def Distillery.Blocks.WithInv.jumpA : BitVec 64 → BitVec 64 → BlockM (BitVec 64) Unit :=
 fun n c =>
   have __do_jp := fun x => modifyIf (fun x => True) fun x => 7;
-  if c = n then do
-    throw (Lbl.lbl 3)
-    __do_jp PUnit.unit
-  else __do_jp PUnit.unit
+  if c = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
 -/
 #guard_msgs in
 #print jumpA

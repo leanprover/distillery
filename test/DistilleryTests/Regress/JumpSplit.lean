@@ -46,12 +46,6 @@ variable {E : (String → String → Nat → Prop) × EStack⟨⟩}
   rw [Concretization.post_pi]
   exact ⟨⟨⟩, hq, ha⟩
 
-@[local distill high] theorem RefSpec.throw_bind_EM {α β : Type} (e : String) (k : α → EM β)
-    {Q : β → β → Nat → Prop} :
-    ⦃fun s => E.1 e e s⦄ (throw e >>= k : EM β) ⪯[γ Nat] (throw e : EM β) ⦃Q; E⦄ :=
-  RefSpec.throw_ExceptT e e
-
-
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
 @[local distill_pure] distill_congr abs_gt (· > · : Nat → Nat → Prop)

@@ -257,8 +257,8 @@ the goal of this branch as a candidate (`recordDead`). A candidate and its subgo
 step, which would close them by the same contradiction.
 
 A candidate also records the abstract and the concrete result types of the program that dropped
-`Q`. In `(throw "e" : EM String) >>= fun _ => throw "f"`, `RefSpec.bind` gives the abstract part
-`?x : EM ?AV`, and `RefSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
+`Q`. In `fail >>= fun _ => throw "f"` with `fail : EM String := throw "e"`, `RefSpec.bind` gives the
+abstract part `?x : EM ?AV`, and `RefSpec.throw_ExceptT` assigns `?x := throw "e"` with no value of type `?AV`. Before `work`
 runs a candidate, it assigns an open abstract result type, here `?AV := String`, by `isDefEqS`.
 
 **Acceptance.** The call of core's `emitVC` needs the import of core's `Driver`. Tests:

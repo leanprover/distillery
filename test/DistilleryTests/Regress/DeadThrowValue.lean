@@ -1,11 +1,11 @@
 import DistilleryTests.Setup.Blocks
 
 /-!
-# The result of a dead `throw`
+# The result of a program that only throws
 
-In `let x ← if c = n then throw e else pure v; k x`, the branch `throw e >>= k` has the dead
-continuation `k`, and the abstract program keeps `k` as dead code. The concrete result `x` of the
-`throw` has the abstract result as its abstract value under every relation, so the abstract
+In `let x ← if c = n then fail else pure v; k x`, the branch `fail >>= k` has the dead
+continuation `k`, and the abstract program keeps `k` as dead code. The concrete result `x` of
+`fail` has the abstract result as its abstract value under every relation, so the abstract
 continuation mentions no concrete variable. The specs of `k` ask for the value of `x` (`elseA`), of
 the parameter of a join point (`matchA`, `joinA`), and of the components of a pair (`pairA`). The
 test pins the deviation "one worklist" of `dev/vcgen-fork.md`.
@@ -34,9 +34,11 @@ variable {α : Type}
   obtain rfl := hs.1.1 trivial
   exact wrp_transport h Qa Ea s (by simp only [meet_apply, meet_prop_eq_and]; exact ⟨hs.1.2, hs.2⟩)
 
+def fail : BlockM CS α := throw (.lbl 3)
+
 noncomputable def elseP (n c : BitVec 64) : BlockM CS Unit := do
   if c = n then
-    let x : BitVec 64 ← throw (.lbl 3)
+    let x : BitVec 64 ← fail
     setC x
   else
     setC (c + 1)
@@ -44,7 +46,7 @@ noncomputable def elseP (n c : BitVec 64) : BlockM CS Unit := do
 distill_def elseA (n c : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (elseP n c) ⪯[ofStateRepr view] elseA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [elseP]
+  using [elseP, fail]
 
 /--
 info: def Distillery.Blocks.DeadThrowValue.elseA : BitVec 64 → BitVec 64 → BlockM (BitVec 64) Unit :=
@@ -59,14 +61,14 @@ fun n c =>
 
 noncomputable def matchP (o : Option (BitVec 64)) : BlockM CS Unit := do
   let x : BitVec 64 ← match o with
-    | none => throw (.lbl 3)
+    | none => fail
     | some v => pure v
   setC x
 
 distill_def matchA (o : Option (BitVec 64)) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (matchP o) ⪯[ofStateRepr view] matchA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [matchP]
+  using [matchP, fail]
 
 /--
 info: def Distillery.Blocks.DeadThrowValue.matchA : Option (BitVec 64) → BlockM (BitVec 64) Unit :=
@@ -84,14 +86,14 @@ fun o =>
 #print matchA
 
 noncomputable def joinP (n c : BitVec 64) : BlockM CS Unit := do
-  let x : BitVec 64 ← if c = n then throw (.lbl 3) else pure (c + 1)
+  let x : BitVec 64 ← if c = n then fail else pure (c + 1)
   setC x
   setC (x + n)
 
 distill_def joinA (n c : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (joinP n c) ⪯[ofStateRepr view] joinA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [joinP]
+  using [joinP, fail]
 
 /--
 info: def Distillery.Blocks.DeadThrowValue.joinA : BitVec 64 → BitVec 64 → BlockM (BitVec 64) Unit :=
@@ -110,14 +112,14 @@ fun n c =>
 #print joinA
 
 noncomputable def pairP (n c : BitVec 64) : BlockM CS Unit := do
-  let (x, y) : BitVec 64 × BitVec 64 ← if c = n then throw (.lbl 3) else pure (c, n)
+  let (x, y) : BitVec 64 × BitVec 64 ← if c = n then fail else pure (c, n)
   setC x
   setC y
 
 distill_def pairA (n c : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (pairP n c) ⪯[ofStateRepr view] pairA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [pairP]
+  using [pairP, fail]
 
 /--
 info: def Distillery.Blocks.DeadThrowValue.pairA : BitVec 64 → BitVec 64 → BlockM (BitVec 64) Unit :=

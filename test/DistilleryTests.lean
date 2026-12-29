@@ -32,6 +32,7 @@ import DistilleryTests.Regress.JoinPoint
 import DistilleryTests.Regress.SimpEntry
 import DistilleryTests.Regress.LocalSpec
 import DistilleryTests.Regress.DeadCode
+import DistilleryTests.Regress.ThrowBind
 import DistilleryTests.Regress.ThrowResultType
 import DistilleryTests.Regress.InnerException
 import DistilleryTests.Regress.HoleArg

@@ -139,7 +139,29 @@ refines `pure av` under the relation `E.1 ec av`. -/
   rw [EPostsConcretization.ePosts_cons_exit]
   exact le_iSup (fun av' => E.1 ec av' ⊓ γ.pred (Qa av')) av
 
-/-! ## Exceptions -/
+/-! ## Exceptions
+
+A `throw` discards its continuation, so `RefSpec.throw_bind_ExceptT` and `RefSpec.throw_bind_Except`
+relate `throw ec >>= k` to every abstract program that `throw ec` refines. The abstract program can
+also discard a continuation (`RefSpec.throw_throw_bind_ExceptT`,
+`RefSpec.throw_throw_bind_Except`). -/
+
+section
+variable {CM : Type w → Type v} {CPred APred : Type w} {CEPosts : Type w'}
+  {AEPosts : Type (max w w')} {ERels : Type u} {AProg : Type _} {εc CV CV₂ AV : Type w}
+  [Monad CM] [LawfulMonad CM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts] [CompleteLattice ERels]
+  [MonadicWP CM CPred CEPosts] [WP AProg AV APred AEPosts]
+  [EPostsConcretization CPred APred AV ((εc → CPred) × CEPosts) AEPosts ERels]
+  {γ : Concretization CPred APred} {Q : CV₂ → AV → CPred} {E : ERels}
+
+@[distill high] theorem RefSpec.throw_bind_ExceptT (ec : εc) (k : CV → ExceptT εc CM CV₂) (a : AProg) :
+    ⦃wrp γ (throw ec : ExceptT εc CM CV₂) a Q E⦄ (throw ec >>= k) ⪯[γ] a ⦃Q; E⦄ := by
+  rw [ExceptT.bind_throw]
+  exact ⟨PartialOrder.rel_refl⟩
+
+end
 
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
@@ -165,6 +187,12 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
     (MonadicWP.le_wp_throw_ExceptT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
       (eposts := EPostsConcretization.ePosts γ E Qa Ea) ec)
 
+@[distill 90] theorem RefSpec.throw_throw_bind_ExceptT [LawfulMonad AM] {AV₁ : Type w} (ec : εc) (ea : εa)
+    (k : AV₁ → ExceptT εa AM AV) :
+    ⦃E.1 ec ea⦄ (throw ec : ExceptT εc CM CV) ⪯[γ] (throw ea >>= k) ⦃Q; E⦄ := by
+  rw [ExceptT.bind_throw]
+  exact RefSpec.throw_ExceptT ec ea
+
 end
 
 /-! ## Exceptions, for `Except` -/
@@ -175,10 +203,21 @@ variable {εc εa CV AV : Type}
 
 @[distill low] theorem RefSpec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
     ⦃E ec ea⦄ (MonadExceptOf.throw ec : Except εc CV) ⪯[γ]
-      (MonadExceptOf.throw ea : Except εa AV) ⦃Q; E⦄ := by
+      (throw ea : Except εa AV) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
+  simp only [throw, throwThe, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
+
+@[distill 90] theorem RefSpec.throw_throw_bind_Except {AV₁ : Type} {Q : CV → AV → Prop} {E : εc → εa → Prop}
+    (ec : εc) (ea : εa) (k : AV₁ → Except εa AV) :
+    ⦃E ec ea⦄ (MonadExceptOf.throw ec : Except εc CV) ⪯[γ] (throw ea >>= k) ⦃Q; E⦄ :=
+  RefSpec.throw_Except ec ea
+
+@[distill high] theorem RefSpec.throw_bind_Except {CV₂ : Type} {Q : CV₂ → AV → Prop} {E : εc → εa → Prop}
+    (ec : εc) (k : CV → Except εc CV₂) (a : Except εa AV) :
+    ⦃wrp γ (MonadExceptOf.throw ec : Except εc CV₂) a Q E⦄
+      (throw ec >>= k) ⪯[γ] a ⦃Q; E⦄ :=
+  ⟨PartialOrder.rel_refl⟩
 
 @[distill 950] theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}

@@ -6,7 +6,7 @@ import Cases.Setup.State
 The mirror of the `vcgen` case `DiteSplit`, in `EM Nat`. Each step reads the state into `s`, throws
 when `s > v`, and otherwise adds and subtracts `v`. The condition mentions the read value, so the
 run abstracts it to the abstract read value before the split. The `then` branch is `throw … >>= k`
-with an unreachable continuation `k`, which `wrp_throw_bind_EM` drops. The family stresses the
+with an unreachable continuation `k`, which `RefSpec.throw_bind_ExceptT` drops. The family stresses the
 abstraction of a split condition and the two-sided split of a `dite`.
 -/
 
@@ -15,7 +15,6 @@ open Std.WP Lean.Order Distillery DistillBench.State
 namespace DistillBench.DiteSplit
 
 attribute [distill] wrp_get_EM wrp_set_EM
-attribute [distill high] wrp_throw_bind_EM
 attribute [distill_pure low] abs_refl
 attribute [distill_pure] abs_add abs_sub abs_gt
 
