@@ -37,7 +37,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
     ⦃Q cv av⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
   Refinement.pure_pure PartialOrder.rel_refl
 
-@[distill] theorem RefSpec.pure_forInStep {βc βa : Type w}
+@[distill 500] theorem RefSpec.pure_forInStep {βc βa : Type w}
     [EPostsConcretization CPred APred (ForInStep βa) CEPosts AEPosts ERels]
     {Q : ForInStep βc → ForInStep βa → CPred} {E : ERels} (c : ForInStep βc) (a : ForInStep βa) :
     ⦃Q c a⦄ (Pure.pure c : CM (ForInStep βc)) ⪯[γ] (Pure.pure a : AM (ForInStep βa)) ⦃Q; E⦄ :=
@@ -67,28 +67,25 @@ end
 /-! ## Invariants
 
 `RefSpec.withInv` lifts every spec under `γ` to `γ.withInv I`. The command
-`open scoped Distillery.WithInv` registers it, with a priority below the priorities of the specs of
-`bind`, `pure` and loops, which hold for every concretization. So `distill` keeps `γ.withInv I`
-through the control flow and proves that each operation keeps `I`. -/
+`open scoped Distillery.WithInv` registers it with the priority 900. The specs of the control flow,
+such as `bind` and the loops, have a priority above 900 and hold for every concretization, so
+`distill` keeps `γ.withInv I` through the control flow. The specs of `pure` and `throw` have a
+priority below 900, so the invariant `I` is a hypothesis of their goals. -/
 
-theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {σc APred : Type w}
-    {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice APred] [CompleteLattice CEPosts]
-    [CompleteLattice AEPosts] [WP CProg CV (σc → Prop) CEPosts] [WP AProg AV APred AEPosts]
-    [CompleteLattice ERels] [EPostsConcretization (σc → Prop) APred AV CEPosts AEPosts ERels]
-    {γ : Concretization (σc → Prop) APred} {I : σc → Prop} {c : CProg} {a : AProg}
-    {Q : CV → AV → σc → Prop} {E : ERels}
-    {opE : (σc → Prop) → ERels → ERels}
-    [EPostsConcretization.WithInv (σc → Prop) APred AV CEPosts AEPosts opE] :
-    ⦃fun s => I s → wrp γ c a (fun cv av s => I s ∧ Q cv av s) (opE I E) s⦄
-      c ⪯[γ.withInv I] a ⦃Q; E⦄ := by
-  refine Refinement.withInv_iff.mpr ⟨fun s hs => ?_⟩
-  simp only [meet_apply, meet_prop_eq_and] at hs
-  refine wrp_mono_post (Q := fun cv av s => I s ∧ Q cv av s) (fun cv av => ?_) s (hs.2 hs.1)
-  intro s h
-  simpa only [meet_apply, meet_prop_eq_and] using h
+theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {CPred APred : Type w}
+    {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice CPred] [CompleteLattice APred]
+    [CompleteLattice CEPosts] [CompleteLattice AEPosts] [WP CProg CV CPred CEPosts]
+    [WP AProg AV APred AEPosts] [CompleteLattice ERels]
+    [EPostsConcretization CPred APred AV CEPosts AEPosts ERels] [Heyting CPred]
+    {γ : Concretization CPred APred} {I : CPred} {c : CProg} {a : AProg} {Q : CV → AV → CPred}
+    {E : ERels} {opE : CPred → ERels → ERels}
+    [EPostsConcretization.WithInv CPred APred AV CEPosts AEPosts opE] :
+    ⦃I ⇨ wrp γ c a (fun cv av => I ⊓ Q cv av) (opE I E)⦄ c ⪯[γ.withInv I] a ⦃Q; E⦄ :=
+  Refinement.withInv_iff.mpr
+    ⟨PartialOrder.rel_trans meet_le_comm (meet_le_of_le_himp PartialOrder.rel_refl)⟩
 
 namespace WithInv
-attribute [scoped distill 10] RefSpec.withInv
+attribute [scoped distill 900] RefSpec.withInv
 end WithInv
 
 /-! ## The exit layer
@@ -99,7 +96,7 @@ exception relation `E.1 ec av` relates a concrete thrown value `ec` to an abstra
 abstract counterpart in `a₁`, whose values feed `a₂`. `RefSpec.throw_exit` exits: `throw ec`
 refines `pure av` under the relation `E.1 ec av`. -/
 
-@[distill low] theorem RefSpec.bind_exit {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
+@[distill 950] theorem RefSpec.bind_exit {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
     {A : Type (max w w')}
     {ERels : Type u} {εc CV AV CV₂ AV₂ : Type w}
     [Monad CM] [Monad AM]
@@ -183,7 +180,7 @@ variable {εc εa CV AV : Type}
   simp only [MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
   exact le_iSup_of_le ea PartialOrder.rel_refl
 
-@[distill low] theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
+@[distill 950] theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}
     {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
     ⦃wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E)⦄

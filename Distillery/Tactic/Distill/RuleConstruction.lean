@@ -667,6 +667,7 @@ splits both programs on the same condition or discriminants: the abstract progra
 is the same split over fresh abstract branches, one for each alternative. -/
 public def mkBackwardRuleForSplit
     (splitInfo : SplitInfo) (info : WRPApp) : MetaM BackwardRule := do
+  let info ← info.schematicConcretization
   -- The split value type is the goal's, so reuse the goal's program type and `WP` instance directly.
   let a := info.Value
   let ma := info.Prog

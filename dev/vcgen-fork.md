@@ -298,9 +298,12 @@ abstract exception for `εc → εa → σ → Prop`, and the abstract return va
 The schematic prefix (`WRPApp.schematic`) is the goal's prefix with four arguments of the abstract
 side replaced, by metavariables or by terms over them, which become rule parameters: the abstract
 value type `AVal`, the abstract `WP` instance, the `EPostsConcretization` instance, and the abstract
-program. The rule cache keeps core's key, the spec proof,
-the concrete `WP` instance and the number of state arguments, so a rule serves every goal with the
-same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
+program. The rule cache extends core's key, the spec proof,
+the concrete `WP` instance and the number of state arguments, by the concretization `γ`. The
+unification of `γ` with the concretization of the spec instantiates the spec, such as `?view` in
+`ofStateRepr fun s => ?view s.dmem`, and a spec such as `RefSpec.withInv` changes `γ` inside a run
+(`Regress/TwoConcretizations`). The split rule and the rule of consequence have `γ` as a parameter
+(`WRPApp.schematicConcretization`). So a rule serves every goal with the same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
 type differs between goals of the same concrete program, and it is open when a hole such as the
 continuation `?a₂ : EM ?AV` of `RefSpec.bind` is the abstract program. The abstract `WP` instance
 `instWPOfMonadicWP m APred AEPosts po epo inst ?α` takes the abstract value type as its last

@@ -1195,6 +1195,7 @@ def mkEntryType (T τ c c' R : Expr) : VCGenM Expr := do
 `post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
 states `ss`, both postconditions, the exception postcondition and the precondition. -/
 def mkBackwardRuleForConsequence (info : WRPApp) : MetaM BackwardRule := do
+  let info ← info.schematicConcretization
   let postTy ← mkArrow info.Value (← mkArrow info.AValue info.Pred)
   let prf ← withLocalDeclD `x info.Prog fun x => withLocalDeclD `a info.args[1]! fun a => do
     let ssTys ← info.excessArgs.mapM fun s => return (`s, ← Meta.inferType s)
@@ -1209,7 +1210,8 @@ def mkBackwardRuleForConsequence (info : WRPApp) : MetaM BackwardRule := do
     withLocalDeclD `h (← mkAppM ``PartialOrder.rel #[post, post']) fun h => do
     withLocalDeclD `h' (← mkAppM ``PartialOrder.rel #[pre, mkAppN W ss]) fun h' => do
     let refl ← mkAppOptM ``PartialOrder.rel_refl #[none, none, some W]
-    let M ← mkAppM ``Distillery.wrp_mono_post_le #[x, post, post', eposts, h, refl]
+    let M := mkAppN (mkConst ``Distillery.wrp_mono_post_le info.head.constLevels!) <|
+      (info.args.take 18).push a ++ #[x, post, post', eposts, h, W, refl]
     let prf ← mkAppM ``PartialOrder.rel_trans #[h', mkAppN M ss]
     mkLambdaFVars (#[x, a] ++ ss ++ #[post, post', eposts, pre, h, h']) prf
   let res ← abstractMVars (← instantiateMVars prf)

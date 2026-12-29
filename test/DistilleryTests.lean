@@ -70,6 +70,7 @@ import DistilleryTests.Regress.LoopValueScope
 import DistilleryTests.Regress.MatchBoundValue
 import DistilleryTests.Regress.GivenSplit
 import DistilleryTests.Regress.WithInv
+import DistilleryTests.Regress.TwoConcretizations
 import DistilleryTests.Regress.ContradictoryBranch
 import DistilleryTests.Regress.BotExceptionRelation
 import DistilleryTests.Regress.RuleTypeHint

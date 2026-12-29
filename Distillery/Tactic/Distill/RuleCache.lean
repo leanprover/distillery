@@ -31,24 +31,30 @@ namespace Distillery.Tactic.Distill
 open Lean.Elab.Tactic.VCGen
 
 
+/-- The spec rules of the run, keyed by `(proof key, instWP, γ, excessArgs.size)`. -/
+initialize specRuleCacheExt :
+    SymExtension (Std.HashMap (Name × ExprPtr × ExprPtr × Nat) BackwardRule) ←
+  registerSymExtension (pure {})
+
 /--
 Cached version of spec rule construction.
 
 Both `Triple`/`⊑ wp` and equality entries go through `tryMkBackwardRuleFromSpec`, which normalizes
 an equality spec to `⊑ wp` form using the supplied `wp` metadata before building the rule.
 
-Cache key: `(proof key, instWP, excessArgs.size)`.
+Cache key: `(proof key, instWP, γ, excessArgs.size)`. The unification of the spec's concretization
+with `γ` instantiates the spec, for example `?view` in `ofStateRepr fun s => ?view s.dmem`.
 -/
 public def mkBackwardRuleFromSpecCached (specThm : SpecTheorem) (info : WRPApp) :
     OptionT VCGenM BackwardRule := do
-  let key := (specThm.proof.key, ExprPtr.mk info.instWP, info.excessArgs.size)
-  let s := (← get).specBackwardRuleCache
-  if let some rule := s[key]? then return rule
+  let γ := ExprPtr.mk info.concretization
+  let key := (specThm.proof.key, ExprPtr.mk info.instWP, γ, info.excessArgs.size)
+  if let some rule := (← specRuleCacheExt.getState)[key]? then return rule
   let some rule ← Profile.measure (fun _ => "rule construction") <|
       withNewMCtxDepth <| tryMkBackwardRuleFromSpec specThm info |>.run
     | failure
   let rule ← rule.shareCommon
-  modify fun st => { st with specBackwardRuleCache := st.specBackwardRuleCache.insert key rule }
+  specRuleCacheExt.modifyState (·.insert key rule)
   return rule
 
 open Lean.Elab.Tactic.Do hiding VCGenM in

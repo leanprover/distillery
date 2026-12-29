@@ -127,6 +127,16 @@ def schematic (info : WRPApp) : MetaM WRPApp :=
   args := args.set! 19 (← mkFreshExprMVar (userName := `a) args[1]!)
   return { info with args, expr := mkAppN info.head (args ++ info.excessArgs) }
 
+/-- The prefix `schematic` with the concretization replaced by a metavariable `?γ`. A rule over this
+prefix serves every concretization. -/
+def schematicConcretization (info : WRPApp) : MetaM WRPApp := do
+  let info ← info.schematic
+  let γ ← mkFreshExprMVar (userName := `γ) (← Meta.inferType info.args[17]!)
+  return { info with args := info.args.set! 17 γ }
+
+/-- The concretization `γ`. -/
+def concretization (info : WRPApp) : Expr := info.args[17]!
+
 end WRPApp
 
 /-- The `wrp` metadata of `rhs`, or `none` when `rhs` is not a `wrp` application. -/

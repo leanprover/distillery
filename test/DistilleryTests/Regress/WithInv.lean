@@ -11,8 +11,11 @@ has a loop invariant for the flag.
 
 * `progA` has an exception layer in both programs, with a jump out of the loop.
 * `exitA` has an exit layer, and its loop exits by `throw .exit`.
-* The last example has a step that changes the flag. `distill` leaves the condition that the step
-  keeps the invariant.
+* The step `decC` changes the flag. `distill` leaves the condition that the step keeps the
+  invariant.
+* The return relation of `pure ()`, the exception relation of `throw .exit` and the return relation
+  of a loop follow from the invariant.
+* The assertions of the step `bump` have two state arguments.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -130,5 +133,42 @@ example : ⦃fun s => s.r = 5⦄ decC ⪯[ofStateRepr view |>.withInv fun s => s
   rename_i s _ _ _ _
   guard_target =ₛ (s.r - 1 == 0) = false
   simp [*]
+
+example : ⦃fun _ => True⦄ (pure () : BlockM CS Unit) ⪯[ofStateRepr view |>.withInv fun s => s.zf = false]
+    (pure () : BlockM (BitVec 64) Unit)
+    ⦃fun _ _ s => s.zf = false; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
+  distill with finish
+
+example : ⦃fun _ => True⦄ (throw .exit : BlockM CS Unit)
+    ⪯[ofStateRepr view |>.withInv fun s => s.zf = false] (throw .exit : BlockM (BitVec 64) Unit)
+    ⦃fun _ _ _ => True; (fun l l' s => l = l' ∧ s.zf = false, estack⟨⟩)⦄ := by
+  distill with finish
+
+noncomputable def loop (n : BitVec 64) : BlockM CS Unit := do
+  let _ ← forIn FixLoop.mk (0 : BitVec 64) fun _ c => do
+    setC 7
+    if c = n then pure (ForInStep.done c) else pure (ForInStep.yield (c + 1))
+  pure ()
+
+distill_def loopA (n : BitVec 64) : BlockM (BitVec 64) Unit from
+  ⦃fun _ => True⦄ (loop n) ⪯[ofStateRepr view |>.withInv fun s => s.zf = false] loopA
+    ⦃fun _ _ s => s.zf = false; (fun l l' _ => l = l', estack⟨⟩)⦄
+  using [loop] with finish
+
+def bump : StateT Nat (StateT Bool Demonic) Unit := fun n => pure ((), n + 1)
+
+@[local distill] theorem RefSpec.bump {Q : Unit → Unit → Nat → Bool → Prop} {E : EStack⟨⟩} :
+    ⦃fun n => Q () () (n + 1)⦄ WithInv.bump ⪯[ofStateRepr id] WithInv.bump ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea n b h => ?_⟩
+  rw [meet_apply, meet_apply, meet_prop_eq_and] at h
+  simp only [ofStateRepr_pred, id, WithInv.bump, StateT.wp_apply_eq, StateT.run,
+    MonadicWP.wp_pure_eq] at h ⊢
+  simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and]
+  exact ⟨(), h⟩
+
+example : ⦃fun _ _ => True⦄ bump
+    ⪯[(ofStateRepr id : Concretization (Nat → Bool → Prop) (Nat → Bool → Prop)).withInv fun _ b => b = false]
+    bump ⦃fun _ _ _ b => b = false; estack⟨⟩⦄ := by
+  distill with finish
 
 end Distillery.Blocks.WithInv
