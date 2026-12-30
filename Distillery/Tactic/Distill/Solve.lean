@@ -19,12 +19,12 @@ public import Distillery.Tactic.Distill.Vendor.SymUnify
 public import Lean.Elab.Tactic.VCGen.BinderName
 public import Lean.Meta.Sym.InstantiateS
 public import Lean.Meta.Sym.Simp.App
-public import Lean.Meta.Sym.AbstractS
-import Lean.Meta.Sym.MaxFVar
+public import Distillery.Tactic.Distill.DeadCode
+public import Distillery.Tactic.Distill.Hypotheses
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.LitValues
 import Lean.Meta.Sym.InstantiateMVarsS
-public import Distillery.Tactic.Distill.Holes
+public import Distillery.Tactic.Distill.Consequence
 
 public section
 
@@ -130,73 +130,6 @@ def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCG
       return { scope with eqs := scope.eqs.insert xId (t, d.fvarId) }
   return scope'
 
-/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
-`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
-postcondition. -/
-structure DeadCandidate where
-  goal : MVarId
-  holes : Array MVarId
-  aValue : Expr
-  value : Expr
-
-/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
-of its holes is still open: another branch can reach the hole first. -/
-initialize deadCandidatesExt : SymExtension (Array DeadCandidate) ← registerSymExtension (pure {})
-
-/-- The open natural metavariables of `e`, the holes of an abstract program among them. -/
-def openHoles (e : Expr) : VCGenM (Array MVarId) := do
-  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
-    return (← m.getKind) matches .natural && !(← m.isAssigned)
-
-/-- The abstract and the concrete result types of the program of the goal `∀ ys, pre ⊑ rhs` or
-`∀ ys, ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`: those of the outermost `wrp` in `rhs`, or those of the triple. `wrp` and
-`Refinement` take the arguments `CProg AProg CVal AVal` first. -/
-def programResultTypes? (e : Expr) : Option (Expr × Expr) := do
-  let B := e.getForallBody
-  let rhs := if B.isAppOfArity ``PartialOrder.rel 4 then B.appArg! else B
-  let e ← rhs.find? fun e => (isWRPApp? e).isSome || e.isAppOfArity ``Distillery.Refinement 23
-  let (value, aValue) := (e.getArg! 2, e.getArg! 3)
-  if value.hasLooseBVars || aValue.hasLooseBVars then none
-  return (aValue, value)
-
-/-- Record the goal `ty` of dead code, if it has a program and open holes. -/
-def recordDead (ty : Expr) : VCGenM Unit := do
-  let some (aValue, value) := programResultTypes? ty | return
-  let holes ← openHoles ty
-  if holes.isEmpty then return
-  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes, aValue, value })
-  trace[Elab.Tactic.Do.vcgen] "dead branch {ty}"
-
--- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. The run distills
--- `B` without the propositions among `ys`. For `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the
--- dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
-def recordVacuous (target : Expr) : VCGenM Unit := do
-  let some ty ← forallTelescope target fun ys B => do
-      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
-      if xs.size == ys.size then return none
-      let ty ← mkForallFVarsS xs B
-      if ty.hasAnyFVar fun x => ys.any (·.fvarId! == x) then return none
-      return some ty
-    | return
-  recordDead ty
-
-/-- Introduce `n` binders of the target of `goal`. A binder type `Whole T` becomes `T`. -/
-def introsWholeN (goal : MVarId) (n : Nat) : VCGenM MVarId := do
-  let rec strip (e : Expr) : Nat → SymM Expr
-    | 0 => return e
-    | n + 1 => do
-      match e with
-      | .forallE x d b bi =>
-        let d := if d.isAppOfArity ``Whole 1 then d.appArg! else d
-        mkForallS x bi d (← strip b n)
-      | .letE x t v b nondep => mkLetS x t v (← strip b n) nondep
-      | _ => return e
-  let target ← goal.getType
-  let target' ← strip target n
-  let goal ← if isSameExpr target target' then pure goal else goal.replaceTargetDefEqFast target'
-  introsHygienicN goal n
-
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
 the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`.
@@ -208,7 +141,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
   let oldGoal ← instantiateBinderDomains oldGoal
   let start := (← oldGoal.getDecl).lctx.numIndices
   let mut goal ← match ← scope.simpGoal Sym.Simp.simpTelescope oldGoal with
-    | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
+    | .closed => recordVacuous scope (← oldGoal.getType); return some (scope, [])
     | .goal goal => pure goal
     | .noProgress => pure oldGoal
   let rintros := (← read).rintros
@@ -316,13 +249,6 @@ def instantiateWPProg? (rhs : Expr) : VCGenM (Option Expr) := do
   if isSameExpr prog prog' then return none
   return some (← shareCommon (setAppArg rhs WRPApp.progIdx n prog'))
 
-/-- Reduce the head of `e` with `reduceHead?`. A `match` on a pair variable `c` reduces by the η rule
-of pairs to its alternative at the kernel projections of `c`, which become `c.1` and `c.2`. -/
-def reduceHeadFold? (e : Expr) : VCGenM (Option Expr) := do
-  let some e' ← reduceHead? e | return none
-  unless e.getAppFn.isConst && (e'.find? (·.isProj)).isSome do return some e'
-  return some (← shareCommonInc (← Sym.foldProjs e'))
-
 /-- Instantiate assigned head metavariables in the goal's entailment, so the shape tests in the
 following steps see the assigned form. -/
 def instantiateGoal? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
@@ -387,61 +313,6 @@ def normalizePreToTop? (goal : MVarId) (pre target : Expr) : VCGenM (Option (Lis
   if let some g ← reduceTopAppliedPre? goal target pre then
     return some [g]
   return none
-
-/-- Rewrite `goal`'s target `b s₁ … sₙ ⊑ rhs` to `b' ⊑ rhs`. Here `b` is the head of `pre` with its
-first `numBase` arguments, and `n` steps `pointwise σ τ τCL x : c x = c'` from `c : σ → τ` to
-`c' : τ` lead from `b` to `b'`. -/
-@[inline] def reducePointwiseAppliedPre? (goal : MVarId) (target pre : Expr) (numBase : Nat)
-    (pointwise : Expr → Expr → Expr → Expr → SymM Expr) : SymM (Option MVarId) := do
-  unless pre.getAppNumArgs > numBase do return none
-  let args := pre.getAppArgs
-  let some carrier := args[0]? | return none
-  let some instTop := args[1]? | return none
-  -- `base` is the unapplied lifted element; `pre = base s₁ … sₙ`.
-  let base := mkAppN pre.getAppFn (args.extract 0 numBase)
-  -- Fold `pointwise` over the excess arguments: `acc : base s₁ … sᵢ = curBare`.
-  let mut acc := mkApp2 (mkConst ``Eq.refl [← Sym.getLevel carrier]) carrier base
-  let mut curApp := base   -- `base s₁ … sᵢ`, the LHS of `acc`
-  let mut curBare := base  -- the RHS of `acc`
-  let mut curTy := carrier
-  let mut curCL := instTop
-  for x in args.extract numBase args.size do
-    let .forallE _ σ τ _ ← instantiateMVarsIfMVarAppS curTy | return none
-    if τ.hasLooseBVars then return none
-    unless curCL.isAppOf ``Lean.Order.instCompleteLatticePi do return none
-    let .lam _ _ τCL _ := curCL.appArg! | return none
-    let uσ ← Sym.getLevel σ
-    let uτ ← Sym.getLevel τ
-    -- `pw : curBare x = newBare`
-    let pw ← pointwise σ τ τCL x
-    let some (_, _, newBare) := (← Sym.inferType pw).eq? | return none
-    -- `cf : curApp x = curBare x` (congrFun acc x), then `acc : curApp x = newBare`.
-    let cf := mkApp6 (mkConst ``congrFun [uσ, uτ]) σ (.lam `x σ τ .default) curApp curBare acc x
-    acc := mkApp6 (mkConst ``Eq.trans [uτ]) τ (mkApp curApp x) (mkApp curBare x) newBare cf pw
-    curApp := mkApp curApp x
-    curBare := newBare
-    curTy := τ
-    curCL := τCL
-  -- `acc : pre = curBare`; lift through `· ⊑ rhs` and replace the target.
-  let relArgs := target.getAppArgs
-  let some α := relArgs[0]? | return none
-  let some inst := relArgs[1]? | return none
-  let some rhs := relArgs[3]? | return none
-  let uα ← Sym.getLevel α
-  -- `f := (· ⊑ rhs) : α → Prop`
-  let f := Expr.lam `p α (mkApp4 target.getAppFn α inst (.bvar 0) rhs) .default
-  let eqProof := mkApp6 (mkConst ``congrArg [uα, .succ .zero]) α (mkSort .zero) pre curBare f acc
-  let newTarget := mkApp4 target.getAppFn α inst curBare rhs
-  return some (← goal.replaceTargetEq newTarget eqProof)
-
-/-- Reduce a precondition `(⌜φ⌝ : σ₁ → … → σₙ → τ) s₁ … sₙ` to `(⌜φ⌝ : τ)`. -/
-def reduceOfPropAppliedPre? (goal : MVarId) (target pre : Expr) : SymM (Option MVarId) := do
-  unless pre.isAppOf ``Lean.Order.CompleteLattice.ofProp do return none
-  let some φ := pre.getAppArgs[2]? | return none
-  reducePointwiseAppliedPre? goal target pre 3 fun σ τ τCL x => do
-    -- `(⌜φ⌝ : σ → τ) x = (⌜φ⌝ : τ)`
-    return mkApp5 (mkConst ``Lean.Order.CompleteLattice.ofProp_apply [← decLevel (← Sym.getLevel τ),
-      ← decLevel (← Sym.getLevel σ)]) σ τ τCL φ x
 
 /-- `MatcherApp.toExpr` with the `SymM` builders, so that the application shares its parts. -/
 def _root_.Lean.Meta.MatcherApp.toExprS (m : MatcherApp) : SymM Expr := do
@@ -516,24 +387,6 @@ def assertionMatch? (scope : Scope) (goal : MVarId) (target : Expr) (inPre : Boo
     | throwError "Failed to apply split rule for {indentExpr e}"
   return some goals
 
--- Rewrite `x` to `t` in the target `G` of `goal` by `h : x = t`, if `G` mentions `x` and not `h`.
-def substLiftedEq (goal : MVarId) (x : FVarId) (t : Expr) (h : FVarId) : VCGenM MVarId :=
-    goal.withContext do
-  let G ← goal.getType
-  let some maxFVarId ← getMaxFVar? G | return goal
-  let decl ← x.getDecl
-  if (← maxFVarId.getDecl).index < decl.index then return goal
-  let xe ← mkFVarS x
-  let body ← abstractFVarsRange G 0 #[xe, ← mkFVarS h, xe]
-  unless body.looseBVarRange == 1 do return goal
-  let u ← Sym.getLevel decl.type
-  let motive ← mkLambdaS decl.userName .default decl.type body
-  let k ← shareCommon (← mkFreshExprSyntheticOpaqueMVar (← instantiateRevBetaS body #[t]))
-  let kPrf := mkLambda `h .default (← h.getType) k
-  goal.assign (mkApp6 (mkConst ``Lean.Sym.imp_subst [u]) decl.type xe t motive kPrf (mkFVar h))
-  trace[Elab.Tactic.Do.vcgen] "subst: {xe} := {t}"
-  return k.mvarId!
-
 /-- Introduce the hypothesis `φ` of the goal `φ → rhs` that a precondition-intro rule leaves, and
 record the newest local in `Scope.lastLiftedPre?`. -/
 def liftPre (scope : Scope) (goal : MVarId) : VCGenM (Scope × List MVarId) := do
@@ -577,8 +430,6 @@ def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
   if let some goal' ← introsExcessArgs goal then return some (scope, [goal'])
   if let some gs ← normalizePreToTop? goal pre target then
     return some (scope, gs)
-  if let some g ← reduceOfPropAppliedPre? goal target pre then
-    return some (scope, [g])
   if let some g ← barePreIntro? goal α pre then
     return some (← liftPre scope g)
   return none
@@ -637,34 +488,29 @@ def wpReduceHead? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
   let some prog ← reduceHeadFold? info.prog | return none
   return some (← replaceProgDefEq goal info prog)
 
-/-- Reduce the head of a given abstract program, and substitute the `let` and `have` at its head. The
-abstract program `have i := a.1; if i < n then …` becomes `if a.1 < n then …`. -/
-def wpReduceAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
-  let abs ← instantiateMVarsIfMVarAppS info.abs
-  let abs' ← match abs.getAppFn with
-    | .mvar _ => return none
-    | .letE _ _ val body _ => mkAppRevS (← Sym.instantiateRevBetaS body #[val]) abs.getAppRevArgs
-    | _ =>
-      let some abs' ← reduceHeadFold? abs | return none
-      pure abs'
-  return some (← setAbs goal info abs')
-
 /-- Strategy 11a: introduce or zeta-substitute a `let` from the program head. Under `+jp`, an
-introduced join point is registered, which adds the goal for its RHS. -/
+introduced join point is registered, which adds the goal for its RHS. The hole of the abstract
+program becomes the abstract `let` (`wpAbstractLet?`) or join point. -/
 def wpLet? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (Scope × List MVarId)) := do
   let .letE name type val body nondep := info.prog.getAppFn | return none
   let appArgs := info.prog.getAppRevArgs
   let val ← reduceHead val
-  if isDuplicable (← getEnv) val then
+  if isDuplicable (← getEnv) val && !(isJoinPointName name && info.abs.getAppFn.isMVar) then
     trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
     let body' ← Sym.instantiateRevBetaS body #[val]
     return some (scope, [← replaceProgDefEq goal info (← mkAppRevS body' appArgs)])
+  let (goal, filled) ← fillAbstractHole goal info
+  let info := { info with
+    args := info.args.set! (WRPApp.progIdx + 1) (filled.elim info.abs fun (_, _, b) => b) }
   let wp ← mkAppNS info.head <| info.args.set! WRPApp.progIdx (← mkAppRevS body appArgs)
   let (jp, goal) ← introLet goal name type val (← mkAppNS wp info.excessArgs) nondep
   if appArgs.isEmpty then
-    if let some r ← registerJoinPoint scope goal jp val info then
+    if let some r ← registerJoinPoint scope goal jp val info filled then
       return some r
+  if let some gs ← wpAbstractLet? scope goal jp name type nondep filled then
+    return some (scope, gs)
+  restoreHoleScope filled
   return some (scope, [goal])
 
 /-- Strategy 6: substitute or introduce a `let` or `have` at the head of the right-hand side of
@@ -700,542 +546,6 @@ def wpSimpStateArgs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
   | .goal g => return some [g]
   | .noProgress => return none
 
-/-- A fresh hole of type `β` in the current context. If `β` is a pair type `β₁ × β₂`, the
-hole is the pair of fresh holes for the components, so that a `match` on the witness reduces. -/
-partial def mkWitnessHole (β : Expr) : VCGenM Expr := do
-  let env ← getEnv
-  let .const S us := β.getAppFn | return ← shareCommon (← mkFreshExprMVar β)
-  unless S == ``Prod do return ← shareCommon (← mkFreshExprMVar β)
-  let some info := getStructureInfo? env S | return ← shareCommon (← mkFreshExprMVar β)
-  let ctor := getStructureCtor env S
-  let params := β.getAppArgs
-  unless params.size == ctor.numParams do return ← shareCommon (← mkFreshExprMVar β)
-  let mut ty := ctor.type.instantiateLevelParams ctor.levelParams us
-  for p in params do
-    let .forallE _ _ body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
-    ty := body.instantiate1 p
-  let mut fields := #[]
-  for _ in [0:info.fieldNames.size] do
-    let .forallE _ d body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
-    let f ← mkWitnessHole (← shareCommon d)
-    fields := fields.push f
-    ty := body.instantiate1 f
-  mkAppNS (← mkConstS ctor.name us) (params ++ fields)
-
-/-- Strategy 9b: introduce an existential on the `Prop` lattice. The witness of `pre ⊑ ∃ x, p x` is a
-fresh hole `?x` in the goal's context (`mkWitnessHole`), and the goal continues as `pre ⊑ p ?x`. The
-witness of type `Whole T` is one hole of type `T`. -/
-def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId) := do
-  unless α.isProp do return none
-  let_expr Exists β p := rhs | return none
-  let x ← if β.isAppOfArity ``Whole 1 then shareCommon (← mkFreshExprMVar β.appArg!)
-    else mkWitnessHole β
-  let px ← betaS p #[x]
-  let target ← goal.getType
-  let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (target.getAppArgs.set! 3 px))
-  goal.assign (mkApp5 (mkConst ``le_exists_of_le [← Sym.getLevel β]) β pre p x g)
-  return some g.mvarId!
-
-/-- Distill a `let` or `have` of a pure value into a `let` or `have` of the abstract
-value. For `have x := e; b` and an abstract hole, the hole becomes `have x' := ?e'; ?k x'`, the value
-solver closes `PureRefinement x ?e' True ?R` for the local definition `x := e`, and the run
-continues on `b` and `?k x'` with the entry `PureRefinement x x' True R`. The guards of the solution
-are verification conditions. A value that no rule abstracts is an error. -/
-def wpHaveAbs? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-    VCGenM (Option (List MVarId)) := do
-  let .letE name type val body nondep := info.prog | return none
-  if isDuplicable (← getEnv) (← reduceHead val) || Lean.Elab.Tactic.Do.isJP name then return none
-  let abs ← instantiateMVarsIfMVarAppS info.abs
-  unless abs.getAppFn.isMVar do return none
-  goal.withContext do
-    let .sort (.succ u) ← instantiateMVarsS (← Sym.inferType type) | return none
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
-    let v ← mkFreshLevelMVar
-    let α' ← shareCommon (← mkFreshExprMVar (← mkSortS (.succ v)))
-    let e' ← shareCommon (← mkFreshExprMVar α')
-    let k ← shareCommon (← mkFreshExprMVar (← mkForallS name .default α' (← Sym.inferType b)))
-    b.mvarId!.assign (← mkLetS name α' e' (← mkAppS k (← mkBVarS 0)) nondep)
-    restoreHoleScope filled
-    let R ← shareCommon (← mkFreshExprMVar
-      (← mkForallS `c .default type (← mkForallS `a .default α' (← mkSortS .zero))))
-    let wp ← mkAppNS info.head ((info.args.set! WRPApp.progIdx body).set! (WRPApp.progIdx + 1) b)
-    let (x, goal) ← introLet goal name type val (← mkAppNS wp info.excessArgs) nondep
-    goal.withContext do
-    let xE ← mkFVarS x
-    let PR ← mkConstS ``Distillery.PureRefinement [u, v]
-    let tru ← mkConstS ``True
-    let hpr ← mkFreshExprSyntheticOpaqueMVar
-      (← shareCommon (← mkAppNS PR #[type, α', xE, e', tru, R]))
-    let target ← goal.getType
-    let relArgs := target.getAppArgs
-    let rhs := relArgs.back!
-    let contTy ← withLocalDeclD name α' fun x' => do
-      let x' ← mkFVarS x'.fvarId!
-      withLocalDeclD `hx (← mkAppNS PR #[type, α', xE, x', tru, R]) fun hx => do
-        let hx ← mkFVarS hx.fvarId!
-        let rhs' ← mkAppNS rhs.getAppFn (rhs.getAppArgs.set! (WRPApp.progIdx + 1) (← betaS k #[x']))
-        let rel ← mkAppNS target.getAppFn (relArgs.set! (relArgs.size - 1) rhs')
-        mkForallFVarsS #[x', hx] rel
-    let cont ← mkFreshExprSyntheticOpaqueMVar (← shareCommon contTy) (← goal.getTag)
-    goal.assign (mkApp2 cont e' hpr)
-    let vcs ← solvePureRefinement scope scope.pureEnv hpr.mvarId!
-    let .goal _ g ← Sym.introN cont.mvarId! 2
-      | throwError "distill: failed to introduce the abstract value of the `have` {name}"
-    trace[Elab.Tactic.Do.vcgen] "have-abstract: {name} ↦ {← instantiateMVarsS e'}"
-    return some (g :: vcs)
-
-/-- An abstract join point: the join point `jp` of the concrete program, the abstract join point
-`jp'`, and for each join parameter the abstract type and the relation of its entry, or `none` for a
-`PUnit` parameter, which `jp'` takes as it is. -/
-structure AbsJoinPoint where
-  jp : JoinPoint
-  abs : Expr
-  params : Array (Option (Expr × Expr))
-  deriving Inhabited
-
-/-- The abstract join points of the run, keyed by the variable of the concrete join point. -/
-initialize absJoinPointsExt : SymExtension (Std.HashMap FVarId AbsJoinPoint) ←
-  registerSymExtension (pure {})
-
-/-- The `PureRefinement` goal `PureRefinement c c' True R` at the universes of `T` and `τ`. -/
-def mkEntryType (T τ c c' R : Expr) : VCGenM Expr := do
-  let u := (← Sym.getLevel T).dec.getD .zero
-  let v := (← Sym.getLevel τ).dec.getD .zero
-  mkAppNS (← mkConstS ``Distillery.PureRefinement [u, v]) #[T, τ, c, c', ← mkConstS ``True, R]
-
-/-- The rule of consequence for the postcondition: `pre ⊑ wrp γ x a post' E ss` from
-`post ⊑ post'` and `pre ⊑ wrp γ x a post E ss`, over the program `x`, the abstract program `a`, the
-states `ss`, both postconditions, the exception postcondition and the precondition. -/
-def mkBackwardRuleForConsequence (info : WRPApp) : MetaM BackwardRule := do
-  let info ← info.schematicConcretization
-  let postTy ← mkArrow info.Value (← mkArrow info.AValue info.Pred)
-  let prf ← withLocalDeclD `x info.Prog fun x => withLocalDeclD `a info.args[1]! fun a => do
-    let ssTys ← info.excessArgs.mapM fun s => return (`s, ← Meta.inferType s)
-    withLocalDeclsDND ssTys fun ss => do
-    withLocalDeclD `post postTy fun post => withLocalDeclD `post' postTy fun post' => do
-    withLocalDeclD `E info.EPosts fun eposts => do
-    let wrpOf (q : Expr) :=
-      mkAppN info.head ((((info.args.set! WRPApp.progIdx x).set! (WRPApp.progIdx + 1) a).set! 20 q).set! 21 eposts)
-    let W := wrpOf post
-    let B ← Meta.inferType (mkAppN (wrpOf post') ss)
-    withLocalDeclD `pre B fun pre => do
-    withLocalDeclD `h (← mkAppM ``PartialOrder.rel #[post, post']) fun h => do
-    withLocalDeclD `h' (← mkAppM ``PartialOrder.rel #[pre, mkAppN W ss]) fun h' => do
-    let refl ← mkAppOptM ``PartialOrder.rel_refl #[none, none, some W]
-    let M := mkAppN (mkConst ``Distillery.wrp_mono_post_le info.head.constLevels!) <|
-      (info.args.take 18).push a ++ #[x, post, post', eposts, h, W, refl]
-    let prf ← mkAppM ``PartialOrder.rel_trans #[h', mkAppN M ss]
-    mkLambdaFVars (#[x, a] ++ ss ++ #[post, post', eposts, pre, h, h']) prf
-  let res ← abstractMVars (← instantiateMVars prf)
-  mkBackwardRuleFromExpr res.expr res.paramNames.toList
-
-/-- The rules of consequence of the run, keyed by `(instWP, excessArgs.size)`. -/
-initialize consequenceRuleCacheExt : SymExtension (Std.HashMap (ExprPtr × Nat) BackwardRule) ←
-  registerSymExtension (pure {})
-
-def mkBackwardRuleForConsequenceCached (info : WRPApp) : VCGenM BackwardRule := do
-  let key := (ExprPtr.mk info.instWP, info.excessArgs.size)
-  if let some rule := (← consequenceRuleCacheExt.getState)[key]? then return rule
-  let rule ← (← withNewMCtxDepth <| liftMetaM <| mkBackwardRuleForConsequence info).shareCommon
-  consequenceRuleCacheExt.modifyState (·.insert key rule)
-  return rule
-
-/-- The postconditions that `wpWeakenPost?` weakened: the hypothesis `?H` of each, with its join
-point. -/
-initialize postJoinPointsExt : SymExtension (Std.HashMap MVarId JoinPoint) ←
-  registerSymExtension (pure {})
-
-/-- Weaken the postcondition `Q` of a split that `Q` would copy into each branch. `Q` contains a
-`wrp`, such as the continuation `fun cv av => wrp γ (k cv) (?a₂ av) Q' E` of a bind whose first
-action splits. The rule of consequence gives the split the postcondition
-`fun cv av ss => PureRefinement cv av True ?R ∧ ?H cv av ss` and the goal
-`(fun cv av ss => PureRefinement cv av True ?R ∧ ?H cv av ss) ⊑ Q`. Each leaf of the split that
-reaches `?H` is a jump (`wpPostJump?`), and `finalizeJoinPoint` assigns `?H` as for `vcgen +jp`,
-before the run reaches the goal for `Q`. So the run proves `Q` once, at variables `cv` and `av`. A
-split that jumps to an abstract join point keeps `Q`. -/
-def wpWeakenPost? (goal : MVarId) (info : WRPApp) : VCGenM (Option (List MVarId)) :=
-    goal.withContext do
-  let some _ ← liftMetaM <| Lean.Elab.Tactic.Do.getSplitInfo? info.prog | return none
-  let Q ← instantiateMVarsS info.args[20]!
-  unless (Q.find? (·.isConstOf ``Distillery.wrp)).isSome do return none
-  -- A jump to a join point shares the continuation already, and the spec of the join point states
-  -- the postcondition `Q`.
-  let jps ← absJoinPointsExt.getState
-  if info.prog.hasAnyFVar jps.contains then return none
-  let some last := (← getLCtx).lastDecl | return none
-  let n := info.excessArgs.size
-  let isPropBase ← forallBoundedTelescope info.Pred n fun _ B => return B.isProp
-  unless isPropBase do return none
-  -- The premise `pre ⊑ wrp γ x a ?post E ss` of the rule is the goal of the split, and its
-  -- precondition `pre` is the one of `goal`.
-  let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
-  if (← instantiateMVarsS pre).isMVar then return none
-  let rule ← mkBackwardRuleForConsequenceCached info
-  let .goals gs ← rule.apply goal | return none
-  -- The goal of the split and the goal `post ⊑ Q`, whose `post` is the weakened postcondition.
-  let mut split? := none
-  let mut cons? := none
-  for g in gs do
-    let ty ← instantiateMVarsS (← g.getType)
-    if let some (_, _, lhs, _) := ty.app4? ``PartialOrder.rel then
-      match lhs with
-      | .mvar m => if ← m.isAssigned then split? := some g else cons? := some (g, m)
-      | _ => split? := some g
-  let (some split, some (cons, post)) := (split?, cons?)
-    | throwError "distill: the rule of consequence for {info.prog} has no goal of the split or \
-        no goal of the postcondition"
-  let lctx ← getLCtx
-  let localInsts ← getLocalInstances
-  let V := info.Value
-  let AV := info.AValue
-  let R ← shareCommon (← mkFreshExprMVar
-    (← mkForallS `c .default V (← mkForallS `a .default AV (← mkSortS .zero))))
-  let (hyp, postVal) ← withLocalDeclD `cv V fun cv => withLocalDeclD `av AV fun av => do
-    let cv ← mkFVarS cv.fvarId!
-    let av ← mkFVarS av.fvarId!
-    forallBoundedTelescope info.Pred n fun ss _ => do
-    let ss ← ss.mapM (mkFVarS ·.fvarId!)
-    let hyp ← shareCommon (← mkFreshExprMVarAt lctx localInsts
-      (← Lean.Meta.withLocalDeclD `cv V fun cv' => Lean.Meta.withLocalDeclD `av AV fun av' => do
-        forallBoundedTelescope info.Pred n fun ss' _ => do
-        let xs ← (#[cv', av'] ++ ss').mapM (mkFVarS ·.fvarId!)
-        mkForallFVarsS xs (← mkSortS .zero)) .syntheticOpaque)
-    let entry ← mkEntryType V AV cv av R
-    let body ← mkAppNS (← mkConstS ``And) #[entry, ← mkAppNS hyp (#[cv, av] ++ ss)]
-    return (hyp, ← mkLambdaFVarsS (#[cv, av] ++ ss) body)
-  post.assign postVal
-  let jp : JoinPoint :=
-    { spec := ← mkFVarS last.fvarId, top := ← mkConstS ``True, hyp := hyp.mvarId!,
-      rhsGoal := cons, numStates := n }
-  modify fun s => { s with pendingJoinPoints := s.pendingJoinPoints.insert cons (jp, #[]) }
-  postJoinPointsExt.modifyState (·.insert hyp.mvarId! jp)
-  trace[Elab.Tactic.Do.vcgen] "weaken the postcondition of {info.prog}"
-  return some [split, cons]
-
-/-- Close a goal `pre ⊑ ?H cv av ss` of a leaf that reaches the weakened postcondition `?H` of
-`wpWeakenPost?` by the proof `?pf : ?H cv av ss`, which `finalizeJoinPoint` assigns, and record the
-leaf as a jump. -/
-def wpPostJump? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option (List MVarId)) := do
-  let rhs ← instantiateMVarsS rhs
-  let .mvar h := rhs.getAppFn | return none
-  let some jp := (← postJoinPointsExt.getState)[h]? | return none
-  let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
-  let args := rhs.getAppArgs
-  let pf ← shareCommon (← mkFreshExprSyntheticOpaqueMVar rhs)
-  goal.assign (mkApp3 (mkConst ``le_of_holds) pre rhs pf)
-  modify fun s => { s with
-    pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-      (jp, jumps.push { proof := pf.mvarId!, args, scope }) }
-  trace[Elab.Tactic.Do.vcgen] "postcondition jump: {rhs}"
-  return some []
-
-/-- The number of parameters of a join point of type `joinTy` that returns a program of type `resTy`,
-or `none` if `joinTy` is not syntactically a function type into `resTy`. -/
-def getNumJoinParams (joinTy resTy : Expr) : Option Nat :=
-  if joinTy == resTy then
-    some 0
-  else match joinTy with
-    | .mdata _ joinTy => getNumJoinParams joinTy resTy
-    | .forallE _ _ joinTy _ => (· + 1) <$> getNumJoinParams joinTy resTy
-    | _ => none
-
-/-- Distill the join point `have jp := fun xs => k xs; body` of the do-elaborator into an abstract
-join point. The abstract hole becomes `have jp' := ?k'; ?B jp'`. The goal for `body` receives `jp'`
-and the spec `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (jp xs) (jp' xs') Q E ss`, where
-`hᵢ : PureRefinement xᵢ xᵢ' True Rᵢ` is the entry of the join parameter `xᵢ`. The goal for the join
-RHS is `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (k xs) (?k' xs') Q E ss`. `wpAbsJump?` closes each jump with
-the spec, and `finalizeJoinPoint` assigns `?H` before the run reaches the join RHS, as in
-`vcgen +jp`. The join RHS is distilled once, into `?k'`. -/
-def wpJoinPoint? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-    VCGenM (Option (Scope × List MVarId)) := do
-  let .letE name type val body nondep := info.prog | return none
-  unless Lean.Elab.Tactic.Do.isJP name do return none
-  let abs ← instantiateMVarsIfMVarAppS info.abs
-  unless abs.getAppFn.isMVar do return none
-  goal.withContext do
-    let_expr PartialOrder.rel α inst _ _ := (← goal.getType) | return none
-    let some top ← forallBoundedTelescope info.Pred info.excessArgs.size fun ss B' => do
-        let ss ← ss.mapM (mkFVarS ·.fvarId!)
-        let some instB ← latticeOfOrder? inst | return none
-        let some u := (← Sym.getLevel B').dec | return none
-        let top ← mkAppNS (← mkConstS ``Lean.Order.top [u]) #[← shareCommon B', instB]
-        if top.hasAnyFVar (ss.map (·.fvarId!)).contains then return none
-        return some top
-      | return none
-    let some numParams := getNumJoinParams type info.Prog | return none
-    -- The join parameters, with a fresh abstract type and relation for each one but a `PUnit`.
-    let some paramTys ← forallBoundedTelescope type numParams fun xs _ => do
-        let tys ← xs.mapM fun x => do instantiateMVars (← Sym.inferType x)
-        if tys.any (·.hasAnyFVar (xs.map (·.fvarId!)).contains) then return none
-        return some (← tys.mapM (shareCommon ·))
-      | return none
-    let params ← paramTys.mapM fun T => do
-      if T.isAppOf ``PUnit then return none
-      let v ← mkFreshLevelMVar
-      let τ ← shareCommon (← mkFreshExprMVar (← mkSortS (.succ v)))
-      let R ← shareCommon (← mkFreshExprMVar
-        (← mkForallS `c .default T (← mkForallS `a .default τ (← mkSortS .zero))))
-      return some (τ, R)
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
-    let AProg ← Sym.inferType b
-    let absTys := (paramTys.zip params).map fun (T, p) => p.map (·.1) |>.getD T
-    let jpTy' ← absTys.foldrM (fun τ acc => mkForallS `x .default τ acc) AProg
-    let k ← shareCommon (← mkFreshExprMVar jpTy')
-    let B ← shareCommon (← mkFreshExprMVar (← mkForallS name .default jpTy' AProg))
-    b.mvarId!.assign (← mkLetS name jpTy' k (← mkAppS B (← mkBVarS 0)) nondep)
-    restoreHoleScope filled
-    let wp ← mkAppNS info.head ((info.args.set! WRPApp.progIdx body).set! (WRPApp.progIdx + 1) b)
-    let (jp, goal) ← introLet goal name type val (← mkAppNS wp info.excessArgs) nondep
-    goal.withContext do
-    let goalTy ← goal.getType
-    let rhs := goalTy.appArg!
-    let jpFVar ← mkFVarS jp
-    let lctx ← getLCtx
-    let localInsts ← getLocalInstances
-    -- `⊤`, the hypothesis `?H`, and the entailments over the join parameters `xs`, the states `ss`
-    -- and the binders `x₁' h₁ … xₙ' hₙ` of the abstract parameters with a relation.
-    let hyp ← forallBoundedTelescope type numParams fun xs _ => do
-        forallBoundedTelescope info.Pred info.excessArgs.size fun ss _ => do
-      let xs ← xs.mapM (mkFVarS ·.fvarId!)
-      let ss ← ss.mapM (mkFVarS ·.fvarId!)
-      shareCommon (← mkFreshExprMVarAt lctx localInsts
-        (← mkForallFVarsS (xs ++ ss) (← mkSortS .zero)) .syntheticOpaque)
-    let entails (progOf : Array Expr → VCGenM Expr) (absOf : Array Expr → VCGenM Expr) :
-        VCGenM Expr :=
-      forallBoundedTelescope type numParams fun xs _ => do
-      forallBoundedTelescope info.Pred info.excessArgs.size fun ss _ => do
-      let xs ← xs.mapM (mkFVarS ·.fvarId!)
-      let ss ← ss.mapM (mkFVarS ·.fvarId!)
-      let rec tele (i : Nat) (xs' bs : Array Expr) : VCGenM Expr := do
-        if h : i < xs.size then
-          match params[i]! with
-          | none => tele (i + 1) (xs'.push xs[i]) bs
-          | some (τ, R) =>
-            withLocalDeclD `x τ fun x' => do
-            let x' ← mkFVarS x'.fvarId!
-            withLocalDeclD `h (← mkEntryType paramTys[i]! τ xs[i] x' R) fun hx => do
-            tele (i + 1) (xs'.push x') (bs.push x' |>.push (← mkFVarS hx.fvarId!))
-        else
-          let wp ← mkAppNS (← mkAppNS info.head
-            ((info.args.set! WRPApp.progIdx (← progOf xs)).set! (WRPApp.progIdx + 1) (← absOf xs'))) ss
-          let rel ← mkAppNS (← mkConstS ``PartialOrder.rel goalTy.getAppFn.constLevels!)
-            #[α, inst, top, wp]
-          mkForallFVarsS (xs ++ ss ++ bs) (← mkForallS `h .default (← mkAppNS hyp (xs ++ ss)) rel)
-      tele 0 #[] #[]
-    let rhsTy ← entails (betaS val ·) (mkAppNS k ·)
-    let mkSpecTy (J : Expr) : VCGenM Expr := entails (mkAppNS jpFVar ·) (mkAppNS J ·)
-    let rhsGoal ← mkFreshExprSyntheticOpaqueMVar (← shareCommon rhsTy) (← goal.getTag)
-    let bodyTy ← withLocalDeclD name jpTy' fun J => do
-      let J ← mkFVarS J.fvarId!
-      let specTy ← mkSpecTy J
-      withLocalDeclD `__do_jp_spec specTy fun S => do
-        let S ← mkFVarS S.fvarId!
-        let rhs' ← mkAppNS rhs.getAppFn (rhs.getAppArgs.set! (WRPApp.progIdx + 1) (← mkAppS B J))
-        let rel ← mkAppNS goalTy.getAppFn (goalTy.getAppArgs.set! 3 rhs')
-        mkForallFVarsS #[J, S] rel
-    let bodyGoal ← mkFreshExprSyntheticOpaqueMVar (← shareCommon bodyTy) (← goal.getTag)
-    goal.assign (mkApp2 bodyGoal k rhsGoal)
-    let .goal decls g ← Sym.introN bodyGoal.mvarId! 2
-      | throwError "distill: failed to introduce the abstract join point {name}"
-    let joinPoint : JoinPoint :=
-      { spec := ← mkFVarS decls[1]!, top, hyp := hyp.mvarId!, rhsGoal := rhsGoal.mvarId!,
-        numStates := info.excessArgs.size }
-    modify fun s => { s with
-      pendingJoinPoints := s.pendingJoinPoints.insert joinPoint.rhsGoal (joinPoint, #[]) }
-    absJoinPointsExt.modifyState (·.insert jp { jp := joinPoint, abs := ← mkFVarS decls[0]!, params })
-    trace[Elab.Tactic.Do.vcgen] "abstract join point: {name}"
-    return some (scope, [g, rhsGoal.mvarId!])
-
-/-- Close the goal `⊤ ⊑ wrp γ (jp vs) A Q E ss` of a jump to an abstract join point with the spec
-`spec vs ss v₁' h₁ … vₙ' hₙ ?pf`. The value solver abstracts each argument `vᵢ` to `vᵢ'`, and the abstract
-program `A` becomes `jp' vs'`. `finalizeJoinPoint` assigns `?pf : ?H vs ss`. -/
-def wpAbsJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-    VCGenM (Option (List MVarId)) := do
-  let some fv := info.prog.getAppFn.fvarId? | return none
-  let some ajp := (← absJoinPointsExt.getState)[fv]? | return none
-  let jp := ajp.jp
-  goal.withContext do
-  let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
-  unless pre == jp.top && info.excessArgs.size == jp.numStates do return none
-  let args := info.prog.getAppArgs
-  unless args.size == ajp.params.size do return none
-  goal.withContext do
-    let (goal, filled) ← fillAbstractHole goal info
-    let some (_, _, b) := filled | return none
-    let mut absArgs := #[]
-    let mut bs := #[]
-    let mut vcs := #[]
-    for a in args, p in ajp.params do
-      let some (τ, R) := p |
-        -- A parameter of type `PUnit`.
-        let u := (← Sym.inferType a).getAppFn.constLevels!
-        absArgs := absArgs.push (← mkConstS ``PUnit.unit u)
-        continue
-      let a' ← shareCommon (← mkFreshExprMVar τ)
-      let T ← Sym.inferType a
-      let h ← mkFreshExprSyntheticOpaqueMVar (← shareCommon (← mkEntryType T τ a a' R))
-      vcs := vcs ++ (← solvePureRefinement scope scope.pureEnv h.mvarId!)
-      let a' ← instantiateMVarsS a'
-      absArgs := absArgs.push a'
-      bs := bs.push a' |>.push h
-    b.mvarId!.assign (← mkAppNS ajp.abs absArgs)
-    let pf ← shareCommon (← mkFreshExprSyntheticOpaqueMVar
-      (← mkAppNS (← mkMVarS jp.hyp) (args ++ info.excessArgs)))
-    goal.assign (mkAppN jp.spec (args ++ info.excessArgs ++ bs |>.push pf))
-    modify fun s => { s with
-      pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
-        (jp, jumps.push { proof := pf.mvarId!, args := args ++ info.excessArgs, scope }) }
-    trace[Elab.Tactic.Do.vcgen] "abstract jump: {info.prog} ↦ {← instantiateMVarsS b}"
-    return some vcs.toList
-
-/-- The `MatchChain`s of the matchers that the run has seen. -/
-initialize matchChainExt : SymExtension (Std.HashMap Name (Option MatchChain)) ←
-  registerSymExtension (pure {})
-
-/-- Cached version of `mkMatchChain`. Cache key: the matcher name. -/
-def mkMatchChainCached (matcherName : Name) : VCGenM (Option MatchChain) := do
-  if let some chain := (← matchChainExt.getState)[matcherName]? then return chain
-  let chain ← liftMetaM <| withNewMCtxDepth <| mkMatchChain matcherName
-  let chain ← chain.mapM fun c => return { c with
-    rhs := ← shareCommon c.rhs, proof := ← shareCommon c.proof }
-  matchChainExt.modifyState (·.insert matcherName chain)
-  return chain
-
-/-- Strategy 11a: rewrite a matcher whose discriminant `d` mentions a variable outside the context of
-the abstract hole, such as a value that the run read from the concrete state, into a chain of
-`dite`s (`mkMatchChain`). The matcher has one discriminant, a motive that does not depend on it, no
-equation name of it, closed patterns `pᵢ`, and at most a final variable pattern:
-`match d with | 0 => A | 1 => B | x => C x` becomes
-`if h : d = 0 then A else if h : d = 1 then B else C d`. The equations of the matcher prove the
-rewrite. Then `wpAbstractCond?` abstracts each condition `d = pᵢ` under the relations of the value
-solver, such as `w = 0#8` to `n = 0` for a word `w` with the number `n`. A matcher outside this
-class stays as it is. -/
-def wpMatchChain? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := goal.withContext do
-  let prog := info.prog
-  let some m ← liftMetaM <| Meta.matchMatcherApp? prog | return none
-  unless m.discrs.size == 1 && m.remaining.isEmpty do return none
-  let some outside ← outsideHole? info | return none
-  let d := m.discrs[0]!
-  unless outside d do return none
-  let .lam _ _ T _ := m.motive | return none
-  if T.hasLooseBVars then return none
-  let some chain ← mkMatchChainCached m.matcherName | return none
-  let us := m.matcherLevels.toList
-  let args := m.params ++ #[← shareCommon T, d] ++ m.alts
-  let rhs ← shareCommon (chain.rhs.instantiateLevelParams chain.levelParams us)
-  let prog' ← instantiateRevBetaS (args.foldl (fun e _ => e.bindingBody!) rhs) args
-  let hprog := mkAppN (chain.proof.instantiateLevelParams chain.levelParams us) args
-  trace[Elab.Tactic.Do.vcgen] "match chain: {prog'}"
-  return some (← rewriteProg goal info prog' hprog)
-
-/-- Strategy 11a: abstract the condition of an `ite`, `dite` or `cond`, or a discriminant of a
-matcher, that mentions a variable outside the context of the abstract hole, such as a value that the
-run read from the concrete state. The value solver gives the abstract value `ad` with `d = ad` under
-the relation `Eq`, and the concrete program is rewritten to split on `ad`, so the split of
-`wpMatch?` gives the abstract program a condition in the hole's context. If the abstract program is
-a given split of the same kind with another condition `ad`, the value solver proves `d = ad`. For the
-entry `PureRefinement bc ba True Eq`, the programs `if bc < n then …` and `if ba < n then …` then
-split on `ba < n`. The concrete `if` also takes the `Decidable` instance of the given `if`. The guards of the solution are verification conditions. A matcher whose motive depends on its discriminants, or
-that names an equation of a discriminant, stays as it is. -/
-def wpAbstractCond? (scope : Scope) (goal : MVarId) (info : WRPApp) :
-    VCGenM (Option (List MVarId)) :=
-    goal.withContext do
-  let prog := info.prog
-  let isIte := prog.isAppOfArity ``ite 5
-  let isDite := prog.isAppOfArity ``dite 5
-  let isCond := prog.isAppOfArity ``cond 4
-  let abs ← instantiateMVarsIfMVarAppS info.abs
-  let outside? ← outsideHole? info
-  if outside?.isNone then
-    unless prog.getAppFn.isConst && abs.getAppFn.isConstOf prog.getAppFn.constName! &&
-      abs.getAppNumArgs == prog.getAppNumArgs do return none
-  let abstracts (i : Nat) : VCGenM Bool := do
-    let d := prog.getArg! i
-    if let some outside := outside? then return outside d
-    let ad := abs.getArg! i
-    if d.hasExprMVar || ad.hasExprMVar then return false
-    unless ← isDefEqS (← Sym.inferType d) (← Sym.inferType ad) do return false
-    if isIte || isDite then
-      -- The split decides both conditions by one instance.
-      return !((← isDefEqS d ad) && (← isDefEqS (prog.getArg! 2) (abs.getArg! 2)))
-    return !(← isDefEqS d ad)
-  -- The position of the abstracted argument: the condition, or the first discriminant of a matcher
-  -- whose motive does not depend on the discriminants.
-  let mut idx? : Option Nat := none
-  let mut optional := false
-  if isIte || isDite || isCond then
-    idx? := some 1
-    if let some outside := outside? then optional := !outside (prog.getArg! 1)
-  else if let some m ← liftMetaM <| Meta.matchMatcherApp? prog then
-    let independent ← liftMetaM <| Meta.lambdaTelescope m.motive fun ys body =>
-      pure (ys.size == m.discrs.size && !body.hasAnyFVar (ys.map (·.fvarId!)).contains)
-    if independent && m.discrInfos.all (·.hName?.isNone) then
-      let off := m.params.size + 1
-      idx? ← (List.range m.discrs.size).findSomeM? fun i => do
-        return if ← abstracts (off + i) then some (off + i) else none
-  let some idx := idx? | return none
-  let d := prog.getArg! idx
-  unless optional || (← abstracts idx) do return none
-  let T ← Sym.inferType d
-  let l ← Sym.getLevel T
-  let v := l.dec.getD Level.zero
-  let ad ← if outside?.isSome then shareCommon (← mkFreshExprMVar T) else pure (abs.getArg! idx)
-  let eqT ← mkAppNS (← mkConstS ``Eq [l]) #[T]
-  let gTy ← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v])
-    #[T, T, d, ad, ← mkConstS ``True, eqT]
-  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon gTy)
-  let same ← pure outside?.isNone <&&> isDefEqS d ad
-  let vcs ← if same then
-      g.mvarId!.assign (mkLambda `h .default (mkConst ``True) (mkApp2 (mkConst ``Eq.refl [l]) T d))
-      pure []
-    else if optional then
-      let saved ← (saveState : MetaM Meta.SavedState)
-      try solvePureRefinement scope scope.pureEnv g.mvarId!
-      catch _ => (saved.restore : MetaM Unit); return none
-    else solvePureRefinement scope scope.pureEnv g.mvarId!
-  let ad ← instantiateMVarsS ad
-  if outside?.any (· ad) || ad.hasExprMVar || (ad == d && !same) then return none
-  -- `hc : d = ad`
-  let hc := mkApp g (mkConst ``True.intro)
-  let fn := prog.getAppFn
-  let w ← Sym.getLevel (← Sym.inferType prog)
-  let args := prog.getAppArgs
-  let (prog', hprog) ← if !(isIte || isDite) then do
-      -- `cond` and matchers: replace the argument by `congrArg`.
-      let prog' ← mkAppNS fn (args.set! idx ad)
-      let progTy ← Sym.inferType prog
-      let motive := mkLambda `z .default T (mkAppN fn (args.set! idx (mkBVar 0)))
-      pure (prog', mkApp6 (mkConst ``congrArg [l, ← Sym.getLevel progTy]) T progTy d ad motive hc)
-    else do
-      let α := args[0]!
-      let inst ← if outside?.isSome then mkAppNS (← mkConstS ``Classical.propDecidable) #[ad]
-        else pure (abs.getArg! 2)
-      if isIte then
-        let prog' ← mkAppNS fn #[α, ad, inst, args[3]!, args[4]!]
-        let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α args[3]!)
-        let rflE := mkLambda `h .default (mkNot ad) (mkApp2 (mkConst ``Eq.refl [w]) α args[4]!)
-        pure (prog', mkAppN (mkConst ``ite_congr [w])
-          #[α, d, ad, args[3]!, args[4]!, args[3]!, args[4]!, args[2]!, inst, hc, rflT, rflE])
-      else do
-        -- `dite d t e` becomes `dite ad (fun h => t (hc ▸ h)) (fun h => e (hc ▸ h))`.
-        let notD ← mkAppNS (← mkConstS ``Not) #[d]
-        let notAd ← mkAppNS (← mkConstS ``Not) #[ad]
-        let hNot := mkApp6 (mkConst ``congrArg [1, 1]) (mkSort 0) (mkSort 0) d ad (mkConst ``Not) hc
-        let castT ← shareCommon (mkApp4 (mkConst ``Eq.mpr [0]) d ad hc (mkBVar 0))
-        let castE ← shareCommon (mkApp4 (mkConst ``Eq.mpr [0]) notD notAd hNot (mkBVar 0))
-        let t' ← mkLambdaS `h .default ad (← mkAppS args[3]! castT)
-        let e' ← mkLambdaS `h .default notAd (← mkAppS args[4]! castE)
-        let prog' ← mkAppNS fn #[α, ad, inst, t', e']
-        let rflT := mkLambda `h .default ad (mkApp2 (mkConst ``Eq.refl [w]) α (mkApp t' (mkBVar 0)))
-        let rflE := mkLambda `h .default notAd (mkApp2 (mkConst ``Eq.refl [w]) α (mkApp e' (mkBVar 0)))
-        pure (prog', mkAppN (mkConst ``dite_congr [w])
-          #[d, ad, α, args[2]!, inst, args[3]!, t', args[4]!, e', hc, rflT, rflE])
-  let g' ← rewriteProg goal info prog' hprog
-  trace[Elab.Tactic.Do.vcgen] "abstract condition: {d} ↦ {ad}"
-  return some (g' :: vcs)
-
 /-- Strategy 11b: split an `ite`/`dite`/`cond`/match program, or iota-reduce a matcher with a
 concrete discriminant. -/
 def wpMatch? (scope : Scope) (goal : MVarId) (info : WRPApp) :
@@ -1265,35 +575,6 @@ def wpFVarZeta? (goal : MVarId) (info : WRPApp) :
   trace[Elab.Tactic.Do.vcgen] "fvar-zeta: {(← fvarId.getUserName)}"
   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
   return some (← replaceProgDefEq goal info prog)
-
-/-- Record the dead-code goal
-`∀ cv av, (∀ R, PureRefinement cv av True R) → ∀ ss, ⊤ ⊑ Q cv av ss` for the postcondition `Q` of
-`info`, if a rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal
-without its postcondition, and the continuation in `Q` is dead code. The abstract value of the result
-`cv` is `av` under every relation `R`. Only a base lattice `Prop` has the goal. -/
-def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
-  let n := info.excessArgs.size
-  let relTy ← mkForallS `c .default info.Value (← mkForallS `a .default info.AValue (← mkSortS .zero))
-  let some ty ← withLocalDeclD `cv info.Value fun cv => withLocalDeclD `av info.AValue fun av => do
-      let cv ← mkFVarS cv.fvarId!
-      let av ← mkFVarS av.fvarId!
-      let some goal ← forallBoundedTelescope info.Pred n fun ss B => do
-          unless B.isProp do return none
-          let ss ← ss.mapM (mkFVarS ·.fvarId!)
-          let body ← betaS (← instantiateMVarsS info.args[20]!) (#[cv, av] ++ ss)
-          let top ← mkAppOptM ``Lean.Order.top #[mkSort 0, none]
-          let goal ← shareCommon (← mkAppM ``PartialOrder.rel #[top, body])
-          return some (← mkForallFVarsS ss goal)
-        | return none
-      let entry ← withLocalDeclD `R relTy fun R => do
-        let R ← mkFVarS R.fvarId!
-        mkForallFVarsS #[R] (← mkEntryType info.Value info.AValue cv av R)
-      return some (← mkForallFVarsS #[cv, av] (← mkForallS `h .default entry goal))
-    | return
-  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-  deadCandidatesExt.modifyState
-    (·.push { goal := g.mvarId!, holes, aValue := info.AValue, value := info.Value })
-  trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
 
 /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
 hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
@@ -1349,7 +630,7 @@ def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem
       mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
     postHoles.filterM fun h => do
       return !(← h.isAssigned) && !mentioned.result.contains h
-  unless dropped.isEmpty do recordDeadPost info dropped
+  unless dropped.isEmpty do recordDeadPost scope info dropped
   return some (.goals scope goals)
 
 /--
@@ -1468,12 +749,6 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
     if let some g ← wpReduceAbs? goal info then
       burnOne
       return .goals scope [g]
-    if let some (scope, gs) ← wpJoinPoint? scope goal info then
-      burnOne
-      return .goals scope gs
-    if let some gs ← wpHaveAbs? scope goal info then
-      burnOne
-      return .goals scope gs
     if let some (scope, gs) ← wpLet? scope goal info then
       burnOne
       return .goals scope gs
@@ -1487,12 +762,9 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
         return .goals scope [g]
     if let some gs ← wpAbstractCond? scope goal info then
       return .goals scope gs
-    if let some gs ← wpWeakenPost? goal info then
+    if let some gs ← wpWeakenPost? scope goal info then
       return .goals scope gs
     if let some gs ← wpMatch? scope goal info then
-      burnOne
-      return .goals scope gs
-    if let some gs ← wpAbsJump? scope goal info then
       burnOne
       return .goals scope gs
     if let some gs ← wpJump? scope goal info then

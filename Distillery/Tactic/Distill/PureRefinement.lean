@@ -102,6 +102,12 @@ structure PureEnv where
   pairs : Std.HashMap ExprPtr (Expr × Expr) := {}
   deriving Inhabited
 
+/-- The `PureRefinement` goal `PureRefinement c c' True R` at the universes of `T` and `τ`. -/
+def mkEntryType (T τ c c' R : Expr) : VCGenM Expr := do
+  let u := (← Sym.getLevel T).dec.getD .zero
+  let v := (← Sym.getLevel τ).dec.getD .zero
+  mkAppNS (← mkConstS ``Distillery.PureRefinement [u, v]) #[T, τ, c, c', ← mkConstS ``True, R]
+
 /-- The solutions of the value solver without a guard: for an abstract value `t`, the proof of
 `PureRefinement c t True R` and its type. `wpHole?` gives a hole applied to `t` the entry
 of a variable `y := t` from it. -/

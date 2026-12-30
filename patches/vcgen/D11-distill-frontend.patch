@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:01:26.931906699 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-23 15:01:26.963545995 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.148242815 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.149071827 +0000
 @@ -25,22 +25,39 @@
  public meta import Lean.Elab.Tactic.Grind.Basic
  public meta import Lean.Meta.Sym.ProofInstInfo

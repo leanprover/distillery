@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:36.265093789 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:36.277633895 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:16.824484870 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:16.825460690 +0000
 @@ -16,6 +16,7 @@
  import Lean.Elab.Tactic.VCGen.ExcessArgsFrame
  public import Lean.Meta.Sym.Apply
@@ -191,8 +191,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  /-! ## Split rules -/
  
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-29 09:29:36.265253657 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-29 09:29:36.272496156 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:16.824564488 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:16.825523574 +0000
 @@ -31,23 +31,29 @@
  open Lean.Elab.Tactic.VCGen
  

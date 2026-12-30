@@ -1,11 +1,13 @@
 module
 
 public import Distillery.Tactic.Distill.Shim
+public import Distillery.Tactic.Distill.Vendor.Util
 public import Distillery.Tactic.Distill.PureRefinement
 public import Distillery.Tactic.Distill.SpecDB
 public import Lean.Meta.Tactic.Grind.NormSymProcs
 public import Lean.Meta.Sym.Simp.Simproc
 public import Lean.Meta.Sym.InstantiateS
+import Lean.Meta.Sym.AbstractS
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.InstantiateMVarsS
 
@@ -396,11 +398,9 @@ proposition `t` open. The second component is the simplified proposition. -/
 def decideTest (t : Expr) : VCGenM (Option (Bool × Expr) × Expr) := do
   let some methods := (← read).simpMethods | return (none, t)
   let methods := { methods with post := methods.post >> reduceHEq >> Grind.NormSym.reduceCtorEq }
-  -- The run shares the persistent simp state of `runSimp`.
-  let st ← modifyGet fun s => (s.simpState, { s with simpState := {} })
-  let (r, st) ← Sym.Simp.SimpM.run (Sym.Simp.simp t) methods (← read).simpConfig st
-  modify fun s => { s with simpState := st }
-  let .step t' h .. := r | return (none, t)
+  -- The persistent simp state of the run holds results for the methods of the run only.
+  let .step t' h .. ← Sym.Simp.SimpM.run' (Sym.Simp.simp t) methods (← read).simpConfig
+    | return (none, t)
   if t'.isConstOf ``True then return (some (true, mkApp2 (mkConst ``of_eq_true) t h), t)
   if t'.isConstOf ``False then return (some (false, mkApp2 (mkConst ``of_eq_false) t h), t)
   return (none, t')
@@ -693,5 +693,92 @@ def outsideHole? (info : WRPApp) : VCGenM (Option (Expr → Bool)) := do
   let decl ← hole.getDecl
   let ys := abs.getAppArgs
   return some fun e => e.hasAnyFVar fun fv => !decl.lctx.contains fv && !ys.contains (.fvar fv)
+
+/-! ## The hole of the statement and new holes -/
+
+/-- Unseal the abstract program hole of a `Refinement` goal, so that rule application can assign
+it. Returns the hole. -/
+def unsealAbstractHole (goal : MVarId) : MetaM (Option MVarId) := do
+  let target := (← instantiateMVars (← goal.getType)).headBeta
+  unless target.isAppOfArity ``Distillery.Refinement 23 do return none
+  let .mvar mvarId := target.getAppArgs[14]!.getAppFn | return none
+  if (← mvarId.getDecl).kind matches .syntheticOpaque then
+    mvarId.setKind .natural
+  return some mvarId
+
+/-- Restore the local context of the hole, and check that the synthesized program uses only the
+free variables of that context. The unassigned metavariables of the program, which the run
+emitted as sealed goals, take the same context. -/
+def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
+  resolveDelayedHoles (mkMVar hole)
+  let restore (mv : MVarId) := modifyMCtx (·.modifyExprMVarDecl mv fun d =>
+    { d with lctx := decl.lctx, localInstances := decl.localInstances })
+  restore hole
+  let val ← instantiateMVars (mkMVar hole)
+  let outOfScope (e : Expr) := (e.find? fun e => e.isFVar && !decl.lctx.contains e.fvarId!).isSome
+  if outOfScope val then
+    throwRunVariable val
+  for mv in ← getMVars val do
+    if outOfScope (← instantiateMVars (← mv.getType)) then
+      throwError "distill: a hole of the synthesized abstract program has a type that mentions a \
+        variable that the run introduced"
+    restore mv
+
+/-- A fresh hole of type `β` in the current context. If `β` is a pair type `β₁ × β₂`, the
+hole is the pair of fresh holes for the components, so that a `match` on the witness reduces. -/
+partial def mkWitnessHole (β : Expr) : VCGenM Expr := do
+  let env ← getEnv
+  let .const S us := β.getAppFn | return ← shareCommon (← mkFreshExprMVar β)
+  unless S == ``Prod do return ← shareCommon (← mkFreshExprMVar β)
+  let some info := getStructureInfo? env S | return ← shareCommon (← mkFreshExprMVar β)
+  let ctor := getStructureCtor env S
+  let params := β.getAppArgs
+  unless params.size == ctor.numParams do return ← shareCommon (← mkFreshExprMVar β)
+  let mut ty := ctor.type.instantiateLevelParams ctor.levelParams us
+  for p in params do
+    let .forallE _ _ body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
+    ty := body.instantiate1 p
+  let mut fields := #[]
+  for _ in [0:info.fieldNames.size] do
+    let .forallE _ d body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
+    let f ← mkWitnessHole (← shareCommon d)
+    fields := fields.push f
+    ty := body.instantiate1 f
+  mkAppNS (← mkConstS ctor.name us) (params ++ fields)
+
+/-- Strategy 9b: introduce an existential on the `Prop` lattice. The witness of `pre ⊑ ∃ x, p x` is a
+fresh hole `?x` in the goal's context (`mkWitnessHole`), and the goal continues as `pre ⊑ p ?x`. The
+witness of type `Whole T` is one hole of type `T`. -/
+def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId) := do
+  unless α.isProp do return none
+  let_expr Exists β p := rhs | return none
+  let x ← if β.isAppOfArity ``Whole 1 then shareCommon (← mkFreshExprMVar β.appArg!)
+    else mkWitnessHole β
+  let px ← betaS p #[x]
+  let target ← goal.getType
+  let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (target.getAppArgs.set! 3 px))
+  goal.assign (mkApp5 (mkConst ``le_exists_of_le [← Sym.getLevel β]) β pre p x g)
+  return some g.mvarId!
+
+/-! ## Given abstract programs -/
+
+/-- Reduce the head of `e` with `reduceHead?`. A `match` on a pair variable `c` reduces by the η rule
+of pairs to its alternative at the kernel projections of `c`, which become `c.1` and `c.2`. -/
+def reduceHeadFold? (e : Expr) : VCGenM (Option Expr) := do
+  let some e' ← reduceHead? e | return none
+  unless e.getAppFn.isConst && (e'.find? (·.isProj)).isSome do return some e'
+  return some (← shareCommonInc (← Sym.foldProjs e'))
+
+/-- Reduce the head of a given abstract program, and substitute the `let` and `have` at its head. The
+abstract program `have i := a.1; if i < n then …` becomes `if a.1 < n then …`. -/
+def wpReduceAbs? (goal : MVarId) (info : WRPApp) : VCGenM (Option MVarId) := do
+  let abs ← instantiateMVarsIfMVarAppS info.abs
+  let abs' ← match abs.getAppFn with
+    | .mvar _ => return none
+    | .letE _ _ val body _ => mkAppRevS (← Sym.instantiateRevBetaS body #[val]) abs.getAppRevArgs
+    | _ =>
+      let some abs' ← reduceHeadFold? abs | return none
+      pure abs'
+  return some (← setAbs goal info abs')
 
 end Distillery.Tactic.Distill

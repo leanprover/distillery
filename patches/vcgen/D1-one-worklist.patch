@@ -1,107 +1,24 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-28 14:59:39.324653091 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-28 14:59:39.349269221 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.755510947 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.756389933 +0000
 @@ -17,6 +17,7 @@
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
-+public import Lean.Meta.Sym.AbstractS
++public import Distillery.Tactic.Distill.DeadCode
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
-@@ -112,6 +113,57 @@
-     | none => scope
-   return scope'
- 
-+/-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
-+`aValue` and `value` are the abstract and the concrete result types of the program that dropped the
-+postcondition. -/
-+structure DeadCandidate where
-+  goal : MVarId
-+  holes : Array MVarId
-+  aValue : Expr
-+  value : Expr
-+
-+/-- The dead-code goals of the run. The driver runs a candidate after the worklist is empty, if one
-+of its holes is still open: another branch can reach the hole first. -/
-+initialize deadCandidatesExt : SymExtension (Array DeadCandidate) ← registerSymExtension (pure {})
-+
-+/-- The open natural metavariables of `e`, the holes of an abstract program among them. -/
-+def openHoles (e : Expr) : VCGenM (Array MVarId) := do
-+  (← getMVars (← instantiateMVarsS e)).filterM fun m => do
-+    return (← m.getKind) matches .natural && !(← m.isAssigned)
-+
-+/-- The abstract and the concrete result types of the program of the goal `∀ ys, pre ⊑ rhs` or
-+`∀ ys, ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄`: those of the outermost `wrp` in `rhs`, or those of the triple. `wrp` and
-+`Refinement` take the arguments `CProg AProg CVal AVal` first. -/
-+def programResultTypes? (e : Expr) : Option (Expr × Expr) := do
-+  let B := e.getForallBody
-+  let rhs := if B.isAppOfArity ``PartialOrder.rel 4 then B.appArg! else B
-+  let e ← rhs.find? fun e => (isWRPApp? e).isSome || e.isAppOfArity ``Distillery.Refinement 23
-+  let (value, aValue) := (e.getArg! 2, e.getArg! 3)
-+  if value.hasLooseBVars || aValue.hasLooseBVars then none
-+  return (aValue, value)
-+
-+/-- Record the goal `ty` of dead code, if it has a program and open holes. -/
-+def recordDead (ty : Expr) : VCGenM Unit := do
-+  let some (aValue, value) := programResultTypes? ty | return
-+  let holes ← openHoles ty
-+  if holes.isEmpty then return
-+  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-+  deadCandidatesExt.modifyState (·.push { goal := g.mvarId!, holes, aValue, value })
-+  trace[Elab.Tactic.Do.vcgen] "dead branch {ty}"
-+
-+-- A goal `∀ ys, B` that the simplification of its hypotheses closes is dead code. The run distills
-+-- `B` without the propositions among `ys`. For `true = false → ⊤ ⊑ wrp γ y ?ay Q E s`, the
-+-- dead-code goal is `⊤ ⊑ wrp γ y ?ay Q E s`.
-+def recordVacuous (target : Expr) : VCGenM Unit := do
-+  let some ty ← forallTelescope target fun ys B => do
-+      let xs ← ys.filterM fun y => return !(← Meta.isProp (← y.fvarId!.getType))
-+      if xs.size == ys.size then return none
-+      let ty ← mkForallFVarsS xs B
-+      if ty.hasAnyFVar fun x => ys.any (·.fvarId! == x) then return none
-+      return some ty
-+    | return
-+  recordDead ty
-+
- /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
- `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
- the binders between two matches are introduced at once. The introduced equations `x = t` are
-@@ -122,7 +174,7 @@
+@@ -122,7 +123,7 @@
    let oldGoal ← instantiateBinderDomains oldGoal
    let start := (← oldGoal.getDecl).lctx.numIndices
    let mut goal ← match ← scope.simpGoal Sym.Simp.simpTelescope oldGoal with
 -    | .closed => return some (scope, [])
-+    | .closed => recordVacuous (← oldGoal.getType); return some (scope, [])
++    | .closed => recordVacuous scope (← oldGoal.getType); return some (scope, [])
      | .goal goal => pure goal
      | .noProgress => pure oldGoal
    let rintros := (← read).rintros
-@@ -539,6 +591,24 @@
-   let prog ← shareCommonInc (val.betaRev info.prog.getAppRevArgs)
-   return some (← replaceProgDefEq goal info prog)
- 
-+/-- Record the dead-code goal `∀ cv av ss, Q cv av ss` for the postcondition `Q` of `info`, if a
-+rule dropped `Q` with the open holes `holes`: the rule for a `throw` proves the goal without its
-+postcondition, and the continuation in `Q` is dead code. Only a base lattice `Prop` has the
-+goal. -/
-+def recordDeadPost (info : WRPApp) (holes : Array MVarId) : VCGenM Unit := do
-+  let n := info.excessArgs.size
-+  let some ty ← withLocalDeclD `cv info.Value fun cv => withLocalDeclD `av info.AValue fun av => do
-+      forallBoundedTelescope info.Pred n fun ss B => do
-+        unless B.isProp do return none
-+        let xs ← (#[cv, av] ++ ss).mapM (mkFVarS ·.fvarId!)
-+        let body ← betaS (← instantiateMVarsS info.args[20]!) xs
-+        return some (← mkForallFVarsS xs body)
-+    | return
-+  let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon ty) `dead
-+  deadCandidatesExt.modifyState
-+    (·.push { goal := g.mvarId!, holes, aValue := info.AValue, value := info.Value })
-+  trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
-+
- /-- Stop or raise on a program with no applicable spec. With `errorOnMissingSpec` (default), raise a
- hard error naming the program and the candidate specs; otherwise stop and emit the goal as a VC. -/
- def stopOrErrorOnMissingSpec (prog monad : Expr) (thms : Array SpecTheorem) :
-@@ -703,8 +773,17 @@
+@@ -703,8 +704,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -115,13 +32,13 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
 +    postHoles.filterM fun h => do
 +      return !(← h.isAssigned) && !mentioned.result.contains h
-+  unless dropped.isEmpty do recordDeadPost info dropped
++  unless dropped.isEmpty do recordDeadPost scope info dropped
    return some (.goals scope goals)
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-28 14:59:39.325991644 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-28 14:59:39.347377509 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.755578938 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.756446778 +0000
 @@ -13,6 +13,7 @@
  public import Distillery.Tactic.Distill.Solve
  public import Lean.Meta.Sym.Grind
@@ -146,7 +63,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -91,34 +94,74 @@
+@@ -91,34 +94,69 @@
      | .closed => return
      | .goal mvarId => goal := { goal with mvarId }
      | .noProgress => pure ()
@@ -165,11 +82,6 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    scope : Scope
 +  /-- A goal for dead code (`DeadCandidate`): it emits no verification conditions. -/
 +  dead : Bool := false
-+
-+/-- `true` iff the target of `goal` is `pre ⊑ wp …`, which `vcgen`'s own `solve` decomposes. -/
-+def isWPGoal (goal : MVarId) : MetaM Bool := do
-+  let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
-+  return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
  
  public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
    let mvarId ← preprocessMVar goal.mvarId
@@ -190,15 +102,15 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +    unless s.dead do
 +      goal ← processHypotheses goal
 +      if goal.inconsistent then
-+        mvarId.withContext do recordDead (← mvarId.getType)
++        mvarId.withContext do recordDead s.scope (← mvarId.getType)
 +        continue
 +    if ← isWPGoal goal.mvarId then
-+      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
-+      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.core goal reason
++      match ← Lean.Elab.Tactic.VCGen.solve s.scope.toCore goal.mvarId with
++      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
 +      | .goals core subgoals =>
 +        let subgoals ← handleInvariantSubgoals subgoals
 +        worklist := worklist ++ subgoals.reverse.map (fun mv =>
-+          { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
++          { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
 +      continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -221,15 +133,15 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +    if ← c.holes.anyM fun h => return !(← h.isAssigned) then
 +      let aValue ← instantiateMVarsS c.aValue
 +      if aValue.isMVar then discard <| isDefEqS aValue c.value
-+      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
++      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope := c.scope, dead := true }
 +      found := true
 +  unless found do break
  
  public structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 14:59:39.331362767 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-28 14:59:39.349362009 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.755651606 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.756507879 +0000
 @@ -103,6 +103,7 @@
  public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do

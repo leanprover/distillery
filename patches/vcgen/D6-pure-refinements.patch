@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:48.000252793 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 15:42:48.010648605 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.925915236 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.929865067 +0000
 @@ -11,6 +11,7 @@
  public import Lean.Elab.Tactic.VCGen.Simp
  public import Lean.Elab.Tactic.VCGen.RuleCache
@@ -10,8 +10,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Lean.Elab.Tactic.VCGen.JoinPoint
  public import Distillery.Tactic.Distill.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:42:48.000577886 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 15:42:48.009019974 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.925980463 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.929924996 +0000
 @@ -78,11 +78,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
@@ -36,7 +36,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    if record then
      goal ← processHypotheses goal
      if goal.inconsistent then return
-@@ -142,8 +145,14 @@
+@@ -137,8 +140,14 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -53,9 +53,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:42:48.000656122 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 15:42:48.009138380 +0000
-@@ -481,8 +481,11 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.926046662 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.929987279 +0000
+@@ -431,8 +431,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
    let args ← parseArgs stx goal.mvarId
@@ -69,3 +69,28 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
    for (n, alt) in args.ctx.invariantAlts do
      if n > result.invariants.size then
        logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
+diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Distill/Vendor/Util.lean
+--- a/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 07:27:16.929391223 +0000
++++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 07:27:16.930266394 +0000
+@@ -21,7 +21,8 @@
+ open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
+ 
+ /-- Walk `goal`'s local context from `scope.nextDeclIdx` onward, registering any
+-spec-shaped hypotheses as local specs. Advances `nextDeclIdx` to the current
++spec-shaped hypotheses as local specs, and the `PureRefinement` hypotheses as entries of
++`scope.pureEnv`. Advances `nextDeclIdx` to the current
+ context size so siblings share work. -/
+ public def Scope.collectLocalSpecs (scope : Scope) (goal : MVarId) : VCGenM Scope :=
+   goal.withContext do
+@@ -29,9 +30,10 @@
+     if scope.nextDeclIdx == lctx.decls.size then return scope
+     let scope ← lctx.foldlM (init := scope) (start := scope.nextDeclIdx) fun scope decl => do
+       if decl.isImplementationDetail then return scope
++      let scope := { scope with pureEnv := ← scope.pureEnv.insertLocal scope decl }
+       try
+         if let some thm ← mkSpecTheoremFromLocal decl.fvarId (eval_prio low) then
+-          return scope.insertSpec thm
++          return { scope with specs := scope.specs.insert thm }
+       catch _ => pure ()
+       return scope
+     return { scope with nextDeclIdx := lctx.decls.size }

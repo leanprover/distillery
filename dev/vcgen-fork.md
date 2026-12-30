@@ -5,14 +5,25 @@ This file is AI-generated.
 `distill` is a fork of `vcgen` (`Lean.Elab.Tactic.VCGen`). The fork consists of four parts:
 
 1. modules of `vcgen` that `distill` imports and calls unchanged,
-2. modules that a fixed translation table (`T1` to `T6` below) derives from the toolchain: the
-   modules of `vcgen`, its frontend, and the `Sym` unifier,
+2. modules that a fixed translation table (`T1` to `T7` below) derives from the toolchain: the
+   modules of `vcgen`, its frontend, the `Sym` unifier, and single declarations of other modules,
 3. a list of deviations, one patch each, in the order of `patches/vcgen/series`,
 4. hand-written modules: the goal metadata `WRPApp`, the counterparts `Shim` of the `vcgen` lemmas,
-   the holes of the abstract program `Holes`, the value solver `PureRefinement`, the simp and rintro sets, `synth_def` and `sym_simp_synth`.
+   the holes of the abstract program `Holes`, the value solver `PureRefinement`, the functions that the
+   patches call (`AbstractLet`, `Consequence`, `DeadCode`, `Hypotheses`, `Split`), the simp and rintro
+   sets, `synth_def` and `sym_simp_synth`.
 
 Every change to `vcgen` code that is not in the translation table is a deviation, and this
 document lists it with its intent, the place it changes, and its acceptance test.
+
+A function with a counterpart in core is core's function with a patch. So a change of core's function
+appears in the generated text or as a conflict of the patch. A counterpart outside of the translated
+modules is copied by `T7`. A function without a counterpart is in a hand-written module, and the patch
+contains its call. Three hand-written functions resemble a function of core. `simpTerm` calls the same
+simplifier as `simpJoinTerm` of the translated `JoinPoint`, and an import of `JoinPoint` is a cycle.
+`mkERelPointwisePremise` calls `mkPostPointwisePremise` of `RuleConstruction`, with the same cycle.
+`withAbstractBranches` abstracts the alternatives of a split as `SplitInfo.withAbstract` does, for a given
+condition or given discriminants.
 
 ## Layout
 
@@ -20,9 +31,11 @@ document lists it with its intent, the place it changes, and its acceptance test
 |---|---|
 | `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve`, `Driver` and `Frontend`, one file for each `vcgen` file it derives from, and the hand-written modules |
 | `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
-| `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the spec functions of `@[distill]`, the `@[distill]` attribute, and `Scope` |
+| `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the `@[distill]` attribute, and `Scope` |
 | `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill`, from `Lean/Elab/Tactic/VCGen/Frontend.lean` and the syntax of `Std/WP/Tactic.lean` (section "The frontend") |
 | `Distillery/Tactic/Distill/Vendor/SymUnify.lean` | the unifier of `D10`, from `Lean/Meta/Sym/Pattern.lean`, `Lean/Meta/Sym/Apply.lean` and `Lean/Elab/Tactic/VCGen/Util.lean` (`T6`) |
+| `Distillery/Tactic/Distill/Vendor/SpecAttr.lean` | the spec functions of `@[distill]`, from `Lean/Elab/Tactic/Do/Attr.lean` (`T7`) |
+| `Distillery/Tactic/Distill/Vendor/Util.lean` | `Scope.collectLocalSpecs`, `unfoldRefinement` and `reduceTopAppliedPre?`, from `VCGen/Context.lean` and `VCGen/Entails.lean` (`T7`) |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
@@ -30,7 +43,7 @@ document lists it with its intent, the place it changes, and its acceptance test
 | `scripts/rebase-series.py` | rewrites every patch of the series onto a changed translation table |
 
 `scripts/sync-vcgen.py` copies the source files of the translated modules from the pinned toolchain,
-applies `T1` to `T6`, and then applies the patches in `series`. With `--check`, it fails if its
+applies `T1` to `T7`, and then applies the patches in `series`. With `--check`, it fails if its
 output differs from a committed translated module. Every commit passes this check. So `diff` between
 the toolchain source and the committed tree shows exactly the translation and the deviations.
 
@@ -53,17 +66,24 @@ core modules and call their functions:
 
 ## The scope
 
-`Shim.lean` defines `Scope`, which extends core's `Scope` by two fields. Each translated module
+`Shim.lean` defines `Scope`, which extends core's `Scope` by three fields. Each translated module
 imports `Shim.lean`, and a name in the namespace `Distillery.Tactic.Distill` takes precedence over
 the same name in an opened namespace, so the name `Scope` of the translated text means this
 structure. The inherited fields keep their meaning: `specs` is the spec database of the `wrp`
 goals, `nextDeclIdx`, `lastLiftedPre?`, `joinPoints` and `eqs` serve the `wrp` goals as in core, and
 `substs` serves `D13`. A coercion maps a `Scope` to its core `Scope`, for core functions such as
-`runSimp`. The field `core` is the core `Scope` of the `wp` goals of `D1`, and the field `pureEnv`
-is the environment of the value solver of `D6`. A work item carries one `Scope`.
+`runSimp`. The field `core` is the core `Scope` of the `wp` goals of `D1`, the field `pureEnv`
+is the environment of the value solver of `D6`, and the field `absJoinPoints` holds the abstract side of
+each join point of `joinPoints` (`D5`). A work item carries one `Scope`.
+
+`Scope.toCore` gives the scope of a `wp` goal: the field `core` with `eqs`, `substs` and `lastLiftedPre?`
+of the `Scope`, since these three fields describe the local context. `Scope.ofCore` takes them back
+from the scope that core's `solve` returns. So for `o = some v` in the local context, core's `solve` reduces
+`match o with | some v => … | none => …` in a `wp` goal below a split of a `wrp` goal
+(`Regress/WpGoalFacts`).
 
 The translated `solve` calls `scope.collectLocalSpecs goal` at core's place, and the call reaches
-`Scope.collectLocalSpecs` of `Shim.lean`. As core's function, it walks the local context from
+`Scope.collectLocalSpecs` of `Vendor/Util.lean`, the copy of core's function. As core's function, it walks the local context from
 `nextDeclIdx`, and it extends two fields. A hypothesis `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or
 `pre ⊑ wrp γ c a Q E` becomes a spec at the priority `low`, as core makes a local `Triple` a spec.
 The `PureRefinement` hypotheses of a declaration become entries of `pureEnv`. So a branch sees
@@ -75,7 +95,7 @@ local spec.
 
 `scripts/sync-vcgen.py` applies these rules as regular expressions, in this order. `T1` to `T4`
 apply to the modules of `vcgen`, `T5` applies to `Frontend` after `T1` to `T4`, and `T2` and `T6`
-apply to `Vendor/SymUnify`.
+apply to `Vendor/SymUnify`. `T7`, `T3` and `T4` apply to `Vendor/SpecAttr` and `Vendor/Util`.
 
 `T1`. Namespaces and names. A public declaration in `_root_`, such as `Pattern.shareCommon` of
 `SpecDB`, is core's, and the translation drops it. The namespace `Lean.Elab.Tactic.VCGen` becomes
@@ -114,7 +134,7 @@ program, `info.args.take 7`, become `info.lemmaPrefix`: the 18 arguments of `wrp
 `a`.
 
 `T4`. Lemmas and functions. Each name in the left column becomes the name in the right column. The
-lemmas and `unfoldRefinement` are in `Shim.lean`:
+lemmas are in `Shim.lean`, and the functions in `Vendor/SpecAttr.lean` and `Vendor/Util.lean`:
 
 | `vcgen` | `distill` |
 |---|---|
@@ -130,7 +150,7 @@ lemmas and `unfoldRefinement` are in `Shim.lean`:
 | `specThm.instantiate` | `SpecAttr.SpecTheorem.instantiate specThm` |
 
 Core's `SpecTheorem.instantiate` brings a spec into the form `pre ⊑ wp …` by `tripleToWpProof?`.
-The translated `SpecTheorem.instantiate` of `SpecDB` calls `refinementToWrpProof?` of `Shim.lean`
+The translated `SpecTheorem.instantiate` of `SpecDB` calls `refinementToWrpProof?` of `Vendor/SpecAttr.lean`
 instead, which brings a `Refinement` spec into the form `pre ⊑ wrp …` by the field
 `Refinement.le_wrp`, built from the arguments of the spec's type. So `@[distill]` and `distill [h]`
 register a `Refinement` spec as it is, as `@[spec]` and `vcgen [h]` register a `Triple` spec.
@@ -183,6 +203,22 @@ become `Sym.isOffset?` and `Sym.inferType`, `pattern.isInstance` becomes
 `rule.apply g` becomes `BackwardRule.apply g rule`. `Lean.Meta.Sym.BackwardRule.applyChecked`
 becomes `BackwardRule.applyChecked` under `open Lean.Elab.Tactic.VCGen in`.
 
+`T7`. Copied declarations. Each module of the table `COPIES` of `scripts/sync-vcgen.py` holds the
+declarations that the table names, with their docstrings, in the order of the table, under the imports of
+the table:
+
+- `Vendor/SpecAttr`, of `Lean/Elab/Tactic/Do/Attr.lean`: `tripleToWpProof?`, `progArgIdx?`, `selectProg`,
+  `mkSpecPatternFromExpr`, `mkSpecTheorem`, `mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and
+  `mkSpecTheoremFromStx`. If the file declares a name in several namespaces, the last one counts, which is
+  the declaration of `Lean.Elab.Tactic.VCGen`.
+- `Vendor/Util`, of `VCGen/Context.lean`: `Scope.collectLocalSpecs`, and of `VCGen/Entails.lean`:
+  `unfoldTriple` and `reduceTopAppliedPre?`.
+
+The modifier `private` is removed. `Triple` with its 11 arguments becomes `Distillery.Refinement` with its
+23, `wp` becomes `Distillery.wrp`, `Triple.le_wp` becomes `Refinement.le_wrp`, the binder `x` of the program
+in `progArgIdx?` becomes `c`, and the cached rule `tripleIntro` becomes `refinementIntroRule`. If the
+toolchain has no declaration of the list, the script fails.
+
 ## The frontend
 
 `Frontend` is the translation of core's `VCGen/Frontend.lean` together with the `vcgen` syntax of
@@ -221,7 +257,8 @@ names the deviation.
 and `@[spec]` database.
 
 **Change.** `work` sends a goal `pre ⊑ wp …` to `vcgen`'s `solve` with the field `core` of the
-scope of the work item, and stores the core scope that `solve` returns in that field. A backward
+scope of the work item and the facts of its local context (`Scope.toCore`), and stores the core scope
+that `solve` returns (`Scope.ofCore`). A backward
 rule that assigns a metavariable of the goal, such as the hole of the abstract program, also
 returns the arguments that its unification leaves open, such as the abstract continuation `?a₂` of
 `RefSpec.bind`.
@@ -230,16 +267,16 @@ returns the arguments that its unification leaves open, such as the abstract con
 The frontend fills the two spec databases of the scope. `mkContext` reads `@[distill]` for the
 field `specs`, which serves the `wrp` goals, and `@[spec]` for the field `core`, which serves the
 `wp` goals. Each entry of the list is elaborated once. A `Refinement` or `pre ⊑ wrp …` spec
-(`mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Shim.lean`) goes
+(`mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and `mkSpecTheoremFromStx` of `Vendor/SpecAttr.lean`) goes
 to the first database, a `Triple` or `pre ⊑ wp …` spec (core's functions) to the second, and every
 other entry is a simp lemma of both. `-foo` erases `foo` from both databases.
 
-The worklist also distills dead code. In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
+The worklist also distills dead code (`DeadCode.lean`). In `(do let _ ← get; throw "e") >>= fun _ => pure 2`, the rule
 for `throw` proves its goal without the postcondition, so no rule assigns the hole of the abstract
 continuation of `pure 2`. `applySpec` records a candidate, the goal `∀ cv av ss, Q cv av ss` of the
 dropped postcondition `Q` (`recordDeadPost`). After the worklist is empty, `work` runs each
 candidate with a hole that is still open, since another branch can reach the hole first, and
-repeats. A candidate is a dead work item: its proof is discarded, and `emitVC` cleans up its
+repeats. A candidate runs in the scope of the goal that recorded it. It is a dead work item: its proof is discarded, and `emitVC` cleans up its
 verification conditions, which assigns the holes of their equations, without recording them.
 
 A branch whose hypotheses simplify to `False` is dead code as well. For the premise
@@ -354,7 +391,7 @@ relation over the concrete and the abstract value.
 **Intent.** The run fills a hole of the abstract program only with terms in the hole's context.
 
 **Change.** The module `Distillery/Tactic/Distill/Holes.lean` states and implements the solution of a
-hole. `solve` calls `wpHole?` before the other steps on a program. For the goal at a hole `?F ts`, it returns
+hole, and `AbstractLet.lean` the abstract program of a `have` and of a join point. `solve` calls `wpHole?` before the other steps on a program. For the goal at a hole `?F ts`, it returns
 the goal at a hole `?G ys` with distinct variables `ys`. For the pattern `() (a, b)` it assigns
 `?F := fun _ p => ?G p.1 p.2` (`Regress/MixedHole`, `Regress/HolePatterns`). `applySpecs` fills `?G ys` through a
 fresh metavariable `?b` of the goal's context (`fillAbstractHole`), once for all candidates, and restores
@@ -364,7 +401,7 @@ extended by `ys`, as core's `?H` of a join point has the context of the join poi
 run introduced after `?G`, such as a concrete loop value, is outside of every later hole of `?b`, and the
 run abstracts it through its entry (`Regress/LoopValueScope`). The variables `ys` are inside of the hole,
 such as `a` in the condition `a = n` of an `if` at the start of a body `?fa (a, b)` (`outsideHole?`,
-`Regress/PairHoleCond`). The hunk also defines `rhsExistsIntro?` and `mkWitnessHole`.
+`Regress/PairHoleCond`).
 
 If a `binderNameHint` of the spec names the variables of a tuple `(i, o)`, the program binds the reads by these
 names, `fun p => have i := p.1; have o := p.2; ?G i o`, in the encoding of the `do` elaborator
@@ -377,8 +414,8 @@ A hole `?F k` at a closed key `k` waits for all its keys. For the cells `?F 1`, 
 `Regress/ClosedKeySplit`, `closeWaitingHoles` assigns
 `?F := fun x => if x = 1 then ?G₁ else if x = 2 then ?G₂ else ?G₃` after the run, where
 `Classical.propDecidable` decides the tests. `HoleClause.decide` runs the simp set of the run and
-`reduceCtorEq` on the persistent simp state, as the private function `runCachedSimp` of core's
-`VCGen/Simp.lean` does. If a goal reaches the waiting hole at a pattern without a key, this pattern defines
+`reduceCtorEq` with an empty cache, since the cache of the run holds results of its own simprocs
+(`Regress/KeyTestCache`). If a goal reaches the waiting hole at a pattern without a key, this pattern defines
 `?F`, and `closeWaitingHoles` compares the programs at the keys with it (`Regress/PostponedOpenArg`). The run
 reads the program of a hole at a second goal and in this comparison. `finishHoles` first gives the
 holes of a program without open metavariables an ordinary assignment: the continuation `?k` of a bind occurs
@@ -389,7 +426,9 @@ The program of a waiting hole at a key is an `if` on closed conditions. If no sp
 concrete program is a split, `wpSimpAbs?` continues at the branch that the simp set of the run selects
 (`Regress/HolePatterns`). The same step reduces the projections of constructors in a given abstract
 program, so a spec can state such a projection (`Regress/HoleSteps`). A test
-that the simp set leaves open, and two programs that differ, are errors (`Regress/PostponedKeyError`). The
+that the simp set leaves open, and two programs that differ, are errors (`Regress/PostponedKeyError`).
+An open key is such a case: `?F (some 1)` and `?F (some x)` give no program, in both orders, since `?F` is a
+`match` on its argument with a test inside of the `some` branch. The
 dead-code candidates of `D1` count a waiting hole as filled, so dead code adds no key to it
 (`Regress/PostponedDeadKey`). A hole with a delayed assignment `?G ys := ?b` counts as filled as well
 (`Regress/DeadFilledHole`).
@@ -401,13 +440,14 @@ A variable that the type of `?F` mentions is a constant for `?F`, and the patter
 (`isRigidFVar`, `Regress/HoleTypes`).
 
 A `let` or `have` of a pure value distills into a `let` or `have` of the abstract value
-(`wpHaveAbs?`). For `have x := e; b` and an abstract hole, the hole becomes
+(`wpAbstractLet?`, called by core's `wpLet?`). For `have x := e; b` and an abstract hole, the hole becomes
 `have x' := ?e'; ?k x'`. The value solver closes `PureRefinement x ?e' True ?R` for the local
 definition `x := e`, and the run continues on `b` and `?k x'` with the entry
 `PureRefinement x x' True R`. The abstract type of `x'` and the relation `R` come from the rule that
 abstracts `e`. For `let offset := v + 1; set (s + offset)`, the abstract program is
 `have offset' := v + 1; set (x + offset')`. If no rule abstracts `e`, the run fails with the error
-of the value solver. A value that core's `isDuplicable` accepts is substituted, as in core. A full application of the
+of the value solver. A `have` in the function of an application, as in `(have x := e; f) a`, stays a `have`
+as well (`Regress/BindingForms`). A value that core's `isDuplicable` accepts is substituted, as in core. A full application of the
 constructor of a non-recursive structure is duplicable as well if all its fields are duplicable.
 `isDuplicable` ignores the parameters of the structure, such as the types `α` and `β` of
 `Prod.mk α β a b`, as core's `isDuplicable` ignores the type and the instance of `OfNat.ofNat`. So
@@ -415,12 +455,15 @@ the read `have __s := (b, c)` of two loop variables leaves no binding in the abs
 (`Regress/PairRead`), and neither does `have p := Point.mk s v` (`Regress/StructRead`).
 
 A join point `have jp := fun xs => k xs; body` of the do-elaborator distills into an abstract join
-point (`wpJoinPoint?`). The value `k` can also be a constant or a partial application, such as
+point (`registerJoinPoint`, for each name that core's `isJoinPointName` accepts). A given abstract program
+gets no join point: the spec of a jump states one abstract program, and each jump of
+`have jp := …; if b then jp 1 else jp 2` meets another branch of the given program
+(`Regress/BindingForms`). The value `k` can also be a constant or a partial application, such as
 `have jp := store; body`. The abstract hole becomes `have jp' := ?k'; ?B jp'`. Each join parameter
 `xᵢ` gets an abstract parameter `xᵢ'` with the entry `PureRefinement xᵢ xᵢ' True Rᵢ`, and a `PUnit`
 parameter stays as it is. The goal for `body` receives `jp'` and the spec
 `∀ xs ss x₁' h₁ … xₙ' hₙ, ?H xs ss → ⊤ ⊑ wrp γ (jp xs) (jp' xs') Q E ss`, and the goal for the
-join RHS is the same entailment for `k xs` and `?k' xs'`. At a jump `jp vs` (`wpAbsJump?`), the value
+join RHS is the same entailment for `k xs` and `?k' xs'`. At a jump `jp vs` (`wpJump?`, `abstractJump?`), the value
 solver abstracts each argument `vᵢ` to `vᵢ'`, the abstract program becomes `jp' vs'`, and the spec
 closes the goal. `finalizeJoinPoint` assigns `?H` as for `vcgen +jp`, before the run reaches the
 join RHS. So the run distills the join RHS once: for three consecutive `if`s that update a mutable
@@ -457,12 +500,12 @@ returns, so `g` meets them assigned. The step `g` can assign a hole through a
 verification condition, so the check follows `g`. The `grind` step `distill` alone does not check
 the hole.
 
-**Acceptance.** `D8` calls `rhsExistsIntro?`. Tests: `Regress/RuleTieOrder` and `PureRefinement` for
+**Acceptance.** Tests: `Regress/RuleTieOrder` and `PureRefinement` for
 the frontend, `Regress/HoleScope`, `Regress/LoopValueScope`,
 `Regress/PairHoleCond`, `Regress/PairRead`, `Regress/InvariantNames`, `Regress/MixedHole`, `Regress/ClosedHoleArg`,
 `Regress/ClosedKeySplit`, `Regress/TailReshape`, `Regress/PostponedKeyError`,
-`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/HolePatterns`, `Regress/HoleTypes`, `Regress/HoleSteps`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
-`Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/JumpSplit`,
+`Regress/PostponedOpenArg`, `Regress/PostponedDeadKey`, `Regress/KeyTestCache`, `Regress/HolePatterns`, `Regress/HoleTypes`, `Regress/HoleSteps`, `Regress/DeadFilledHole`, `Regress/HoleArg`, `Regress/FailedRuleUndo`, `Regress/NoSpecStop`, `Regress/Have`,
+`Regress/CalleeSpecBinder`, `Regress/CalleeSpecName`, `Regress/JoinPoint`, `Regress/BindingForms`, `Regress/JumpSplit`,
 `Regress/Split`. Bench: without the cache of the rule of consequence, `solve` of `MatchSplit`
 takes up to 174 % more instructions.
 
@@ -541,7 +584,7 @@ has the η-reduced alternatives of a matcher. The splits of an assertion use
 applies. The abstract program is the same split over one fresh
 abstract branch per alternative: for a matcher, the same matcher into the abstract program type,
 over the pattern variables of each concrete alternative. A matcher that eliminates only into `Prop`
-splits the concrete side only. Before the split, `wpAbstractCond?` abstracts a condition or a
+splits the concrete side only. The functions that prepare a split are in `Split.lean`. Before the split, `wpAbstractCond?` abstracts a condition or a
 discriminant that mentions a variable outside the context of the abstract hole, such as a value that
 the run read from the concrete state: the value solver gives its abstract value `ad` with `d = ad`
 under `Eq`, and the concrete program is rewritten to split on `ad` (`ite_congr`, `dite_congr`, or
@@ -580,7 +623,8 @@ the kernel takes 11 % more instructions on `MatchSplit`.
 **Intent.** An existential on the right side of an entailment is solved by synthesis.
 
 **Change.** `solve` turns `pre ⊑ ∃ x, p x` on the `Prop` lattice into `pre ⊑ p ?x`, with `?x` a
-fresh hole in the goal's context (`Distillery.Tactic.Distill.le_exists_of_le`). For a tuple type the witness is
+fresh hole in the goal's context (`rhsExistsIntro?` of `Holes.lean`, by
+`Distillery.Tactic.Distill.le_exists_of_le`). For a tuple type the witness is
 the tuple of fresh holes (`mkWitnessHole`), so that a `match` on it reduces.
 
 **Acceptance.** Tests: `Regress/ExistsHole`, `Regress/Lockstep`, `Regress/MixedHole`.
@@ -642,11 +686,9 @@ attribute `tactic_alt`.
 **Intent.** The equation of a fixed return relation such as `fun cv av => ⌜cv = av⌝` reaches the
 local context as an equation, so that the engine substitutes it.
 
-**Change.** `normalizePre?` rewrites a precondition `⌜φ⌝ s₁ … sₙ` to `⌜φ⌝` by
-`CompleteLattice.ofProp_apply`, before `barePreIntro?`. `ofPropPreIntro?` then lifts `φ`, and
-`D13` substitutes its equations.
-`reducePointwiseAppliedPre?` folds `ofProp_apply` over the state arguments, as core's
-`reduceTopAppliedPre?` folds `top_apply`.
+**Change.** `reduceTopAppliedPre?` also rewrites a precondition `⌜φ⌝ s₁ … sₙ` to `⌜φ⌝`: it folds
+`CompleteLattice.ofProp_apply` over the state arguments, as it folds `top_apply` for `⊤ s₁ … sₙ`.
+`ofPropPreIntro?` then lifts `φ`, and `D13` substitutes its equations.
 
 **Acceptance.** Test: `Regress/OfPropAppliedPre`.
 
@@ -657,7 +699,7 @@ needs. An equation among the binders of a postcondition stays a hypothesis, so t
 of `D6` abstracts its variable by the entry of the next binder.
 
 **Change.** `forallIntro?` records the hypotheses `x = t` in `Scope.substs` only for `liftPre`.
-After the introduction, `substLiftedEq` rewrites the target by each new entry with
+After the introduction, `substLiftedEq` of `Hypotheses.lean` rewrites the target by each new entry with
 `Lean.Sym.imp_subst`, and `liftPre` removes the new entries from `Scope.substs`.
 
 **Acceptance.** Test: `Regress/LiftedEquations`. Bench: with the entries in `Scope.substs`, the
@@ -685,7 +727,7 @@ abstract body. The abstract loop then has the form that the `do` elaborator give
 
 **Change.** A spec binds the loop value by `∀ c : Whole βc` and the abstract witness by
 `∃ a' : Whole βa` (`RefSpec.forIn_fixLoop_lockstep`). `forallIntro?` applies no `@[vcgen_rintro]` rule
-to a binder of type `Whole T`, and `introsWholeN` introduces it at the type `T`. `rhsExistsIntro?`
+to a binder of type `Whole T`, and `introsWholeN` of `Hypotheses.lean` introduces it at the type `T`. `rhsExistsIntro?`
 takes one hole of type `T` as the witness. A spec states the entry of such a binder at the type
 `T`, by `PureRefinement (CV := βc) (AV := βa) c a True Rel`. The solver of `D6` derives the entry of
 `c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
@@ -710,7 +752,7 @@ On a toolchain update:
 2. If a patch fails to apply, rewrite the patch from its intent in this document. Record
    whether the hunks applied exactly, applied with an offset, or needed a rewrite.
    If the script names a declaration that the toolchain does not have, update the list
-   `UNIFIER_SOURCES` of `T6` from the toolchain sources.
+   `UNIFIER_SOURCES` of `T6` or `COPIES` of `T7` from the toolchain sources.
 3. If a deviation is now in `vcgen`, delete its patch and its entry.
    If the translation table changes, run `scripts/rebase-series.py <rev>` with the last commit
    `<rev>` of the old table. The script merges each patch onto the new translation, and it stops at

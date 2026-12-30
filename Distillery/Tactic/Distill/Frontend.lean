@@ -427,34 +427,6 @@ def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := goal.with
     untilPat? }
   return { config, ctx, scope, invariantAlts? }
 
-/-- Unseal the abstract program hole of a `Refinement` goal, so that rule application can assign
-it. Returns the hole. -/
-def unsealAbstractHole (goal : MVarId) : MetaM (Option MVarId) := do
-  let target := (← instantiateMVars (← goal.getType)).headBeta
-  unless target.isAppOfArity ``Distillery.Refinement 23 do return none
-  let .mvar mvarId := target.getAppArgs[14]!.getAppFn | return none
-  if (← mvarId.getDecl).kind matches .syntheticOpaque then
-    mvarId.setKind .natural
-  return some mvarId
-
-/-- Restore the local context of the hole, and check that the synthesized program uses only the
-free variables of that context. The unassigned metavariables of the program, which the run
-emitted as sealed goals, take the same context. -/
-def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
-  resolveDelayedHoles (mkMVar hole)
-  let restore (mv : MVarId) := modifyMCtx (·.modifyExprMVarDecl mv fun d =>
-    { d with lctx := decl.lctx, localInstances := decl.localInstances })
-  restore hole
-  let val ← instantiateMVars (mkMVar hole)
-  let outOfScope (e : Expr) := (e.find? fun e => e.isFVar && !decl.lctx.contains e.fvarId!).isSome
-  if outOfScope val then
-    throwRunVariable val
-  for mv in ← getMVars val do
-    if outOfScope (← instantiateMVars (← mv.getType)) then
-      throwError "distill: a hole of the synthesized abstract program has a type that mentions a \
-        variable that the run introduced"
-    restore mv
-
 /-- `vcgen` step inside `sym => …` blocks. -/
 @[grind_tactic Grind.distillTac]
 def evalSymDistill : Lean.Elab.Tactic.Grind.GrindTactic := fun stx =>

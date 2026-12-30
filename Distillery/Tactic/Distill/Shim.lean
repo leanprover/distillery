@@ -5,6 +5,7 @@ public import Lean.Elab.Tactic.VCGen.Util
 public import Lean.Meta.Sym.AlphaShareBuilder
 public import Lean.Meta.Sym.InstantiateS
 public import Distillery.Refinement
+public import Distillery.Tactic.Distill.Vendor.SpecAttr
 public import Distillery.Tactic.Distill.WRPApp
 public import Distillery.Tactic.Distill.PureRefinement
 
@@ -79,12 +80,20 @@ theorem le_exists_of_le {α : Sort u} {pre : Prop} {p : α → Prop} (x : α) (h
 theorem le_of_holds {pre q : Prop} (h : q) : pre ⊑ q :=
   fun _ => h
 
-/-- Unfold `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` into the underlying entailment `P ⊑ wrp γ c a Q E`. -/
-def unfoldRefinement (goal : MVarId) : VCGenM MVarId := do
+/-- The backward rule for `Refinement.intro`, which `unfoldRefinement` applies. -/
+initialize refinementIntroRuleExt : SymExtension (Option BackwardRule) ← registerSymExtension (pure none)
+
+/-- The rule of `refinementIntroRuleExt`, built once for each run. -/
+def refinementIntroRule : SymM BackwardRule := do
+  if let some rule ← refinementIntroRuleExt.getState then return rule
   let rule ← mkBackwardRuleFromDecl ``Distillery.Refinement.intro
-  let .goals [goal] ← rule.apply goal
-    | throwError "Failed to unfold the Refinement target of {goal}"
-  return goal
+  refinementIntroRuleExt.modifyState fun _ => some rule
+  return rule
+
+/-- `true` iff the target of `goal` is `pre ⊑ wp …`, which `vcgen`'s own `solve` decomposes. -/
+def isWPGoal (goal : MVarId) : MetaM Bool := do
+  let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
+  return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
 
 /-- Replace the abstract program of the goal `pre ⊑ wrp γ c a Q E s₁ … sₙ` by `b`. -/
 def setAbs (goal : MVarId) (info : WRPApp) (b : Expr) : VCGenM MVarId := do
@@ -96,103 +105,58 @@ def setAbs (goal : MVarId) (info : WRPApp) (b : Expr) : VCGenM MVarId := do
   goal.assign g
   return g.mvarId!
 
-/-- The concrete program of a spec conclusion `⦃P⦄ c ⪯[γ] a ⦃Q; E⦄` or `pre ⊑ wrp γ c a Q E`. -/
-def selectProg (type : Expr) : MetaM (Option Expr) := do
-  if type.getAppFn.isConstOf ``Distillery.Refinement then
-    return type.getAppArgs[13]?
-  match_expr type with
-  | PartialOrder.rel _α _inst _pre rhs =>
-    if rhs.getAppFn.isConstOf ``Distillery.wrp then
-      return rhs.getAppArgs[WRPApp.progIdx]?
-    return none
-  | _ => return none
-
-def mkSpecPatternFromExpr (expr : Expr) (levelParams : List Name := []) : MetaM Sym.Pattern := do
-  let (pattern, _) ← Sym.mkPatternFromExprWithKey expr levelParams fun type => do
-    let some prog ← selectProg type
-      | throwError "unexpected kind of spec theorem; expected `Refinement` or `⊑ wrp`{indentExpr type}"
-    return (prog, ())
-  return eraseUnusedVarsFromPattern pattern
-
-def mkSpecTheorem (type : Expr) (proof : SpecProof) (prio : Nat) : MetaM (Option SpecTheorem) := do
-  let (levelParams, expr) ← proof.getProof
-  let type ← instantiateMVars type
-  let (_, _, type) ← forallMetaTelescope type
-  let type ← whnfR type
-  let some _ ← selectProg type | return none
-  let pattern ← mkSpecPatternFromExpr expr levelParams
-  return some { pattern, proof, kind := .triple, priority := prio, conjunctivePre := true }
-
-def mkSpecTheoremFromConst (declName : Name) (prio : Nat := eval_prio default) :
-    MetaM (Option SpecTheorem) := do
-  let info := (← getAsyncConstInfo declName).toConstantVal
-  mkSpecTheorem info.type (.global declName) prio
-
-def mkSpecTheoremFromLocal (fvar : FVarId) (prio : Nat := eval_prio default) :
-    MetaM (Option SpecTheorem) := do
-  let some decl ← fvar.findDecl? | throwError "invalid 'distill', local declaration {fvar.name} not found"
-  mkSpecTheorem decl.type (.local fvar) prio
-
-def mkSpecTheoremFromStx (ref : Syntax) (proof : Expr) (prio : Nat := eval_prio default) :
-    MetaM (Option SpecTheorem) := do
-  let type ← inferType proof
-  mkSpecTheorem type (.stx (← mkFreshId) ref proof) prio
-
-def refinementToWrpProof? (proof type : Expr) : MetaM (Option (Expr × Expr)) := do
-  let type ← whnfR type
-  if type.isAppOfArity ``Distillery.Refinement 23 then
-    let lvls := type.getAppFn.constLevels!
-    let proof := mkAppN (.const ``Distillery.Refinement.le_wrp lvls) (type.getAppArgs.push proof)
-    let type ← instantiateMVars (← inferType proof)
-    return some (proof, type)
-  else if type.isAppOfArity ``PartialOrder.rel 4 then
-    return some (proof, type)
-  else
-    return none
-
 initialize distillSpecExt : SpecExtension ← registerSimpleScopedEnvExtension { mkSpecExt with name := `distillSpecMap }
 
 initialize registerBuiltinAttribute {
   name := `distill
-  descr := "a `Refinement` or `pre ⊑ wrp …` spec for the distill fork of vcgen"
+  descr := "a `Refinement` or `pre ⊑ wrp …` spec, an equation or a definition for the distill fork of vcgen"
+  applicationTime := .afterCompilation
   add := fun declName stx kind => do
     let prio ← getAttrParamOptPrio stx[1]
-    let some thm ← MetaM.run' do mkSpecTheoremFromConst declName prio
-      | throwError "invalid 'distill', expected `Refinement` or `⊑ wrp`"
-    distillSpecExt.add thm kind
+    MetaM.run' do
+      if let some thm ← mkSpecTheoremFromConst declName prio then
+        distillSpecExt.add thm kind
+      else try
+        distillSpecExt.addSimpSpecTheoremsFromConst declName prio kind
+      catch _ =>
+        throwError "invalid 'distill', expected `Refinement`, `⊑ wrp`, an equation or a definition"
 }
 
 /-- The `@[distill]` database in scope. -/
 def getDistillSpecTheorems : CoreM SpecTheorems :=
   return distillSpecExt.getState (← getEnv)
 
+/-- The abstract side of a join point: the abstract join point `abs`, and for each join parameter the
+abstract type and the relation of its entry, or `none` for a `PUnit` parameter, which `abs` takes as it
+is. -/
+structure AbsJoinPoint where
+  abs : Expr
+  params : Array (Option (Expr × Expr))
+  deriving Inhabited
+
 /-- The scope of a work item. The fields of core's `Scope` serve the `wrp` goals, and `specs` holds
 the `@[distill]` specs and the local `Refinement` and `pre ⊑ wrp …` specs. -/
 structure Scope extends Lean.Elab.Tactic.VCGen.Scope where
-  /-- The scope of the `wp` goals, for core's `solve`. -/
+  /-- The scope of the `wp` goals, for core's `solve`. `Scope.toCore` gives it the facts of the local
+  context. -/
   core : Lean.Elab.Tactic.VCGen.Scope
   /-- The environment of the value solver. -/
   pureEnv : PureEnv := {}
+  /-- The abstract side of the join points of `joinPoints`. -/
+  absJoinPoints : FVarIdMap AbsJoinPoint := {}
   deriving Inhabited
 
 instance : Coe Scope Lean.Elab.Tactic.VCGen.Scope := ⟨Scope.toScope⟩
 
-/-- Walk `goal`'s local context from `scope.nextDeclIdx` onward, as core's
-`Scope.collectLocalSpecs`. A `Refinement` or `pre ⊑ wrp …` hypothesis becomes a local spec at the
-priority `low`, and the `PureRefinement` entries of a hypothesis go to `scope.pureEnv`. Advances
-`nextDeclIdx` to the current context size so siblings share work. -/
-def Scope.collectLocalSpecs (scope : Scope) (goal : MVarId) : VCGenM Scope :=
-  goal.withContext do
-    let lctx ← getLCtx
-    if scope.nextDeclIdx == lctx.decls.size then return scope
-    let scope ← lctx.foldlM (init := scope) (start := scope.nextDeclIdx) fun scope decl => do
-      if decl.isImplementationDetail then return scope
-      let scope := { scope with pureEnv := ← scope.pureEnv.insertLocal scope decl }
-      try
-        if let some thm ← mkSpecTheoremFromLocal decl.fvarId (eval_prio low) then
-          return { scope with specs := scope.specs.insert thm }
-      catch _ => pure ()
-      return scope
-    return { scope with nextDeclIdx := lctx.decls.size }
+/-- The scope of a `wp` goal: `scope.core` with the equations and the lifted precondition of `scope`,
+which describe the local context. -/
+def Scope.toCore (scope : Scope) : Lean.Elab.Tactic.VCGen.Scope :=
+  { scope.core with
+    eqs := scope.eqs, substs := scope.substs, lastLiftedPre? := scope.lastLiftedPre? }
+
+/-- The scope of the subgoals of a `wp` goal, for the scope `core` that core's `solve` returns. -/
+def Scope.ofCore (scope : Scope) (core : Lean.Elab.Tactic.VCGen.Scope) : Scope :=
+  { scope with
+    core, eqs := core.eqs, substs := core.substs, lastLiftedPre? := core.lastLiftedPre? }
 
 end Distillery.Tactic.Distill

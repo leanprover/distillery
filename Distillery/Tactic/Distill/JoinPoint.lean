@@ -7,6 +7,7 @@ Authors: Sebastian Graf
 module
 
 public import Distillery.Tactic.Distill.Shim
+public import Distillery.Tactic.Distill.AbstractLet
 public import Lean.Elab.Tactic.VCGen.Context
 import Lean.Elab.Tactic.VCGen.Simp
 public import Lean.Elab.Tactic.VCGen.WPApp
@@ -133,23 +134,39 @@ partial def latticeOfOrder? (instPO : Expr) : SymM (Option Expr) := do
 
 /-- Register the join point `jp := val` that the goal `goal : pre ⊑ wp⟦…⟧ post eposts ss` binds, so
 that the jumps below `goal` share one proof of `val`. Returns the new scope and the goals for the
-program of `goal` and for `val`, or `none` if `jp` is no join point under `+jp` or the goal's order has no lattice. -/
+program of `goal` and for `val`, or `none` if `jp` is no join point or the goal's order has no lattice.
+
+The hole `filled` of the abstract program becomes `have jp' := ?k; ?B jp'`. The spec of a jump and the goal
+for `val` relate `jp xs` to `jp' xs'` and `val xs` to `?k xs'`, for abstract parameters `xs'` with the entries
+`hᵢ : PureRefinement xᵢ xᵢ' True Rᵢ`. A goal with a given abstract program registers no join point. -/
 public def registerJoinPoint (scope : Scope) (goal : MVarId) (jp : FVarId) (val : Expr)
-    (info : WRPApp) : VCGenM (Option (Scope × List MVarId)) := goal.withContext do
-  unless (← read).useJP && isJoinPointName (← jp.getUserName) && val.isLambda do
+    (info : WRPApp) (filled : Option (MetavarDecl × Array Expr × Expr)) :
+    VCGenM (Option (Scope × List MVarId)) := goal.withContext do
+  let some filled := filled | return none
+  unless isJoinPointName (← jp.getUserName) do
     return none
   let goalTy ← goal.getType
   let_expr PartialOrder.rel α inst _ _ := goalTy | return none
   let jpFVar ← mkFVarS jp
   let jpTy ← Sym.inferType jpFVar
-  let numParams ← Lean.Elab.Tactic.Do.getNumJoinParams jpTy info.Prog
+  let some numParams ← liftMetaM <| observing? <|
+      Lean.Elab.Tactic.Do.getNumJoinParams jpTy info.Prog
+    | return none
+  let name := (← jp.getUserName).eraseMacroScopes
+  let some (absLet, params) ← filled.2.2.mvarId!.withContext do
+      let some (params, absTy) ← abstractJoinParams? jpTy numParams (← Sym.inferType filled.2.2)
+        | return none
+      return some (← mkAbstractLet filled name absTy (nondep := true), params)
+    | return none
   let lctx ← getLCtx
   let localInsts ← getLocalInstances
   -- `mkForallFVarsS` below abstracts `xs` over `betaS val xs`. The abstraction skips a subterm
   -- without `xs` only if the `maxFVar` cache has an entry for it. `val` contains the values of all
   -- join points that follow `jp`, and each of them is abstracted again when it is registered.
   discard <| getMaxFVar? val
-  let some (hyp, top, specTy, rhsTy) ← forallBoundedTelescope jpTy numParams fun xs _ => do
+  let some (hyp, top, specTy, rhsTy) ← withLocalDeclD absLet.name absLet.type fun jp' => do
+      let jp' ← share jp'
+      forallBoundedTelescope jpTy numParams fun xs _ => do
       forallBoundedTelescope info.Pred info.excessArgs.size fun ss B => do
     let xs ← xs.mapM (share ·)
     let ss ← ss.mapM (share ·)
@@ -159,44 +176,48 @@ public def registerJoinPoint (scope : Scope) (goal : MVarId) (jp : FVarId) (val 
     let top ← mkAppNS (← mkConstS ``Lean.Order.top [u]) #[B, instB]
     let hyp ← share (← mkFreshExprMVarAt lctx localInsts
       (← mkForallFVarsS (xs ++ ss) (← mkSortS .zero)) .syntheticOpaque)
-    let entails (prog : Expr) : VCGenM Expr := do
-      let wp ← mkAppNS (← mkAppNS info.head (info.args.set! WRPApp.progIdx prog)) ss
+    let entails (prog abs : Expr) : VCGenM Expr := withAbstractParams params xs fun xs' entries => do
+      let args := (info.args.set! WRPApp.progIdx prog).set! (WRPApp.progIdx + 1) (← mkAppNS abs xs')
+      let wp ← mkAppNS (← mkAppNS info.head args) ss
       let rel ← mkAppNS (← mkConstS ``PartialOrder.rel goalTy.getAppFn.constLevels!)
         #[α, inst, top, wp]
-      mkForallFVarsS (xs ++ ss) (← mkForallS `h .default (← mkAppNS hyp (xs ++ ss)) rel)
-    return some (hyp.mvarId!, top, ← entails (← mkAppNS jpFVar xs), ← entails (← betaS val xs))
+      mkForallFVarsS (xs ++ ss ++ entries) (← mkForallS `h .default (← mkAppNS hyp (xs ++ ss)) rel)
+    return some (hyp.mvarId!, top, ← mkLambdaFVarsS #[jp'] (← entails (← mkAppNS jpFVar xs) jp'),
+      ← entails (← betaS val xs) absLet.value)
     | return none
   let rhs ← share (← mkFreshExprSyntheticOpaqueMVar rhsTy (← goal.getTag))
-  let goal ← goal.replaceTargetDefEqFast (← mkLetS `__do_jp_spec specTy rhs goalTy)
-  let .goal decls goal ← Sym.introN goal 1
-    | throwError "vcgen +jp: failed to introduce the proof of{indentExpr specTy}"
-  let spec ← mkFVarS decls[0]!
+  let (abs, spec, goal) ← absLet.intro goal `__do_jp_spec specTy rhs
   let joinPoint : JoinPoint :=
     { spec, top, hyp, rhsGoal := rhs.mvarId!, numStates := info.excessArgs.size }
   modify fun s => { s with
     pendingJoinPoints := s.pendingJoinPoints.insert joinPoint.rhsGoal (joinPoint, #[]) }
-  let scope := { scope with joinPoints := scope.joinPoints.insert jp joinPoint }
+  let scope := { scope with
+    joinPoints := scope.joinPoints.insert jp joinPoint
+    absJoinPoints := scope.absJoinPoints.insert jp { abs, params } }
   return some (scope, [goal, joinPoint.rhsGoal])
 
 /-- Close the goal `⊤ ⊑ wp⟦jp args⟧ post eposts ss` of a jump to a join point of `scope` with
-`__do_jp_spec args ss ?pf`, where `finalizeJoinPoint` assigns `?pf : ?H args ss`. A jump with a
-precondition other than `⊤` unfolds `jp` instead. -/
+`__do_jp_spec args ss v₁' h₁ … vₙ' hₙ ?pf`, where `finalizeJoinPoint` assigns `?pf : ?H args ss`, and
+`abstractJump?` gives the abstract arguments `vᵢ'` with their entries `hᵢ`. A jump with a precondition
+other than `⊤` unfolds `jp` instead. -/
 public def wpJump? (scope : Scope) (goal : MVarId) (info : WRPApp) :
     VCGenM (Option (List MVarId)) := do
   let some fv := info.prog.getAppFn.fvarId? | return none
   let some jp := scope.joinPoints.get? fv | return none
+  let some absJP := scope.absJoinPoints.get? fv | return none
   goal.withContext do
   let_expr PartialOrder.rel _ _ pre _ := (← goal.getType) | return none
   unless pre == jp.top do return none
   unless info.excessArgs.size == jp.numStates do
     throwError "vcgen +jp: the jump{indentExpr info.prog}\ndoes not have {jp.numStates} states"
   let args ← (info.prog.getAppArgs ++ info.excessArgs).mapM (reduceHead ·)
+  let some (goal, entries, vcs) ← abstractJump? scope goal info absJP args | return none
   let pf ← share (← mkFreshExprSyntheticOpaqueMVar (← mkAppNS (← mkMVarS jp.hyp) args))
-  goal.assign (← mkAppNS jp.spec (args.push pf))
+  goal.assign (← mkAppNS jp.spec (args ++ entries |>.push pf))
   modify fun s => { s with
     pendingJoinPoints := s.pendingJoinPoints.modify jp.rhsGoal fun (jp, jumps) =>
       (jp, jumps.push { proof := pf.mvarId!, args, scope }) }
-  return some []
+  return some vcs
 
 /-- The locals of `jump` after `__do_jp_spec`. -/
 def jumpLocals (jp : JoinPoint) (jump : Jump) : MetaM (Array LocalDecl) := do

@@ -26,6 +26,7 @@ forward simulation proof applies, one program construct at a time.
 Three kinds of rules drive a run of `distill`:
 
 * `@[distill]` rules are `Refinement` or `pre ⊑ wrp …` theorems keyed by the concrete program.
+  An equation of two concrete programs, or a definition, rewrites the concrete program, as for `@[spec]`.
   A spec is such a rule for one concrete operation, in the namespace `Distillery.RefSpec`. Its
   name follows `Spec` of `Std.WP`: `RefSpec.<op>_<Monad>` holds for every concretization, and
   `RefSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers

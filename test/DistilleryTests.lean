@@ -20,6 +20,7 @@ import DistilleryTests.Regress.InvariantNames
 import DistilleryTests.Regress.LiftedEquations
 import DistilleryTests.Regress.CongrArity
 import DistilleryTests.Regress.ClosedKeySplit
+import DistilleryTests.Regress.KeyTestCache
 import DistilleryTests.Regress.PostponedDeadKey
 import DistilleryTests.Regress.DeadFilledHole
 import DistilleryTests.Regress.DeadThrowValue
@@ -31,8 +32,10 @@ import DistilleryTests.SymSimpSynth
 import DistilleryTests.Regress.Split
 import DistilleryTests.Regress.Have
 import DistilleryTests.Regress.JoinPoint
+import DistilleryTests.Regress.BindingForms
 import DistilleryTests.Regress.SimpEntry
 import DistilleryTests.Regress.LocalSpec
+import DistilleryTests.Regress.WpGoalFacts
 import DistilleryTests.Regress.DeadCode
 import DistilleryTests.Regress.ThrowBind
 import DistilleryTests.Regress.ThrowResultType

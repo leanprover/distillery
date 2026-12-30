@@ -111,11 +111,6 @@ structure WorkItem where
   /-- A goal for dead code (`DeadCandidate`): it emits no verification conditions. -/
   dead : Bool := false
 
-/-- `true` iff the target of `goal` is `pre ⊑ wp …`, which `vcgen`'s own `solve` decomposes. -/
-def isWPGoal (goal : MVarId) : MetaM Bool := do
-  let_expr PartialOrder.rel _ _ _ rhs := (← goal.getType).consumeMData | return false
-  return (Lean.Elab.Tactic.VCGen.isWPApp? rhs).isSome
-
 public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   let mvarId ← preprocessMVar goal.mvarId
   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
@@ -133,16 +128,16 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
     unless s.dead do
       goal ← processHypotheses goal
       if goal.inconsistent then
-        mvarId.withContext do recordDead (← mvarId.getType)
+        mvarId.withContext do recordDead s.scope (← mvarId.getType)
         continue
     if ← isWPGoal goal.mvarId then
       match ← Profile.measure (fun _ => "solve wp") <|
-          Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
-      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.core goal reason
+          Lean.Elab.Tactic.VCGen.solve s.scope.toCore goal.mvarId with
+      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
       | .goals core subgoals =>
         let subgoals ← handleInvariantSubgoals subgoals
         worklist := worklist ++ subgoals.reverse.map (fun mv =>
-          { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
+          { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
       continue
     match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
     | .stop reason =>
@@ -173,7 +168,7 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
         return !(← h.isAssigned) && !(← h.isDelayedAssigned) && !postponed.contains h then
       let aValue ← instantiateMVarsS c.aValue
       if aValue.isMVar then discard <| isDefEqS aValue c.value
-      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope, dead := true }
+      worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope := c.scope, dead := true }
       found := true
   unless found do break
 

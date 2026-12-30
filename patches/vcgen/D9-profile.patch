@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:37.004375971 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-29 09:29:37.005815501 +0000
-@@ -376,7 +376,8 @@
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:17.051589629 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:17.052413294 +0000
+@@ -377,7 +377,8 @@
    -- parameters.
    let info ← info.schematic
    -- Instantiate the spec theorem, creating metavars for all universally quantified params
@@ -11,7 +11,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    -- Equality specs (the simp side of `@[spec]`) are normalized to `⊑ wp` form, then handled like
    -- any ordinary `⊑ wp` spec.
    let (specProof, specType) ←
-@@ -398,16 +399,19 @@
+@@ -399,16 +400,19 @@
    let unify (i : Nat) : OptionT MetaM Unit := do
      guard <| ← if i ≥ 9 && i ≤ 16 then withDefault <| isDefEqGuarded specInfo.args[i]! info.args[i]!
        else withReducible <| approxDefEq <| isDefEqGuarded specInfo.args[i]! info.args[i]!
@@ -37,7 +37,7 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    -- Use local excess-state binders so explicit post premises can be re-lifted to `⊑`.
    -- Name them positionally from `stateArgNames` (else `s`) so the rule's binders carry good names.
    let mut ss := #[]
-@@ -416,12 +420,14 @@
+@@ -417,12 +421,14 @@
      let ty ← Meta.inferType info.excessArgs[i]
      ssTypes := ssTypes.push ty
      ss := ss.push <| ← mkFreshExprMVar (userName := stateArgNames[i]?.getD `s) ty
@@ -54,8 +54,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    let type ← normalizeLevels (← preprocessType type₀)
    let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-29 09:29:37.001259918 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-29 09:29:37.005917913 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:17.051666023 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:17.052465471 +0000
 @@ -50,7 +50,8 @@
    let γ := ExprPtr.mk info.concretization
    let key := (specThm.proof.key, ExprPtr.mk info.instWP, γ, info.excessArgs.size)
@@ -67,9 +67,9 @@ diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill
    let rule ← rule.shareCommon
    specRuleCacheExt.modifyState (·.insert key rule)
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:37.005248929 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-29 09:29:37.010022396 +0000
-@@ -421,7 +421,8 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.051821674 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.052779788 +0000
+@@ -369,7 +369,8 @@
    if (nonDependentDomains? resTy numStates).isNone then return none
    let rel ← mkAppNS c #[α, inst]
    let rule ← mkBackwardRuleForAssertionSplitCached splitInfo rel numStates inPre
@@ -79,7 +79,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      | throwError "Failed to apply split rule for {indentExpr e}"
    return some goals
  
-@@ -1524,7 +1525,8 @@
+@@ -542,7 +543,8 @@
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
    let (goal, filled) ← fillAbstractHole goal info
@@ -89,7 +89,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    restoreHoleScope filled
    return some goals
-@@ -1596,11 +1598,15 @@
+@@ -596,11 +598,15 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -109,7 +109,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      let mut mentioned : CollectMVars.State := {}
      for g in goals do
        mentioned := (← instantiateMVarsS (← g.getType)).collectMVars mentioned
-@@ -1623,7 +1629,7 @@
+@@ -623,7 +629,7 @@
    if candidates.isEmpty then return ← stopOrErrorOnMissingSpec info.prog info.M candidates
    let postHoles ← openHoles info.args[20]!
    let saved ← (saveState : MetaM Meta.SavedState)
@@ -119,27 +119,27 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      if let some res ← applySpec scope goal info thm filledGoal filled postHoles then
        return res
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-29 09:29:37.003726055 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-29 09:29:37.006156899 +0000
-@@ -135,14 +135,15 @@
-         mvarId.withContext do recordDead (← mvarId.getType)
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:17.051885810 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:17.052848951 +0000
+@@ -131,14 +131,15 @@
+         mvarId.withContext do recordDead s.scope (← mvarId.getType)
          continue
      if ← isWPGoal goal.mvarId then
--      match ← Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
+-      match ← Lean.Elab.Tactic.VCGen.solve s.scope.toCore goal.mvarId with
 +      match ← Profile.measure (fun _ => "solve wp") <|
-+          Lean.Elab.Tactic.VCGen.solve s.scope.core goal.mvarId with
-       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.core goal reason
++          Lean.Elab.Tactic.VCGen.solve s.scope.toCore goal.mvarId with
+       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
        | .goals core subgoals =>
          let subgoals ← handleInvariantSubgoals subgoals
          worklist := worklist ++ subgoals.reverse.map (fun mv =>
-           { goal := { goal with mvarId := mv }, scope := { s.scope with core }, dead := s.dead })
+           { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
        continue
 -    match ← solve s.scope goal.mvarId with
 +    match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
      | .stop reason =>
        emitVC s.scope goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
      | .goals scope subgoals =>
-@@ -150,7 +151,8 @@
+@@ -146,7 +147,8 @@
        -- value and the precondition.
        let subgoals ← subgoals.flatMapM fun mv => do
          if ← isPureRefinementGoal mv then
@@ -150,9 +150,9 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 09:29:37.003812293 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-29 09:29:37.009391699 +0000
-@@ -481,7 +481,7 @@
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.051954221 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.052919065 +0000
+@@ -431,7 +431,7 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
    let args ← parseArgs stx goal.mvarId

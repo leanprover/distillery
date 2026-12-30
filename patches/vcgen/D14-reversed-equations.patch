@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-28 14:21:37.533343829 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-28 14:21:37.534321141 +0000
-@@ -106,23 +106,29 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.258698677 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.260029155 +0000
+@@ -105,23 +105,29 @@
      trace[Elab.Tactic.Do.vcgen] "Rintro rule {entry.declName} does not apply"
    return none
  
@@ -35,8 +35,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 +      return { scope with eqs := scope.eqs.insert xId (t, d.fvarId) }
    return scope'
  
- /-- A goal for dead code: its proof is discarded, and it serves the synthesis of its open holes.
-@@ -409,7 +415,7 @@
+ /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
+@@ -311,7 +317,7 @@
    mkAppNS (← mkConstS m.matcherName m.matcherLevels.toList)
      (m.params ++ #[m.motive] ++ m.discrs ++ m.alts ++ m.remaining)
  
@@ -45,7 +45,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  its discriminants `x`, when the matcher reduces once `t` replaces `x`. Returns the reduct `e'` and a
  proof of `e = e'`. -/
  def reduceMatchByEq? (scope : Scope) (splitInfo : Lean.Elab.Tactic.Do.SplitInfo) (e : Expr) :
-@@ -425,8 +431,10 @@
+@@ -327,8 +333,10 @@
      let xTy ← Sym.inferType x
      let eTy ← Sym.inferType e
      let f := mkLambda `x .default xTy (withDiscr (.bvar 0)).toExpr

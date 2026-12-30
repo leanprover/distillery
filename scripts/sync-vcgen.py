@@ -2,10 +2,10 @@
 """Regenerate the generated modules of `Distillery/Tactic/Distill/` from the pinned toolchain.
 
 Each generated module is copied from the toolchain, rewritten by the translation table (`T1` to
-`T6` of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`. The modules of `MODULES`
+`T7` of `dev/vcgen-fork.md`), and then patched by `patches/vcgen/series`. The modules of `MODULES`
 derive from the `vcgen` sources `Lean/Elab/Tactic/VCGen/<mod>.lean`. `Frontend` also receives the
 `vcgen` syntax of `Std/WP/Tactic.lean`. `Vendor/SymUnify` derives from the declarations of
-`UNIFIER_SOURCES`.
+`UNIFIER_SOURCES`, and each module of `COPIES` from the declarations that it lists.
 
 Usage: `scripts/sync-vcgen.py` writes the tree. `scripts/sync-vcgen.py --check` fails if the
 committed tree differs from the regenerated one. `scripts/sync-vcgen.py --raw <dir>` writes the
@@ -52,7 +52,22 @@ UNIFIER_IMPORTS = ["Lean.Meta.Sym.InferType", "Lean.Meta.Sym.Offset"]
 # The source of the syntax of `Frontend`, and its declarations.
 SYNTAX_SOURCE = ("Std/WP/Tactic.lean", ["vcgen"])
 
-GENERATED = MODULES + [UNIFIER]
+# The modules that copy single declarations of a source file, with their imports.
+COPIES = {
+    "Vendor/SpecAttr": (
+        ["Lean.Elab.Tactic.VCGen.Context", "Distillery.Refinement"],
+        [("Lean/Elab/Tactic/Do/Attr.lean", [
+            "tripleToWpProof?", "progArgIdx?", "selectProg", "mkSpecPatternFromExpr",
+            "mkSpecTheorem", "mkSpecTheoremFromConst", "mkSpecTheoremFromLocal",
+            "mkSpecTheoremFromStx"])]),
+    "Vendor/Util": (
+        ["Distillery.Tactic.Distill.Shim", "Lean.Elab.Tactic.VCGen.Entails",
+         "Lean.Meta.Sym.InferType"],
+        [("Lean/Elab/Tactic/VCGen/Context.lean", ["Scope.collectLocalSpecs"]),
+         ("Lean/Elab/Tactic/VCGen/Entails.lean", ["unfoldTriple", "reduceTopAppliedPre?"])]),
+}
+
+GENERATED = MODULES + [UNIFIER] + list(COPIES)
 
 NAME_RULES = [
     # T1. Names. A public declaration in `_root_` is core's, and the translation drops it.
@@ -130,6 +145,18 @@ UNIFIER_RULES = [
     (r"← rule\.apply (\S+)", r"← BackwardRule.apply \1 rule"),
     (r"(?s)^(/--(?:(?!-/).)*?-/\n)(public )?def Lean\.Meta\.Sym\.BackwardRule\.applyChecked\b",
      r"open Lean.Elab.Tactic.VCGen in\n\1\2def BackwardRule.applyChecked"),
+]
+
+# T7. The copied declarations.
+COPY_RULES = [
+    (r"^private ", ""),
+    (r"\(← read\)\.backwardRules\.tripleIntro\b", "(← refinementIntroRule)"),
+    (r"``Triple\.le_wp\b", "``Distillery.Refinement.le_wrp"),
+    (r"``Triple 11\b", "``Distillery.Refinement 23"),
+    (r"``wp\b", "``Distillery.wrp"),
+    (r"^def tripleToWpProof\?", "def refinementToWrpProof?"),
+    (r"== `x then", "== `c then"),
+    (r"invalid 'spec'", "invalid 'distill'"),
 ]
 
 # Imports of a translated sibling import the translated module as well as the original.
@@ -302,6 +329,26 @@ def unifier(src: pathlib.Path) -> str:
     return module_section(apply_rules(UNIFIER_RULES, "".join(lines)), False)
 
 
+def copies(name: str, src: pathlib.Path) -> str:
+    imports, sources = COPIES[name]
+    paths = [p for p, _ in sources]
+    header = (src / paths[0]).read_text().split("-/\n", 1)[0] + "-/\n"
+    text = notice(header, paths) + "module\n\n"
+    text += "".join(f"public import {i}\n" for i in imports)
+    text += "\npublic section\n\nopen Lean Meta Sym Sym.Internal\nopen Std.WP Lean.Order\n"
+    text += "\nnamespace Distillery.Tactic.Distill\n\n"
+    text += "open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr\n\n"
+    for path, decls in sources:
+        # A name of the list can be declared in several namespaces of the file, as in `Do/Attr.lean`.
+        # The last one is the one of `Lean.Elab.Tactic.VCGen`.
+        last = {n: c for n, c in commands((src / path).read_text()) if n in decls}
+        missing = set(decls) - set(last)
+        if missing:
+            sys.exit(f"sync-vcgen: the toolchain has no declaration {sorted(missing)}")
+        text += "".join(last[n].rstrip("\n") + "\n\n" for n in decls)
+    return apply_rules(COPY_RULES + GOAL_RULES, text) + "end Distillery.Tactic.Distill\n"
+
+
 def generate(dest: pathlib.Path, patches: bool = True) -> None:
     src = toolchain_src()
     dest.mkdir(parents=True, exist_ok=True)
@@ -310,6 +357,8 @@ def generate(dest: pathlib.Path, patches: bool = True) -> None:
         (dest / f"{mod}.lean").write_text(translate(mod, text, src))
     (dest / f"{UNIFIER}.lean").parent.mkdir(parents=True, exist_ok=True)
     (dest / f"{UNIFIER}.lean").write_text(unifier(src))
+    for name in COPIES:
+        (dest / f"{name}.lean").write_text(copies(name, src))
     series = PATCHES / "series"
     if patches and series.exists():
         for name in series.read_text().split():
