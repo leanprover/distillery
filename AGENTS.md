@@ -58,7 +58,7 @@ rules by priorities or by narrower keys.
 
 `Distillery/Tactic/Distill/` has two kinds of modules:
 
-- **Translated modules** (`Driver`, `Frontend`, `JoinPoint`, `RuleCache`, `RuleConstruction`,
+- **Translated modules** (`Driver`, `Entails`, `Frontend`, `JoinPoint`, `RuleCache`, `RuleConstruction`,
   `Solve`, `SpecDB`, `Vendor/SpecAttr`, `Vendor/SymUnify`, `Vendor/Util`): `scripts/sync-vcgen.py` derives them from the sources of
   the toolchain by the translation table of `dev/vcgen-fork.md`, then applies
   `patches/vcgen/series`. Every other change in these modules is a deviation.
@@ -67,8 +67,9 @@ rules by priorities or by narrower keys.
   `WRPApp`): ordinary code, outside the series.
 
 A function with a counterpart in core is core's function with a patch, so that a change of core
-appears in the diff or as a conflict. If the counterpart is in no translated module, add its name to
-`COPIES` of `scripts/sync-vcgen.py`. A function without a counterpart belongs to a hand-written module,
+appears in the diff or as a conflict. If the counterpart is in no translated module, add its module to
+`MODULES` of `scripts/sync-vcgen.py`, or add its name to `COPIES` if the module defines types or attributes
+that both engines share. A function without a counterpart belongs to a hand-written module,
 and the patch contains only the call.
 
 To change a translated module:

@@ -13,6 +13,7 @@ public import Lean.Elab.Tactic.VCGen.RuleCache
 public import Distillery.Tactic.Distill.RuleCache
 public import Distillery.Tactic.Distill.PureRefinement
 public import Lean.Elab.Tactic.VCGen.Entails
+public import Distillery.Tactic.Distill.Entails
 public import Lean.Elab.Tactic.VCGen.JoinPoint
 public import Distillery.Tactic.Distill.JoinPoint
 public import Distillery.Tactic.Distill.Vendor.SymUnify

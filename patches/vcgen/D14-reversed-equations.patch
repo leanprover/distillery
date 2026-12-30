@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.341924128 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.345474838 +0000
-@@ -105,23 +105,30 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.473750020 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.479079049 +0000
+@@ -106,23 +106,30 @@
      trace[Elab.Tactic.Do.vcgen] "Rintro rule {entry.declName} does not apply"
    return none
  
@@ -37,7 +37,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return scope'
  
  /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
-@@ -313,24 +320,28 @@
+@@ -314,24 +321,28 @@
  
  /-- Reduce the matcher application `e` with a hypothesis `h : x = t` of `scope.eqs` for one of
  its discriminants `x`, when the matcher reduces once `t` replaces `x`. Returns the reduct `e'` and a

@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.295975044 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.312161006 +0000
-@@ -17,6 +17,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.351705698 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.391703146 +0000
+@@ -18,6 +18,7 @@
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
@@ -9,7 +9,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
-@@ -122,7 +123,7 @@
+@@ -123,7 +124,7 @@
    let oldGoal ← instantiateBinderDomains oldGoal
    let start := (← oldGoal.getDecl).lctx.numIndices
    let mut goal ← match ← scope.simpGoal Sym.Simp.simpTelescope oldGoal with
@@ -18,7 +18,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      | .goal goal => pure goal
      | .noProgress => pure oldGoal
    let rintros := (← read).rintros
-@@ -703,8 +704,17 @@
+@@ -704,8 +705,17 @@
        goal.assign copy
        return some (.goals scope (goals.toList ++ fgoal.preVC :: sgs ++ split.subgoals))
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -37,8 +37,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.296825609 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.315053276 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.353639022 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.392105103 +0000
 @@ -13,6 +13,7 @@
  public import Distillery.Tactic.Distill.Solve
  public import Lean.Meta.Sym.Grind
@@ -142,8 +142,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  public structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.302096307 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.313585554 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.364728010 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.392242017 +0000
 @@ -103,6 +103,7 @@
  public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do

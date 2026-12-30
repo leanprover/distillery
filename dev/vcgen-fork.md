@@ -17,8 +17,10 @@ Every change to `vcgen` code that is not in the translation table is a deviation
 document lists it with its intent, the place it changes, and its acceptance test.
 
 A function with a counterpart in core is core's function with a patch. So a change of core's function
-appears in the generated text or as a conflict of the patch. A counterpart outside of the translated
-modules is copied by `T7`. A function without a counterpart is in a hand-written module, and the patch
+appears in the generated text or as a conflict of the patch. If a module of core defines only
+functions, the whole module is translated, so that each function calls the patched versions of the others. If
+it also defines types or attributes that both engines share, as `VCGen/Context.lean` defines `VCGenM` and
+`Do/Attr.lean` defines `SpecTheorem`, `T7` copies single functions. A function without a counterpart is in a hand-written module, and the patch
 contains its call. Three hand-written functions resemble a function of core. `simpTerm` calls the same
 simplifier as `simpJoinTerm` of the translated `JoinPoint`, and an import of `JoinPoint` is a cycle.
 `mkERelPointwisePremise` calls `mkPostPointwisePremise` of `RuleConstruction`, with the same cycle.
@@ -29,13 +31,13 @@ condition or given discriminants.
 
 | Path | Content |
 |---|---|
-| `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Solve`, `Driver` and `Frontend`, one file for each `vcgen` file it derives from, and the hand-written modules |
+| `Distillery/Tactic/Distill/` | the translated modules `SpecDB`, `RuleConstruction`, `RuleCache`, `Entails`, `JoinPoint`, `Solve`, `Driver` and `Frontend`, one file for each `vcgen` file it derives from, and the hand-written modules |
 | `Distillery/Tactic/Distill/WRPApp.lean` | the goal metadata that `T3` substitutes |
 | `Distillery/Tactic/Distill/Shim.lean` | the `wrp` lemmas and functions that `T4` substitutes, with the binder order of their `wp` counterparts, the `@[distill]` attribute, and `Scope` |
 | `Distillery/Tactic/Distill/Frontend.lean` | the tactic `distill`, from `Lean/Elab/Tactic/VCGen/Frontend.lean` and the syntax of `Std/WP/Tactic.lean` (section "The frontend") |
 | `Distillery/Tactic/Distill/Vendor/SymUnify.lean` | the unifier of `D10`, from `Lean/Meta/Sym/Pattern.lean`, `Lean/Meta/Sym/Apply.lean` and `Lean/Elab/Tactic/VCGen/Util.lean` (`T6`) |
 | `Distillery/Tactic/Distill/Vendor/SpecAttr.lean` | the spec functions of `@[distill]`, from `Lean/Elab/Tactic/Do/Attr.lean` (`T7`) |
-| `Distillery/Tactic/Distill/Vendor/Util.lean` | `Scope.collectLocalSpecs`, `unfoldRefinement` and `reduceTopAppliedPre?`, from `VCGen/Context.lean` and `VCGen/Entails.lean` (`T7`) |
+| `Distillery/Tactic/Distill/Vendor/Util.lean` | `Scope.collectLocalSpecs`, from `VCGen/Context.lean` (`T7`) |
 | `patches/vcgen/series` | the order of the deviation patches |
 | `patches/vcgen/D<n>-<name>.patch` | one patch for each deviation |
 | `scripts/sync-vcgen.py` | regenerates the translated modules from the toolchain in `lean-toolchain` |
@@ -53,14 +55,14 @@ the toolchain source and the committed tree shows exactly the translation and th
 keeps its solutions in the `SymM` extension `pureSolutionsExt`. The translated modules import these
 core modules and call their functions:
 
-- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `Entails`, `ExcessArgsFrame`, `Simp`:
+- `Context`, `Util`, `Reduce`, `BinderName`, `LatticeOp`, `ExcessArgsFrame`, `Simp`:
   phases 1 to 3 of `solve`, `introsExcessArgs`, `runSimp`, `runSubsts`, `cleanupVC`.
 - The spec database of `Do/Attr.lean`: the types `SpecTheorem`, `SpecTheorems` and `SpecProof`,
   `SpecProof.instantiate`, `mkSpecExt`, the `@[spec]` attribute. The types are core's because core's
   `Scope` holds the spec database, and the `Scope` of `distill` extends core's `Scope`.
 - `SpecDB`: `Pattern.shareCommon`.
 - `Do/VCGen/Split`: `SplitInfo` of the split rules.
-- `SpecDB`, `Solve`, `RuleConstruction`, `RuleCache`, `JoinPoint`, `Driver`: the `vcgen` goals of the
+- `SpecDB`, `Solve`, `RuleConstruction`, `RuleCache`, `Entails`, `JoinPoint`, `Driver`: the `vcgen` goals of the
   worklist (`D1`). A translated module imports its core original as well.
 - The `@[spec_invariant_type]` attribute: invariant holes of loop specs.
 
@@ -140,13 +142,14 @@ program, `info.args.take 7`, become `info.lemmaPrefix`: the 18 arguments of `wrp
 `a`.
 
 `T4`. Lemmas and functions. Each name in the left column becomes the name in the right column. The
-lemmas are in `Shim.lean`, and the functions in `Vendor/SpecAttr.lean` and `Vendor/Util.lean`:
+lemmas and the cached rule `refinementIntroRule` are in `Shim.lean`:
 
 | `vcgen` | `distill` |
 |---|---|
 | `Std.WP.Triple.intro` | `Distillery.Refinement.intro` |
 | `Triple` | `Distillery.Refinement` |
 | `unfoldTriple` | `unfoldRefinement` |
+| `(← read).backwardRules.tripleIntro` | `(← refinementIntroRule)` |
 | `WP.wp_mono_post_le` | `Distillery.wrp_mono_post_le` |
 | `WP.wp_mono_epost_le` | `Distillery.wrp_mono_erel_le` |
 | `WP.wp_mono_bot_le` | `Distillery.wrp_mono_bot_le` |
@@ -217,12 +220,11 @@ the table:
   `mkSpecPatternFromExpr`, `mkSpecTheorem`, `mkSpecTheoremFromConst`, `mkSpecTheoremFromLocal` and
   `mkSpecTheoremFromStx`. If the file declares a name in several namespaces, the last one counts, which is
   the declaration of `Lean.Elab.Tactic.VCGen`.
-- `Vendor/Util`, of `VCGen/Context.lean`: `Scope.collectLocalSpecs`, and of `VCGen/Entails.lean`:
-  `unfoldTriple` and `reduceTopAppliedPre?`.
+- `Vendor/Util`, of `VCGen/Context.lean`: `Scope.collectLocalSpecs`.
 
 The modifier `private` is removed. `Triple` with its 11 arguments becomes `Distillery.Refinement` with its
-23, `wp` becomes `Distillery.wrp`, `Triple.le_wp` becomes `Refinement.le_wrp`, the binder `x` of the program
-in `progArgIdx?` becomes `c`, and the cached rule `tripleIntro` becomes `refinementIntroRule`. If the
+23, `wp` becomes `Distillery.wrp`, `Triple.le_wp` becomes `Refinement.le_wrp`, and the binder `x` of the program
+in `progArgIdx?` becomes `c`. If the
 toolchain has no declaration of the list, the script fails.
 
 ## The frontend
@@ -480,7 +482,8 @@ recognizes the concrete state as outside of the hole.
 A split copies its postcondition `Q` into each branch. For `(if c then pure 1 else pure 2) >>= k`,
 the postcondition `fun cv av => wrp γ (k cv) (?a₂ av) Q' E` of the `if` contains the continuation,
 and each branch would prove `k` again, at its own value. If `Q` contains a `wrp`, `wpWeakenPost?`
-applies the rule of consequence before the split. The split gets the postcondition
+applies the rule of consequence before the split. This is a cut with the intermediate assertion `?H`, as a
+join point is. The split gets the postcondition
 `fun cv av ss => PureRefinement cv av True ?R ∧ ?H cv av ss`, with the goal
 `(fun cv av ss => PureRefinement cv av True ?R ∧ ?H cv av ss) ⊑ Q`. Each leaf that reaches `?H`
 is a jump (`wpPostJump?`), and `finalizeJoinPoint` assigns `?H` as for a join point. So the run

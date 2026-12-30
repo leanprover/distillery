@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.345474838 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.349468608 +0000
-@@ -133,8 +133,9 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.479079049 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.483749870 +0000
+@@ -134,8 +134,9 @@
  
  /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
  `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
@@ -13,7 +13,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
      VCGenM (Option (Scope × List MVarId)) := do
    unless target.isForall do return none
-@@ -149,10 +150,11 @@
+@@ -150,10 +151,11 @@
    let mut n := 0
    repeat
      match e with
@@ -28,7 +28,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
          n := 0
          if let some gs ← applyRIntroRules goal entries then
            return some (← recordEqs scope goal start subst, gs)
-@@ -162,7 +164,7 @@
+@@ -163,7 +165,7 @@
        n := n + 1
        e := b
      | _ => break

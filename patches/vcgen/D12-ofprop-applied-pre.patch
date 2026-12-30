@@ -1,19 +1,7 @@
-diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.184795707 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.185613543 +0000
-@@ -397,7 +397,7 @@
- `⊓ ⊤`; lift an embedded `⌜φ⌝` (before state-argument introduction, which would otherwise leave
- `⌜φ⌝` applied to the introduced state); lift the guard of a `⌜φ⌝ ⊓ P`; eliminate an `iSup`;
- split an `ite`/`dite`/`cond`/match; introduce excess state arguments; drop a `True` precondition;
--lift a bare `Prop` precondition.
-+reduce a `⌜φ⌝` applied to state arguments to `⌜φ⌝`; lift a bare `Prop` precondition.
- Returns the updated scope, recording any lifted hypothesis. -/
- def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
-     VCGenM (Option (Scope × List MVarId)) := do
-diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Distill/Vendor/Util.lean
---- a/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 07:27:17.185186378 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 07:27:17.186013247 +0000
-@@ -47,7 +47,8 @@
+diff -ruN a/Distillery/Tactic/Distill/Entails.lean b/Distillery/Tactic/Distill/Entails.lean
+--- a/Distillery/Tactic/Distill/Entails.lean	2026-12-30 09:15:16.334547621 +0000
++++ b/Distillery/Tactic/Distill/Entails.lean	2026-12-30 09:15:16.470540911 +0000
+@@ -105,7 +105,8 @@
  /--
  Reduce a precondition that is the bare top applied to the state arguments introduced by
  `le_of_forall_le`, `(⊤ : σ₁ → … → σₙ → Prop) s₁ … sₙ`, to the bare `(⊤ : Prop)`, rewriting `goal`'s
@@ -23,7 +11,7 @@ diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Disti
  `Lean.Order.top_apply` over the excess arguments and applied with `replaceTargetEq`.
  
  The proof term is built directly with `mkApp`/`mkConst` and instances extracted from `pre`, avoiding
-@@ -57,19 +58,21 @@
+@@ -115,19 +116,21 @@
  then falls through).
  -/
  public def reduceTopAppliedPre? (goal : MVarId) (target pre : Expr) : SymM (Option MVarId) := do
@@ -48,7 +36,7 @@ diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Disti
      let .forallE _ σ τ _ ← instantiateMVarsIfMVarAppS curTy | return none
      if τ.hasLooseBVars then return none
      unless curCL.isAppOf ``Lean.Order.instCompleteLatticePi do return none
-@@ -77,7 +80,11 @@
+@@ -135,7 +138,11 @@
      let uσ ← Sym.getLevel σ
      let uτ ← Sym.getLevel τ
      -- `tfa : (⊤ : σ → τ) x = (⊤ : τ)`
@@ -61,3 +49,15 @@ diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Disti
      let some (_, _, newBare) := (← Sym.inferType tfa).eq? | return none
      -- `cf : curTop x = curBare x` (congrFun acc x), then `acc : curTop x = newBare`.
      let cf := mkApp6 (mkConst ``congrFun [uσ, uτ]) σ (.lam `x σ τ .default) curTop curBare acc x
+diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.454028944 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.470233224 +0000
+@@ -398,7 +398,7 @@
+ `⊓ ⊤`; lift an embedded `⌜φ⌝` (before state-argument introduction, which would otherwise leave
+ `⌜φ⌝` applied to the introduced state); lift the guard of a `⌜φ⌝ ⊓ P`; eliminate an `iSup`;
+ split an `ite`/`dite`/`cond`/match; introduce excess state arguments; drop a `True` precondition;
+-lift a bare `Prop` precondition.
++reduce a `⌜φ⌝` applied to state arguments to `⌜φ⌝`; lift a bare `Prop` precondition.
+ Returns the updated scope, recording any lifted hypothesis. -/
+ def normalizePre? (scope : Scope) (goal : MVarId) (α pre target : Expr) :
+     VCGenM (Option (Scope × List MVarId)) := do

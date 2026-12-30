@@ -13,7 +13,8 @@ import Lean.Meta.Sym.InstantiateS
 
 A split copies its postcondition `Q` into each branch. If `Q` contains a program, `wpWeakenPost?`
 applies the rule of consequence, so the branches prove a hypothesis `?H`, and the run proves `Q` once
-under `?H`. The leaves are jumps in the sense of `vcgen +jp`, and `finalizeJoinPoint` assigns `?H`.
+under `?H`. This step is a cut with the intermediate assertion `?H`, as a join point of `vcgen +jp`: the
+leaves are jumps, and `finalizeJoinPoint` assigns `?H` after the last jump.
 -/
 
 public section

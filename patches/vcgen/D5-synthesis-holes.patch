@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/JoinPoint.lean b/Distillery/Tactic/Distill/JoinPoint.lean
---- a/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 07:41:33.290161310 +0000
-+++ b/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 07:41:33.322711896 +0000
+--- a/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 09:15:16.340043648 +0000
++++ b/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 09:15:16.415994924 +0000
 @@ -7,6 +7,7 @@
  module
  
@@ -117,9 +117,9 @@ diff -ruN a/Distillery/Tactic/Distill/JoinPoint.lean b/Distillery/Tactic/Distill
  /-- The locals of `jump` after `__do_jp_spec`. -/
  def jumpLocals (jp : JoinPoint) (jump : Jump) : MetaM (Array LocalDecl) := do
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.316435953 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.322888138 +0000
-@@ -21,6 +21,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.400822588 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.416310824 +0000
+@@ -22,6 +22,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
@@ -127,7 +127,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  public section
  
-@@ -61,12 +62,18 @@
+@@ -62,12 +63,18 @@
    /-- No further progress possible; emit the current goal as a VC. -/
    | stop (reason : SolveResult.StopReason)
  
@@ -149,7 +149,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /-- Strip an annotation, such as the `noImplicitLambda` metadata a tactic `have`/`let`/`suffices`
  leaves on the goal, so later strategies and the backward rules they invoke see the bare target. -/
-@@ -153,7 +160,7 @@
+@@ -154,7 +161,7 @@
  introduce it into the local context. -/
  def targetLetIntro? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
    let .letE name _ val body _ := target | return none
@@ -158,7 +158,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← goal.replaceTargetDefEqFast (← Sym.instantiateRevBetaS body #[val]))
    else
-@@ -463,21 +470,28 @@
+@@ -464,21 +471,28 @@
    return some (← replaceProgDefEq goal info prog)
  
  /-- Strategy 11a: introduce or zeta-substitute a `let` from the program head. Under `+jp`, an
@@ -190,7 +190,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return some (scope, [goal])
  
  /-- Strategy 6: substitute or introduce a `let` or `have` at the head of the right-hand side of
-@@ -486,7 +500,7 @@
+@@ -487,7 +501,7 @@
  def rhsLet? (scope : Scope) (goal : MVarId) (rhs : Expr) : VCGenM (Option MVarId) := do
    let .letE name type val body nondep := rhs | return none
    let (goal, val) ← simpHaveValue scope goal name type (← reduceHead val) body nondep
@@ -199,7 +199,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      trace[Elab.Tactic.Do.vcgen] "let-zeta-dup: {name}"
      return some (← replaceRhsDefEq goal (← Sym.instantiateRevBetaS body #[val]))
    return some (← introLet goal name type val body nondep).2
-@@ -526,6 +540,7 @@
+@@ -527,6 +541,7 @@
      let C := mkLambda `p .default info.Prog (mkApp4 c α inst pre rhsC)
      return some [← replaceTargetCongr goal info.Prog info.prog prog' C target' prf]
    let rule ← mkBackwardRuleForSplitCached splitInfo info
@@ -207,7 +207,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let .goals goals ← rule.applyChecked goal m!"split rule for{indentExpr info.prog}"
      | throwError "Failed to apply split rule for {indentExpr info.prog}"
    return some goals
-@@ -566,7 +581,8 @@
+@@ -567,7 +582,8 @@
  backward rule fits the goal's monad, or when the rule does not apply.
  -/
  def applySpec (scope : Scope) (goal : MVarId) (info : WRPApp) (thm : SpecTheorem)
@@ -217,7 +217,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let some specRule ←
      try
        mkBackwardRuleFromSpecCached thm info |>.run
-@@ -578,9 +594,9 @@
+@@ -579,9 +595,9 @@
          excessArgs: {info.excessArgs}"
      | return none
    trace[Elab.Tactic.Do.vcgen] "Applying spec {thm.proof} for {info.prog}. Excess args: {info.excessArgs}"
@@ -229,7 +229,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    -- A hole of the postcondition that no new goal mentions belongs to dead code.
    let dropped ← if postHoles.isEmpty then pure #[] else do
      let mut mentioned : CollectMVars.State := {}
-@@ -602,10 +618,17 @@
+@@ -603,10 +619,17 @@
  def applySpecs (scope : Scope) (goal : MVarId) (info : WRPApp) :
      VCGenM SolveResult := goal.withContext do
    let candidates ← SpecTheorems.findSpecs scope.specs info.prog
@@ -248,7 +248,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if info.prog.hasAnyFVar scope.substs.contains then
      -- The program is the argument at index 7 of the `wp` application.
      let r ← goal.withContext do
-@@ -613,6 +636,9 @@
+@@ -614,6 +637,9 @@
      if let .goal g := r then
        burnOne
        return .goals scope [g]
@@ -258,7 +258,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    stopOrErrorOnMissingSpec info.prog info.M candidates
  
  /--
-@@ -687,6 +713,8 @@
+@@ -688,6 +714,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -268,8 +268,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.322044123 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.324466926 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.392105103 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.416537541 +0000
 @@ -147,13 +147,16 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
@@ -300,8 +300,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
    _ ← state.vcs.mapIdxM fun idx g => do
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.316586106 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.323107465 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.401013692 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.419548655 +0000
 @@ -428,6 +428,8 @@
    -- remain visible when a `with` clause discharges them.
    Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do

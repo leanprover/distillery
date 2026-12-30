@@ -1,7 +1,7 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.338462290 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.341924128 +0000
-@@ -20,6 +20,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.470233224 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.473750020 +0000
+@@ -21,6 +21,7 @@
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
  public import Distillery.Tactic.Distill.DeadCode
@@ -9,7 +9,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
  import Lean.Meta.Sym.InstantiateMVarsS
-@@ -106,8 +107,9 @@
+@@ -107,8 +108,9 @@
  
  /-- Record in `scope.eqs` the hypotheses `h : x = t` for a local `x` among the local
  declarations of `goal` from index `start` on, and in `scope.substs` those that no other local
@@ -21,7 +21,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    let lctx ← getLCtx
    let scope' := lctx.foldl (start := start) (init := scope) fun scope d =>
      match fvarEq? d.type with
-@@ -117,7 +119,7 @@
+@@ -118,7 +120,7 @@
        let mentioned := lctx.foldl (start := start) (init := false) fun b d' => b ||
          d'.fvarId != d.fvarId && (d'.type.containsFVar xId || d'.value?.any (·.containsFVar xId))
        -- A metavariable in `t` can later be assigned a term that mentions `x`.
@@ -30,7 +30,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        else { scope with substs := scope.substs.insert xId (t, d.fvarId) }
      | none => scope
    return scope'
-@@ -125,8 +127,8 @@
+@@ -126,8 +128,8 @@
  /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
  `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
  the binders between two matches are introduced at once. The introduced equations `x = t` are
@@ -41,7 +41,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      VCGenM (Option (Scope × List MVarId)) := do
    unless target.isForall do return none
    let oldGoal ← instantiateBinderDomains oldGoal
-@@ -146,7 +148,7 @@
+@@ -147,7 +149,7 @@
          goal ← introsHygienicN goal n
          n := 0
          if let some gs ← applyRIntroRules goal entries then
@@ -50,7 +50,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        n := n + 1
        e := b
      | .letE _ _ _ b _ =>
-@@ -156,7 +158,7 @@
+@@ -157,7 +159,7 @@
    goal ← introsHygienicN goal n
    if goal == oldGoal then
      throwError "Failed to intro forall target {goal}"
@@ -59,7 +59,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /-- Strategy 2: zeta-substitute a duplicable top-level `let` in the target, otherwise
  introduce it into the local context. -/
-@@ -379,15 +381,19 @@
+@@ -380,15 +382,19 @@
  record the newest local in `Scope.lastLiftedPre?`. -/
  def liftPre (scope : Scope) (goal : MVarId) : VCGenM (Scope × List MVarId) := do
    let n := (← goal.getDecl).lctx.numIndices

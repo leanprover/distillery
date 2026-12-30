@@ -23,7 +23,8 @@ OUT = ROOT / "Distillery" / "Tactic" / "Distill"
 PATCHES = ROOT / "patches" / "vcgen"
 
 # Translated modules of `Lean/Elab/Tactic/VCGen/`, in import order.
-MODULES = ["SpecDB", "RuleConstruction", "RuleCache", "JoinPoint", "Solve", "Driver", "Frontend"]
+MODULES = ["SpecDB", "RuleConstruction", "RuleCache", "Entails", "JoinPoint", "Solve", "Driver",
+           "Frontend"]
 
 # The unifier and the declarations that it copies, in this order.
 UNIFIER = "Vendor/SymUnify"
@@ -61,10 +62,8 @@ COPIES = {
             "mkSpecTheorem", "mkSpecTheoremFromConst", "mkSpecTheoremFromLocal",
             "mkSpecTheoremFromStx"])]),
     "Vendor/Util": (
-        ["Distillery.Tactic.Distill.Shim", "Lean.Elab.Tactic.VCGen.Entails",
-         "Lean.Meta.Sym.InferType"],
-        [("Lean/Elab/Tactic/VCGen/Context.lean", ["Scope.collectLocalSpecs"]),
-         ("Lean/Elab/Tactic/VCGen/Entails.lean", ["unfoldTriple", "reduceTopAppliedPre?"])]),
+        ["Distillery.Tactic.Distill.Shim"],
+        [("Lean/Elab/Tactic/VCGen/Context.lean", ["Scope.collectLocalSpecs"])]),
 }
 
 GENERATED = MODULES + [UNIFIER] + list(COPIES)
@@ -100,6 +99,7 @@ GOAL_RULES = [
     (r"``Std\.WP\.Triple\.intro\b", "``Distillery.Refinement.intro"),
     (r"``Triple\b", "``Distillery.Refinement"),
     (r"\bunfoldTriple\b", "unfoldRefinement"),
+    (r"\(← read\)\.backwardRules\.tripleIntro\b", "(← refinementIntroRule)"),
     (r"``WP\.wp_mono_post_le\b", "``Distillery.wrp_mono_post_le"),
     (r"``WP\.wp_mono_epost_le\b", "``Distillery.wrp_mono_erel_le"),
     (r"``WP\.wp_mono_bot_le\b", "``Distillery.wrp_mono_bot_le"),
@@ -150,7 +150,6 @@ UNIFIER_RULES = [
 # T7. The copied declarations.
 COPY_RULES = [
     (r"^private ", ""),
-    (r"\(← read\)\.backwardRules\.tripleIntro\b", "(← refinementIntroRule)"),
     (r"``Triple\.le_wp\b", "``Distillery.Refinement.le_wrp"),
     (r"``Triple 11\b", "``Distillery.Refinement 23"),
     (r"``wp\b", "``Distillery.wrp"),
