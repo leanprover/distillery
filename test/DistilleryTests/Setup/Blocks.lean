@@ -14,9 +14,7 @@ The steps are `modifyIf g f` (undefined behaviour unless `g`, then `f`), `branch
 if `c`), and `peek c` (read `c` from the state). The concrete instructions are `decC` (decrement
 `r`, set `zf`), `jnzC l` (jump if `zf` is clear) and `setC v`. `cells` runs a list of keyed cells in
 order. Its rule `RefSpec.cells` asks for one refinement per cell, with the abstract cell `F k` of
-the key `k`, and `distill` synthesizes the function `F`. The rule
-`RefSpec.forIn_inv` relates a loop over `()` to an abstract loop whose value the invariant `R t a`
-relates to the state `t`.
+the key `k`, and `distill` synthesizes the function `F`.
 -/
 
 open Std.WP Lean.Order Distillery
@@ -134,22 +132,7 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
 
 end
 
-@[distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
-
-@[expose, spec_invariant_type] def LoopInv (σ β : Type) := σ → β → Prop
-
-theorem RefSpec.forIn_inv {β : Type} (R : LoopInv CS β) (b₀ : β)
-    {fc : Unit → Unit → BlockM CS (ForInStep Unit)} {fa : Unit → β → BlockM (BitVec 64) (ForInStep β)}
-    {Q : Unit → β → CS → Prop} {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩}
-    (hbody : ∀ a, ⦃fun t => R t a⦄ (fc () ()) ⪯[ofStateRepr view] (fa () a)
-      ⦃fun rc ra t => match rc with
-        | .yield _ => ∃ a', R t a' ∧ ra = .yield a'
-        | .done _ => ∃ a', Q () a' t ∧ ra = .done a'; E⦄) :
-    ⦃fun t => R t b₀⦄ (forIn FixLoop.mk () fc) ⪯[ofStateRepr view] (forIn FixLoop.mk b₀ fa) ⦃Q; E⦄ := by
-  haveI : Nonempty β := ⟨b₀⟩
-  refine Refinement.forIn_fixLoop (fun _ a t => R t a) fun _ a =>
-    ⟨PartialOrder.rel_trans (hbody a).le_wrp (wrp_mono_post fun rc ra t h => ?_)⟩
-  cases rc <;> cases ra <;> obtain ⟨_, h, he⟩ := h <;> cases he <;> exact h
+attribute [distill_pure low] PureRefinement.refl
 
 @[distill_pure] distill_congr abs_not (!· : Bool → Bool)
 

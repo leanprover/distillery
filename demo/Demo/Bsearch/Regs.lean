@@ -25,13 +25,10 @@ distill_def bsearchRegs₀ (rdi rsi rdx rax rsp : BitVec 64) (r₀ : BitVec 64) 
   (bsearchLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] bsearchRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ t.regs.get64 .rax ≐ v,
     estack⟨⟩)⦄
-  using [bsearchLoops, condState, St.RefSpec.forIn_exit_bind _ _ _ (_, _, _)]
+  using [bsearchLoops, condState]
   invariants
-  · fun _ t ((lo, hi, res) : BitVec 64 × BitVec 64 × BitVec 64) =>
-        RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
-  · fun l t ((lo, hi, res) : BitVec 64 × BitVec 64 × BitVec 64) =>
-        l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ RegsRel [(.rcx, lo), (.rsi, hi), (.rax, res)] t
-  · fun _ _ (_ : BitVec 64 × BitVec 64 × BitVec 64) => False
+  · fun done _ ((lo, hi, res) : BitVec 64 × BitVec 64 × BitVec 64) t => done = false ∧
+      RegsRel [(.rdi, rdi), (.rdx, rdx), (.rsp, rsp), (.rcx, lo), (.rsi, hi), (.rax, res)] t
   with finish
 
 sym_simp_def bsearchRegs (rdi rsi rdx rax : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
@@ -56,8 +53,7 @@ fun rdi rsi rdx rax rsp ra => do
   repeat'
     if hi ≤ lo then 
       StateT.assert fun m => retAddrAt m rsp = some ra
-      res := 18446744073709551615#64
-      break
+      return 18446744073709551615#64
     else
       let x ← St.load 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if x.toInt < rdx.toInt then 
@@ -65,11 +61,10 @@ fun rdi rsi rdx rax rsp ra => do
       else
         if x.toInt ≤ rdx.toInt then 
           StateT.assert fun m => retAddrAt m rsp = some ra
-          res := lo + (hi - lo).ushiftRight 1
-          break
+          return lo + (hi - lo).ushiftRight 1
         else
           hi := lo + (hi - lo).ushiftRight 1
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchRegs

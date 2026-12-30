@@ -129,6 +129,20 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
     (r₂ : Concretization BPred APred) (X : APred) : (r₁.comp r₂).pred X = r₁.pred (r₂.pred X) :=
   rfl
 
+instance {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
+    (r₂ : Concretization BPred APred) [PreservesSup' r₁.pred] [PreservesSup' r₂.pred] :
+    PreservesSup' (r₁.comp r₂).pred where
+  map_sup s := by
+    show r₁.pred (r₂.pred _) = _
+    rw [PreservesSup'.map_sup (f := r₂.pred), PreservesSup'.map_sup (f := r₁.pred)]
+    congr 1
+    funext y
+    refine propext ⟨?_, ?_⟩
+    · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
+      exact ⟨x, hx, rfl⟩
+    · rintro ⟨x, hx, rfl⟩
+      exact ⟨_, ⟨x, hx, rfl⟩, rfl⟩
+
 /-- The identity concretization. -/
 @[expose] def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
   pred := _root_.id
@@ -136,6 +150,10 @@ theorem ofStateRepr_post_post {Cσ Bσ Aσ : Type} {CVal BVal AVal : Type _} (f 
 
 @[simp, grind norm] theorem id_pred {Pred : Type w} [CompleteLattice Pred] (X : Pred) :
     (Concretization.id (Pred := Pred)).pred X = X := rfl
+
+instance {Pred : Type w} [CompleteLattice Pred] :
+    PreservesSup' (Concretization.id (Pred := Pred)).pred where
+  map_sup := PreservesSup.map_sup (f := (_root_.id : Pred → Pred))
 
 /-- The concretization `γ` restricted to the concrete states that satisfy the invariant `I`:
 `(γ.withInv I).pred P = I ⊓ γ.pred P`. After `open scoped Distillery.WithInv`, `distill` applies the

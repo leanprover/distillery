@@ -25,7 +25,10 @@ distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rs
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra)
     ⪯[ofStateRepr (FState.split (Fr rsp 6 0)) |>.withInv fun m => retAddrAt m rsp = some ra] reverseFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [reverseRegs, RefSpec.callRegs_callFrame] with finish
+  using [reverseRegs, RefSpec.callRegs_callFrame]
+  invariants
+  · fun _ v v' _ => v ≐ v'
+  with finish
 
 sym_simp_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) :
     StateT FState Demonic Unit from reverseFrame₀ rdi rsi rax rbx r12 r14 r15 rsp rsp
@@ -51,31 +54,27 @@ fun rdi rsi rax rbx r12 r14 r15 rsp =>
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64) r12)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64) rbx)
     St.zoom Region.frame (St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) rax)
-    let _ ←
-      do
-        let mut p := rdi
-        let mut q := rdi + rsi * 8#64 + 18446744073709551608#64
-        let mut k := rsi - 1#64
-        let mut i := 1#64
-        repeat'
-          let _ ← pushUnknownFrame (Fr rsp 6 0) (Region.frame, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
-          let x ← St.loadIn (Fr rsp 6 0) Region.dmem 8 p
-          let x_1 ← St.loadIn (Fr rsp 6 0) Region.dmem 8 q
-          St.storeIn (Fr rsp 6 0) Region.dmem 8 p x_1
-          St.storeIn (Fr rsp 6 0) Region.dmem 8 q x
-          if CondCode.c.cmp i (k - 1#64) = true then 
-            p := p + 8#64
-            q := q + 18446744073709551608#64
-            k := k - 1#64
-            i := i + 1#64
-          else
-            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64))
-            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64))
-            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64))
-            let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64))
-            break
-        pure (p, q, k, i)
-    pure PUnit.unit
+    let mut p := rdi
+    let mut q := rdi + rsi * 8#64 + 18446744073709551608#64
+    let mut k := rsi - 1#64
+    let mut i := 1#64
+    repeat'
+      let _ ← pushUnknownFrame (Fr rsp 6 0) (Region.frame, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
+      let x ← St.loadIn (Fr rsp 6 0) Region.dmem 8 p
+      let x_1 ← St.loadIn (Fr rsp 6 0) Region.dmem 8 q
+      St.storeIn (Fr rsp 6 0) Region.dmem 8 p x_1
+      St.storeIn (Fr rsp 6 0) Region.dmem 8 q x
+      if CondCode.c.cmp i (k - 1#64) = true then 
+        p := p + 8#64
+        q := q + 18446744073709551608#64
+        k := k - 1#64
+        i := i + 1#64
+      else
+        let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64))
+        let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64 - 8#64))
+        let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64 - 8#64))
+        let _ ← St.zoom Region.frame (St.load 8 (rsp - 8#64))
+        return
 -/
 #guard_msgs in
 #print reverseFrame

@@ -23,7 +23,11 @@ distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
   (memmoveRegs₀ rdi rsi rdx rsp rsp ra)
     ⪯[ofStateRepr (FState.split (Fr rsp 0 0)) |>.withInv fun m => retAddrAt m rsp = some ra] memmoveFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [memmoveRegs₀] with finish
+  using [memmoveRegs₀]
+  invariants
+  · fun _ v i _ => v ≐ i
+  · fun _ v i _ => v ≐ i
+  with finish
 
 sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) : StateT FState Demonic Unit from
     memmoveFrame₀ rdi rsi rdx rsp
@@ -42,7 +46,7 @@ fun rdi rsi rdx rsp =>
         if (!i - 1#64 == 0#64) = true then 
           i := i - 1#64
         else
-          break
+          return
   else
     if CondCode.z.cmp (rdx &&& rdx) 0#64 = true then pure PUnit.unit
     else do
@@ -53,7 +57,7 @@ fun rdi rsi rdx rsp =>
         if CondCode.nz.cmp rdx (i + 1#64) = true then 
           i := i + 1#64
         else
-          break
+          return
 -/
 #guard_msgs in
 #print memmoveFrame

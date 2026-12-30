@@ -190,7 +190,7 @@ fun rdi rsi rdx rcx rsp ra =>
         i := i + 1#64
       else
         assert fun m => retAddrAt m rsp = some ra
-        break
+        return
 -/
 #guard_msgs in
 #print zipWithAddRegs
@@ -226,7 +226,7 @@ fun rdi rsi rdx rcx rsp =>
       if CondCode.nz.cmp rcx (i + 1#64) = true then 
         i := i + 1#64
       else
-        break
+        return
 -/
 #guard_msgs in
 #print zipWithAddFrame
@@ -266,7 +266,7 @@ fun n a b =>
       if ¬n = i + 1 then 
         i := i + 1
       else
-        break
+        return
 -/
 #guard_msgs in
 #print zipWithAddArrays
@@ -287,11 +287,12 @@ fun n a b o =>
     let mut i := 0
     let mut o := o
     repeat'
-      o := o.set! i (a[i]! + b[i]!)
+      have o_1 : Array (BitVec 64) := o.set! i (a[i]! + b[i]!)
       if ¬n = i + 1 then 
         i := i + 1
+        o := o_1
       else
-        break
+        return o_1
     pure o
 -/
 #guard_msgs in
@@ -384,7 +385,7 @@ fun n a back =>
         if ¬i - 1 = 0 then 
           i := i - 1
         else
-          break
+          return
   else
     if n = 0 then pure PUnit.unit
     else do
@@ -394,7 +395,7 @@ fun n a back =>
         if ¬n = i + 1 then 
           i := i + 1
         else
-          break
+          return
 -/
 #guard_msgs in
 #print memmoveArrays
@@ -411,11 +412,12 @@ fun n a back o =>
       let mut i := n
       let mut o := o
       repeat'
-        o := o.set! (i - 1) a[i - 1]!
+        have o_1 : Array (BitVec 8) := o.set! (i - 1) a[i - 1]!
         if ¬i - 1 = 0 then 
           i := i - 1
+          o := o_1
         else
-          break
+          return o_1
       pure o
   else
     if n = 0 then pure o
@@ -423,11 +425,12 @@ fun n a back o =>
       let mut i := 0
       let mut o := o
       repeat'
-        o := o.set! i a[i]!
+        have o_1 : Array (BitVec 8) := o.set! i a[i]!
         if ¬n = i + 1 then 
           i := i + 1
+          o := o_1
         else
-          break
+          return o_1
       pure o
 -/
 #guard_msgs in
@@ -463,8 +466,7 @@ fun rdi rsi rdx rax rsp ra => do
   repeat'
     if hi ≤ lo then 
       assert fun m => retAddrAt m rsp = some ra
-      res := 18446744073709551615#64
-      break
+      return 18446744073709551615#64
     else
       let x ← St.load 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if x.toInt < rdx.toInt then 
@@ -472,11 +474,10 @@ fun rdi rsi rdx rax rsp ra => do
       else
         if x.toInt ≤ rdx.toInt then 
           assert fun m => retAddrAt m rsp = some ra
-          res := lo + (hi - lo).ushiftRight 1
-          break
+          return lo + (hi - lo).ushiftRight 1
         else
           hi := lo + (hi - lo).ushiftRight 1
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchRegs
@@ -489,21 +490,18 @@ info: def Distillery.Kraken.bsearchArrays : BitVec 64 → Nat → Array (BitVec 
 fun key n a => do
   let mut lo := 0
   let mut hi := n
-  let mut res := none
   repeat'
     if hi ≤ lo then 
-      res := none
-      break
+      return none
     else
       if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
         lo := lo + (hi - lo) / 2 + 1
       else
         if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
-          res := some (lo + (hi - lo) / 2)
-          break
+          return some (lo + (hi - lo) / 2)
         else
           hi := lo + (hi - lo) / 2
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchArrays
@@ -516,21 +514,18 @@ info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64
 fun key n a => do
   let mut lo := 0
   let mut hi := n
-  let mut res := none
   repeat'
     if hi ≤ lo then 
-      res := none
-      break
+      return none
     else
       if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
         lo := lo + (hi - lo) / 2 + 1
       else
         if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
-          res := some (lo + (hi - lo) / 2)
-          break
+          return some (lo + (hi - lo) / 2)
         else
           hi := lo + (hi - lo) / 2
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchPure

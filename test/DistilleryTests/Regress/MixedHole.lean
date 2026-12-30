@@ -21,6 +21,8 @@ distill_def unitArg (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
   ⦃(⊤ : CS → Prop)⦄
     (forIn FixLoop.mk v fun _ c => do setC 7; pure (ForInStep.yield c)) ⪯[ofStateRepr view] unitArg
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 example (v : BitVec 64) : unitArg v = forIn FixLoop.mk v fun _ a =>
     (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield a)) := rfl
@@ -30,6 +32,8 @@ distill_def pairArg (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64 × BitVec 64
     (forIn FixLoop.mk (v, v) fun _ c => do setC 7; pure (ForInStep.yield (c.2, c.1)))
     ⪯[ofStateRepr view] pairArg
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 example (v : BitVec 64) : pairArg v = forIn FixLoop.mk (v, v) fun _ a =>
     (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield (a.2, a.1))) := rfl
@@ -39,6 +43,8 @@ distill_def nestedArg (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64 × BitVec 
     (forIn FixLoop.mk (v, v, v) fun _ c => do setC 7; pure (ForInStep.yield (c.2.2, c.1, c.2.1)))
     ⪯[ofStateRepr view] nestedArg
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 example (v : BitVec 64) : nestedArg v = forIn FixLoop.mk (v, v, v) fun _ a =>
     (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield (a.2.2, a.1, a.2.1))) := rfl

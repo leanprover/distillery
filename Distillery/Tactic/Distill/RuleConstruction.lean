@@ -46,8 +46,8 @@ def mkPostPointwisePremise (postSpec postTarget postTy : Expr) (ssTypes : Array 
     (stateArgNames : Array Name := #[]) : MetaM Expr := do
   let .forallE _ α (.forallE _ β _ _) _ := postTy
     | throwError "expected a return relation, got {indentExpr postTy}"
-  withLocalDeclD `cv α fun cv => do
-  withLocalDeclD `av β fun av => do
+  withLocalDeclD `c (← mkAppM ``Whole #[α]) fun cv => do
+  withLocalDeclD `a (← mkAppM ``Whole #[β]) fun av => do
     let ssNamesTypes := ssTypes.mapIdx fun i ty => (stateArgNames[i]?.getD `s, ty)
     withLocalDeclsDND ssNamesTypes fun ss' => do
       let lhs := postSpec.betaRev <| ss'.reverse ++ #[av, cv]

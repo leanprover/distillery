@@ -132,7 +132,7 @@ variable {Q : Unit → Unit → CS → Prop} {E : (Lbl → Lbl → CS → Prop) 
 
 end
 
-@[distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
+attribute [distill_pure low] PureRefinement.refl
 
 @[distill_pure] distill_congr abs_not (!· : Bool → Bool)
 

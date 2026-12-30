@@ -4,8 +4,8 @@ import Demo.Reverse.Arrays
 /-!
 # What `reverse_` computes, from the array program
 
-`reversePure` is `reverseArrays` without state, synthesized by `distill` with
-`RefSpec.forIn_bind_dropState`: the array becomes the second variable `o` of the loop.
+`reversePure` is `reverseArrays` without state, synthesized by `distill` under
+`Concretization.dropState`: the array becomes the second variable `o` of the loop.
 `reversePure_spec` states, by `vcgen`, that `reversePure n a` returns `a.reverse`. The invariant
 states that the cells below `i` and above `n - 1 - i` hold the reversed values, and that the cells
 between hold the input. The measure is `n - 1 - 2 * i`.
@@ -28,10 +28,9 @@ namespace Distillery.Kraken
 distill_def reversePure (n : Nat) (o : Array (BitVec 64)) : Demonic (Array (BitVec 64)) from
   ⦃fun t => t ≐ o⦄ (reverseArrays n) ⪯[Concretization.dropState] reversePure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [reverseArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
+  using [reverseArrays]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
-  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
+  · fun _ c ((i, o) : Nat × Array (BitVec 64)) t => c ≐ i ∧ t ≐ o
 
 /--
 info: def Distillery.Kraken.reversePure : Nat → Array (BitVec 64) → Demonic (Array (BitVec 64)) :=
@@ -41,11 +40,12 @@ fun n o =>
     let mut i := 0
     let mut o := o
     repeat'
-      o := (o.set! i o[n - 1 - i]!).set! (n - 1 - i) o[i]!
+      have o_1 : Array (BitVec 64) := (o.set! i o[n - 1 - i]!).set! (n - 1 - i) o[i]!
       if (i + 1).blt (n - 1 - i - 1) = true then 
         i := i + 1
+        o := o_1
       else
-        break
+        return o_1
     pure o
 -/
 #guard_msgs in
@@ -56,12 +56,11 @@ theorem reversePure_spec {n : Nat} {a : Array (BitVec 64)} (ha : a.size = n) :
   vcgen [reversePure]
     invariants
     · WhileInvariant.mk fun (done : Bool) (p : Nat × Array (BitVec 64)) =>
-        (done = true → p.2 = a.reverse) ∧
-          (done = false → p.2.size = n ∧ p.1 < n - 1 - p.1 ∧
-            (∀ k, k < p.1 → p.2[k]! = a[n - 1 - k]!) ∧
-            (∀ k, n - 1 - p.1 < k → k < n → p.2[k]! = a[n - 1 - k]!) ∧
-            (∀ k, p.1 ≤ k → k ≤ n - 1 - p.1 → p.2[k]! = a[k]!))
-    · Variant.ofMeasure fun (p : Nat × Array (BitVec 64)) => n - 1 - 2 * p.1
+        done = false ∧ p.2.size = n ∧ p.1 < n - 1 - p.1 ∧
+          (∀ k, k < p.1 → p.2[k]! = a[n - 1 - k]!) ∧
+          (∀ k, n - 1 - p.1 < k → k < n → p.2[k]! = a[n - 1 - k]!) ∧
+          (∀ k, p.1 ≤ k → k ≤ n - 1 - p.1 → p.2[k]! = a[k]!)
+    · Variant.ofMeasure fun (_, i, _) => n - 1 - 2 * i
     simp [Variant.evalsBelow_ofMeasure_nat]
     with finish
 
@@ -102,7 +101,7 @@ theorem reverseRegs_refines_Arrays {rdi rax rbx r12 r14 r15 : BitVec 64} {n : Na
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
   Refinement.comp (by grind) (by grind) (by grind)
     (reverseArrays.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp n)
-    ⟨(reverseFrame.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((reverseFrame.refines rdi (BitVec.ofNat 64 n) rax rbx r12 r14 r15 rsp ra).weaken_pre fun _ h => h.1)
 
 theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} {n : Nat} :
     ⦃fun t => RegsRel [(.rdi, rdi), (.rsi, BitVec.ofNat 64 n), (.rax, rax), (.rsp, rsp), (.rbx, rbx), (.rbp, rbp),
@@ -117,7 +116,7 @@ theorem reverseLoops_refines_Arrays {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64
       (reverseArrays n)
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧ v = (), estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (reverseRegs_refines_Arrays rsp ra)
-    ⟨(reverseRegs.refines rdi (BitVec.ofNat 64 n) rax rbx rbp r12 r13 r14 r15 rsp ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((reverseRegs.refines rdi (BitVec.ofNat 64 n) rax rbx rbp r12 r13 r14 r15 rsp ra).weaken_pre fun _ h => h.1)
 
 theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} {n : Nat}
     {a : Array (BitVec 64)} :
@@ -134,7 +133,7 @@ theorem reverseLoops_refines_Pure {rdi rax rbx rbp r12 r13 r14 r15 : BitVec 64} 
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rsp = rsp + 8 ∧
         outView 8 64 rdi n (FState.split (Fr rsp 6 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (reversePure.synth_spec n a)
-    ⟨(reverseLoops_refines_Arrays rsp ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((reverseLoops_refines_Arrays rsp ra).weaken_pre fun _ h => h.1)
 
 end
 
@@ -159,8 +158,8 @@ theorem reverse_refines_Pure (hg : FunDecls.at (label "_swap") = some ⟨swap⟩
       (rbp := (s.push64 ra).regs.get64 .rbp) (r12 := (s.push64 ra).regs.get64 .r12)
       (r13 := (s.push64 ra).regs.get64 .r13) (r14 := (s.push64 ra).regs.get64 .r14)
       (r15 := (s.push64 ra).regs.get64 .r15))
-    ⟨(reverseLoops.refines hg ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
+    ((reverseLoops.refines hg ((s.push64 ra).regs.get64 .rsp) ra).weaken_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
 omit [Host] [FunDecls] [Embeds swap] [Embeds reverse] in
 @[grind →] theorem words_eq_reverse_of_outView {m m' : DataMem} {A : BitVec 64} {n : Nat}

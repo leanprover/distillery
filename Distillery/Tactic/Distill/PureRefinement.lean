@@ -181,8 +181,10 @@ partial def anyRelEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
   let (c, x) := (b.getArg! 2, b.getArg! 3)
   unless c.isAppOfArity ``Prod.mk 4 && x.isAppOfArity ``Prod.mk 4 do return #[(c, h)]
   let mut hs := #[(c, h)]
-  for n in [``PureRefinement.fst_of_forall, ``PureRefinement.snd_of_forall] do
-    let h ← shareCommon (← mkAppM n #[h])
+  for n in [``Prod.fst, ``Prod.snd] do
+    let proj (p : Expr) : SymM Expr := do
+      mkAppNS (← mkConstS n p.getAppFn.constLevels!) (p.getAppArgs.extract 0 2)
+    let h ← shareCommon (← mkAppM ``PureRefinement.of_forall #[h, ← proj c, ← proj x])
     hs := hs ++ (← anyRelEntries (← shareCommon (← instantiateMVars (← Meta.inferType h))) h)
   return hs
 
@@ -316,7 +318,7 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
 def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
   let type ← instantiateMVarsIfMVarAppS (← goal.getType)
   if let some (.sort .zero, _, pre, rhs) := type.app4? ``Lean.Order.PartialOrder.rel then
-    return (← instantiateMVarsIfMVarAppS pre).isAppOf ``Lean.Order.top
+    return (← instantiateMVarsIfMVarAppS pre).isAppOfArity ``Lean.Order.top 2
       && (← instantiateMVarsIfMVarAppS rhs).isAppOfArity ``Distillery.PureRefinement 6
   return type.isAppOfArity ``Distillery.PureRefinement 6
 

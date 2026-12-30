@@ -23,14 +23,11 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
     Mem.Mapped [(A, 8 * a.size)] s.dmem ∧ Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)⦄
   (bsearchFrame A (BitVec.ofNat 64 n) key rax r₀) ⪯[ofStateRepr (fun _ : FState => ())] bsearchArrays₀
   ⦃fun v o _ => PureRefinement v o True IdxWord; estack⟨⟩⦄
-  using [bsearchFrame, St.RefSpec.forIn_lockstep_bind _ _ _ (_, _, none)]
+  using [bsearchFrame]
     invariants
-    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) m ((lo, hi, res) : Nat × Nat × Option Nat) =>
-        v.1 ≐ₙ lo ∧ v.2.1 ≐ₙ hi ∧ PureRefinement v.2.2 res True Unrelated ∧ lo ≤ hi ∧ hi ≤ n ∧ a.size = n ∧
-          n < 2 ^ 61 ∧ words 8 64 m.dmem A a.size = a.toList ∧ Mem.Mapped [(A, 8 * a.size)] m.dmem ∧
-          Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)
-    · fun (v : BitVec 64 × BitVec 64 × BitVec 64) _ ((lo, hi, res) : Nat × Nat × Option Nat) =>
-        v.1 ≐ₙ lo ∧ v.2.1 ≐ₙ hi ∧ PureRefinement v.2.2 res True IdxWord
+    · fun done (l, h, _) ((lo, hi) : Nat × Nat) m => done = false ∧ l ≐ₙ lo ∧ h ≐ₙ hi ∧ lo ≤ hi ∧ hi ≤ n ∧
+        a.size = n ∧ n < 2 ^ 61 ∧ words 8 64 m.dmem A a.size = a.toList ∧
+        Mem.Mapped [(A, 8 * a.size)] m.dmem ∧ Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)
     with finish
 
 sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
@@ -43,21 +40,18 @@ info: def Distillery.Kraken.bsearchArrays : BitVec 64 → Nat → Array (BitVec 
 fun key n a => do
   let mut lo := 0
   let mut hi := n
-  let mut res := none
   repeat'
     if hi ≤ lo then 
-      res := none
-      break
+      return none
     else
       if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
         lo := lo + (hi - lo) / 2 + 1
       else
         if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
-          res := some (lo + (hi - lo) / 2)
-          break
+          return some (lo + (hi - lo) / 2)
         else
           hi := lo + (hi - lo) / 2
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchArrays

@@ -18,7 +18,7 @@ open Std.WP Lean.Order Distillery
 
 namespace GivenSplitTest
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 @[local distill_pure] distill_congr abs_lt (· < · : Nat → Nat → Prop)
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 

@@ -56,4 +56,20 @@ def substLiftedEq (goal : MVarId) (x : FVarId) (t : Expr) (h : FVarId) : VCGenM 
   trace[Elab.Tactic.Do.vcgen] "subst: {xe} := {t}"
   return k.mvarId!
 
+/-- `e` with its assigned metavariables instantiated and without metadata. -/
+def eraseMData (e : Expr) : MetaM Expr := do
+  Core.transform (← instantiateMVars e) (post := fun e => return .done e.consumeMData)
+
+/-- Erase the metadata of the values of the metavariables in the type of `mv`. The elaborator of a pattern
+such as `((i, s) : BitVec 64 × Nat)` leaves metadata in the type that it assigns to a loop variable. -/
+def eraseMDataOfType (mv : MVarId) : MetaM Unit := do
+  for m in ((← mv.getDecl).type.collectMVars {}).result do
+    if let some val ← getExprMVarAssignment? m then
+      m.assign (← eraseMData val)
+
+/-- Fail for the invariant hole `mv` with number `n`, whose alternative is missing or does not elaborate. -/
+def missingInvariant (ctx : VCGen.Context) (n : Nat) (mv : MVarId) : VCGenM Unit := mv.withContext do
+  if ctx.invariantAlts.contains n then throwAbortTactic
+  throwError "distill: the `invariants` section has no invariant `inv{n}` of type{indentExpr (← mv.getType)}"
+
 end Distillery.Tactic.Distill

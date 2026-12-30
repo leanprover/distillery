@@ -7,7 +7,7 @@ import Distillery
 
 `distill` abstracts the loop of `findSt` with `RefSpec.forIn_fixLoop_earlyReturn`. The program
 `findSt` returns from the loop by `return`. `distill` abstracts the loop of `findEx` with
-`RefSpec.forIn_fixLoop_exit_earlyReturn`. The program `findEx` returns by `throw`.
+`RefSpec.forIn_fixLoop_exit`. The program `findEx` returns by `throw`.
 
 `vcgen` proves a triple about each synthesized program with `Spec.forIn_fixLoop_earlyReturn`. The
 test guards that the abstract program of both rules matches this spec.
@@ -19,8 +19,7 @@ set_option experimental.vcgen true
 
 namespace DistilleryTests.EarlyReturnLoop
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 @[local distill_pure] distill_congr abs_lt (· < · : Nat → Nat → Prop)
 @[local distill_pure] theorem abs_test {p : Nat → Bool} {c a : Nat} {P : Prop}
@@ -38,25 +37,20 @@ distill_def findStA (p : Nat → Bool) (n : Nat) : StateT Nat Demonic Nat from
   ⦃fun _ => True⦄ (findSt p n) ⪯[Concretization.ofStateRepr id] findStA
     ⦃fun c a _ => PureRefinement c a True Eq⦄
   using [findSt]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def DistilleryTests.EarlyReturnLoop.findStA : (Nat → Bool) → Nat → StateT Nat Demonic Nat :=
 fun p n => do
-  let mut r := (none, 0)
-  repeat'
-    if r.snd < n then
-      if p r.snd = true then
-        r := (some r.snd, r.snd)
-        break
-      else
-        have i : Nat := r.snd + 1
-        r := (none, i)
+  let mut a := 0
+  while' a < n do
+    if p a = true then 
+      return a
     else
-      r := (none, r.snd)
-      break
-  match r.fst with
-    | some a => fun a_1 => pure a a_1
-    | none => pure n
+      have i : Nat := a + 1
+      a := i
+  pure n
 -/
 #guard_msgs (whitespace := lax) in
 #print findStA
@@ -80,24 +74,19 @@ distill_def findExA (p : Nat → Bool) (n : Nat) : Demonic Nat from
   ⦃(⊤ : Nat → Prop)⦄ (findEx p n) ⪯[Concretization.dropState] findExA
     ⦃fun _ _ _ => False; estack⟨fun e a _ => PureRefinement e a True Eq⟩⦄
   using [findEx]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def DistilleryTests.EarlyReturnLoop.findExA : (Nat → Bool) → Nat → Demonic Nat :=
 fun p n => do
-  let mut r := (none, 0)
-  repeat'
-    if r.snd < n then
-      if p r.snd = true then
-        r := (some r.snd, r.snd)
-        break
-      else
-        r := (none, r.snd + 1)
+  let mut a := 0
+  while' a < n do
+    if p a = true then 
+      return a
     else
-      r := (none, r.snd)
-      break
-  match r.fst with
-    | some a => pure a
-    | none => pure n
+      a := a + 1
+  pure n
 -/
 #guard_msgs (whitespace := lax) in
 #print findExA
@@ -108,5 +97,28 @@ example (p : Nat → Bool) (n : Nat) : ⦃True⦄ findExA p n ⦃fun r => r ≤ 
     · WhileInvariant.mk fun (_ : Bool) (i : Nat) => i ≤ n
     · Variant.ofMeasure fun (s : Option Nat × Nat) => n - s.2
     with finish
+
+/-! The postcondition `True` does not mention the returned value, and the value solver finds it. -/
+
+distill_def findStT (p : Nat → Bool) (n : Nat) : StateT Nat Demonic Nat from
+  ⦃fun _ => True⦄ (findSt p n) ⪯[Concretization.ofStateRepr id] findStT ⦃fun _ _ _ => True⦄
+  using [findSt]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+
+/--
+info: def DistilleryTests.EarlyReturnLoop.findStT : (Nat → Bool) → Nat → StateT Nat Demonic Nat :=
+fun p n => do
+  let mut a := 0
+  while' a < n do
+    if p a = true then 
+      return a
+    else
+      have i : Nat := a + 1
+      a := i
+  pure n
+-/
+#guard_msgs (whitespace := lax) in
+#print findStT
 
 end DistilleryTests.EarlyReturnLoop

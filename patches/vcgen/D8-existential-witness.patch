@@ -1,11 +1,11 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.436632662 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.441750498 +0000
-@@ -706,6 +706,7 @@
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.768629709 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.771277355 +0000
+@@ -707,6 +707,7 @@
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-+  if let some g ← rhsExistsIntro? goal α pre rhs then return .goals scope [g]
++  if let some g ← rhsWitness? goal pre rhs then return .goals scope [g]
    if let some gs ← liftedHyp? scope goal α pre rhs then return .goals scope gs
  
    -- Phase 4: wp decomposition. The program-shape steps below all consume one unit of fuel

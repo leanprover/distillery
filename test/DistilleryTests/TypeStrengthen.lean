@@ -36,9 +36,7 @@ theorem RefSpec.lift {σ α : Type} (x : StateT σ Id α) {Q : α → α → σ 
   simp only [StateT.wp_apply_eq, Id.wp_apply_eq, Concretization.post_pi] at hs ⊢
   exact ⟨_, hs.1, hs.2⟩
 
-@[local distill_pure low] private theorem abs_refl {α : Type} {c : α} :
-    PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 
 /-- Abstract (total) increment in the state monad. -/
 def absInc : StateT Nat Id Nat := do

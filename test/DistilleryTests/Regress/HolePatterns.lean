@@ -37,7 +37,7 @@ namespace Distillery.Blocks.HolePatterns
 
 abbrev W := BitVec 64
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 @[local distill_pure] distill_congr abs_pair Prod.mk
 @[local distill_pure] distill_congr abs_add (· + · : W → W → W)
 

@@ -32,12 +32,10 @@ distill_def memmovePure (n : Nat) (a : Array (BitVec 8)) (back : Bool) (o : Arra
     Demonic (Array (BitVec 8)) from
   ⦃fun t => t ≐ o⦄ (memmoveArrays n a back) ⪯[Concretization.dropState] memmovePure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [memmoveArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
+  using [memmoveArrays]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
-  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
-  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
-  · fun (c : Nat) (t : Array (BitVec 8)) ((i, o) : Nat × Array (BitVec 8)) => c ≐ i ∧ t ≐ o
+  · fun _ c ((i, o) : Nat × Array (BitVec 8)) t => c ≐ i ∧ t ≐ o
+  · fun _ c ((i, o) : Nat × Array (BitVec 8)) t => c ≐ i ∧ t ≐ o
 
 /--
 info: def Distillery.Kraken.memmovePure : Nat → Array (BitVec 8) → Bool → Array (BitVec 8) → Demonic (Array (BitVec 8)) :=
@@ -48,11 +46,12 @@ fun n a back o =>
       let mut i := n
       let mut o := o
       repeat'
-        o := o.set! (i - 1) a[i - 1]!
+        have o_1 : Array (BitVec 8) := o.set! (i - 1) a[i - 1]!
         if ¬i - 1 = 0 then 
           i := i - 1
+          o := o_1
         else
-          break
+          return o_1
       pure o
   else
     if n = 0 then pure o
@@ -60,11 +59,12 @@ fun n a back o =>
       let mut i := 0
       let mut o := o
       repeat'
-        o := o.set! i a[i]!
+        have o_1 : Array (BitVec 8) := o.set! i a[i]!
         if ¬n = i + 1 then 
           i := i + 1
+          o := o_1
         else
-          break
+          return o_1
       pure o
 -/
 #guard_msgs in
@@ -76,13 +76,11 @@ theorem memmovePure_spec {n : Nat} {a o : Array (BitVec 8)} {back : Bool} (ha : 
   vcgen [memmovePure]
     invariants
     · WhileInvariant.mk fun (done : Bool) (p : Nat × Array (BitVec 8)) =>
-        (done = true → p.2 = a) ∧
-          (done = false → 0 < p.1 ∧ p.1 ≤ n ∧ p.2.size = n ∧ ∀ j, p.1 ≤ j → j < n → p.2[j]! = a[j]!)
-    · Variant.ofMeasure fun (p : Nat × Array (BitVec 8)) => p.1
+        done = false ∧ 0 < p.1 ∧ p.1 ≤ n ∧ p.2.size = n ∧ ∀ j, p.1 ≤ j → j < n → p.2[j]! = a[j]!
+    · Variant.ofMeasure fun (_, i, _) => i
     · WhileInvariant.mk fun (done : Bool) (p : Nat × Array (BitVec 8)) =>
-        (done = true → p.2 = a) ∧
-          (done = false → p.1 < n ∧ p.2.size = n ∧ ∀ j < p.1, p.2[j]! = a[j]!)
-    · Variant.ofMeasure fun (p : Nat × Array (BitVec 8)) => n - p.1
+        done = false ∧ p.1 < n ∧ p.2.size = n ∧ ∀ j < p.1, p.2[j]! = a[j]!
+    · Variant.ofMeasure fun (_, i, _) => n - i
     simp [Variant.evalsBelow_ofMeasure_nat]
     with finish
 
@@ -122,7 +120,7 @@ theorem memmoveRegs₀_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (Bi
       (memmoveArrays n a back)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (memmoveArrays.refines O S r₀ n a back)
-    ⟨(memmoveFrame.refines O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((memmoveFrame.refines O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitVec 8)} {back : Bool} :
     ⦃fun t => RegsRel [(.rdi, O), (.rsi, S), (.rdx, BitVec.ofNat 64 n), (.rsp, r₀)] t ∧
@@ -136,7 +134,7 @@ theorem memmoveLoops_refines_Arrays {O S : BitVec 64} {n : Nat} {a : Array (BitV
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rax = O ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         v = (), estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (memmoveRegs₀_refines_Arrays r₀ ra)
-    ⟨(memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((memmoveRegs₀.synth_spec O S (BitVec.ofNat 64 n) r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a o : Array (BitVec 8)} {back : Bool} :
     ⦃fun t => RegsRel [(.rdi, O), (.rsi, S), (.rdx, BitVec.ofNat 64 n), (.rsp, r₀)] t ∧
@@ -149,7 +147,7 @@ theorem memmoveLoops_refines_Pure {O S : BitVec 64} {n : Nat} {a o : Array (BitV
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rax = O ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 1 8 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (memmovePure.synth_spec n a back o)
-    ⟨(memmoveLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => ⟨h.1, h.2.1⟩⟩
+    ((memmoveLoops_refines_Arrays r₀ ra).weaken_pre fun _ h => ⟨h.1, h.2.1⟩)
 
 end
 
@@ -173,8 +171,8 @@ theorem memmove_refines_Pure {O S : BitVec 64} {n : Nat}
     exact h
   exact Refinement.comp (by grind) (by grind) (by grind)
     (memmoveLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (S := S) (back := CondCode.nc.cmp O S))
-    ⟨(memmoveLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
+    ((memmoveLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
 /-- What the x64 text of `memmove` computes on disjoint regions: started at `s.push64 ra` with
 `rdi` pointing to the destination, `rsi` to the source and `rdx` holding the length `n`, it returns

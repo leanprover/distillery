@@ -31,33 +31,27 @@ distill_def bsearchPure (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :
     Demonic (Option Nat) from
   ⦃fun _ => True⦄ (bsearchArrays key n a) ⪯[Concretization.dropState] bsearchPure
     ⦃fun v av _ => v ≐ av; estack⟨⟩⦄
-  using [bsearchArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _, _)]
+  using [bsearchArrays]
   invariants
-  · fun (c : Nat × Nat × Option Nat) (_ : Unit) ((lo, hi, res) : Nat × Nat × Option Nat) =>
-      c ≐ (lo, hi, res)
-  · fun (c : Nat × Nat × Option Nat) (_ : Unit) ((lo, hi, res) : Nat × Nat × Option Nat) =>
-      c ≐ (lo, hi, res)
+  · fun _ v v' _ => v ≐ v'
 
 /--
 info: def Distillery.Kraken.bsearchPure : BitVec 64 → Nat → Array (BitVec 64) → Demonic (Option Nat) :=
 fun key n a => do
   let mut lo := 0
   let mut hi := n
-  let mut res := none
   repeat'
     if hi ≤ lo then 
-      res := none
-      break
+      return none
     else
       if a[lo + (hi - lo) / 2]!.toInt < key.toInt then 
         lo := lo + (hi - lo) / 2 + 1
       else
         if a[lo + (hi - lo) / 2]!.toInt ≤ key.toInt then 
-          res := some (lo + (hi - lo) / 2)
-          break
+          return some (lo + (hi - lo) / 2)
         else
           hi := lo + (hi - lo) / 2
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchPure
@@ -78,12 +72,10 @@ theorem bsearchPure_spec {key : BitVec 64} {n : Nat} {a : Array (BitVec 64)} (hs
           (encodeIdx o = -1 ∧ ∀ j < n, a[j]! ≠ key)⦄ := by
   vcgen [bsearchPure]
     invariants
-    · WhileInvariant.mk fun (done : Bool) (iko : Nat × Nat × Option Nat) =>
-        (done = false → iko.1 ≤ iko.2.1 ∧ iko.2.1 ≤ n ∧ (∀ j < iko.1, a[j]!.toInt < key.toInt) ∧
-          (∀ j, iko.2.1 ≤ j → j < n → key.toInt < a[j]!.toInt)) ∧
-        (done = true → (∃ j < n, encodeIdx iko.2.2 = BitVec.ofNat 64 j ∧ a[j]! = key) ∨
-          (encodeIdx iko.2.2 = -1 ∧ ∀ j < n, a[j]! ≠ key))
-    · Variant.ofMeasure fun (iko : Nat × Nat × Option Nat) => iko.2.1 - iko.1
+    · WhileInvariant.mk fun (done : Bool) (p : Nat × Nat) =>
+        done = false ∧ p.1 ≤ p.2 ∧ p.2 ≤ n ∧ (∀ j < p.1, a[j]!.toInt < key.toInt) ∧
+          (∀ j, p.2 ≤ j → j < n → key.toInt < a[j]!.toInt)
+    · Variant.ofMeasure fun (_, lo, hi) => hi - lo
     simp [Variant.evalsBelow_ofMeasure_nat]
     with finish
 
@@ -118,7 +110,7 @@ theorem bsearchRegs₀_refines_Arrays {A key rax : BitVec 64} {n : Nat} {a : Arr
       (bsearchArrays key n a)
       ⦃fun v o _ => PureRefinement v o True IdxWord; estack⟨⟩⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (bsearchArrays.refines A key rax r₀ n a)
-    ⟨(bsearchFrame.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((bsearchFrame.refines A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem bsearchLoops_refines_Arrays [Host] [Embeds bsearch] {A key rax : BitVec 64} {n : Nat}
     {a : Array (BitVec 64)} :
@@ -134,7 +126,7 @@ theorem bsearchLoops_refines_Arrays [Host] [Embeds bsearch] {A key rax : BitVec 
       ⦃fun _ _ _ => True; (fun l o t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         t.regs.get64 .rax = encodeIdx o, estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (bsearchRegs₀_refines_Arrays r₀ ra)
-    ⟨(bsearchRegs₀.synth_spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((bsearchRegs₀.synth_spec A (BitVec.ofNat 64 n) key rax r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem bsearchLoops_refines_Pure [Host] [Embeds bsearch] {A key rax : BitVec 64} {n : Nat}
     {a : Array (BitVec 64)} :
@@ -150,7 +142,7 @@ theorem bsearchLoops_refines_Pure [Host] [Embeds bsearch] {A key rax : BitVec 64
       ⦃fun _ _ _ => True; (fun l o t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         t.regs.get64 .rax = encodeIdx o, estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (bsearchPure.synth_spec key n a)
-    ⟨(bsearchLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((bsearchLoops_refines_Arrays r₀ ra).weaken_pre fun _ h => h.1)
 
 end
 
@@ -175,8 +167,8 @@ theorem bsearch_refines_Pure {A key : BitVec 64} {n : Nat}
   exact Refinement.comp (by grind) (by grind) (by grind [words_split, Mapped.split])
     (bsearchLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (key := key)
       (rax := (s.push64 ra).regs.get64 .rax))
-    ⟨(bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
+    ((bsearchLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
 /-- What the x64 text of the binary search computes: started at `s.push64 ra` with `rdi` pointing to
 `n` words sorted by signed order, `rsi` holding `n` and `rdx` holding `key`, it returns to `ra` with

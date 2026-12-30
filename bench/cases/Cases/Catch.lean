@@ -20,13 +20,13 @@ namespace DistillBench.Catch
 abbrev γe : Concretization Prop Prop := Concretization.id
 
 theorem wrp_throw_same (e : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
-    E e e ⊑ wrp γe (MonadExceptOf.throw e : Except Nat Nat) (MonadExceptOf.throw e : Except Nat Nat) Q E :=
+    E e e ⊑ wrp γe (throw e : Except Nat Nat) (throw e : Except Nat Nat) Q E :=
   (RefSpec.throw_Except e e).le_wrp
 
 attribute [distill] wrp_throw_same
 
 def catchN : Nat → Nat → Except Nat Nat
-  | 0, x => MonadExceptOf.throw x
-  | n+1, x => MonadExceptOf.tryCatch (catchN n x) fun e => MonadExceptOf.throw (e + 1)
+  | 0, x => throw x
+  | n+1, x => tryCatch (catchN n x) fun e => throw (e + 1)
 
 end DistillBench.Catch

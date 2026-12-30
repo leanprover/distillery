@@ -62,18 +62,21 @@ noncomputable def prog (n : BitVec 64) : BlockM CS Unit := do
 distill_def progA (n : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (prog n) ⪯[ofStateRepr view |>.withInv fun s => s.zf = false] progA
     ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [prog] with finish
+  using [prog]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+  with finish
 
 /--
 info: def Distillery.Blocks.WithInv.progA : BitVec 64 → BlockM (BitVec 64) Unit :=
 fun n => do
   let _ ←
-    forIn { } 0 fun x c => do
+    forIn { } 0 fun x a => do
         pure PUnit.unit
         modifyIf (fun x => True) fun x => 7
         have __do_jp : PUnit → ExceptT Lbl (StateT (BitVec 64) Demonic) (ForInStep (BitVec 64)) := fun x =>
-          pure (ForInStep.yield (c + 1))
-        if c = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
+          pure (ForInStep.yield (a + 1))
+        if a = n then throw (Lbl.lbl 3) else __do_jp PUnit.unit
   pure PUnit.unit
 -/
 #guard_msgs in
@@ -88,17 +91,20 @@ noncomputable def exit (n : BitVec 64) : BlockM CS Unit := do
 distill_def exitA (n : BitVec 64) : StateT (BitVec 64) Demonic Unit from
   ⦃fun _ => True⦄ (exit n) ⪯[ofStateRepr view |>.withInv fun s => s.zf = false] exitA
     ⦃fun _ _ _ => True; (fun l av _ => l = .exit ∧ av = (), estack⟨⟩)⦄
-  using [exit] with finish
+  using [exit]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+  with finish
 
 /--
 info: def Distillery.Blocks.WithInv.exitA : BitVec 64 → StateT (BitVec 64) Demonic Unit :=
 fun n => do
   let r ←
-    forIn { } (none, 0) fun x r => do
+    forIn { } (none, 0) fun x a => do
         pure PUnit.unit
-        if r.snd = n then pure (ForInStep.done (some PUnit.unit, r.snd)) else pure (ForInStep.yield (none, r.snd + 1))
+        if a.snd = n then pure (ForInStep.done (some PUnit.unit, a.snd)) else pure (ForInStep.yield (none, a.snd + 1))
   match r.fst with
-    | some a => fun a_1 => pure a a_1
+    | some a => pure a
     | none => pure PUnit.unit
 -/
 #guard_msgs in
@@ -134,7 +140,10 @@ noncomputable def loop (n : BitVec 64) : BlockM CS Unit := do
 distill_def loopA (n : BitVec 64) : BlockM (BitVec 64) Unit from
   ⦃fun _ => True⦄ (loop n) ⪯[ofStateRepr view |>.withInv fun s => s.zf = false] loopA
     ⦃fun _ _ s => s.zf = false; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [loop] with finish
+  using [loop]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+  with finish
 
 def bump : StateT Nat (StateT Bool Demonic) Unit := fun n => pure ((), n + 1)
 
@@ -142,8 +151,7 @@ def bump : StateT Nat (StateT Bool Demonic) Unit := fun n => pure ((), n + 1)
     ⦃fun n => Q () () (n + 1)⦄ WithInv.bump ⪯[ofStateRepr id] WithInv.bump ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea n b h => ?_⟩
   rw [meet_apply, meet_apply, meet_prop_eq_and] at h
-  simp only [ofStateRepr_pred, id, WithInv.bump, StateT.wp_apply_eq, StateT.run,
-    MonadicWP.wp_pure_eq] at h ⊢
+  simp only [ofStateRepr_pred, id, WithInv.bump, StateT.wp_apply_eq, StateT.run] at h ⊢
   simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply, meet_prop_eq_and]
   exact ⟨(), h⟩
 

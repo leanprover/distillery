@@ -735,13 +735,16 @@ abstract body. The abstract loop then has the form that the `do` elaborator give
 `let mut s`, and prints with these names.
 
 **Change.** A spec binds the loop value by `∀ c : Whole βc` and the abstract witness by
-`∃ a' : Whole βa` (`RefSpec.forIn_fixLoop_lockstep`). `forallIntro?` applies no `@[vcgen_rintro]` rule
+a supremum over `a'` (`RefSpec.forIn_fixLoop`). `mkPostPointwisePremise` binds the values `c` and `a` of the
+consequence premise `∀ c a s, post c a s ⊑ Q c a s` in the same way. `forallIntro?` applies no `@[vcgen_rintro]` rule
 to a binder of type `Whole T`, and `introsWholeN` of `Hypotheses.lean` introduces it at the type `T`. `rhsExistsIntro?`
 takes one hole of type `T` as the witness. A spec states the entry of such a binder at the type
 `T`, by `PureRefinement (CV := βc) (AV := βa) c a True Rel`. The solver of `D6` derives the entry of
 `c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
 
-**Acceptance.** Test: `Regress/LoopVars`. Cost: with an entry in the discrimination tree for each
+`missingInvariant` reports a loop without an entry in the `invariants` section.
+
+**Acceptance.** Tests: `Regress/LoopVars`, `Regress/PairRead`, `Regress/LoopInvariant`. Cost: with an entry in the discrimination tree for each
 component, a loop with 48 variables takes 32 G instructions, and with `pairEntry?` 3.2 G.
 
 ### Covered by core

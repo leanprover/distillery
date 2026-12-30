@@ -71,10 +71,9 @@ theorem ZipArrays.inputAt {m : DataMem} {O p : BitVec 64} {n : Nat} (hn : n < 2 
 distill_def zipWithAddPure (n : Nat) (a b o : Array (BitVec 64)) : Demonic (Array (BitVec 64)) from
   ⦃fun t => t ≐ o⦄ (zipWithAddArrays n a b) ⪯[Concretization.dropState] zipWithAddPure
     ⦃fun _ av t => t ≐ av; estack⟨⟩⦄
-  using [zipWithAddArrays, RefSpec.forIn_bind_dropState _ _ _ (_, _)]
+  using [zipWithAddArrays]
   invariants
-  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
-  · fun (c : Nat) (t : Array (BitVec 64)) ((i, o) : Nat × Array (BitVec 64)) => c ≐ i ∧ t ≐ o
+  · fun _ c ((i, o) : Nat × Array (BitVec 64)) t => c ≐ i ∧ t ≐ o
 
 #print zipWithAddPure
 
@@ -84,9 +83,8 @@ theorem zipWithAddPure_spec {n : Nat} {a b o : Array (BitVec 64)} (ha : a.size =
   vcgen [zipWithAddPure]
     invariants
     · WhileInvariant.mk fun (done : Bool) (p : Nat × Array (BitVec 64)) =>
-        (done = true → p.2 = Array.zipWith (· + ·) a b) ∧
-          (done = false → p.1 < n ∧ p.2.size = n ∧ ∀ j < p.1, p.2[j]! = a[j]! + b[j]!)
-    · Variant.ofMeasure fun (p : Nat × Array (BitVec 64)) => n - p.1
+        done = false ∧ p.1 < n ∧ p.2.size = n ∧ ∀ j < p.1, p.2[j]! = a[j]! + b[j]!
+    · Variant.ofMeasure fun (_, i, _) => n - i
     simp [Variant.evalsBelow_ofMeasure_nat]
     with finish
 
@@ -105,7 +103,7 @@ theorem zipWithAddRegs₀_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Ar
       (zipWithAddArrays n a b)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (zipWithAddArrays.refines A B O r₀ n a b)
-    ⟨(zipWithAddFrame.refines A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((zipWithAddFrame.refines A B O (BitVec.ofNat 64 n) r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Array (BitVec 64)} :
     ⦃fun t => RegsRel [(.rdi, A), (.rsi, B), (.rdx, O), (.rcx, BitVec.ofNat 64 n),
@@ -120,7 +118,7 @@ theorem zipWithAddLoops_refines_Arrays {A B O : BitVec 64} {n : Nat} {a b : Arra
       (zipWithAddArrays n a b)
       ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (zipWithAddRegs₀_refines_Arrays r₀ ra)
-    ⟨(zipWithAddRegs₀.synth_spec A B O (BitVec.ofNat 64 n) r₀ r₀ ra).le_wrp_of_pre fun _ h => h.1⟩
+    ((zipWithAddRegs₀.synth_spec A B O (BitVec.ofNat 64 n) r₀ r₀ ra).weaken_pre fun _ h => h.1)
 
 theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b o : Array (BitVec 64)} :
     ⦃fun t => RegsRel [(.rdi, A), (.rsi, B), (.rdx, O), (.rcx, BitVec.ofNat 64 n),
@@ -136,7 +134,7 @@ theorem zipWithAddLoops_refines_Pure {A B O : BitVec 64} {n : Nat} {a b o : Arra
       ⦃fun _ _ _ => True; (fun l av t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧
         outView 8 64 O n (FState.split (Fr r₀ 0 0) t.dmem).dmem = av, estack⟨⟩)⦄ :=
   Refinement.comp (by grind) (by grind) (by grind) (zipWithAddPure.synth_spec n a b o)
-    ⟨(zipWithAddLoops_refines_Arrays r₀ ra).le_wrp_of_pre fun _ h => ⟨h.1, h.2.1⟩⟩
+    ((zipWithAddLoops_refines_Arrays r₀ ra).weaken_pre fun _ h => ⟨h.1, h.2.1⟩)
 
 end
 
@@ -159,8 +157,8 @@ theorem zipWithAdd_refines_Pure {A B O : BitVec 64} {n : Nat}
     exact h
   exact Refinement.comp (by grind) (by grind) (by grind)
     (zipWithAddLoops_refines_Pure ((s.push64 ra).regs.get64 .rsp) ra (A := A) (B := B))
-    ⟨(zipWithAddLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).le_wrp_of_pre fun t ht => by
-      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩⟩
+    ((zipWithAddLoops.refines ((s.push64 ra).regs.get64 .rsp) ra).weaken_pre fun t ht => by
+      subst ht; exact ⟨rfl, MachineData.retAddr_push64 s ra⟩)
 
 /-! ## The machine code -/
 

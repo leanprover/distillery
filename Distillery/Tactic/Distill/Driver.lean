@@ -48,7 +48,8 @@ public def elabInvariant (ctx : Lean.Elab.Tactic.VCGen.Context) (n : Nat) (mv : 
     -- The surrounding grind context forces reducible transparency, under which the type of `mv`
     -- is not unfolded enough to elaborate `rhs`.
     let val ← Meta.withDefault <| elabRhs.run' ctx.termCtx { levelNames := ctx.levelNames }
-    mv.assign (← shareCommon (← unfoldReducible (← instantiateMVars val)))
+    eraseMDataOfType mv
+    mv.assign (← shareCommon (← unfoldReducible (← eraseMData val)))
     return true
   catch ex =>
     logException ex
@@ -66,7 +67,7 @@ def handleInvariantSubgoals (subgoals : List MVarId) : VCGenM (Array MVarId) := 
       let n := (← get).invariants.size + 1
       modify fun s => { s with invariants := s.invariants.push sg }
       unless ← elabInvariant (← read) n sg do
-        sg.setKind .syntheticOpaque
+        missingInvariant (← read) n sg
     else
       others := others.push sg
   return others
@@ -114,6 +115,7 @@ structure WorkItem where
 public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
   let mvarId ← preprocessMVar goal.mvarId
   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
+  let mut dead : Array DeadCandidate := #[]
   repeat
   while let some s := worklist.back? do
     worklist := worklist.pop
@@ -149,8 +151,11 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       -- value and the precondition.
       let subgoals ← subgoals.flatMapM fun mv => do
         if ← isPureRefinementGoal mv then
-          Profile.measure (fun _ => "solve pure") <|
+          let solve := Profile.measure (fun _ => "solve pure") <|
             solvePureRefinement scope (← scope.collectLocalSpecs mv).pureEnv mv
+          -- Every abstract value serves in dead code: a value without a rule stays open, and
+          -- `assignDefaults` assigns it.
+          if s.dead then try solve catch _ => pure [] else solve
         else return [mv]
       -- Handle invariant subgoals eagerly here, so that VC subgoals popped
       -- from the worklist later see the invariant MVar already assigned.
@@ -171,8 +176,11 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       let aValue ← instantiateMVarsS c.aValue
       if aValue.isMVar then discard <| isDefEqS aValue c.value
       worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope := c.scope, dead := true }
+      dead := dead.push c
       found := true
-  unless found do break
+  unless found do
+    dead.forM (·.assignDefaults)
+    break
 
 public structure Result where
   /-- All invariant goals emitted during VC generation, in emit order. The MVarId at

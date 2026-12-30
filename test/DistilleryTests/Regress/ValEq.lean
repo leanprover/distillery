@@ -3,7 +3,7 @@ import DistilleryTests.Setup.Blocks
 /-!
 # A given abstract value that differs from the computed one
 
-The loop starts at the abstract value `v + 0`. The solver computes `v` for the register. The
+The postcondition states the abstract value `v + 0` of the register. The solver computes `v`. The
 solution meets `v + 0` by `PureRefinement.of_abs_eq`, and the verification condition `v = v + 0`
 goes to `grind`.
 -/
@@ -13,17 +13,11 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ValEq
 
-
-distill_def lp (v : BitVec 64) : BlockM (BitVec 64) (BitVec 64) from
-  ⦃fun t => PureRefinement t.r v True Eq⦄
-    (forIn FixLoop.mk () fun _ _ => do setC 7; pure (ForInStep.yield ())) ⪯[ofStateRepr view] lp
-    ⦃fun _ _ _ => True; (fun l l' _ => l = l', estack⟨⟩)⦄
-  using [RefSpec.forIn_inv (R := _) (v + 0)]
-  invariants
-  · fun t a => PureRefinement t.r a True Eq
+distill_def done (v : BitVec 64) : BlockM (BitVec 64) Unit from
+  ⦃fun t => PureRefinement t.r v True Eq⦄ (pure () : BlockM CS Unit) ⪯[ofStateRepr view] done
+    ⦃fun _ _ t => PureRefinement t.r (v + 0) True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
   with finish
 
-example (v : BitVec 64) : lp v = forIn FixLoop.mk (v + 0) fun _ _ =>
-    (do modifyIf (fun _ => True) fun _ => 7; pure (ForInStep.yield 7)) := rfl
+example : done = pure () := rfl
 
 end Distillery.Blocks.ValEq

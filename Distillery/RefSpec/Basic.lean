@@ -8,7 +8,8 @@ public import Distillery.Tactic.Distill.Shim
 # Specs of the monad operations
 
 The module states and registers the `@[distill]` specs of `pure`, `bind`, `>=>`, `throw` and
-`tryCatch`, and registers the `@[distill_pure]` rule `PureRefinement.punit` of `PUnit.unit`.
+`tryCatch`, and registers the `@[distill_pure]` rules `PureRefinement.punit` of `PUnit.unit` and
+`PureRefinement.forInStep` of loop steps.
 -/
 
 public section
@@ -17,9 +18,9 @@ open Std.WP Lean.Order
 
 namespace Distillery
 
-universe u v w w'
+universe u u' v w w'
 
-attribute [distill_pure] PureRefinement.punit
+attribute [distill_pure] PureRefinement.punit PureRefinement.forInStep
 
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
@@ -37,28 +38,25 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
     ⦃Q cv av⦄ (pure cv : CM CV) ⪯[γ] (pure av : AM AV) ⦃Q; E⦄ :=
   Refinement.pure_pure PartialOrder.rel_refl
 
-@[distill 500] theorem RefSpec.pure_forInStep {βc βa : Type w}
+@[distill default+10] theorem RefSpec.pure_forInStep {βc βa : Type w}
     [EPostsConcretization CPred APred (ForInStep βa) CEPosts AEPosts ERels]
     {Q : ForInStep βc → ForInStep βa → CPred} {E : ERels} (c : ForInStep βc) (a : ForInStep βa) :
     ⦃Q c a⦄ (Pure.pure c : CM (ForInStep βc)) ⪯[γ] (Pure.pure a : AM (ForInStep βa)) ⦃Q; E⦄ :=
   Refinement.pure_pure PartialOrder.rel_refl
 
-@[distill] theorem RefSpec.bind [Heyting CPred]
-    [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels]
-    {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
-    {Q : CV₂ → AV₂ → CPred} {E : ERels}
-    [EPostsConcretization.PostFree CPred APred AV AV₂ CEPosts AEPosts E] :
-    ⦃wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E) E⦄
+variable {ERels' : Type u'} [CompleteLattice ERels'] [Heyting CPred]
+  [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels'] {opE : ERels' → ERels}
+  [EPostsConcretization.OnBind CPred APred AV AV₂ CEPosts AEPosts opE]
+
+@[distill default+200] theorem RefSpec.bind {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂}
+    {a₂ : AV → AM AV₂} {Q : CV₂ → AV₂ → CPred} {E : ERels'} :
+    ⦃wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E) (opE E)⦄
       (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   Refinement.bind ⟨PartialOrder.rel_refl⟩ fun _ _ => ⟨PartialOrder.rel_refl⟩
 
-@[distill] theorem RefSpec.kleisli [Heyting CPred]
-    [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels]
-    {CV₃ : Type w}
-    {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃} {x : CV} {a₁ : AM AV} {a₂ : AV → AM AV₂}
-    {Q : CV₃ → AV₂ → CPred} {E : ERels}
-    [EPostsConcretization.PostFree CPred APred AV AV₂ CEPosts AEPosts E] :
-    ⦃wrp γ (c₂ x) a₁ (fun cv av => wrp γ (c₃ cv) (a₂ av) Q E) E⦄
+@[distill default+200] theorem RefSpec.kleisli {CV₃ : Type w} {c₂ : CV → CM CV₂} {c₃ : CV₂ → CM CV₃}
+    {x : CV} {a₁ : AM AV} {a₂ : AV → AM AV₂} {Q : CV₃ → AV₂ → CPred} {E : ERels'} :
+    ⦃wrp γ (c₂ x) a₁ (fun cv av => wrp γ (c₃ cv) (a₂ av) Q E) (opE E)⦄
       ((c₂ >=> c₃) x) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   RefSpec.bind
 
@@ -67,10 +65,10 @@ end
 /-! ## Invariants
 
 `RefSpec.withInv` lifts every spec under `γ` to `γ.withInv I`. The command
-`open scoped Distillery.WithInv` registers it with the priority 900. The specs of the control flow,
-such as `bind` and the loops, have a priority above 900 and hold for every concretization, so
+`open scoped Distillery.WithInv` registers it with the priority `default+100`. The specs of the control
+flow, such as `bind` and the loops, have a higher priority and hold for every concretization, so
 `distill` keeps `γ.withInv I` through the control flow. The specs of `pure` and `throw` have a
-priority below 900, so the invariant `I` is a hypothesis of their goals. -/
+lower priority, so the invariant `I` is a hypothesis of their goals. -/
 
 theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {CPred APred : Type w}
     {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice CPred] [CompleteLattice APred]
@@ -85,7 +83,7 @@ theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {CPred APred : T
     ⟨PartialOrder.rel_trans meet_le_comm (meet_le_of_le_himp PartialOrder.rel_refl)⟩
 
 namespace WithInv
-attribute [scoped distill 900] RefSpec.withInv
+attribute [scoped distill default+100] RefSpec.withInv
 end WithInv
 
 /-! ## The exit layer
@@ -95,30 +93,6 @@ exception relation `E.1 ec av` relates a concrete thrown value `ec` to an abstra
 `av`. In `c₁ >>= c₂`, the program `c₁` exits under the relation `⊥`: an exit of `c₁` has no
 abstract counterpart in `a₁`, whose values feed `a₂`. `RefSpec.throw_exit` exits: `throw ec`
 refines `pure av` under the relation `E.1 ec av`. -/
-
-@[distill 950] theorem RefSpec.bind_exit {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
-    {A : Type (max w w')}
-    {ERels : Type u} {εc CV AV CV₂ AV₂ : Type w}
-    [Monad CM] [Monad AM]
-    [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice C] [CompleteLattice A]
-    [MonadicWP CM CPred ((εc → CPred) × C)] [MonadicWP.IsLaxDistrib CM]
-    [MonadicWP AM APred A] [MonadicWP.IsDistrib AM]
-    [CompleteLattice ERels] [EPostsConcretization CPred APred AV C A ERels]
-    [EPostsConcretization CPred APred AV₂ C A ERels]
-    {γ : Concretization CPred APred} [Heyting CPred]
-    {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
-    {Q : CV₂ → AV₂ → CPred} {E : (εc → AV₂ → CPred) × ERels}
-    [EPostsConcretization.PostFree CPred APred AV AV₂ C A E.2] :
-    ⦃wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E) ((⊥, E.2) : (εc → AV → CPred) × ERels)⦄
-      (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ := by
-  refine ⟨wrp_bind_of_le fun Qa Ea => ?_⟩
-  rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
-  refine Prod.mk_le _ _ _ ?_ ?_
-  · intro ec
-    refine iSup_le _ _ fun av => ?_
-    simp only [bot_apply]
-    exact PartialOrder.rel_trans (meet_le_left _ _) (bot_le _)
-  · exact PartialOrder.rel_of_eq (EPostsConcretization.PostFree.ePosts_eq (E := E.2) γ _ Qa Ea)
 
 @[distill 50] theorem RefSpec.throw_exit {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
     {A : Type (max w w')}
@@ -138,6 +112,19 @@ refines `pure av` under the relation `E.1 ec av`. -/
       (eposts := EPostsConcretization.ePosts γ E Qa Ea) ec)
   rw [EPostsConcretization.ePosts_cons_exit]
   exact le_iSup (fun av' => E.1 ec av' ⊓ γ.pred (Qa av')) av
+
+@[distill high-1] theorem RefSpec.throw_bind_exit {CM AM : Type w → Type v} {CPred APred : Type w}
+    {C : Type w'} {A : Type (max w w')} {ERels : Type u} {εc CV CV₁ AV : Type w}
+    [Monad CM] [LawfulMonad CM] [Monad AM]
+    [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice C] [CompleteLattice A]
+    [MonadicWP CM CPred C] [MonadicWP.IsLaxDistrib CM]
+    [MonadicWP AM APred A] [MonadicWP.IsDistrib AM]
+    [CompleteLattice ERels] [EPostsConcretization CPred APred AV C A ERels]
+    {γ : Concretization CPred APred} {Q : CV → AV → CPred} {E : (εc → AV → CPred) × ERels}
+    (ec : εc) (av : AV) (k : CV₁ → ExceptT εc CM CV) :
+    ⦃E.1 ec av⦄ (throw ec >>= k) ⪯[γ] (Pure.pure av : AM AV) ⦃Q; E⦄ := by
+  rw [ExceptT.bind_throw]
+  exact RefSpec.throw_exit ec av
 
 /-! ## Exceptions
 
@@ -174,6 +161,26 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   rw [ExceptT.bind_throw]
   exact RefSpec.throw_ExceptT ec ea
 
+@[distill default+190] theorem RefSpec.tryCatch_ExceptT [LawfulMonad AM] [Heyting CPred]
+    {cx : ExceptT εc CM CV} {ax : ExceptT εa AM AV} {ch : εc → ExceptT εc CM CV}
+    {ah : εa → ExceptT εa AM AV} :
+    ⦃wrp γ cx ax Q ((fun ec ea => wrp γ (ch ec) (ah ea) Q E, E.2) : (εc → εa → CPred) × ERels)⦄
+      (tryCatch cx ch) ⪯[γ] (tryCatch ax ah) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  have ha : wp (tryCatch ax ah) Qa Ea ⊑ wp ax Qa (fun e => wp (ah e) Qa Ea, Ea.2) := by
+    rw [ExceptT.wp_apply_eq, ExceptT.wp_apply_eq]
+    show wp (ax.run >>= _) _ _ ⊑ _
+    rw [MonadicWP.wp_bind_eq]
+    refine WP.wp_mono (x := ax.run) ?_ PartialOrder.rel_refl
+    rintro (l | a)
+    · exact PartialOrder.rel_of_eq (ExceptT.wp_apply_eq (ah l) Qa Ea).symm
+    · exact PartialOrder.rel_of_eq (MonadicWP.wp_pure_eq _ _ _)
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
+  refine PartialOrder.rel_trans (wrp_transport PartialOrder.rel_refl Qa _) ?_
+  refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_tryCatch_ExceptT_apply cx ch)
+  refine WP.wp_mono (x := cx) PartialOrder.rel_refl (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
+  exact iSup_le _ _ fun ea => wrp_transport PartialOrder.rel_refl Qa Ea
+
 end
 
 /-! ## Exceptions, for `Except` -/
@@ -183,7 +190,7 @@ variable {εc εa CV AV : Type}
   {γ : Concretization Prop Prop}
 
 @[distill low] theorem RefSpec.throw_Except {Q : CV → AV → Prop} {E : εc → εa → Prop} (ec : εc) (ea : εa) :
-    ⦃E ec ea⦄ (MonadExceptOf.throw ec : Except εc CV) ⪯[γ]
+    ⦃E ec ea⦄ (throw ec : Except εc CV) ⪯[γ]
       (throw ea : Except εa AV) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
   simp only [throw, throwThe, MonadicWP.wp_throw_Except_apply_eq, EPostsConcretization.ePosts_fun]
@@ -194,13 +201,13 @@ variable {εc εa CV AV : Type}
     ⦃E ec ea⦄ (throw ec >>= k) ⪯[γ] (throw ea : Except εa AV) ⦃Q; E⦄ :=
   RefSpec.throw_Except ec ea
 
-@[distill 950] theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
+@[distill default+190] theorem RefSpec.tryCatch_Except {Q : CV → AV → Prop} {E : εc → εa → Prop}
     {cx : Except εc CV} {ax : Except εa AV}
     {ch : εc → Except εc CV} {ah : εa → Except εa AV} :
     ⦃wrp γ cx ax Q (fun ec ea => wrp γ (ch ec) (ah ea) Q E)⦄
-      (MonadExceptOf.tryCatch cx ch) ⪯[γ] (MonadExceptOf.tryCatch ax ah) ⦃Q; E⦄ := by
+      (tryCatch cx ch) ⪯[γ] (tryCatch ax ah) ⦃Q; E⦄ := by
   refine ⟨wrp_intro fun Qa Ea => ?_⟩
-  simp only [MonadicWP.wp_tryCatch_Except_apply_eq]
+  simp only [tryCatch, tryCatchThe, MonadicWP.wp_tryCatch_Except_apply_eq]
   refine PartialOrder.rel_trans (wrp_transport (P := wrp γ cx ax Q fun ec ea =>
     wrp γ (ch ec) (ah ea) Q E) PartialOrder.rel_refl Qa fun ea => wp (ah ea) Qa Ea) ?_
   refine WP.wp_mono (x := cx) PartialOrder.rel_refl ?_

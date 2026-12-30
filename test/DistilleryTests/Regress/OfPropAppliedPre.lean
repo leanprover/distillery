@@ -10,14 +10,12 @@ deviation `D12` rewrites `⌜cv = av⌝ s` to the `Prop` element `⌜cv = av⌝`
 into the local context and substitutes as `cv := av`. The rule for `monadLift (set (cv + 1))` then
 matches the abstract program `set (av + 1)`. The bug: the engine kept `⌜cv = av⌝ s` as an opaque
 hypothesis, and the rule for `monadLift (set (cv + 1))` failed with "No spec applicable". The
-entry `abs_refl` abstracts the returned value `av`.
+entry `PureRefinement.refl` abstracts the returned value `av`.
 -/
 
 open Std.WP Lean.Order Distillery
 
-@[local distill_pure low] private theorem abs_refl {α : Type} {c : α} :
-    PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 
 example : ⦃(⊤ : Nat → Prop)⦄ concInc ⪯[Concretization.id] absInc ⦃(⌜· = ·⌝)⦄ := by
   unfold absInc

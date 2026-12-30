@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.416310824 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.429085868 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.762291469 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.765723270 +0000
 @@ -11,6 +11,7 @@
  public import Lean.Elab.Tactic.VCGen.Simp
  public import Lean.Elab.Tactic.VCGen.RuleCache
@@ -10,8 +10,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Distillery.Tactic.Distill.Entails
  public import Lean.Elab.Tactic.VCGen.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.416537541 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.429334127 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.762000757 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.765356815 +0000
 @@ -78,11 +78,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
@@ -36,7 +36,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    if record then
      goal ← processHypotheses goal
      if goal.inconsistent then return
-@@ -139,8 +142,14 @@
+@@ -140,8 +143,17 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -47,14 +47,17 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +      -- value and the precondition.
 +      let subgoals ← subgoals.flatMapM fun mv => do
 +        if ← isPureRefinementGoal mv then
-+          solvePureRefinement scope (← scope.collectLocalSpecs mv).pureEnv mv
++          let solve := solvePureRefinement scope (← scope.collectLocalSpecs mv).pureEnv mv
++          -- Every abstract value serves in dead code: a value without a rule stays open, and
++          -- `assignDefaults` assigns it.
++          if s.dead then try solve catch _ => pure [] else solve
 +        else return [mv]
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.419548655 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.429456358 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.760345557 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.763472945 +0000
 @@ -431,8 +431,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
@@ -70,8 +73,8 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      if n > result.invariants.size then
        logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
 diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Distill/Vendor/Util.lean
---- a/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 09:15:16.383864788 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 09:15:16.429571750 +0000
+--- a/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 11:15:21.748674841 +0000
++++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 11:15:21.763556900 +0000
 @@ -18,7 +18,8 @@
  open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
  

@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/JoinPoint.lean b/Distillery/Tactic/Distill/JoinPoint.lean
---- a/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 09:15:16.340043648 +0000
-+++ b/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 09:15:16.415994924 +0000
+--- a/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 11:15:21.729624528 +0000
++++ b/Distillery/Tactic/Distill/JoinPoint.lean	2026-12-30 11:15:21.759987936 +0000
 @@ -7,6 +7,7 @@
  module
  
@@ -117,8 +117,8 @@ diff -ruN a/Distillery/Tactic/Distill/JoinPoint.lean b/Distillery/Tactic/Distill
  /-- The locals of `jump` after `__do_jp_spec`. -/
  def jumpLocals (jp : JoinPoint) (jump : Jump) : MetaM (Array LocalDecl) := do
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.400822588 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.416310824 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.753763244 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.762291469 +0000
 @@ -22,6 +22,7 @@
  import Lean.Meta.Sym.InferType
  import Lean.Meta.Sym.LitValues
@@ -258,7 +258,15 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    stopOrErrorOnMissingSpec info.prog info.M candidates
  
  /--
-@@ -688,6 +714,8 @@
+@@ -657,6 +683,7 @@
+   if let some g ← tripleUnfold? goal target then return .goals scope [g]
+   if let some g ← bareWPToLe? goal target then return .goals scope [g]
+   if let some gs ← liftedHypBare? scope goal target then return .goals scope gs
++  if let some g ← splitHoleDiscr? goal target then return .goals scope [g]
+   if let some g ← instantiateGoal? goal target then return .goals scope [g]
+ 
+   let_expr PartialOrder.rel α _ pre rhs := target
+@@ -688,6 +715,8 @@
        return .stop (.untilPatternMatched info.M)
      if let some g ← wpConsumeMData? goal info then
        return .goals scope [g]
@@ -268,9 +276,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
        burnOne
        return .goals scope [g]
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.392105103 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 09:15:16.416537541 +0000
-@@ -147,13 +147,16 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.751530966 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.762000757 +0000
+@@ -111,6 +111,7 @@
+ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
+   let mvarId ← preprocessMVar goal.mvarId
+   let mut worklist : Array WorkItem := #[{ goal := { goal with mvarId }, scope }]
++  let mut dead : Array DeadCandidate := #[]
+   repeat
+   while let some s := worklist.back? do
+     worklist := worklist.pop
+@@ -147,18 +148,24 @@
        let subgoals ← handleInvariantSubgoals subgoals
        worklist := worklist ++ subgoals.reverse.map (fun mv =>
          { goal := { goal with mvarId := mv }, scope, dead := s.dead })
@@ -290,7 +306,16 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        let aValue ← instantiateMVarsS c.aValue
        if aValue.isMVar then discard <| isDefEqS aValue c.value
        worklist := worklist.push { goal := { goal with mvarId := c.goal }, scope := c.scope, dead := true }
-@@ -186,7 +189,7 @@
++      dead := dead.push c
+       found := true
+-  unless found do break
++  unless found do
++    dead.forM (·.assignDefaults)
++    break
+ 
+ public structure Result where
+   /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
+@@ -186,7 +193,7 @@
    -- VCGen temporarily violates the `SymM` folded-projections invariant: `reduceHead?`
    -- exposes kernel projections in intermediate terms and restores the invariant in its
    -- final result, so the `shareCommon` kernel-projection check is disabled.
@@ -300,8 +325,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
      mv.setTag (Name.mkSimple ("inv" ++ toString (idx + 1)))
    _ ← state.vcs.mapIdxM fun idx g => do
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.401013692 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 09:15:16.419548655 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.753873838 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.760345557 +0000
 @@ -428,6 +428,8 @@
    -- remain visible when a `with` clause discharges them.
    Lean.Elab.Tactic.Grind.withTacticInfoContext stx[0] do

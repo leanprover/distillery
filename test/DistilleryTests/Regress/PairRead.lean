@@ -43,9 +43,13 @@ distill_def progA : BlockM (BitVec 64) Nat from
 info: def Distillery.Blocks.PairRead.progA : BlockM (BitVec 64) Nat :=
 do
   let a ← fetchA
+  have i : Nat := a.fst
+  have __s : Nat × Nat := a.snd
+  have s : Nat := __s.fst
+  have o : Nat := __s.snd
   modifyIf (fun x => True) fun x => 7
-  have s : Nat := a.snd.fst + a.fst
-  have o : Nat := a.snd.snd + s
+  have s : Nat := s + i
+  have o : Nat := o + s
   pure o
 -/
 #guard_msgs in

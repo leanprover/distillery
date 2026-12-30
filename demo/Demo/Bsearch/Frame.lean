@@ -23,7 +23,10 @@ distill_def bsearchFrame₀ (rdi rsi rdx rax rsp sp : BitVec 64) (ra : Int64) :
   (bsearchRegs₀ rdi rsi rdx rax rsp rsp ra)
     ⪯[ofStateRepr (FState.split (Fr rsp 0 0)) |>.withInv fun m => retAddrAt m rsp = some ra] bsearchFrame₀
   ⦃fun v v' _ => v ≐ v'; estack⟨⟩⦄
-  using [bsearchRegs₀] with finish
+  using [bsearchRegs₀]
+  invariants
+  · fun _ v v' _ => v ≐ v'
+  with finish
 
 sym_simp_def bsearchFrame (rdi rsi rdx rax rsp : BitVec 64) : StateT FState Demonic (BitVec 64) from
     bsearchFrame₀ rdi rsi rdx rax rsp
@@ -38,19 +41,17 @@ fun rdi rsi rdx rax rsp => do
   let mut res := rax
   repeat'
     if CondCode.be.cmp hi lo = true then 
-      res := 18446744073709551615#64
-      break
+      return 18446744073709551615#64
     else
       let x ← St.loadIn (Fr rsp 0 0) Region.dmem 8 (rdi + (lo + (hi - lo).ushiftRight 1) * 8#64)
       if CondCode.l.cmp x rdx = true then 
         lo := lo + (hi - lo).ushiftRight 1 + 1#64
       else
         if CondCode.le.cmp x rdx = true then 
-          res := lo + (hi - lo).ushiftRight 1
-          break
+          return lo + (hi - lo).ushiftRight 1
         else
           hi := lo + (hi - lo).ushiftRight 1
-  pure res
+  pure default
 -/
 #guard_msgs in
 #print bsearchFrame

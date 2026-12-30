@@ -15,7 +15,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.HolePatterns
 
-attribute [local distill_pure low] abs_refl
+attribute [local distill_pure low] PureRefinement.refl
 attribute [local distill_pure] abs_pair abs_add
 attribute [local distill high] RefSpec.setW
 

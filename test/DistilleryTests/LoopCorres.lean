@@ -5,8 +5,8 @@ import Distillery.Tactic.Distill.Congr
 /-!
 # Loop refinement in lockstep
 
-`distill` abstracts a loop over a counter value with `RefSpec.forIn_fixLoop_lockstep`. The value
-rule `abs_refl` relates the two initial values by `Eq`, and the synthesized loop has the body of the
+`distill` abstracts a loop over a counter value with `RefSpec.forIn_fixLoop`. The
+invariant relates the two loop values by `Eq`, and the synthesized loop has the body of the
 concrete loop. The last example gives the abstract loop.
 -/
 
@@ -14,8 +14,7 @@ open Std.WP Lean.Order Distillery
 
 namespace DistilleryTests.LoopCorres
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 @[local distill_pure] distill_congr abs_lt (· < · : Nat → Nat → Prop)
 @[local distill_pure] distill_congr abs_add (· + · : Nat → Nat → Nat)
 
@@ -26,10 +25,12 @@ distill_def countA (n : Nat) : StateT Nat Demonic Nat from
   ⦃(⊤ : Nat → Prop)⦄ (count n) ⪯[Concretization.ofStateRepr (id : Nat → Nat)] countA
     ⦃fun bc ba _ => PureRefinement bc ba True Eq⦄
   using [count]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def DistilleryTests.LoopCorres.countA : Nat → StateT Nat Demonic Nat :=
-fun n => forIn { } 0 fun a i => if i < n then pure (ForInStep.yield (i + 1)) else pure (ForInStep.done i)
+fun n => forIn { } 0 fun a ba => if ba < n then pure (ForInStep.yield (ba + 1)) else pure (ForInStep.done ba)
 -/
 #guard_msgs in
 #print countA
@@ -39,5 +40,7 @@ example (n : Nat) : ⦃(⊤ : Nat → Prop)⦄ (count n) ⪯[Concretization.ofSt
       StateT Nat Demonic Nat)
     ⦃fun bc ba _ => bc = ba⦄ := by
   distill [count]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 end DistilleryTests.LoopCorres

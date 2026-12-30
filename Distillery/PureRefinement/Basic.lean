@@ -56,28 +56,25 @@ theorem PureRefinement.of_conc_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e 
     PureRefinement cv av P Q :=
   e ▸ h
 
-theorem PureRefinement.punit : PureRefinement PUnit.unit PUnit.unit True Eq :=
-  PureRefinement.of_rel rfl
-
 theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
   fun _ => True.intro
 
 theorem PureRefinement.of_fun {f : CV → AV} : PureRefinement cv (f cv) True (f · = ·) :=
   PureRefinement.of_rel rfl
 
-theorem PureRefinement.fst_of_forall {α α' : Type u} {β β' : Type v} {a : α} {b : β} {x : α'} {y : β'}
-    (h : ∀ R, PureRefinement (a, b) (x, y) True R) (R : α → α' → Prop) : PureRefinement a x True R :=
-  h fun p q => R p.1 q.1
+theorem PureRefinement.refl {c : CV} : PureRefinement c c True Eq :=
+  PureRefinement.of_rel rfl
 
-theorem PureRefinement.snd_of_forall {α α' : Type u} {β β' : Type v} {a : α} {b : β} {x : α'} {y : β'}
-    (h : ∀ R, PureRefinement (a, b) (x, y) True R) (R : β → β' → Prop) : PureRefinement b y True R :=
-  h fun p q => R p.2 q.2
+theorem PureRefinement.punit {c : PUnit} : PureRefinement c PUnit.unit True Eq :=
+  PureRefinement.refl
 
-theorem PureRefinement.prod_eq {α : Type u} {β : Type v} {c x : α × β}
-    (h : PureRefinement c x True Eq) :
-    PureRefinement c.1 x.1 True Eq ∧ PureRefinement c.2 x.2 True Eq := by
-  cases h.rel
-  exact ⟨.of_rel rfl, .of_rel rfl⟩
+theorem PureRefinement.forInStep {C : Type u'} {A : Type v'} {c : ForInStep C} {a : ForInStep A} :
+    PureRefinement c a True fun _ _ => True :=
+  PureRefinement.of_rel True.intro
+
+theorem PureRefinement.of_forall {C : Type u'} {A : Type v'} (h : ∀ R, PureRefinement cv av True R)
+    (f : CV → C) (g : AV → A) (R : C → A → Prop) : PureRefinement (f cv) (g av) True R :=
+  h fun c a => R (f c) (g a)
 
 /-- The relation of the pairs `c` and `x` whose first components are related by `R` and whose second
 components are related by `S`. -/
@@ -85,7 +82,7 @@ components are related by `S`. -/
     (S : β → β' → Prop) (c : α × β) (x : α' × β') : Prop :=
   R c.1 x.1 ∧ S c.2 x.2
 
-@[simp, grind =] theorem ProdRel.mk_iff {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'}
+@[simp, grind =] theorem ProdRel_iff {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'}
     {R : α → α' → Prop} {S : β → β' → Prop} {c : α × β} {x : α' × β'} :
     ProdRel R S c x ↔ R c.1 x.1 ∧ S c.2 x.2 := Iff.rfl
 
@@ -95,7 +92,12 @@ theorem PureRefinement.prod_rel {α : Type u} {β : Type v} {α' : Type u'} {β'
     PureRefinement c.1 x.1 True R ∧ PureRefinement c.2 x.2 True S :=
   ⟨.of_rel h.rel.1, .of_rel h.rel.2⟩
 
-theorem PureRefinement.prod_mk {α : Type u} {β : Type v} {α' : Type u} {β' : Type v}
+theorem PureRefinement.prod_eq {α : Type u} {β : Type v} {c x : α × β}
+    (h : PureRefinement c x True Eq) :
+    PureRefinement c.1 x.1 True Eq ∧ PureRefinement c.2 x.2 True Eq :=
+  PureRefinement.prod_rel (.of_rel (Prod.ext_iff.mp h.rel))
+
+theorem PureRefinement.prod_mk {α : Type u} {β : Type v} {α' : Type u'} {β' : Type v'}
     {R : α → α' → Prop} {S : β → β' → Prop} {a : α} {b : β} {x : α'} {y : β'} {P P' : Prop}
     (h : PureRefinement a x P R) (h' : PureRefinement b y P' S) :
     PureRefinement (a, b) (x, y) (P ∧ P') (ProdRel R S) :=

@@ -22,6 +22,7 @@ public import Lean.Meta.Sym.InstantiateS
 public import Lean.Meta.Sym.Simp.App
 public import Distillery.Tactic.Distill.DeadCode
 public import Distillery.Tactic.Distill.Hypotheses
+public import Distillery.Tactic.Distill.PairPattern
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.LitValues
 import Lean.Meta.Sym.InstantiateMVarsS
@@ -134,7 +135,8 @@ def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst := false) : V
 
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
-the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`.
+the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`:
+`introPairPattern?` splits it if an assertion about it has a pair pattern.
 The introduced equations `x = t` are recorded in `Scope.eqs`, and in `Scope.substs` if `subst`
 holds. -/
 def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
@@ -151,8 +153,16 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
   let mut n := 0
   repeat
     match e with
-    | .forallE _ d b _ =>
+    | .forallE _ d _ _ =>
       let mctx ← getMCtx
+      if d.isAppOfArity ``Whole 1 then
+        goal ← introsWholeN goal n
+        n := 0
+        e ← goal.getType
+        if let some goal' ← introPairPattern? goal then
+          goal := goal'
+          e ← goal.getType
+          continue
       let entries := if d.isAppOfArity ``Whole 1 then #[] else Sym.getMatch mctx rintros e
       unless entries.isEmpty do
         goal ← introsWholeN goal n
@@ -160,7 +170,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
         if let some gs ← applyRIntroRules goal entries then
           return some (← recordEqs scope goal start subst, gs)
       n := n + 1
-      e := b
+      e := e.bindingBody!
     | .letE _ _ _ b _ =>
       n := n + 1
       e := b
@@ -712,6 +722,7 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
   if let some g ← tripleUnfold? goal target then return .goals scope [g]
   if let some g ← bareWPToLe? goal target then return .goals scope [g]
   if let some gs ← liftedHypBare? scope goal target then return .goals scope gs
+  if let some g ← splitHoleDiscr? goal target then return .goals scope [g]
   if let some g ← instantiateGoal? goal target then return .goals scope [g]
 
   let_expr PartialOrder.rel α _ pre rhs := target
@@ -733,7 +744,7 @@ public def solve (scope : Scope) (goal : MVarId) : VCGenM SolveResult := goal.wi
   if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
   if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
   if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-  if let some g ← rhsExistsIntro? goal α pre rhs then return .goals scope [g]
+  if let some g ← rhsWitness? goal pre rhs then return .goals scope [g]
   if let some gs ← liftedHyp? scope goal α pre rhs then return .goals scope gs
 
   -- Phase 4: wp decomposition. The program-shape steps below all consume one unit of fuel

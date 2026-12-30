@@ -4,7 +4,7 @@ import Cases.Setup.Blocks
 # `Loop`: one lockstep loop with a long body
 
 The concrete program is one `FixLoop` loop on the toy block machine, whose body runs `n` register
-writes `setC` and yields. The run applies `RefSpec.forIn_fixLoop_lockstep` and synthesizes the
+writes `setC` and yields. The run applies `RefSpec.forIn_fixLoop` and synthesizes the
 abstract body. The family stresses the loop rule and a body of `n` steps under one entry of the
 loop value. No `vcgen` case corresponds to this family.
 -/

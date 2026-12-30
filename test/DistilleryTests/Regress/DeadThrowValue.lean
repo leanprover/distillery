@@ -23,7 +23,7 @@ variable {α : Type}
 @[local distill_pure] distill_congr abs_fst Prod.fst
 @[local distill_pure] distill_congr abs_snd Prod.snd
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 @[local distill high] theorem RefSpec.setW (v v' : BitVec 64) {Q : Unit → Unit → CS → Prop}
     {E : (Lbl → Lbl → CS → Prop) × EStack⟨⟩} :
     ⦃fun s => PureRefinement v v' True Eq ∧ Q () () ⟨v, s.zf⟩⦄

@@ -335,7 +335,7 @@ end
 section
 variable {σa : Type} {view : DataMem → σa} {E : (Int64 → Int64 → DataMem → Prop) × EStack⟨⟩}
 
-@[distill default + 1] theorem RefSpec.assert_throw {CV AV : Type} {Q : CV → AV → DataMem → Prop}
+@[distill high] theorem RefSpec.assert_throw {CV AV : Type} {Q : CV → AV → DataMem → Prop}
     (g : DataMem → Prop) (l : Int64) :
     ⦃fun m => g m ∧ E.1 l l m⦄
       (do StateT.assert g; throw l : BlockM DataMem CV) ⪯[ofStateRepr view]
@@ -520,36 +520,16 @@ The register layer also abstracts a block program to a program in `StateT DataMe
 has no exception layer. The exception layer of the block program is an exit layer: its relation
 `E.1 l v t` relates the label `l` of an exit to the abstract return value `v` and the concrete state
 `t` at the exit. `St.RefSpec.exitIf_retOk` abstracts the return `exitIf (retOk r₀ ra) f l` to
-`assert g; pure v`. `St.RefSpec.forIn_exit_bind` abstracts the block loop to a loop whose body stops
-at an exit, followed by a continuation `ka`. The exit invariant `X l t i` relates the label `l` and
-the state `t` at an exit to the abstract loop value `i` at which the abstract loop stops, and the
-exit relation relates the exit to the return value of `ka i`. For a function that returns a
-register, such as the binary search, the loop value holds that register, and `ka` returns it.
-`St.RefSpec.forIn_exit` is the case of a function without a return value.
+`assert g; pure v`. `RefSpec.forIn_fixLoop_exit` abstracts the block loop to a loop that
+returns `v` at an exit.
 
 `St.RefSpec.get_bind` continues a read `get >>= k` with the current concrete state, so the abstract
 program has no counterpart of the read. The branch `condState c x y` is a read followed by an `if`:
-the run unfolds it and splits the `if`. `St.RefSpec.forIn_lockstep_bind` is the lockstep spec of a
-loop and its continuation in `StateT`, for the later layers. The invariants name the variables of
-the abstract loop: the pattern `(lo, hi, res)` of the abstract loop value gives three `let mut`. An
-invariant reads the concrete loop value by projections or by a pattern after this pattern. The
+the run unfolds it and splits the `if`. An invariant names the variables of the abstract loop: the
+pattern `(lo, hi, res)` of the abstract loop value gives three `let mut`. The
 namespace `St` separates these specs from the specs above, which the tests of `Demo.Tests.StackFrame` use. -/
 
 namespace St
-
-@[expose, spec_invariant_type, simp, grind =]
-def LockstepInvariant (βc σ βa : Type) := βc → σ → βa → Prop
-
-theorem stepRel_iff {βc βa σ : Type} (R : βc → σ → βa → Prop) (Q : βc → βa → σ → Prop)
-    (rc : ForInStep βc) (ra : ForInStep βa) (t : σ) :
-    (match rc with
-      | .yield c => ∃ a, R c t a ∧ ra = .yield a
-      | .done c => ∃ a, Q c a t ∧ ra = .done a) ↔
-    (match rc, ra with
-      | .yield c, .yield a => R c t a
-      | .done c, .done a => Q c a t
-      | _, _ => False) := by
-  cases rc <;> cases ra <;> simp
 
 theorem ext_wp {σ α : Type} {x y : StateT σ Demonic α}
     (h : ∀ (Q : α → σ → Prop) (E : EStack⟨⟩) s, wp x Q E s = wp y Q E s) : x = y := by
@@ -749,67 +729,6 @@ variable {σc σa : Type} {view : σc → σa}
   exact wrp_transport (P := wrp γ (k t) a Q E) PartialOrder.rel_refl Qa Ea t
     (by simpa only [meet_apply] using ht)
 
-theorem RefSpec.forIn_exit_bind {βa AV : Type} (R : LockstepInvariant PUnit σc βa)
-    (X : LockstepInvariant Int64 σc βa) (D : LockstepInvariant PUnit σc βa) (ab : βa)
-    {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
-    {ka : βa → StateT σa Demonic AV} {Q : Unit → AV → σc → Prop}
-    {E : (Int64 → AV → σc → Prop) × EStack⟨⟩}
-    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄
-      (fc () c) ⪯[ofStateRepr view] (fa i) ⦃fun rc ra t => match rc with
-        | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
-        | .done c' => ∃ i', D c' t i' ∧ ra = .done i';
-        ((fun ec ra t => ∃ i', X ec t i' ∧ ra = .done i'), estack⟨⟩)⦄)
-    (hexit : ∀ ec i, ⦃fun t => binderNameHint i (X ec t) (X ec t i)⦄
-      (throw ec : BlockM σc Unit) ⪯[ofStateRepr view] (ka i) ⦃Q; E⦄)
-    (hk : ∀ c i, ⦃fun t => binderNameHint i (D c t) (D c t i)⦄
-      (Pure.pure c : BlockM σc Unit) ⪯[ofStateRepr view] (ka i) ⦃Q; E⦄) :
-    ⦃fun t => R () t ab⦄ (forIn FixLoop.mk PUnit.unit fc) ⪯[ofStateRepr view]
-      (forIn FixLoop.mk ab (fun _ i => fa i) >>= ka) ⦃Q; E⦄ := by
-  haveI : Nonempty βa := ⟨ab⟩
-  have hl := Refinement.forIn_fixLoop_exit (CM := BlockM σc) (AM := StateT σa Demonic)
-    (γ := ofStateRepr view) (fa := fun _ i => fa i) (cinit := PUnit.unit) (ainit := ab)
-    (fun c a t => R c t a)
-    (Q := fun c a t => D c t a) (E := ((fun ec a t => X ec t a), estack⟨⟩))
-    fun c a => ⟨PartialOrder.rel_trans (hbody c a).le_wrp
-      (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩
-  · have hb := wrp_bind_of_le (γ := ofStateRepr view) (c₁ := forIn FixLoop.mk PUnit.unit fc)
-      (a₁ := forIn FixLoop.mk ab (fun _ i => fa i)) (c₂ := Pure.pure) (a₂ := ka) (Q := Q) (E := E)
-      (E₁ := (((fun ec a t => X ec t a) : Int64 → βa → σc → Prop), estack⟨⟩)) fun Qa Ea => ?_
-    · rw [bind_pure] at hb
-      exact ⟨PartialOrder.rel_trans hl.le_wrp
-        (PartialOrder.rel_trans (wrp_mono_post fun c a => (hk c a).le_wrp) hb)⟩
-    · rw [EPostsConcretization.ePosts_cons_exit, EPostsConcretization.ePosts_cons_exit]
-      refine Prod.mk_le _ _ _ (fun ec t h => ?_) PartialOrder.rel_refl
-      rw [Concretization.post_pi] at h
-      obtain ⟨a, hX, hw⟩ := h
-      have h' := wrp_transport (hexit ec a).le_wrp Qa Ea t
-        (by simp only [meet_apply, meet_prop_eq_and, ofStateRepr_pred]; exact ⟨hX, hw⟩)
-      rwa [wp_throw_block] at h'
-  · cases rc <;> cases ra <;> simp only [ForInStep.yield.injEq, ForInStep.done.injEq, reduceCtorEq,
-      and_false, exists_false] at h ⊢ <;> obtain ⟨_, h, rfl⟩ := h <;> exact h
-  · refine Prod.mk_le _ _ _ (fun ec ra t h => ?_) PartialOrder.rel_refl
-    obtain ⟨i', hX, rfl⟩ := h
-    exact hX
-
-theorem RefSpec.forIn_exit {βa : Type} (R : LockstepInvariant PUnit σc βa) (ab : βa)
-    {fc : Unit → PUnit → BlockM σc (ForInStep PUnit)} {fa : βa → StateT σa Demonic (ForInStep βa)}
-    {Q : Unit → Unit → σc → Prop} {E : (Int64 → Unit → σc → Prop) × EStack⟨⟩}
-    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄
-      (fc () c) ⪯[ofStateRepr view] (fa i) ⦃fun rc ra t => match rc with
-        | .yield c' => ∃ i', R c' t i' ∧ ra = .yield i'
-        | .done _ => Q () () t ∧ ra = .done i;
-        ((fun ec ra t => E.1 ec () t ∧ ra = .done i), estack⟨⟩)⦄) :
-    ⦃fun t => R () t ab⦄ (forIn FixLoop.mk PUnit.unit fc) ⪯[ofStateRepr view]
-      (forIn FixLoop.mk ab (fun _ i => fa i) >>= fun _ => pure ()) ⦃Q; E⦄ := by
-  refine RefSpec.forIn_exit_bind R (fun ec t _ => E.1 ec () t) (fun _ t _ => Q () () t) ab
-    (fun c i => ⟨PartialOrder.rel_trans (hbody c i).le_wrp
-      (PartialOrder.rel_trans (wrp_mono_post fun rc ra t h => ?_) (wrp_mono_epost ?_))⟩)
-    (fun ec _ => RefSpec.throw_exit ec ()) fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
-  · cases rc with
-    | yield _ => exact h
-    | done _ => exact ⟨i, h⟩
-  · exact Prod.mk_le _ _ _ (fun ec ra t h => ⟨i, h⟩) PartialOrder.rel_refl
-
 end
 
 section
@@ -826,41 +745,6 @@ variable {σc σa : Type} {view : σc → σa} {E : EStack⟨⟩}
   refine ⟨hg, ?_⟩
   rw [Concretization.post_pi]
   exact ⟨(), hq, hw⟩
-
-theorem RefSpec.forIn_lockstep_bind {βc βa γc γa : Type} (R D : LockstepInvariant βc σc βa) (cinit : βc)
-    (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
-    {fa : βa → StateT σa Demonic (ForInStep βa)} {kc : βc → StateT σc Demonic γc}
-    {ka : βa → StateT σa Demonic γa} {Q : γc → γa → σc → Prop}
-    (hbody : ∀ c a, ⦃fun t => binderNameHint a (R c t) (R c t a)⦄ (fc () c) ⪯[ofStateRepr view] (fa a)
-      ⦃fun rc ra t => match rc with
-        | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done c' => ∃ a', D c' t a' ∧ ra = .done a'; E⦄)
-    (hk : ∀ c a, ⦃fun t => binderNameHint a (D c t) (D c t a)⦄ (kc c) ⪯[ofStateRepr view] (ka a) ⦃Q; E⦄) :
-    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[ofStateRepr view]
-      ((forIn FixLoop.mk ainit fun _ a => fa a) >>= ka) ⦃Q; E⦄ := by
-  haveI : Nonempty βa := ⟨ainit⟩
-  refine Refinement.bind (Refinement.forIn_fixLoop (fa := fun _ a => fa a)
-    (fun c a t => R c t a)
-    (Q := fun c a t => D c t a) fun c a => ⟨PartialOrder.rel_trans (hbody c a).le_wrp
-      (wrp_mono_post fun rc ra t h => ?_)⟩) hk
-  have h := (stepRel_iff R (fun c a t => D c t a) rc ra t).mp h
-  cases rc <;> cases ra <;> first | exact h | exact h.elim
-
-theorem RefSpec.forIn_lockstep_bind_unit {βc βa : Type} (R : LockstepInvariant βc σc βa) (cinit : βc)
-    (ainit : βa) {fc : Unit → βc → StateT σc Demonic (ForInStep βc)}
-    {fa : βa → StateT σa Demonic (ForInStep βa)} {Q : Unit → Unit → σc → Prop}
-    (hbody : ∀ c i, ⦃fun t => binderNameHint i (R c t) (R c t i)⦄ (fc () c) ⪯[ofStateRepr view] (fa i)
-      ⦃fun rc ra t => match rc with
-        | .yield c' => ∃ a', R c' t a' ∧ ra = .yield a'
-        | .done _ => Q () () t ∧ ra = .done i; E⦄) :
-    ⦃fun t => R cinit t ainit⦄ (forIn FixLoop.mk cinit fc >>= fun _ => pure ()) ⪯[ofStateRepr view]
-      (forIn FixLoop.mk ainit (fun _ v => fa v) >>= fun _ => pure ()) ⦃Q; E⦄ := by
-  refine RefSpec.forIn_lockstep_bind R (fun _ t _ => Q () () t) cinit ainit
-    (fun c i => ⟨PartialOrder.rel_trans (hbody c i).le_wrp (wrp_mono_post fun rc ra t h => ?_)⟩)
-    fun _ _ => Refinement.pure_pure PartialOrder.rel_refl
-  cases rc with
-  | yield _ => exact h
-  | done _ => exact ⟨i, h⟩
 
 end
 

@@ -2,6 +2,7 @@ module
 
 public import Distillery.Tactic.Distill.Shim
 public import Distillery.Tactic.Distill.PureRefinement
+public import Distillery.Tactic.Distill.Holes
 import Lean.Meta.Sym.AbstractS
 import Lean.Meta.Sym.InferType
 import Lean.Meta.Sym.InstantiateMVarsS
@@ -103,5 +104,25 @@ def recordDeadPost (scope : Scope) (info : WRPApp) (holes : Array MVarId) : VCGe
   deadCandidatesExt.modifyState
     (·.push { goal := g.mvarId!, scope, holes, aValue := info.AValue, value := info.Value })
   trace[Elab.Tactic.Do.vcgen] "dead postcondition of {info.prog}"
+
+/-- Assign `default` to the holes that the run of the candidate `c` created and left open, if their types
+are inhabited. No goal constrains such a hole: for `⊤ ⊑ wrp γ (pure c) ?a Q E` with a value rule that
+relates `c` to every abstract value, the run assigns `?a := pure ?v` and leaves `?v` open. -/
+def DeadCandidate.assignDefaults (c : DeadCandidate) : VCGenM Unit := do
+  let postponed ← waitingHolesExt.getState
+  let mut todo ← getMVars (← instantiateMVarsS (← c.goal.getType))
+  repeat
+    let some h := todo.back? | break
+    todo := todo.pop
+    if let some d ← getDelayedMVarAssignment? h then
+      todo := todo ++ (← getMVars (← instantiateMVarsS (mkMVar d.mvarIdPending)))
+      continue
+    if !((← h.getKind) matches .natural) || c.holes.contains h || postponed.contains h then continue
+    trace[Elab.Tactic.Do.vcgen] "default for the dead hole {mkMVar h}"
+    h.withContext do
+      let type ← instantiateMVarsS (← h.getType)
+      let u ← Sym.getLevel type
+      if let .some inst ← trySynthInstance (mkApp (mkConst ``Inhabited [u]) type) then
+        h.assign (← shareCommon (mkApp2 (mkConst ``default [u]) type inst))
 
 end Distillery.Tactic.Distill

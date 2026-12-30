@@ -724,40 +724,28 @@ def checkHoleScope (hole : MVarId) (decl : MetavarDecl) : MetaM Unit := do
         variable that the run introduced"
     restore mv
 
-/-- A fresh hole of type `β` in the current context. If `β` is a pair type `β₁ × β₂`, the
-hole is the pair of fresh holes for the components, so that a `match` on the witness reduces. -/
-partial def mkWitnessHole (β : Expr) : VCGenM Expr := do
-  let env ← getEnv
-  let .const S us := β.getAppFn | return ← shareCommon (← mkFreshExprMVar β)
-  unless S == ``Prod do return ← shareCommon (← mkFreshExprMVar β)
-  let some info := getStructureInfo? env S | return ← shareCommon (← mkFreshExprMVar β)
-  let ctor := getStructureCtor env S
-  let params := β.getAppArgs
-  unless params.size == ctor.numParams do return ← shareCommon (← mkFreshExprMVar β)
-  let mut ty := ctor.type.instantiateLevelParams ctor.levelParams us
-  for p in params do
-    let .forallE _ _ body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
-    ty := body.instantiate1 p
-  let mut fields := #[]
-  for _ in [0:info.fieldNames.size] do
-    let .forallE _ d body _ := ty | return ← shareCommon (← mkFreshExprMVar β)
-    let f ← mkWitnessHole (← shareCommon d)
-    fields := fields.push f
-    ty := body.instantiate1 f
-  mkAppNS (← mkConstS ctor.name us) (params ++ fields)
-
-/-- Strategy 9b: introduce an existential on the `Prop` lattice. The witness of `pre ⊑ ∃ x, p x` is a
-fresh hole `?x` in the goal's context (`mkWitnessHole`), and the goal continues as `pre ⊑ p ?x`. The
-witness of type `Whole T` is one hole of type `T`. -/
-def rhsExistsIntro? (goal : MVarId) (α pre rhs : Expr) : VCGenM (Option MVarId) := do
-  unless α.isProp do return none
-  let_expr Exists β p := rhs | return none
-  let x ← if β.isAppOfArity ``Whole 1 then shareCommon (← mkFreshExprMVar β.appArg!)
-    else mkWitnessHole β
-  let px ← betaS p #[x]
+/-- Strategy 9b: introduce the witness of `pre ⊑ (⨆ x, f x) s₁ … sₙ` or `pre ⊑ ∃ x, f x` as a fresh hole
+`?x` in the goal's context. The goal continues as `pre ⊑ f ?x s₁ … sₙ`. -/
+def rhsWitness? (goal : MVarId) (pre rhs : Expr) : VCGenM (Option MVarId) := do
+  let args := rhs.getAppArgs
+  let sup := rhs.isAppOf ``Lean.Order.iSup && args.size ≥ 4
+  unless sup || rhs.isAppOfArity ``Exists 2 do return none
+  let ι := args[if sup then 2 else 0]!
+  let f := args[if sup then 3 else 1]!
+  let ss := args.extract (if sup then 4 else 2)
+  let ι := if ι.isAppOfArity ``Whole 1 then ι.appArg! else ι
+  let x ← shareCommon (← mkFreshExprMVar ι)
+  let fx ← betaS f (#[x] ++ ss)
   let target ← goal.getType
-  let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (target.getAppArgs.set! 3 px))
-  goal.assign (mkApp5 (mkConst ``le_exists_of_le [← Sym.getLevel β]) β pre p x g)
+  let relArgs := target.getAppArgs
+  let g ← mkFreshExprSyntheticOpaqueMVar (← mkAppNS target.getAppFn (relArgs.set! 3 fx))
+  let us := rhs.getAppFn.constLevels!
+  if sup then
+    let le := mkAppN (mkConst ``le_iSup us) (#[args[0]!, args[1]!, ι, f, x] ++ ss)
+    goal.assign (mkAppN (mkConst ``PartialOrder.rel_trans target.getAppFn.constLevels!)
+      #[relArgs[0]!, relArgs[1]!, pre, fx, rhs, g, le])
+  else
+    goal.assign (mkApp5 (mkConst ``le_exists_of_le us) ι pre f x g)
   return some g.mvarId!
 
 /-! ## Given abstract programs -/

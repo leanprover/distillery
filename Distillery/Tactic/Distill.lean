@@ -11,6 +11,7 @@ public import Distillery.Tactic.Distill.Frontend
 public import Distillery.Tactic.Distill.Holes
 public import Distillery.Tactic.Distill.Hypotheses
 public import Distillery.Tactic.Distill.JoinPoint
+public import Distillery.Tactic.Distill.PairPattern
 public import Distillery.Tactic.Distill.Profile
 public import Distillery.Tactic.Distill.PureRefinement
 public import Distillery.Tactic.Distill.RuleCache

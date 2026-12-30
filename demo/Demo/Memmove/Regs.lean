@@ -24,10 +24,10 @@ distill_def memmoveRegs₀ (rdi rsi rdx rsp : BitVec 64) (r₀ : BitVec 64) (ra 
   (memmoveLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] memmoveRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rax = rdi ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (),
     estack⟨⟩)⦄
-  using [memmoveLoops, condState, St.RefSpec.forIn_exit (R := _)]
+  using [memmoveLoops, condState]
   invariants
-  · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, i)] t
-  · fun _ t (i : BitVec 64) => RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, rdx)] t
+  · fun done _ (i : BitVec 64) t => done = false ∧ RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, i)] t
+  · fun done _ (i : BitVec 64) t => done = false ∧ RegsRel [(.rsi, rsi), (.rax, rdi), (.rsp, rsp), (.rcx, i), (.rdx, rdx)] t
   with finish
 
 sym_simp_def memmoveRegs (rdi rsi rdx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
@@ -59,7 +59,7 @@ fun rdi rsi rdx rsp ra =>
           i := i - 1#64
         else
           StateT.assert fun m => retAddrAt m rsp = some ra
-          break
+          return
   else
     if rdx = 0#64 then StateT.assert fun m => retAddrAt m rsp = some ra
     else do
@@ -71,7 +71,7 @@ fun rdi rsi rdx rsp ra =>
           i := i + 1#64
         else
           StateT.assert fun m => retAddrAt m rsp = some ra
-          break
+          return
 -/
 #guard_msgs in
 #print memmoveRegs

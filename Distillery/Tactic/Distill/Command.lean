@@ -17,8 +17,8 @@ public meta import Distillery.Delab
 `synth_def a xs : T from stmt by tac` defines `a : ∀ xs, T` by a tactic proof of the proposition
 `stmt`, in which `a` is a variable of type `T` that stands for `a xs`. The command replaces `a` by a
 hole `?a : T`, and runs `tac` on the goal `stmt[a := ?a]`. The tactic block closes the goal and
-assigns `?a`. The command reduces the beta redexes and the projections of constructor applications
-in the value of `?a`, defines `a` as the result, and states the proof as the theorem
+assigns `?a`. The command reduces the beta redexes and the projections of constructor applications,
+and eta-expands the alternatives of matchers, in the value of `?a`, defines `a` as the result, and states the proof as the theorem
 `a.synth_spec : ∀ xs, stmt[a := a xs]`. The definition `a` takes only the binders among `xs` that `T` or
 the value mentions, and the binders that their types mention. The theorem `a.synth_spec` takes all of
 `xs`.
@@ -79,9 +79,20 @@ def levelParamsOf (es : Array Expr) : MetaM (List Name) := do
 def projectCtorApp? (s : Expr) (i : Nat) : MetaM (Option Expr) :=
   if s.isLit then return none else projectCore? s i
 
-/-- `e` with every beta redex and every projection of a constructor application reduced. The
-projections are the primitive projections `Expr.proj` and the applications of structure projection
-functions. The result is definitionally equal to `e` by beta and projection reduction alone. -/
+/-- The matcher application `e` with a `fun` for each variable of each alternative: the alternative
+`pure` of a constructor with one argument becomes `fun x => pure x`. -/
+def etaExpandAlts (e : Expr) : MetaM Expr := do
+  let some app ← matchMatcherApp? e | return e
+  if (app.altNumParams.zip app.alts).all fun (n, alt) => n ≤ alt.getNumHeadLambdas then return e
+  let alts ← (app.altNumParams.zip app.alts).mapM fun (n, alt) => do
+    if n ≤ alt.getNumHeadLambdas then return alt
+    forallBoundedTelescope (← inferType alt) n fun xs _ => mkLambdaFVars xs (alt.beta xs)
+  return { app with alts }.toExpr
+
+/-- `e` with every beta redex and every projection of a constructor application reduced, and with the
+alternatives of its matchers eta-expanded (`etaExpandAlts`). The projections are the primitive
+projections `Expr.proj` and the applications of structure projection functions. The result is
+definitionally equal to `e` by beta, eta and projection reduction alone. -/
 def reduceProjBeta (e : Expr) : MetaM Expr :=
   Meta.transform e (post := fun e => do
     if e.isHeadBetaTarget then return .visit e.headBeta
@@ -93,7 +104,7 @@ def reduceProjBeta (e : Expr) : MetaM Expr :=
         if h : info.numParams < args.size then
           if let some v ← projectCtorApp? args[info.numParams] info.i then
             return .visit (mkAppRange v (info.numParams + 1) args.size args)
-    return .done e)
+    return .done (← etaExpandAlts e))
 
 elab_rules : command
   | `(synth_def $name $binders* : $type from $stmt by $tac) =>
@@ -116,7 +127,7 @@ elab_rules : command
       throwError "synth_def: the tactic block does not assign `{name.getId}`"
     if value.hasMVar then
       throwError "synth_def: the value of `{name.getId}` has holes:{indentExpr value}"
-    let value ← reduceProjBeta value
+    let value ← reduceProjBeta (← value.resolveBinderNameHint)
     let proof ← instantiateMVars proof
     if proof.hasMVar then
       throwError "synth_def: the proof has holes"

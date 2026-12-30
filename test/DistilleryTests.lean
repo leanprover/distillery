@@ -14,6 +14,7 @@ import DistilleryTests.PureRefinement
 import DistilleryTests.FixLoopDelab
 import DistilleryTests.FixLoopSpec
 import DistilleryTests.Setup.Blocks
+import DistilleryTests.Readme
 import DistilleryTests.Regress.HoleScope
 import DistilleryTests.Regress.LoopVars
 import DistilleryTests.Regress.InvariantNames
@@ -75,6 +76,10 @@ import DistilleryTests.Regress.StateExceptionRelation
 import DistilleryTests.Regress.ConcreteOnlyExceptionRelation
 import DistilleryTests.Regress.ExitBind
 import DistilleryTests.Regress.ExitLoop
+import DistilleryTests.Regress.LoopInvariant
+import DistilleryTests.Regress.DeadDefault
+import DistilleryTests.Regress.TryCatch
+import DistilleryTests.Regress.LoopSpecChoice
 import DistilleryTests.Regress.LoopValueRule
 import DistilleryTests.Regress.LoopValueScope
 import DistilleryTests.Regress.MatchBoundValue

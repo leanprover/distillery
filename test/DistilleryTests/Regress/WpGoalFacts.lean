@@ -17,7 +17,7 @@ namespace WpGoalFacts
 
 abbrev M := StateT Nat Demonic
 
-@[local distill_pure] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq := fun _ => rfl
+attribute [local distill_pure] PureRefinement.refl
 
 def check (o : Option Nat) : M Unit := match o with | some _ => pure () | none => Demonic.fail
 

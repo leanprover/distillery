@@ -20,8 +20,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.LoopValueScope
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 
 variable {α : Type}
 @[local distill_pure] distill_congr abs_eq (· = · : α → α → Prop)
@@ -37,13 +36,15 @@ distill_def progA (n : Nat) : BlockM (BitVec 64) Nat from
   ⦃(⊤ : CS → Prop)⦄ (prog n) ⪯[ofStateRepr view] progA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [prog]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def Distillery.Blocks.LoopValueScope.progA : Nat → BlockM (BitVec 64) Nat :=
 fun n =>
-  forIn { } 0 fun x i => do
+  forIn { } 0 fun x a => do
     modifyIf (fun x => True) fun x => 7
-    if i = n then pure (ForInStep.done i) else pure (ForInStep.yield (i + 1))
+    if a = n then pure (ForInStep.done a) else pure (ForInStep.yield (a + 1))
 -/
 #guard_msgs in
 #print progA

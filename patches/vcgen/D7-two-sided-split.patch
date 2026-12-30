@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 09:15:16.411750946 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 09:15:16.435750588 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 11:15:21.758072098 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 11:15:21.766499203 +0000
 @@ -7,6 +7,7 @@
  module
  
@@ -105,8 +105,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
  open Lean.Elab.Tactic.Do hiding VCGenM in
  /-- Creates a reusable backward rule for splitting the `ite`, `dite`, `cond`, or matcher
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.429085868 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 09:15:16.436632662 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.765723270 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.768629709 +0000
 @@ -244,8 +244,8 @@
  def instantiateGoal? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := do
    let_expr c@PartialOrder.rel α inst pre rhs := target | return none
@@ -135,7 +135,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    return some goals
  
  /-- Strategy 11c: zeta-unfold a local let-bound fvar used as the program head. -/
-@@ -701,6 +702,7 @@
+@@ -702,6 +703,7 @@
    -- Phase 3: shape the `rhs` (decompose a lattice connective, an `ite`/`dite`/`cond`/match or a
    -- forall, then discharge a residual entailment against the lifted hypothesis).
    if let some g ← rhsLet? scope goal rhs then return .goals scope [g]
@@ -143,7 +143,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
    if let some gs ← splitLatticeOp? goal rhs then return .goals scope gs
    if let some gs ← assertionMatch? scope goal target (inPre := false) then return .goals scope gs
    if let some gs ← splitForallLe? goal rhs then return .goals scope gs
-@@ -720,11 +722,24 @@
+@@ -721,11 +723,24 @@
      if let some g ← wpReduceHead? goal info then
        burnOne
        return .goals scope [g]

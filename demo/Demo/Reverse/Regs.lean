@@ -23,10 +23,10 @@ distill_def reverseRegs₀ [Host] [Embeds swap] (rdi rsi rax rsp rbx rbp r12 r13
     (.r14, r14), (.r15, r15)]⦄
   (reverseLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] reverseRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8#64 ∧ v = (), estack⟨⟩)⦄
-  using [reverseLoops, condState, RefSpec.callA_callL, St.RefSpec.forIn_exit (R := _) (ab := (_, _, _, _))]
+  using [reverseLoops, condState, RefSpec.callA_callL]
   invariants
-  · fun _ t ((p, q, k, i) : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) =>
-      RegsRel [(.r14, p), (.r15, q), (.rbx, k), (.r12, i),
+  · fun done _ ((p, q, k, i) : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) t =>
+      done = false ∧ RegsRel [(.r14, p), (.r15, q), (.rbx, k), (.r12, i),
           (.rsp, rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64), (.rbp, rbp), (.r13, r13)] t
   with finish
 
@@ -48,30 +48,25 @@ fun rdi rsi rax rbx r12 r14 r15 rsp ra =>
     St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64) rbx
     St.store 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) rax
     StateT.assert fun x => stayAt rsp (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) = true
-    let _ ←
-      do
-        let mut p := rdi
-        let mut q := rdi + rsi * 8#64 + 18446744073709551608#64
-        let mut k := rsi - 1#64
-        let mut i := 1#64
-        repeat'
-          callRegs (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64)
-              (swapRegs p q (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64))
-          if CondCode.c.cmp i (k - 1#64) = true then 
-            StateT.assert fun x => stayAt rsp (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) = true
-            p := p + 8#64
-            q := q + 18446744073709551608#64
-            k := k - 1#64
-            i := i + 1#64
-          else
-            let _ ← St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64)
-            let _ ← St.load 8 (rsp - 8#64 - 8#64 - 8#64)
-            let _ ← St.load 8 (rsp - 8#64 - 8#64)
-            let _ ← St.load 8 (rsp - 8#64)
-            StateT.assert fun m => retAddrAt m rsp = some ra
-            break
-        pure (p, q, k, i)
-    pure PUnit.unit
+    let mut p := rdi
+    let mut q := rdi + rsi * 8#64 + 18446744073709551608#64
+    let mut k := rsi - 1#64
+    let mut i := 1#64
+    repeat'
+      callRegs (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) (swapRegs p q (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64 - 8#64))
+      if CondCode.c.cmp i (k - 1#64) = true then 
+        StateT.assert fun x => stayAt rsp (rsp - 8#64 - 8#64 - 8#64 - 8#64 - 8#64) = true
+        p := p + 8#64
+        q := q + 18446744073709551608#64
+        k := k - 1#64
+        i := i + 1#64
+      else
+        let _ ← St.load 8 (rsp - 8#64 - 8#64 - 8#64 - 8#64)
+        let _ ← St.load 8 (rsp - 8#64 - 8#64 - 8#64)
+        let _ ← St.load 8 (rsp - 8#64 - 8#64)
+        let _ ← St.load 8 (rsp - 8#64)
+        StateT.assert fun m => retAddrAt m rsp = some ra
+        return
 -/
 #guard_msgs in
 #print reverseRegs

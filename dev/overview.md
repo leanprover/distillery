@@ -30,9 +30,9 @@ Three kinds of rules drive a run of `distill`:
   A spec is such a rule for one concrete operation, in the namespace `Distillery.RefSpec`. Its
   name follows `Spec` of `Std.WP`: `RefSpec.<op>_<Monad>` holds for every concretization, and
   `RefSpec.<conc>.<op>_<Monad>` for the concretization `<conc>`. The library registers
-  `RefSpec.bind`, `RefSpec.kleisli` and `RefSpec.pure_forInStep`, with low priority
-  `RefSpec.bind_exit`, `RefSpec.pure`, `RefSpec.throw_ExceptT`,
-  `RefSpec.throw_Except` and `RefSpec.tryCatch_Except`, and with priority 50 `RefSpec.throw_exit`.
+  `RefSpec.bind`, `RefSpec.kleisli`, `RefSpec.pure_forInStep`, `RefSpec.tryCatch_ExceptT` and
+  `RefSpec.tryCatch_Except`, with low priority `RefSpec.pure`, `RefSpec.throw_ExceptT` and
+  `RefSpec.throw_Except`, and with priority 50 `RefSpec.throw_exit`.
   `RefSpec.throw_exit` and `RefSpec.throw_ExceptT` have the same key `throw`. A stack without an
   exit layer applies `RefSpec.throw_ExceptT`, and `distill` tries `RefSpec.throw_exit` only when
   `RefSpec.throw_ExceptT` fails. `Distillery/RefSpec/State.lean` registers
@@ -72,13 +72,14 @@ of the `Sym` unifier for the spec rules.
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the laws `wrp_pure` and
   `wrp_bind_of_le`.
-* `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemma
-  `Refinement.le_wrp_of_pre`, the laws of `pure` and `bind`, the stutter rules, admissibility, and
+* `Distillery/Refinement/Basic.lean`: `Refinement`, its notation, the consequence lemmas
+  `Refinement.conseq` and `Refinement.weaken_pre`, the laws of `pure` and `bind`, the stutter rules, admissibility, and
   composition of refinements.
-* `Distillery/RefSpec/Loop.lean`: the laws `Refinement.forIn_fixLoop` and
-  `Refinement.forIn_fixLoop_exit` of fixpoint induction over `FixLoop` loops, and the specs
-  `RefSpec.forIn_fixLoop_lockstep`, `RefSpec.forIn_fixLoop_earlyReturn` and
-  `RefSpec.forIn_fixLoop_exit_earlyReturn` for every concretization `γ` with `PreservesSup' γ.pred`.
+* `Distillery/RefSpec/Loop.lean`: the law
+  `Refinement.forIn_fixLoop` of fixpoint induction over `FixLoop` loops, and the specs
+  `RefSpec.forIn_fixLoop`, `RefSpec.forIn_fixLoop_earlyReturn`,
+  `RefSpec.forIn_fixLoop_exit`, `RefSpec.forIn_fixLoop_exit_earlyReturn` and
+  `RefSpec.forIn_fixLoop_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`. The module doc states which spec applies to a loop.
 * `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` with
   their `@[distill]` registrations, and the `@[distill_pure]` registration of `PureRefinement.punit`.
 * `Distillery/RefSpec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of

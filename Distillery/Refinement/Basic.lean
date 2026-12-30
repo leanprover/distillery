@@ -68,9 +68,15 @@ variable {CProg AProg : Type _} {CVal AVal : Type _}
 variable {γ : Concretization CPred APred} {P : CPred}
   {c : CProg} {a : AProg} {Q : CVal → AVal → CPred} {E : ERels}
 
-theorem Refinement.le_wrp_of_pre {P' : CPred} (h : ⦃P'⦄ c ⪯[γ] a ⦃Q; E⦄) (hP : P ⊑ P') :
-    P ⊑ wrp γ c a Q E :=
-  PartialOrder.rel_trans hP h.le_wrp
+theorem Refinement.conseq {P' : CPred} {Q' : CVal → AVal → CPred} {E' : ERels}
+    (h : ⦃P'⦄ c ⪯[γ] a ⦃Q'; E'⦄) (hP : P ⊑ P') (hQ : Q' ⊑ Q) (hE : E' ⊑ E) :
+    ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ :=
+  ⟨PartialOrder.rel_trans hP (PartialOrder.rel_trans h.le_wrp
+    (PartialOrder.rel_trans (wrp_mono_post hQ) (wrp_mono_epost hE)))⟩
+
+theorem Refinement.weaken_pre {P' : CPred} (h : ⦃P'⦄ c ⪯[γ] a ⦃Q; E⦄) (hP : P ⊑ P') :
+    ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ :=
+  h.conseq hP PartialOrder.rel_refl PartialOrder.rel_refl
 
 theorem Refinement.transport [Heyting CPred] {Pa : APred} {Qa : AVal → APred} {Ea : AEPosts}
     (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (ha : ⦃Pa⦄ a ⦃Qa; Ea⦄) :
@@ -120,24 +126,23 @@ theorem Refinement.pure_pure {P : CPred} {Q : CV → AV → CPred} {E : ERels}
 end
 
 theorem Refinement.bind {CM AM : Type w → Type v} {CPred APred : Type w}
-    {CEPosts AEPosts : Type w'} {ERels : Type u} {CV AV CV₂ AV₂ : Type w}
+    {CEPosts AEPosts : Type w'} {ERels : Type u} {ERels' : Type u'} {CV AV CV₂ AV₂ : Type w}
     [Monad CM] [Monad AM]
     [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
     [CompleteLattice AEPosts] [MonadicWP CM CPred CEPosts] [MonadicWP AM APred AEPosts]
-    [CompleteLattice ERels] {γ : Concretization CPred APred} {P : CPred}
+    [CompleteLattice ERels] [CompleteLattice ERels'] {γ : Concretization CPred APred} {P : CPred}
     {c₁ : CM CV} {a₁ : AM AV} {c₂ : CV → CM CV₂} {a₂ : AV → AM AV₂}
-    {R : CV → AV → CPred} {Q : CV₂ → AV₂ → CPred} {E : ERels}
+    {R : CV → AV → CPred} {Q : CV₂ → AV₂ → CPred} {E : ERels'} {opE : ERels' → ERels}
     [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
-    [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels]
-    (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃R; E⦄)
-    (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄)
+    [EPostsConcretization CPred APred AV₂ CEPosts AEPosts ERels']
+    [EPostsConcretization.OnBind CPred APred AV AV₂ CEPosts AEPosts opE]
     [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsDistrib AM] [Heyting CPred]
-    [EPostsConcretization.PostFree CPred APred AV AV₂ CEPosts AEPosts E] :
+    (h₁ : ⦃P⦄ c₁ ⪯[γ] a₁ ⦃R; opE E⦄)
+    (h₂ : ∀ cv av, ⦃R cv av⦄ (c₂ cv) ⪯[γ] (a₂ av) ⦃Q; E⦄) :
     ⦃P⦄ (c₁ >>= c₂) ⪯[γ] (a₁ >>= a₂) ⦃Q; E⦄ :=
   ⟨PartialOrder.rel_trans h₁.le_wrp
     (PartialOrder.rel_trans (wrp_mono_post fun cv av => (h₂ cv av).le_wrp)
-      (wrp_bind_of_le fun Qa Ea => PartialOrder.rel_of_eq
-        (EPostsConcretization.PostFree.ePosts_eq (E := E) γ _ Qa Ea)))⟩
+      (wrp_bind_of_le fun Qa Ea => EPostsConcretization.OnBind.ePosts_le γ E _ Qa Ea))⟩
 
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}

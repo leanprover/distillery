@@ -33,7 +33,9 @@ local macro "distill_loop " nm:ident "from " p:ident : command => do
   `(distill_def $nm (n : Nat) : BlockM (BitVec 64) Nat from
       ⦃(⊤ : CS → Prop)⦄ ($p n) ⪯[ofStateRepr view] $nm
         ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
-      using [$lem])
+      using [$lem]
+      invariants
+      · fun _ c a _ => PureRefinement c a True Eq)
 
 /-! ## Three variables -/
 
@@ -195,6 +197,9 @@ distill_def nestedA (n : Nat) : BlockM (BitVec 64) Nat from
   ⦃(⊤ : CS → Prop)⦄ (nested n) ⪯[ofStateRepr view] nestedA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [nested, inner]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def LoopVarsTest.nestedA : Nat → BlockM (BitVec 64) Nat :=
@@ -294,16 +299,22 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoA
   distill [two]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (join n) ⪯[ofStateRepr view] (joinA n)
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold joinA
   distill [join]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (three n) ⪯[ofStateRepr view] (threeA n)
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold threeA
   distill [three]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 noncomputable def twoDo (n : Nat) : BlockM (BitVec 64) Nat := do
   let mut i := 0
@@ -318,6 +329,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoDo
   distill [two]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 noncomputable def twoProj (n : Nat) : BlockM (BitVec 64) Nat :=
   forIn FixLoop.mk (0, 0) (fun _ p => if ¬ p.1 = n then do
@@ -329,6 +342,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoProj
   distill [two]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 noncomputable def twoMatch (n : Nat) : BlockM (BitVec 64) Nat :=
   forIn FixLoop.mk (0, 0) (fun _ p => match p with
@@ -341,16 +356,22 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoMatch
   distill [two]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (matchVar n) ⪯[ofStateRepr view] (matchVarA n)
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold matchVarA
   distill [matchVar]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (pairPattern n) ⪯[ofStateRepr view] (pairPatternA n)
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold pairPatternA
   distill [pairPattern]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 noncomputable def threeMatch (n : Nat) : BlockM (BitVec 64) Nat :=
   forIn FixLoop.mk (0, 0, 1) (fun _ p => match p with
@@ -363,6 +384,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (three n) ⪯[ofStateRepr view] (t
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold threeMatch
   distill [three]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 /-! The programs return the loop value as `p` and as `(p.1, p.2)`. -/
 
@@ -370,6 +393,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (early n) ⪯[ofStateRepr view] (e
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold earlyA
   distill [early]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 noncomputable def twoWhole (n : Nat) : BlockM (BitVec 64) Nat :=
   forIn FixLoop.mk (0, 0) (fun _ p => if ¬ p.1 = n then do
@@ -381,6 +406,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (two n) ⪯[ofStateRepr view] (two
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoWhole
   distill [two]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 /-! No rule abstracts `Nat.log2`, and the error names the term. -/
 
@@ -402,6 +429,8 @@ example (n : Nat) : ⦃(⊤ : CS → Prop)⦄ (noRule n) ⪯[ofStateRepr view] (
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold twoA
   distill [noRule]
+    invariants
+    · fun _ c a _ => PureRefinement c a True Eq
 
 end
 
@@ -440,6 +469,8 @@ distill_def wordA (n : BitVec 64) (m : Nat) : BlockM (BitVec 64) Nat from
   ⦃fun _ : CS => PureRefinement n m True Low⦄ (word n) ⪯[ofStateRepr view] wordA
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄
   using [word]
+  invariants
+  · fun _ c a _ => PureRefinement c a True (ProdRel Low Eq)
 
 /--
 info: def LoopVarsTest.wordA : Nat → BlockM (BitVec 64) Nat :=
@@ -460,6 +491,8 @@ example (n : BitVec 64) (m : Nat) : ⦃fun _ : CS => PureRefinement n m True Low
     ⦃fun c a _ => PureRefinement c a True Eq; (fun l l' _ => l = l', estack⟨⟩)⦄ := by
   unfold wordA
   distill [word]
+    invariants
+    · fun _ c a _ => PureRefinement c a True (ProdRel Low Eq)
 
 end
 

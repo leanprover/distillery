@@ -26,9 +26,9 @@ distill_def zipWithAddRegs₀ (rdi rsi rdx rcx rsp : BitVec 64) (r₀ : BitVec 6
   ⦃RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp)]⦄
   (zipWithAddLoops r₀ ra) ⪯[ofStateRepr MachineData.dmem] zipWithAddRegs₀
   ⦃fun _ _ _ => True; (fun l v t => l = ra ∧ t.regs.get64 .rsp = r₀ + 8 ∧ v = (), estack⟨⟩)⦄
-  using [zipWithAddLoops, condState, St.RefSpec.forIn_exit (R := _)]
+  using [zipWithAddLoops, condState]
   invariants
-  · fun _ t i => RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp),
+  · fun done _ i t => done = false ∧ RegsRel [(.rdi, rdi), (.rsi, rsi), (.rdx, rdx), (.rcx, rcx), (.rsp, rsp),
       (.rax, i)] t
 
 sym_simp_def zipWithAddRegs (rdi rsi rdx rcx : BitVec 64) (rsp : BitVec 64) (ra : Int64) :
@@ -58,7 +58,7 @@ fun rdi rsi rdx rcx rsp ra =>
         i := i + 1#64
       else
         StateT.assert fun m => retAddrAt m rsp = some ra
-        break
+        return
 -/
 #guard_msgs in
 #print zipWithAddRegs

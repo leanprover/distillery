@@ -5,10 +5,12 @@ import Distillery
 
 The concrete program `prog` runs in `ExceptT Nat Id`, and the abstract program runs in `Id`. The
 exception layer `Nat` is an exit layer: the relation `fun ec av => av = ec` returns the thrown value
-as the abstract value. `RefSpec.bind` needs `PostFree E` for the relation `E`, and the exit layer has
-that instance only for the relation `⊥`, so the engine passes over `RefSpec.bind` and applies
-`RefSpec.bind_exit`. The first program
-of the bind runs under the relation `⊥` at the exit layer.
+as the abstract value. In `stepC >>= k`, the exits of `stepC` relate to no value of `pure ()`, so
+`RefSpec.bind` relates `stepC` and `pure ()` under the relation `⊥` at the exit layer. The class
+`EPostsConcretization.OnBind` computes this relation from the exception stacks.
+
+The exit layer can occur under `>=>` (`kleisliA`) and below a layer that both programs have
+(`alignedA`). `RefSpec.throw_bind_exit` relates `throw e >>= k` to a value (`earlyA`).
 -/
 
 open Std.WP Lean.Order Distillery
@@ -48,5 +50,66 @@ do
 -/
 #guard_msgs in
 #print progA
+
+noncomputable def kleisliP : ExceptT Nat Id Int :=
+  ((fun _ : Unit => stepC) >=> fun _ => throwC) ()
+
+distill_def kleisliA : Id Int from
+  ⦃(⊤ : Prop)⦄ kleisliP ⪯[Concretization.id] kleisliA ⦃fun _ _ => False; (fun (ec : Nat) (av : Int) => av = ec, estack⟨⟩)⦄
+  using [kleisliP] with finish
+
+/--
+info: def Distillery.ExitBind.kleisliA : Id Int :=
+do
+  pure PUnit.unit
+  pure 7
+-/
+#guard_msgs in
+#print kleisliA
+
+attribute [local distill_pure low] PureRefinement.refl
+@[local distill_pure] distill_congr abs_eq (· = · : Nat → Nat → Prop)
+
+noncomputable def alignedP (b : Bool) : ExceptT String (ExceptT Nat Id) Unit := do
+  let x ← if b then throw "f" else pure 3
+  if x = 3 then throw "g"
+
+distill_def alignedA (b : Bool) : ExceptT String Id Unit from
+  ⦃True⦄ (alignedP b) ⪯[Concretization.id] alignedA
+    ⦃fun _ _ => True; (fun a b => a = b, fun (_ : Nat) (_ : Unit) => False, estack⟨⟩)⦄
+  using [alignedP] with finish
+
+/--
+info: def Distillery.ExitBind.alignedA : Bool → ExceptT String Id Unit :=
+fun b =>
+  have __do_jp := fun x => if x = 3 then throw "g" else pure PUnit.unit;
+  if b = true then throw "f"
+  else do
+    let _ ← pure 3
+    __do_jp 3
+-/
+#guard_msgs in
+#print alignedA
+
+noncomputable def earlyP (b : Bool) : ExceptT Nat Id Nat := do
+  let x ← if b then throw 3 else pure 4
+  pure x
+
+distill_def earlyA (b : Bool) : Id Nat from
+  ⦃True⦄ (earlyP b) ⪯[Concretization.id] earlyA
+    ⦃fun a b => PureRefinement a b True Eq; (fun (ec : Nat) (av : Nat) => av = ec, estack⟨⟩)⦄
+  using [earlyP] with finish
+
+/--
+info: def Distillery.ExitBind.earlyA : Bool → Id Nat :=
+fun b =>
+  have __do_jp := fun x => pure x;
+  if b = true then pure 3
+  else do
+    let _ ← pure 4
+    __do_jp 4
+-/
+#guard_msgs in
+#print earlyA
 
 end Distillery.ExitBind

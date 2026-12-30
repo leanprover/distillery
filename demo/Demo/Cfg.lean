@@ -443,10 +443,10 @@ noncomputable instance {Aσ : Type} {AVal : Type _} :
   ePosts_mono γ _ _ _ Ea h := γ.post_mono Ea.1 h
   ePosts_mono_post _ _ _ _ _ _ := PartialOrder.rel_refl
 
-instance {Aσ : Type} {AVal : Type _} {AVal' : Type _} {E : Int64 → Int64 → MachineData → Prop} :
-    EPostsConcretization.PostFree (MachineData → Prop) (Aσ → Prop) AVal AVal'
-      (Int64 → MachineData → Prop) ((Int64 → Aσ → Prop) × EStack⟨⟩) E where
-  ePosts_eq _ _ _ _ := rfl
+instance {Aσ : Type} {AVal : Type _} {AVal' : Type _} :
+    EPostsConcretization.OnBind (MachineData → Prop) (Aσ → Prop) AVal AVal'
+      (Int64 → MachineData → Prop) ((Int64 → Aσ → Prop) × EStack⟨⟩) (fun E => E) where
+  ePosts_le _ _ _ _ _ := PartialOrder.rel_refl
 
 @[simp, grind norm] theorem ePosts_ret {Aσ : Type} {AVal : Type _}
     (γ : Concretization (MachineData → Prop) (Aσ → Prop))

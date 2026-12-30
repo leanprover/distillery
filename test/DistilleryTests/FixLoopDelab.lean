@@ -315,4 +315,37 @@ fun n => do
 
 run_meta sameValue ``three ``three'
 
+/-! A loop after other statements, and an early return. -/
+
+noncomputable def find (p : Nat → Bool) (n : Nat) : StateM Nat Nat := do
+  modify (· + 1)
+  let k ← get
+  let mut i := k
+  let mut s := 0
+  while' i < n do
+    if p i then return i + s
+    s := s + i
+    i := i + 1
+  modify (· + s)
+  return n
+
+/--
+info: def DistilleryTests.FixLoopDelab.find : (Nat → Bool) → Nat → StateM Nat Nat :=
+fun p n => do
+  modify fun x => x + 1
+  let k ← get
+  let mut i := k
+  let mut s := 0
+  while' i < n do
+    if p i = true then 
+      return i + s
+    else
+      s := s + i
+      i := i + 1
+  modify fun x => x + s
+  pure n
+-/
+#guard_msgs in
+#print find
+
 end DistilleryTests.FixLoopDelab

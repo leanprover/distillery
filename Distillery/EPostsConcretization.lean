@@ -25,7 +25,7 @@ open Std.WP Lean.Order
 
 namespace Distillery
 
-universe u v v' v₁ v₂ v₃ w w₁ w₂
+universe u u' v v' v₁ v₂ v₃ v₄ w w₁ w₂
 
 /-- Computes the type `ERels` of exception relations between the exception stacks `CEPosts`
 and `AEPosts` of programs whose abstract values have the type `AVal`, and the concrete exception
@@ -44,16 +44,20 @@ class EPostsConcretization (CPred APred : Type w) (AVal : Type v) (CEPosts : Typ
   ePosts_mono_post (γ : Concretization CPred APred) (E : ERels) {Qa Qa' : AVal → APred}
     (Ea : AEPosts) : Qa ⊑ Qa' → ePosts γ E Qa Ea ⊑ ePosts γ E Qa' Ea
 
-/-- The concrete exception postconditions of the exception relation `E` are the same for the
-abstract value types `AVal` and `AVal'`, and for all abstract postconditions. -/
-class EPostsConcretization.PostFree (CPred APred : Type w) (AVal : Type v) (AVal' : Type v')
-    (CEPosts : Type w₁) (AEPosts : Type w₂) {ERels : Type u} [CompleteLattice CPred]
-    [CompleteLattice APred] [CompleteLattice CEPosts] [CompleteLattice ERels]
+/-- The exception relation of `c₁` and `a₁` in a refinement of `c₁ >>= c₂` by `a₁ >>= a₂`. The abstract
+values of `a₁` and `a₂` have the types `AVal` and `AVal'`, and the exception relation of the goal is `E`.
+The exception relation of `c₁` and `a₁` is `opE E`. The exception stacks determine `opE`: a layer of
+both programs keeps its relation, and an exit layer gets the relation `⊥`, because an exit of `c₁`
+relates to no value of `a₁`. -/
+class EPostsConcretization.OnBind (CPred APred : Type w) (AVal : Type v) (AVal' : Type v')
+    (CEPosts : Type w₁) (AEPosts : Type w₂) {ERels : Type u} {ERels' : Type u'} [CompleteLattice CPred]
+    [CompleteLattice APred] [CompleteLattice CEPosts] [CompleteLattice ERels] [CompleteLattice ERels']
     [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
-    [EPostsConcretization CPred APred AVal' CEPosts AEPosts ERels] (E : ERels) : Prop where
-  ePosts_eq (γ : Concretization CPred APred) (Qa : AVal → APred) (Qa' : AVal' → APred)
+    [EPostsConcretization CPred APred AVal' CEPosts AEPosts ERels']
+    (opE : outParam (ERels' → ERels)) : Prop where
+  ePosts_le (γ : Concretization CPred APred) (E : ERels') (Qa : AVal → APred) (Qa' : AVal' → APred)
     (Ea : AEPosts) :
-    EPostsConcretization.ePosts (AVal := AVal) (CEPosts := CEPosts) γ E Qa Ea =
+    EPostsConcretization.ePosts (AVal := AVal) (CEPosts := CEPosts) γ (opE E) Qa Ea ⊑
       EPostsConcretization.ePosts (AVal := AVal') (CEPosts := CEPosts) γ E Qa' Ea
 
 /-- The concretization of the exception postconditions of an aligned layer whose predicates have
@@ -88,10 +92,6 @@ instance {AVal : Type v} : EPostsConcretization CPred APred AVal EStack⟨⟩ ES
   ePosts_mono _ _ _ _ _ _ := PartialOrder.rel_refl
   ePosts_mono_post _ _ _ _ _ _ := PartialOrder.rel_refl
 
-instance {AVal : Type v} {AVal' : Type v'} {E : EStack⟨⟩} :
-    EPostsConcretization.PostFree CPred APred AVal AVal' EStack⟨⟩ EStack⟨⟩ E where
-  ePosts_eq _ _ _ _ := rfl
-
 noncomputable instance {εc εa : Type u} {AVal : Type v} :
     EPostsConcretization CPred APred AVal (εc → CPred) (εa → APred) (εc → εa → CPred) where
   ePosts γ R _ Ea := γ.post R Ea
@@ -121,17 +121,6 @@ noncomputable instance {εc εa : Type u} {P P' : Type w₁} {C : Type v₁}
       EPostsConcretization.ePosts_mono γ Qa Ea.2 h.2⟩
   ePosts_mono_post γ E _ _ Ea h :=
     ⟨PartialOrder.rel_refl, EPostsConcretization.ePosts_mono_post γ E.2 Ea.2 h⟩
-
-instance {AVal : Type v} {AVal' : Type v'} {εc εa : Type u} {P P' : Type w₁} {C : Type v₁}
-    {A : Type v₂} {ERels : Type v₃} [CompleteLattice P] [CompleteLattice P']
-    [LayerConcretization CPred APred P P']
-    [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred AVal C A ERels]
-    [EPostsConcretization CPred APred AVal' C A ERels] {E : (εc → εa → P) × ERels}
-    [EPostsConcretization.PostFree CPred APred AVal AVal' C A E.2] :
-    EPostsConcretization.PostFree CPred APred AVal AVal' ((εc → P) × C) ((εa → P') × A) E where
-  ePosts_eq γ Qa Qa' Ea := by
-    show (_, _) = (_, _)
-    rw [EPostsConcretization.PostFree.ePosts_eq (AVal' := AVal') (E := E.2) γ Qa Qa' Ea.2]
 
 /-- The exit layer on top of a stack: a layer that only the concrete program has returns its
 exceptions as abstract values, as in the instance for a single layer. -/
@@ -168,6 +157,39 @@ noncomputable instance (priority := low) {εc : Type u} {C : Type v₁}
     [EPostsConcretization CPred APred AVal C A ERels] (γ : Concretization CPred APred)
     (E : (εc → AVal → CPred) × ERels) (Qa : AVal → APred) (Ea : A) :
     ePosts (CEPosts := (εc → CPred) × C) γ E Qa Ea = (γ.post E.1 Qa, ePosts γ E.2 Qa Ea) := rfl
+
+/-! ## Sequential composition -/
+
+section
+variable {AVal : Type v} {AVal' : Type v'} {εc εa : Type u}
+
+instance : OnBind CPred APred AVal AVal' EStack⟨⟩ EStack⟨⟩ (fun E => E) where
+  ePosts_le _ _ _ _ _ := PartialOrder.rel_refl
+
+instance : OnBind CPred APred AVal AVal' (εc → CPred) (εa → APred) (fun E => E) where
+  ePosts_le _ _ _ _ _ := PartialOrder.rel_refl
+
+private theorem post_bot_le (γ : Concretization CPred APred) (Qa : AVal → APred) (X : εc → CPred) :
+    γ.post ⊥ Qa ⊑ X := fun _ => iSup_le _ _ fun _ => by
+  simp only [bot_apply]
+  exact PartialOrder.rel_trans (meet_le_left _ _) (bot_le _)
+
+instance : OnBind CPred APred AVal AVal' (εc → CPred) EStack⟨⟩ (fun _ => ⊥) where
+  ePosts_le γ _ Qa _ _ := post_bot_le γ Qa _
+
+variable {C : Type v₁} {A : Type v₂} {ERels : Type v₃} {ERels' : Type v₄} [CompleteLattice C]
+  [CompleteLattice ERels] [CompleteLattice ERels'] [EPostsConcretization CPred APred AVal C A ERels]
+  [EPostsConcretization CPred APred AVal' C A ERels'] {opE : ERels' → ERels}
+  [OnBind CPred APred AVal AVal' C A opE]
+
+instance {P P' : Type w₁} [CompleteLattice P] [CompleteLattice P'] [LayerConcretization CPred APred P P'] :
+    OnBind CPred APred AVal AVal' ((εc → P) × C) ((εa → P') × A) (fun E => (E.1, opE E.2)) where
+  ePosts_le γ E Qa Qa' Ea := ⟨PartialOrder.rel_refl, OnBind.ePosts_le γ E.2 Qa Qa' Ea.2⟩
+
+instance : OnBind CPred APred AVal AVal' ((εc → CPred) × C) A (fun E => (⊥, opE E.2)) where
+  ePosts_le γ E Qa Qa' Ea := ⟨post_bot_le γ Qa _, OnBind.ePosts_le γ E.2 Qa Qa' Ea⟩
+
+end
 
 /-! ## Invariants -/
 

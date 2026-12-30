@@ -26,11 +26,9 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp) ⪯[ofStateRepr fun s : FState => outView 8 64 rdi n s.dmem]
     reverseArrays₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [reverseFrame, St.RefSpec.forIn_lockstep_bind_unit _ _ _]
+  using [reverseFrame]
   invariants
-  · fun (v : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64) (s : FState) (i : Nat) =>
-      match v with
-      | (p, q, k, j) =>
+  · fun _ (p, q, k, j) (i : Nat) s =>
         PureRefinement p i True (Index 8 rdi) ∧ PureRefinement q (n - 1 - i) True (Index 8 rdi) ∧
         k ≐ₙ (n - 1 - i) ∧ j ≐ₙ (i + 1) ∧ i < n - 1 - i ∧
         ArrayLayout 8 64 [] rdi n s.dmem ∧ Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧
@@ -52,7 +50,7 @@ fun n =>
       if (i + 1).blt (n - 1 - i - 1) = true then 
         i := i + 1
       else
-        break
+        return
 -/
 #guard_msgs in
 #print reverseArrays

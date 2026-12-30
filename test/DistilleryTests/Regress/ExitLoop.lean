@@ -9,7 +9,7 @@ The concrete program `prog b₀ n` runs in `BlockM CS`, and the abstract program
 `StateT (BitVec 64) Demonic`, which has no exception layer. The exit relation
 `fun l av _ => l = .exit ∧ av = ()` relates the exit `.exit` to the abstract return value `()`.
 
-The body of the loop exits by `throw .exit`. `RefSpec.forIn_fixLoop_exit_earlyReturn` relates this
+The body of the loop exits by `throw .exit`. `RefSpec.forIn_fixLoop_exit` relates this
 exit to an early return of the abstract loop, with the value `()` of the exit relation. The entry
 `PureRefinement c i True Eq` relates the concrete loop value `c` to `i`, so the condition `c = n`
 of the concrete body becomes `i = n`. `RefSpec.throw_exit` abstracts each `throw .exit` to a
@@ -24,8 +24,7 @@ open Distillery.Concretization (ofStateRepr)
 
 namespace Distillery.Blocks.ExitLoop
 
-@[local distill_pure low] theorem abs_refl {α : Type} {c : α} : PureRefinement c c True Eq :=
-  fun _ => rfl
+attribute [local distill_pure low] PureRefinement.refl
 
 variable {α : Type}
 @[local distill_pure] distill_congr abs_eq (· = · : α → α → Prop)
@@ -41,6 +40,8 @@ distill_def progA (b₀ : Bool) (n : Nat) : StateT (BitVec 64) Demonic Unit from
   ⦃(⊤ : CS → Prop)⦄ (prog b₀ n) ⪯[ofStateRepr view] progA
     ⦃fun _ _ _ => True; (fun l av _ => l = .exit ∧ av = (), estack⟨⟩)⦄
   using [prog]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def Distillery.Blocks.ExitLoop.progA : Bool → Nat → StateT (BitVec 64) Demonic Unit :=
@@ -48,14 +49,39 @@ fun b₀ n =>
   if b₀ = true then pure PUnit.unit
   else do
     let r ←
-      forIn { } (none, 0) fun x r =>
-          if r.snd = n then pure (ForInStep.done (some PUnit.unit, r.snd)) else pure (ForInStep.yield (none, r.snd + 1))
+      forIn { } (none, 0) fun x a =>
+          if a.snd = n then pure (ForInStep.done (some PUnit.unit, a.snd)) else pure (ForInStep.yield (none, a.snd + 1))
     match r.fst with
-      | some a => fun a_1 => pure a a_1
+      | some a => pure a
       | none => pure PUnit.unit
 -/
 #guard_msgs in
 #print progA
+
+/-! The loop is the last statement of `tail`, so no `>>=` follows it. -/
+
+noncomputable def tail (n : Nat) : BlockM CS Nat :=
+  forIn FixLoop.mk 0 (fun _ c => if c = n then throw .exit else pure (ForInStep.done (c + 1)))
+
+distill_def tailA (n : Nat) : StateT (BitVec 64) Demonic Nat from
+  ⦃(⊤ : CS → Prop)⦄ (tail n) ⪯[ofStateRepr view] tailA
+    ⦃fun c a _ => PureRefinement c a True Eq; (fun l av _ => l = .exit ∧ av = 0, estack⟨⟩)⦄
+  using [tail]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+
+/--
+info: def Distillery.Blocks.ExitLoop.tailA : Nat → StateT (BitVec 64) Demonic Nat :=
+fun n => do
+  let r ←
+    forIn { } (none, 0) fun x a =>
+        if a.snd = n then pure (ForInStep.done (some 0, a.snd)) else pure (ForInStep.done (none, a.snd + 1))
+  match r.fst with
+    | some a => pure a
+    | none => pure r.snd
+-/
+#guard_msgs in
+#print tailA
 
 noncomputable def sum (n : Nat) : BlockM Nat Unit :=
   forIn FixLoop.mk 0 (fun _ c => do
@@ -66,16 +92,18 @@ distill_def sumA (n : Nat) : StateT Nat Demonic Unit from
   ⦃(⊤ : Nat → Prop)⦄ (sum n) ⪯[ofStateRepr id] sumA
     ⦃fun _ _ _ => True; (fun l av _ => l = .exit ∧ av = (), estack⟨⟩)⦄
   using [sum]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
 
 /--
 info: def Distillery.Blocks.ExitLoop.sumA : Nat → StateT Nat Demonic Unit :=
 fun n => do
   let r ←
-    forIn { } (none, 0) fun x r => do
+    forIn { } (none, 0) fun x a => do
         modify fun x => x + 1
-        if r.snd = n then pure (ForInStep.done (some PUnit.unit, r.snd)) else pure (ForInStep.yield (none, r.snd + 1))
+        if a.snd = n then pure (ForInStep.done (some PUnit.unit, a.snd)) else pure (ForInStep.yield (none, a.snd + 1))
   match r.fst with
-    | some a => fun a_1 => pure a a_1
+    | some a => pure a
     | none => pure PUnit.unit
 -/
 #guard_msgs in

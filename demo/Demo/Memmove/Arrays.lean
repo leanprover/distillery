@@ -34,12 +34,12 @@ distill_def memmoveArrays₀ (O S : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a :
   (memmoveFrame O S (BitVec.ofNat 64 n) r₀) ⪯[ofStateRepr fun s : FState => outView 1 8 O n s.dmem]
     memmoveArrays₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [memmoveFrame, St.RefSpec.forIn_lockstep_bind_unit (R := _)]
+  using [memmoveFrame]
     invariants
-    · fun (v : BitVec 64) (s : FState) (i : Nat) =>
+    · fun _ v (i : Nat) s =>
         v ≐ₙ i ∧ 0 < i ∧ i ≤ n ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧
           MoveApart (Fr r₀ 0 0) S O n
-    · fun (v : BitVec 64) (s : FState) (i : Nat) =>
+    · fun _ v (i : Nat) s =>
         v ≐ₙ i ∧ i < n ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧
           MoveApart (Fr r₀ 0 0) S O n
     with finish
@@ -61,7 +61,7 @@ fun n a back =>
         if ¬i - 1 = 0 then 
           i := i - 1
         else
-          break
+          return
   else
     if n = 0 then pure PUnit.unit
     else do
@@ -71,7 +71,7 @@ fun n a back =>
         if ¬n = i + 1 then 
           i := i + 1
         else
-          break
+          return
 -/
 #guard_msgs in
 #print memmoveArrays

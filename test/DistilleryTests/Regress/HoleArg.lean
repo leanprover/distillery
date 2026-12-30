@@ -47,13 +47,13 @@ abbrev γe : Concretization Prop Prop := Concretization.id
 
 @[local distill] theorem RefSpec.throw_Nat (ec ea : Nat) {Q : Nat → Nat → Prop} {E : Nat → Nat → Prop} :
     ⦃PureRefinement ec ea True Eq ∧ E ec ea⦄
-      (MonadExceptOf.throw ec : Except Nat Nat) ⪯[γe] (MonadExceptOf.throw ea : Except Nat Nat) ⦃Q; E⦄ :=
+      (throw ec : Except Nat Nat) ⪯[γe] (throw ea : Except Nat Nat) ⦃Q; E⦄ :=
   ⟨fun h => (RefSpec.throw_Except ec ea).le_wrp h.2⟩
 
 
 def catchN : Nat → Nat → Except Nat Nat
-  | 0, x => MonadExceptOf.throw x
-  | n+1, x => MonadExceptOf.tryCatch (catchN n x) fun e => MonadExceptOf.throw (e + 1)
+  | 0, x => throw x
+  | n+1, x => tryCatch (catchN n x) fun e => throw (e + 1)
 
 distill_def catchA (x : Nat) : Except Nat Nat from
   ⦃True⦄ (catchN 2 x) ⪯[γe] catchA ⦃fun _ _ => True; (fun e e' => e = e')⦄
@@ -61,9 +61,7 @@ distill_def catchA (x : Nat) : Except Nat Nat from
 
 /--
 info: def HoleArgTest.catchA : Nat → Except Nat Nat :=
-fun x =>
-  MonadExceptOf.tryCatch (MonadExceptOf.tryCatch (MonadExceptOf.throw x) fun x => MonadExceptOf.throw (x + 1)) fun y =>
-    MonadExceptOf.throw (y + 1)
+fun x => tryCatch (tryCatch (throw x) fun x => throw (x + 1)) fun y => throw (y + 1)
 -/
 #guard_msgs in
 #print catchA

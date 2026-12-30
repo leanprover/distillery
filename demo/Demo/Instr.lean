@@ -512,7 +512,7 @@ def retOk (r₀ : BitVec 64) (ra : Int64) (st : MachineData) : Prop :=
         (exitIf (retOk r₀ ra₀) (setReg64 .rsp fun _ => r₀ + 8) ra₀)
         ⦃Q; AddrRel r₀ ra₀⦄ := by
   rw [← exitIf_bind _ _ _ (fun _ => pure ())]
-  exact ⟨PartialOrder.rel_trans (RefSpec.ret asz osz).le_wrp (RefSpec.cons _ p _ (fun _ => pure ()) hN).le_wrp⟩
+  exact ⟨PartialOrder.rel_trans (RefSpec.ret asz osz).le_wrp (RefSpec.cons (opE := fun E => E) _ p _ (fun _ => pure ()) hN).le_wrp⟩
 
 /-! ## Bytes, register moves, jumps, and flags carried to a later branch
 
@@ -584,7 +584,7 @@ so the branch reads the flag that `dec` wrote. -/
       (Directive.instr (.regular asz osz (.jmp (.rel (.sub (.label l) .after_current_instruction)))) :: p) ⪯[ofStateRepr abs]
           (branch (stayIn (r₀)) (fun _ => true) (label l)) ⦃Q; AddrRel r₀ ra₀⦄ := by
   rw [← bind_pure_unit (x := (branch (stayIn (r₀)) (fun _ => true) (label l) : BlockM MachineData Unit))]
-  exact ⟨PartialOrder.rel_trans (RefSpec.jmp asz osz l).le_wrp (RefSpec.cons _ p _ (fun _ => pure ()) hN).le_wrp⟩
+  exact ⟨PartialOrder.rel_trans (RefSpec.jmp asz osz l).le_wrp (RefSpec.cons (opE := fun E => E) _ p _ (fun _ => pure ()) hN).le_wrp⟩
 
 @[distill] theorem RefSpec.jcc {r₀ : BitVec 64} {ra₀ : Int64} (asz osz : Width) (cc : CondCode) (l : Label) (b : Bool) :
     ⦃fun s => PureRefinement (cc.interp s.status) b True Eq ∧

@@ -61,7 +61,11 @@ the loop prints as a term. A bind is `let x ← …`, `ite` is `if … then … 
 `if c then … else pure (.done (i, o))` is `while' c do …`. A `continue` at the end of the body is
 left out. A loop over `PUnit` has no `let mut`. A loop without a continuation ends with
 `pure (i, o)`. A loop with a continuation prints inside the enclosing block, and the rest of the
-block reads the variables. A loop followed only by `pure ()` is the last statement of its block.
+block reads the variables. The statements before the loop print in the same block. A loop followed only by `pure ()` is the last statement of its block.
+
+A loop with a `return` has the loop value `(r?, i, o)`, where `r?` is the returned value. In the body,
+`pure (.done (some e, i, o))` is `return e`, and a step with the value `(none, e₁, e₂)` assigns `e₁` and
+`e₂`. The continuation `match r.1 with | some a => pure a | none => k` prints as the rest `k` of the block.
 
 A variable keeps the name of its read. If the loop, its continuation or a later initial value
 mentions another variable of that name, the variable gets the name with a suffix, such as `a_1`. A
@@ -77,6 +81,9 @@ open Lean Lean.Meta Lean.Parser.Term Lean.PrettyPrinter Lean.PrettyPrinter.Delab
 
 private def isUnitType (e : Expr) : Bool :=
   e.isConstOf ``Unit || e.isConstOf ``PUnit
+
+private def isUnitVal (e : Expr) : Bool :=
+  e.isConstOf ``PUnit.unit || e.isConstOf ``Unit.unit
 
 private def mentionsForInStep (e : Expr) : Bool :=
   (e.find? fun e => e.isConstOf ``ForInStep.yield || e.isConstOf ``ForInStep.done).isSome
@@ -135,6 +142,46 @@ private def tupleRoles (c : Nat) : Array (Option Nat) := Id.run do
       roles := roles.push none
   return roles
 
+/-- The loop value `(r?, x)` of a loop with a `return` gives the components of `x`. -/
+private def isReturnType (β : Expr) : Bool :=
+  β.isAppOfArity ``Prod 2 && β.appFn!.appArg!.isAppOfArity ``Option 1
+
+/-- The result `x` in the loop value `(none, x)`. -/
+private def noReturn? (e : Expr) : Option Expr := do
+  guard (e.isAppOfArity ``Prod.mk 4 && (e.getArg! 2).isAppOfArity ``Option.none 1)
+  return e.appArg!
+
+/-- The loop value `(some e, x)` of `return e`. -/
+private def isReturn (e : Expr) : Bool :=
+  e.isAppOfArity ``Prod.mk 4 && (e.getArg! 2).isAppOfArity ``Option.some 2
+
+/-- The expression `e` with the variable `w` for `v.2`. The binding of `__s` in
+`have __s := w; have i := __s.fst; …` is inlined. A `return` prints without the variables, so
+`(some r, v.2)` becomes `(some r, ())`. -/
+private def readVarsValue (v w e : Expr) : Expr :=
+  let e := e.replace fun e =>
+    if isReturn e && isProjOf ``Prod.snd v e.appArg! then
+      some (.app e.appFn! (mkConst ``Unit.unit))
+    else none
+  let e := e.replace fun e => if isProjOf ``Prod.snd v e then some w else none
+  match e with
+  | .letE _ _ val b _ =>
+    let b := b.instantiate1 w
+    if val == w && b matches .letE _ _ (mkApp3 (.const ``Prod.fst _) _ _ _) _ _ &&
+        b.letValue!.appArg! == w then b
+    else e
+  | _ => e
+
+/-- For a loop with a `return` and the loop value `v` of type `β`, run `x` at a variable that stands for
+`v.2` in the current expression. -/
+private def withVarsValue {α : Type} (ret : Bool) (n : Name) (β v : Expr) (x : Expr → DelabM α) :
+    DelabM α := do
+  unless ret do return ← x v
+  withLocalDeclD n β.appArg! fun w => do
+    let e := readVarsValue v w (← getExpr)
+    guard !(e.containsFVar v.fvarId!)
+    withTheReader SubExpr (fun s => { s with expr := e }) (x w)
+
 private def loopVars (vn : Name) (vt b : Expr) : MetaM (Array Name × Array (Option Nat)) :=
   withLocalDeclD vn vt fun v => do
     let b := b.instantiate1 v
@@ -147,7 +194,7 @@ private def loopVars (vn : Name) (vt b : Expr) : MetaM (Array Name × Array (Opt
 private def readRole (k : Nat) (paths : Array (Expr × Nat)) (val : Expr) :
     Option (Option Nat × Nat) :=
   if let some (_, j) := paths.find? (·.1 == val) then
-    if j + 1 == k then some (some j, j) else none
+    some (if j + 1 == k then some j else none, j)
   else if val.isAppOfArity ``Prod.fst 3 || val.isAppOfArity ``Prod.snd 3 then
     match paths.find? (·.1 == val.appArg!) with
     | some (_, j) =>
@@ -203,6 +250,8 @@ private structure Vars where
   idents : Array Ident
   suggest : Array Name
   cur : Array Expr
+  /-- The loop has a `return`. -/
+  ret : Bool := false
 
 private def Vars.avoid (vs : Vars) : NameSet :=
   vs.idents.foldl (fun s i => s.insert i.getId) {}
@@ -222,11 +271,17 @@ private partial def delabBody (vs : Vars) : DelabM (Array (TSyntax `doElem)) := 
   let e ← getExpr
   let k := vs.cur.size
   if let some (step, arg) := stepValue? e then
+    if vs.ret && step == ``ForInStep.done && isReturn arg then
+      if isUnitVal (arg.getArg! 2).appArg! then return #[← `(doElem| return)]
+      let r ← withAppArg <| withAppArg <| withNaryArg 2 <| withAppArg delab
+      return #[← `(doElem| return $r)]
+    let some arg := if vs.ret then noReturn? arg else some arg | failure
     let some comps := tupleComps? k arg | failure
     let some order := assignOrder vs.cur comps | failure
     let mut elems := #[]
     for i in order do
-      let rhs ← withAppArg <| withAppArg <| withTupleComp k i delab
+      let rhs ← withAppArg <| withAppArg <| (if vs.ret then withAppArg else id) <|
+        withTupleComp k i delab
       elems := elems.push (← `(doElem| $(vs.idents[i]!):ident := $rhs))
     if step == ``ForInStep.yield then
       return elems.push (← `(doElem| continue))
@@ -269,30 +324,37 @@ private partial def delabBody (vs : Vars) : DelabM (Array (TSyntax `doElem)) := 
   return #[← `(doElem| $(← delab):term)]
 
 private def isPureUnit (e : Expr) : Bool :=
-  e.isAppOfArity ``Pure.pure 4 && (e.appArg!.isConstOf ``PUnit.unit || e.appArg!.isConstOf ``Unit.unit)
+  e.isAppOfArity ``Pure.pure 4 && isUnitVal e.appArg!
 
 private def loopArgs? (e : Expr) : Option (Nat × Nat × Nat) :=
   if e.isAppOfArity ``ForIn.forIn 8 && (e.getArg! 1).isConstOf ``FixLoop then some (4, 6, 7)
   else none
 
-private def isDoneOf (cur : Array Expr) (v : Expr) (e : Expr) : Bool :=
+private def isDoneOf (ret : Bool) (cur : Array Expr) (v : Expr) (e : Expr) : Bool :=
   match stepValue? e with
-  | some (k, arg) =>
-    k == ``ForInStep.done && if cur.isEmpty then arg == v else tupleComps? cur.size arg == some cur
+  | some (k, arg) => Id.run do
+    let some arg := if ret then noReturn? arg else some arg | return false
+    return k == ``ForInStep.done && if cur.isEmpty then arg == v else tupleComps? cur.size arg == some cur
   | none => false
 
-private def delabLoopElems (init? : Option (Array Expr × Array Term)) (cont? : Option Expr) :
-    DelabM (Array (TSyntax `doElem) × Vars) := do
+private def delabLoopElems (init? : Option (Array Expr × Array Term)) (cont? : Option Expr)
+    (ret := false) : DelabM (Array (TSyntax `doElem) × Vars) := do
   let e ← getExpr
   let some (iβ, iInit, iF) := loopArgs? e | failure
   let .lam _ _ (.lam vn vt b _) _ := e.getArg! iF | failure
-  let (suggest, roles) ← if isUnitType (e.getArg! iβ) then pure (#[], #[]) else loopVars vn vt b
+  let β := e.getArg! iβ
+  let (suggest, roles) ← if isUnitType (if ret then β.appArg! else β) then pure (#[], #[]) else
+    if ret then withLocalDeclD vn vt fun v => withLocalDeclD vn β.appArg! fun w => do
+      loopVars vn β.appArg! <| (readVarsValue v w (b.instantiate1 v)).abstract #[w]
+    else loopVars vn vt b
   let k := suggest.size
   let (initEs, initStx) ← match init? with
     | some p => pure p
     | none => do
-      let some comps := tupleComps? k (e.getArg! iInit) | failure
-      pure (comps, ← (Array.range k).mapM fun i => withNaryArg iInit (withTupleComp k i delab))
+      let some init := if ret then noReturn? (e.getArg! iInit) else some (e.getArg! iInit) | failure
+      let some comps := tupleComps? k init | failure
+      pure (comps, ← (Array.range k).mapM fun i => withNaryArg iInit <|
+        (if ret then withAppArg else id) <| withTupleComp k i delab)
   guard (initEs.size == k)
   let names ← chooseNames suggest fun i =>
     #[e.getArg! iF] ++ cont?.toArray ++ initEs.extract (i + 1) k
@@ -300,11 +362,12 @@ private def delabLoopElems (init? : Option (Array Expr × Array Term)) (cont? : 
   let direct := roles.isEmpty && k == 1
   withNaryArg iF <| withBindingBodyUnusedName fun _ =>
     withBindingBody' (if direct then names[0]! else vn) pure fun v =>
+      withVarsValue ret (if direct then names[0]! else vn) β v fun v =>
       enterReads roles names 0 (if direct then #[v] else #[]) fun cur => do
-        let vs : Vars := { idents, suggest, cur }
+        let vs : Vars := { idents, suggest, cur, ret }
         let body ← getExpr
         let loop ←
-          if body.isAppOfArity ``ite 5 && isDoneOf cur v (body.getArg! 4) then
+          if body.isAppOfArity ``ite 5 && isDoneOf ret cur v (body.getArg! 4) then
             let c ← withNaryArg 1 delab
             let s ← mkSeq (← withNaryArg 3 (delabBody vs))
             `(doElem| while' $c do $s)
@@ -322,43 +385,19 @@ private def loopResult (vs : Vars) : DelabM (Array (TSyntax `doElem)) := do
   | 1 => return #[← `(doElem| $(mkIdent `pure):ident $(xs[0]!))]
   | _ => return #[← `(doElem| $(mkIdent `pure):ident ($(xs[0]!), $(xs.extract 1 xs.size),*))]
 
-private def restElems : DelabM (Array (TSyntax `doElem)) := do
-  if isPureUnit (← getExpr) then return #[]
-  return (← delabDoElems).toArray.map (⟨·⟩)
-
-private def delabLoopBind (init? : Option (Array Expr × Array Term)) :
-    DelabM (Array (TSyntax `doElem)) := do
-  let e ← getExpr
-  guard <| e.isAppOfArity ``Bind.bind 6 && (loopArgs? (e.getArg! 4)).isSome
-  let .lam cn ct body _ := e.getArg! 5 | failure
-  let (loop, vs) ← withNaryArg 4 (delabLoopElems init? (some (e.getArg! 5)))
-  if isPureUnit body then return loop
-  let rest ← withNaryArg 5 do
-    if !body.hasLooseBVars then
-      withBindingBodyUnusedName fun _ => restElems
-    else
-      let k := vs.cur.size
-      let names := vs.idents.map (·.getId)
-      let roles? ← withLocalDeclD cn ct fun r => contReads k #[(r, 0)] (body.instantiate1 r) #[]
-      match roles? with
-      | some roles => withBindingBody cn (enterReads roles names 0 #[] fun _ => restElems)
-      | none =>
-        guard (k == 1)
-        withBindingBody names[0]! restElems
-  return loop ++ rest
+/-- The rest `k` of the block, for the continuation
+`match r.1 with | some a => pure a | none => k` of a loop with a `return`. -/
+private def returnRest? (r b : Expr) : Option Expr := do
+  guard (b.isAppOfArity ``Break.runK.match_1 5 && isProjOf ``Prod.fst r (b.getArg! 2))
+  let some := (b.getArg! 3).eta
+  let .lam _ _ k _ := b.getArg! 4 | none
+  guard <| !k.hasLooseBVars &&
+    (some.isAppOfArity ``Pure.pure 3 || some matches .lam _ _ (mkApp4 (.const ``Pure.pure _) _ _ _ (.bvar 0)) _)
+  return k
 
 private def toDo (elems : Array (TSyntax `doElem)) : DelabM Term := do
   let items ← elems.mapM fun i => `(doSeqItem| $i:doElem)
   `(do $items:doSeqItem*)
-
-@[delab app.ForIn.forIn]
-def delabForIn : Delab := whenNotPPOption getPPExplicit do
-  let (elems, vs) ← delabLoopElems none none
-  toDo (elems ++ (← loopResult vs))
-
-@[delab app.Bind.bind]
-def delabBindForIn : Delab := whenNotPPOption getPPExplicit do
-  toDo (← delabLoopBind none)
 
 private def peelLets (e : Expr) (d : Nat := 0) : Nat × Expr :=
   match e with
@@ -373,6 +412,42 @@ private def withoutInit (x : Expr) : Expr :=
     mkAppN x.getAppFn (x.getAppArgs.set! 4 (setInit (x.getArg! 4)))
   else setInit x
 
+/-- The bind of a loop, where `ret` tells whether the loop has a `return`. -/
+private def loopBind? (e : Expr) : MetaM (Option Bool) := do
+  unless e.isAppOfArity ``Bind.bind 6 do return none
+  let some (iβ, _, _) := loopArgs? (e.getArg! 4) | return none
+  let .lam cn ct body _ := e.getArg! 5 | return none
+  unless isReturnType ((e.getArg! 4).getArg! iβ) do return some false
+  withLocalDeclD cn ct fun r => return some (returnRest? r (body.instantiate1 r)).isSome
+
+mutual
+
+private partial def delabRest (vs : Vars) (v : Expr) : DelabM (Array (TSyntax `doElem)) := do
+  let k := vs.cur.size
+  let names := vs.idents.map (·.getId)
+  let b ← getExpr
+  match ← contReads k #[(v, 0)] b #[] with
+  | some roles => enterReads roles names 0 #[] fun _ => restElems
+  | none =>
+    guard (k == 1)
+    restElems
+
+private partial def delabLoopBind (init? : Option (Array Expr × Array Term)) :
+    DelabM (Array (TSyntax `doElem)) := do
+  let e ← getExpr
+  let some ret ← loopBind? e | failure
+  let .lam cn β body _ := e.getArg! 5 | failure
+  let (loop, vs) ← withNaryArg 4 (delabLoopElems init? (some (e.getArg! 5)) ret)
+  if isPureUnit body then return loop
+  let n := if vs.cur.size == 1 then vs.idents[0]!.getId else cn
+  let rest ← withNaryArg 5 do
+    if ret then
+      withBindingBody' cn pure fun r => withNaryArg 4 <| withBindingBodyUnusedName fun _ =>
+        withVarsValue true n β r (delabRest vs)
+    else if !body.hasLooseBVars then withBindingBodyUnusedName fun _ => restElems
+    else withBindingBody' n pure (delabRest vs)
+  return loop ++ rest
+
 private partial def delabInitLets (d : Nat) (vals : Array Expr) (stxs : Array Term) :
     DelabM (Array (TSyntax `doElem)) := do
   if vals.size == d then
@@ -386,14 +461,65 @@ private partial def delabInitLets (d : Nat) (vals : Array Expr) (stxs : Array Te
   withLetDecl (← mkFreshUserName n) t v (nondep := nondep) fun fv =>
     descend (b.instantiate1 fv) 2 (delabInitLets d (vals.push v) (stxs.push stx))
 
-@[delab letE]
-def delabLetForIn : Delab := whenNotPPOption getPPExplicit do
+private partial def delabLetLoop : DelabM (Array (TSyntax `doElem)) := do
   let (d, x) := peelLets (← getExpr)
   let loop := if x.isAppOfArity ``Bind.bind 6 then x.getArg! 4 else x
   let some (_, iInit, _) := loopArgs? loop | failure
-  let some comps := tupleComps? d (loop.getArg! iInit) | failure
+  let init := loop.getArg! iInit
+  let some comps := tupleComps? d ((noReturn? init).getD init) | failure
   guard <| comps == (Array.range d).map fun j => mkBVar (d - 1 - j)
   guard !(withoutInit x).hasLooseBVars
-  toDo (← delabInitLets d #[] #[])
+  delabInitLets d #[] #[]
+
+/-- The statements of the block of the current program. A loop prints in the block. -/
+private partial def delabBlock : DelabM (Array (TSyntax `doElem)) := do
+  let e ← getExpr
+  if (← loopBind? e).isSome then
+    if let some elems ← some <$> delabLoopBind none <|> pure none then return elems
+  if e.isAppOfArity ``Bind.bind 6 then
+    let .lam _ _ body _ := e.getArg! 5 | return #[← `(doElem| $(← delab):term)]
+    let ma ← withNaryArg 4 delab
+    return ← withNaryArg 5 <| withBindingBodyUnusedName fun n => do
+      let first ←
+        if body.hasLooseBVars then `(doElem| let $(⟨n⟩):ident ← $ma:term)
+        else if isUnitType (e.getArg! 2) then `(doElem| $ma:term)
+        else `(doElem| let _ ← $ma:term)
+      return #[first] ++ (← delabBlock)
+  if let .letE n t v b nondep := e then
+    if let some elems ← some <$> delabLetLoop <|> pure none then return elems
+    let n ← getUnusedName n b
+    let stxT ← descend t 0 delab
+    let stxV ← descend v 1 delab
+    let first ←
+      if nondep then `(doElem| have $(mkIdent n) : $stxT := $stxV)
+      else `(doElem| let $(mkIdent n) : $stxT := $stxV)
+    return ← withLetDecl n t v (nondep := nondep) fun fvar =>
+      descend (b.instantiate1 fvar) 2 do return #[first] ++ (← delabBlock)
+  return #[← `(doElem| $(← delab):term)]
+
+private partial def restElems : DelabM (Array (TSyntax `doElem)) := do
+  if isPureUnit (← getExpr) then return #[] else delabBlock
+
+end
+
+/-- A statement of the block of the program `e` is a loop. -/
+private partial def hasLoop (e : Expr) : Bool :=
+  if e.isAppOfArity ``Bind.bind 6 then
+    (loopArgs? (e.getArg! 4)).isSome || (e.getArg! 5 matches .lam ..) && hasLoop (e.getArg! 5).bindingBody!
+  else if let .letE _ _ _ b _ := e then hasLoop b
+  else false
+
+@[delab app.ForIn.forIn]
+def delabForIn : Delab := whenNotPPOption getPPExplicit do
+  let (elems, vs) ← delabLoopElems none none
+  toDo (elems ++ (← loopResult vs))
+
+@[delab app.Bind.bind]
+def delabBindForIn : Delab := whenNotPPOption getPPExplicit do
+  guard (hasLoop (← getExpr))
+  toDo (← delabBlock)
+
+@[delab letE]
+def delabLetForIn : Delab := whenNotPPOption getPPExplicit do toDo (← delabLetLoop)
 
 end Distillery.FixLoop

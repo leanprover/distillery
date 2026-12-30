@@ -23,7 +23,10 @@ distill_def zipWithAddFrame₀ (rdi rsi rdx rcx rsp sp : BitVec 64) (ra : Int64)
   (zipWithAddRegs₀ rdi rsi rdx rcx rsp rsp ra)
     ⪯[ofStateRepr (FState.split (Fr rsp 0 0)) |>.withInv fun m => retAddrAt m rsp = some ra] zipWithAddFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
-  using [zipWithAddRegs₀] with finish
+  using [zipWithAddRegs₀]
+  invariants
+  · fun _ v i _ => v ≐ i
+  with finish
 
 sym_simp_def zipWithAddFrame (rdi rsi rdx rcx rsp : BitVec 64) : StateT FState Demonic Unit from
     zipWithAddFrame₀ rdi rsi rdx rcx rsp

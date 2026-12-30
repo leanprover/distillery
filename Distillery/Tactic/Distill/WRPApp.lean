@@ -81,7 +81,7 @@ partial def ePostsInstAt? (inst v : Expr) : MetaM (Option Expr) := do
       let ty ← whnfR ty
       unless ty.isAppOfArity ``Distillery.EPostsConcretization 10 do return none
       let some b ← ePostsInstAt? args[i] v | return none
-      unless (← whnfR (← Meta.inferType b)) == ty do return none
+      unless ← withReducible <| isDefEqGuarded (← Meta.inferType b) ty do return none
       args' := args'.push b
     return some (mkAppN inst.getAppFn args')
 
