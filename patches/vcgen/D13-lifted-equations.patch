@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.221034703 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.221933859 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.338462290 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.341924128 +0000
 @@ -20,6 +20,7 @@
  public import Lean.Meta.Sym.InstantiateS
  public import Lean.Meta.Sym.Simp.App
@@ -16,7 +16,7 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 -mentions `x` in. -/
 -def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) : VCGenM Scope := goal.withContext do
 +mentions `x` in, if `subst` holds. -/
-+def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCGenM Scope :=
++def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst := false) : VCGenM Scope :=
 +    goal.withContext do
    let lctx ← getLCtx
    let scope' := lctx.foldl (start := start) (init := scope) fun scope d =>

@@ -146,6 +146,8 @@ def main() -> None:
         old.generate(old_base / REL, patches=False)
         (new_base / REL).mkdir(parents=True)
         sync.generate(new_base / REL, patches=False)
+        # A module that only one translation generates has no change of a patch to merge.
+        generated = [m for m in sync.GENERATED if m in old.GENERATED]
         for name in series:
             shutil.copytree(old_base, old_next)
             patch(old_next, old_patch(rev, name))
@@ -160,7 +162,7 @@ def main() -> None:
                 else:
                     shutil.copytree(new_base, new_next)
                     clean = True
-                    for mod in sync.GENERATED:
+                    for mod in generated:
                         rel = REL / f"{mod}.lean"
                         new = (new_base / rel).read_text()
                         for d in (old_base, old_next):

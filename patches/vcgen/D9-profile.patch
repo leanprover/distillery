@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:17.051589629 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:27:17.052413294 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:41:33.327742958 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 07:41:33.331644701 +0000
 @@ -377,7 +377,8 @@
    -- parameters.
    let info ← info.schematic
@@ -54,8 +54,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/
    let type ← normalizeLevels (← preprocessType type₀)
    let e ← if type == type₀ then pure res.expr else mkExpectedTypeHint res.expr type
 diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill/RuleCache.lean
---- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:17.051666023 +0000
-+++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:27:17.052465471 +0000
+--- a/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:41:33.319054317 +0000
++++ b/Distillery/Tactic/Distill/RuleCache.lean	2026-12-30 07:41:33.331817137 +0000
 @@ -50,7 +50,8 @@
    let γ := ExprPtr.mk info.concretization
    let key := (specThm.proof.key, ExprPtr.mk info.instWP, γ, info.excessArgs.size)
@@ -67,8 +67,8 @@ diff -ruN a/Distillery/Tactic/Distill/RuleCache.lean b/Distillery/Tactic/Distill
    let rule ← rule.shareCommon
    specRuleCacheExt.modifyState (·.insert key rule)
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.051821674 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:17.052779788 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.329731696 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.331928573 +0000
 @@ -369,7 +369,8 @@
    if (nonDependentDomains? resTy numStates).isNone then return none
    let rel ← mkAppNS c #[α, inst]
@@ -119,9 +119,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      if let some res ← applySpec scope goal info thm filledGoal filled postHoles then
        return res
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:17.051885810 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:17.052848951 +0000
-@@ -131,14 +131,15 @@
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.330895376 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.333680268 +0000
+@@ -131,7 +131,8 @@
          mvarId.withContext do recordDead s.scope (← mvarId.getType)
          continue
      if ← isWPGoal goal.mvarId then
@@ -131,15 +131,16 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
        | .goals core subgoals =>
          let subgoals ← handleInvariantSubgoals subgoals
-         worklist := worklist ++ subgoals.reverse.map (fun mv =>
-           { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
+@@ -140,7 +141,7 @@
+           let scope ← recordEqs (s.scope.ofCore core) mv start
+           return { goal := { goal with mvarId := mv }, scope, dead := s.dead })
        continue
 -    match ← solve s.scope goal.mvarId with
 +    match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
      | .stop reason =>
        emitVC s.scope goal reason (← s.scope.collectLocalSpecs goal.mvarId).pureEnv (record := !s.dead)
      | .goals scope subgoals =>
-@@ -146,7 +147,8 @@
+@@ -148,7 +149,8 @@
        -- value and the precondition.
        let subgoals ← subgoals.flatMapM fun mv => do
          if ← isPureRefinementGoal mv then
@@ -150,8 +151,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- Handle invariant subgoals eagerly here, so that VC subgoals popped
        -- from the worklist later see the invariant MVar already assigned.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.051954221 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:17.052919065 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.325700911 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.332136051 +0000
 @@ -431,7 +431,7 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)

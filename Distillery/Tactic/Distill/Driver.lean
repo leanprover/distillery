@@ -136,8 +136,10 @@ public def work (scope : Scope) (goal : Grind.Goal) : VCGenM Unit := do
       | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
       | .goals core subgoals =>
         let subgoals ← handleInvariantSubgoals subgoals
-        worklist := worklist ++ subgoals.reverse.map (fun mv =>
-          { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
+        let start := (← goal.mvarId.getDecl).lctx.numIndices
+        worklist := worklist ++ (← subgoals.reverse.mapM fun mv => do
+          let scope ← recordEqs (s.scope.ofCore core) mv start
+          return { goal := { goal with mvarId := mv }, scope, dead := s.dead })
       continue
     match ← Profile.measure (fun _ => "solve wrp") <| solve s.scope goal.mvarId with
     | .stop reason =>

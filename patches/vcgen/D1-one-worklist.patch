@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.755510947 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:27:16.756389933 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.295975044 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 07:41:33.312161006 +0000
 @@ -17,6 +17,7 @@
  public import Lean.Elab.Tactic.VCGen.BinderName
  public import Lean.Meta.Sym.InstantiateS
@@ -37,8 +37,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  
  /--
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.755578938 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:27:16.756446778 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.296825609 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 07:41:33.315053276 +0000
 @@ -13,6 +13,7 @@
  public import Distillery.Tactic.Distill.Solve
  public import Lean.Meta.Sym.Grind
@@ -63,7 +63,7 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    let mut goal := { goal with mvarId := ← elimTopPre goal.mvarId }
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
-@@ -91,34 +94,69 @@
+@@ -91,34 +94,71 @@
      | .closed => return
      | .goal mvarId => goal := { goal with mvarId }
      | .noProgress => pure ()
@@ -109,8 +109,10 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
 +      | .stop reason => unless s.dead do Lean.Elab.Tactic.VCGen.emitVC s.scope.toCore goal reason
 +      | .goals core subgoals =>
 +        let subgoals ← handleInvariantSubgoals subgoals
-+        worklist := worklist ++ subgoals.reverse.map (fun mv =>
-+          { goal := { goal with mvarId := mv }, scope := s.scope.ofCore core, dead := s.dead })
++        let start := (← goal.mvarId.getDecl).lctx.numIndices
++        worklist := worklist ++ (← subgoals.reverse.mapM fun mv => do
++          let scope ← recordEqs (s.scope.ofCore core) mv start
++          return { goal := { goal with mvarId := mv }, scope, dead := s.dead })
 +      continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -140,8 +142,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
  public structure Result where
    /-- All invariant goals emitted during VC generation, in emit order. The MVarId at
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.755651606 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:27:16.756507879 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.302096307 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 07:41:33.313585554 +0000
 @@ -103,6 +103,7 @@
  public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) :
      TermElabM (Lean.Elab.Tactic.VCGen.Context × Scope) := do

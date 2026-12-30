@@ -66,19 +66,25 @@ core modules and call their functions:
 
 ## The scope
 
-`Shim.lean` defines `Scope`, which extends core's `Scope` by three fields. Each translated module
+`Shim.lean` defines `Scope`, which extends core's `Scope` by four fields. Each translated module
 imports `Shim.lean`, and a name in the namespace `Distillery.Tactic.Distill` takes precedence over
 the same name in an opened namespace, so the name `Scope` of the translated text means this
 structure. The inherited fields keep their meaning: `specs` is the spec database of the `wrp`
 goals, `nextDeclIdx`, `lastLiftedPre?`, `joinPoints` and `eqs` serve the `wrp` goals as in core, and
 `substs` serves `D13`. A coercion maps a `Scope` to its core `Scope`, for core functions such as
 `runSimp`. The field `core` is the core `Scope` of the `wp` goals of `D1`, the field `pureEnv`
-is the environment of the value solver of `D6`, and the field `absJoinPoints` holds the abstract side of
-each join point of `joinPoints` (`D5`). A work item carries one `Scope`.
+is the environment of the value solver of `D6`, the field `absJoinPoints` holds the abstract side of
+each join point of `joinPoints` (`D5`), and the field `symmEqs` holds the hypotheses `h : t = x` (`D14`).
+A work item carries one `Scope`.
 
-`Scope.toCore` gives the scope of a `wp` goal: the field `core` with `eqs`, `substs` and `lastLiftedPre?`
-of the `Scope`, since these three fields describe the local context. `Scope.ofCore` takes them back
-from the scope that core's `solve` returns. So for `o = some v` in the local context, core's `solve` reduces
+`Scope.toCore` gives the scope of a `wp` goal: the field `core` with `eqs` and `lastLiftedPre?` of the
+`Scope`. These two fields describe the local context and have the same meaning in both engines: an entry
+`x ↦ (t, h)` of `eqs` has `h : x = t`. `Scope.ofCore` takes the new `core` and `lastLiftedPre?` back, and the
+driver records the equations that core's `solve` introduced by `recordEqs` in `eqs` and `symmEqs`. Each engine
+keeps its own `substs`: core rewrites a goal with them, and `D13` empties them after a lift, so that the
+value solver meets the variable `v` of an entry in `v + 1`.
+
+For `o = some v` in the local context, core's `solve` reduces
 `match o with | some v => … | none => …` in a `wp` goal below a split of a `wrp` goal
 (`Regress/WpGoalFacts`).
 
@@ -712,8 +718,8 @@ instructions of `solve` in `X64Array` double for each copied word, 40.6 G at `n 
 postcondition `match c with | some v => v = 3 | none => False`, the hypothesis `some 3 = c` reduces
 the match to `3 = 3`.
 
-**Change.** `recordEqs` records `h : t = x` in `Scope.eqs` as well, and `reduceMatchByEq?` applies
-`Eq.symm` to such an `h`. `recordEqs` records no equation `x = y` between two variables, so that an
+**Change.** `recordEqs` records `h : t = x` in `Scope.symmEqs`, and if no entry of `Scope.eqs` reduces the
+match, `reduceMatchByEq?` tries `Scope.symmEqs` and applies `Eq.symm` to `h`. `recordEqs` records no equation `x = y` between two variables, so that an
 earlier entry `x = some 3` stays. `Scope.substs` contains only equations `x = t`.
 
 **Acceptance.** Test: `Regress/MatchBoundValue`.

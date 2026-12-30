@@ -105,10 +105,11 @@ def applyRIntroRules (goal : MVarId) (entries : Array RIntroEntry) :
     trace[Elab.Tactic.Do.vcgen] "Rintro rule {entry.declName} does not apply"
   return none
 
-/-- Record in `scope.eqs` the hypotheses `h : x = t` and `h : t = x` for a local `x` and a term `t`
-that is no variable among the local declarations of `goal` from index `start` on, and in
-`scope.substs` the hypotheses `h : x = t` whose `x` no other local mentions, if `subst` holds. -/
-def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCGenM Scope :=
+/-- Record in `scope.eqs` the hypotheses `h : x = t`, and in `scope.symmEqs` the hypotheses `h : t = x`,
+for a local `x` and a term `t` that is no variable among the local declarations of `goal` from index
+`start` on, and in `scope.substs` the hypotheses `h : x = t` whose `x` no other local mentions, if
+`subst` holds. -/
+def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst := false) : VCGenM Scope :=
     goal.withContext do
   let lctx ← getLCtx
   let scope' := lctx.foldl (start := start) (init := scope) fun scope d =>
@@ -127,7 +128,7 @@ def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst : Bool) : VCG
       let_expr Eq _ t x := d.type | return scope
       let .fvar xId := x | return scope
       if t.containsFVar xId then return scope
-      return { scope with eqs := scope.eqs.insert xId (t, d.fvarId) }
+      return { scope with symmEqs := scope.symmEqs.insert xId (t, d.fvarId) }
   return scope'
 
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
@@ -319,28 +320,30 @@ def _root_.Lean.Meta.MatcherApp.toExprS (m : MatcherApp) : SymM Expr := do
   mkAppNS (← mkConstS m.matcherName m.matcherLevels.toList)
     (m.params ++ #[m.motive] ++ m.discrs ++ m.alts ++ m.remaining)
 
-/-- Reduce the matcher application `e` with a hypothesis `x = t` or `t = x` of `scope.eqs` for one of
+/-- Reduce the matcher application `e` with a hypothesis `h : x = t` of `scope.eqs` for one of
 its discriminants `x`, when the matcher reduces once `t` replaces `x`. Returns the reduct `e'` and a
-proof of `e = e'`. -/
-def reduceMatchByEq? (scope : Scope) (splitInfo : Lean.Elab.Tactic.Do.SplitInfo) (e : Expr) :
-    VCGenM (Option (Expr × Expr)) := do
+proof of `e = e'`. If no such hypothesis reduces `e`, or with `symm := true`, use a hypothesis
+`h : t = x` of `scope.symmEqs`. -/
+partial def reduceMatchByEq? (scope : Scope) (splitInfo : Lean.Elab.Tactic.Do.SplitInfo) (e : Expr)
+    (symm := false) : VCGenM (Option (Expr × Expr)) := do
   let .matcher matcherApp := splitInfo | return none
-  if scope.eqs.isEmpty || splitInfo.resTy.isNone then return none
+  let eqs := if symm then scope.symmEqs else scope.eqs
+  if (scope.eqs.isEmpty && scope.symmEqs.isEmpty) || splitInfo.resTy.isNone then return none
   for h : i in [:matcherApp.discrs.size] do
     let x := matcherApp.discrs[i]
     let .fvar xId := x | continue
-    let some (t, hId) := scope.eqs.get? xId | continue
+    let some (t, hId) := eqs.get? xId | continue
     let withDiscr (d : Expr) : MatcherApp := { matcherApp with discrs := matcherApp.discrs.set! i d }
     let some e' ← reduceHead? (← (withDiscr t).toExprS) | continue
     let xTy ← Sym.inferType x
     let eTy ← Sym.inferType e
     let f := mkLambda `x .default xTy (withDiscr (.bvar 0)).toExpr
     let u ← Sym.getLevel xTy
-    let_expr Eq _ lhs _ := ← hId.getType | continue
-    let h := if lhs == x then .fvar hId else mkApp4 (mkConst ``Eq.symm [u]) xTy t x (.fvar hId)
+    let h := if symm then mkApp4 (mkConst ``Eq.symm [u]) xTy t x (.fvar hId) else .fvar hId
     let prf := mkApp6 (mkConst ``congrArg [u, ← Sym.getLevel eTy]) xTy eTy x t f h
     return some (e', prf)
-  return none
+  if symm then return none
+  reduceMatchByEq? scope splitInfo e (symm := true)
 
 /-- Rewrite the target `C a` of `goal` to `target'`, which is `C a'`, by `congrArg C prf`, where
 `prf : a = a'` and `C : α → Prop`. -/

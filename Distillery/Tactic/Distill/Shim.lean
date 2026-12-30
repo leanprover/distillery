@@ -142,21 +142,22 @@ structure Scope extends Lean.Elab.Tactic.VCGen.Scope where
   core : Lean.Elab.Tactic.VCGen.Scope
   /-- The environment of the value solver. -/
   pureEnv : PureEnv := {}
+  /-- The hypotheses `h : t = x` on a local `x`, stored as `x ↦ (t, h)`. -/
+  symmEqs : FVarIdMap (Expr × FVarId) := {}
   /-- The abstract side of the join points of `joinPoints`. -/
   absJoinPoints : FVarIdMap AbsJoinPoint := {}
   deriving Inhabited
 
 instance : Coe Scope Lean.Elab.Tactic.VCGen.Scope := ⟨Scope.toScope⟩
 
-/-- The scope of a `wp` goal: `scope.core` with the equations and the lifted precondition of `scope`,
-which describe the local context. -/
+/-- The scope of a `wp` goal: `scope.core` with the equations `h : x = t` and the lifted precondition of
+`scope`, which describe the local context. -/
 def Scope.toCore (scope : Scope) : Lean.Elab.Tactic.VCGen.Scope :=
-  { scope.core with
-    eqs := scope.eqs, substs := scope.substs, lastLiftedPre? := scope.lastLiftedPre? }
+  { scope.core with eqs := scope.eqs, lastLiftedPre? := scope.lastLiftedPre? }
 
-/-- The scope of the subgoals of a `wp` goal, for the scope `core` that core's `solve` returns. -/
+/-- The scope of the subgoals of a `wp` goal, for the scope `core` that core's `solve` returns. The
+driver records the equations of the subgoals' local contexts in `eqs` and `symmEqs`. -/
 def Scope.ofCore (scope : Scope) (core : Lean.Elab.Tactic.VCGen.Scope) : Scope :=
-  { scope with
-    core, eqs := core.eqs, substs := core.substs, lastLiftedPre? := core.lastLiftedPre? }
+  { scope with core, lastLiftedPre? := core.lastLiftedPre? }
 
 end Distillery.Tactic.Distill
