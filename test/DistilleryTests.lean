@@ -92,6 +92,7 @@ import DistilleryTests.Regress.RuleTypeHint
 import DistilleryTests.Regress.ProjReduce
 import DistilleryTests.Regress.PureVal
 import DistilleryTests.Regress.PairHoleCond
+import DistilleryTests.Regress.PairHoleDemand
 import DistilleryTests.Regress.PairRead
 import DistilleryTests.Regress.StructRead
 import DistilleryTests.Regress.InstancePair

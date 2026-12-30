@@ -322,13 +322,47 @@ def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
       && (← instantiateMVarsIfMVarAppS rhs).isAppOfArity ``Distillery.PureRefinement 6
   return type.isAppOfArity ``Distillery.PureRefinement 6
 
+/-- Whether `h` is an open hole of a pair type. -/
+def isPairHole (h : MVarId) : MetaM Bool := do
+  return (← h.getKind) matches .natural && !(← h.isAssigned) && !(← h.isDelayedAssigned) &&
+    (← instantiateMVars (← h.getType)).isAppOfArity ``Prod 2
+
+/-- Assign `(?x, ?y)` to the pair hole `h`, and return `(?x, ?y)`. -/
+def openPairHole (h : MVarId) : SymM Expr := h.withContext do
+  let_expr f@Prod α β := ← instantiateMVarsS (← h.getType) | return mkMVar h
+  let x ← shareCommon (← mkFreshExprMVar α)
+  let y ← shareCommon (← mkFreshExprMVar β)
+  let p ← mkAppNS (← mkConstS ``Prod.mk f.constLevels!) #[α, β, x, y]
+  h.assign p
+  return p
+
+/-- The component index and the pair of a projection `p.1` or `p.2`. -/
+def pairProj? (e : Expr) : Option (Nat × Expr) :=
+  match_expr e with
+  | Prod.fst _ _ p => some (0, p)
+  | Prod.snd _ _ p => some (1, p)
+  | _ => none
+
+/-- The hole that the value `e` of a goal `PureRefinement c e P R` demands: `?x` for `e := ?x`, and `?x` after
+the assignment `?a := (?x, ?y)` for `e := ?a.1`. -/
+partial def demandHole? (e : Expr) : SymM (Option Expr) := do
+  let some e ← go e | return none
+  return if e.isMVar then some e else none
+where
+  go (e : Expr) : SymM (Option Expr) := do
+    let some (i, p) := pairProj? e | return some e
+    let some p ← go p | return none
+    let p ← if ← pure p.isMVar <&&> isPairHole p.mvarId! then openPairHole p.mvarId! else pure p
+    let_expr Prod.mk _ _ a b := p | return none
+    return some (if i == 0 then a else b)
+
 /-- Close the goal `PureRefinement cv ?av P_goal Q`. The rules create their metavariables in the
 context of the goal, so the solver runs at fresh holes for the abstract value, the precondition and an
 open relation `Q`, and unifies their solutions with the goal. The precondition and the abstract value are
 simplified with the `simp` methods of the run. The solution's precondition `P` meets `P_goal` by
 the consequence rule `PureRefinement.weaken_pre`: when `P_goal` is not `P`, the premise
 `hpre : P_goal → P` is a new goal. If the abstract value `av'` of the goal is an unassigned
-metavariable, the solver assigns `av` to it. Otherwise the solution meets `av'` by
+metavariable or a component of one, the solver assigns `av` to it (`demandHole?`). Otherwise the solution meets `av'` by
 `PureRefinement.of_abs_eq`, with the new goal `av = av'`.
 Throws if no rule abstracts a subterm of `cv`. -/
 def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (goal : MVarId) :
@@ -369,7 +403,8 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
       pureSolutionsExt.modifyState (·.insert av (ty, prf))
     let av' ← instantiateMVarsS args[3]!
     let mut newGoals := []
-    unless av'.isMVar && (← isDefEqS av' av) do
+    let assigned ← if let some h ← demandHole? av' then isDefEqS h av else pure false
+    unless assigned do
       let eqType ← mkAppNS (← mkConstS ``Eq [.succ us[1]!]) #[args[1]!, av, av']
       let hval ← shareCommon (← mkFreshExprSyntheticOpaqueMVar eqType (tag := `hval))
       prf ← mkAppNS (← mkConstS ``PureRefinement.of_abs_eq us)

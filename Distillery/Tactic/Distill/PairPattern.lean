@@ -9,7 +9,8 @@ import Lean.Meta.Sym.InstantiateMVarsS
 
 A user states an invariant about several loop variables with a pattern, such as
 `fun done c (i, s) => c = (i, s) ∧ i ≤ n`. The assertion is then a `match` on the loop value. If the loop
-value is a bound variable, `introPairPattern?` introduces its components under the names `i` and `s`. If the loop value is a hole `?a`, `splitHoleDiscr?` assigns `(?x, ?y)` to `?a`. In both cases the `match`
+value is a bound variable, `introPairPattern?` introduces its components under the names `i` and `s`. If
+the loop value is a hole `?a`, `splitHoleDiscr?` assigns `(?x, ?y)` to `?a`. In both cases the `match`
 reduces.
 -/
 
@@ -86,27 +87,27 @@ where
     | [], _ => withLocalDeclD `x T fun x => k (xs.push x) x fun p => #[p]
 
 /-- Assign `(?x, ?y)` to an open hole `?a` of a pair type in `pre ⊑ match ?a with | (i, s) => φ`, so that
-the `match` reduces to `φ` at `i := ?x` and `s := ?y`. -/
+the `match` reduces to `φ` at `i := ?x` and `s := ?y`. The pattern determines the components: a hole
+`?a : A × B × C` becomes `(?x, ?y)` for the pattern `(i, q)`, and `(?x, ?y, ?z)` for the pattern
+`(i, (q, r))`. -/
 partial def splitHoleDiscr? (goal : MVarId) (target : Expr) : VCGenM (Option MVarId) := goal.withContext do
   let_expr PartialOrder.rel _ _ _ rhs := target | return none
   let rhs ← if rhs.getAppFn.isMVar then instantiateMVarsS rhs else pure rhs
-  let some ((h, us, α, β), _) ← liftMetaM <| findDiscr? rhs fun d => do openPair? (← instantiateMVars d)
-    | return none
-  h.withContext do
-    let α ← shareCommon α
-    let β ← shareCommon β
-    let x ← shareCommon (← mkFreshExprMVar α)
-    let y ← shareCommon (← mkFreshExprMVar β)
-    h.assign (← mkAppNS (← mkConstS ``Prod.mk us) #[α, β, x, y])
+  let some h ← liftMetaM <| demandedHole? rhs | return none
+  discard <| openPairHole h
   return some (← goal.replaceTargetDefEqFast (← instantiateMVarsS (← goal.getType)))
 where
-  openPair? (d : Expr) : MetaM (Option (MVarId × List Level × Expr × Expr)) := do
-    match_expr d with
-    | Prod.mk _ _ a b => return (← openPair? a) <|> (← openPair? b)
-    | _ =>
-      let .mvar h := d | return none
-      unless (← h.getKind) matches .natural do return none
-      let_expr f@Prod α β := ← instantiateMVars (← h.getType) | return none
-      return some (h, f.constLevels!, α, β)
+  /-- The hole `?a` such that an alternative of the `match` at the head of `e` takes `?a.1` or `?a.2`. -/
+  demandedHole? (e : Expr) : MetaM (Option MVarId) := do
+    let some app ← Meta.matchMatcherApp? e.cleanupAnnotations.headBeta | return none
+    let alts ← app.alts.mapM fun alt => do mkFreshExprMVar (← Meta.inferType alt)
+    let .reduced r ← Meta.reduceMatcher? { app with alts, remaining := #[] }.toExpr | return none
+    for h in ← getMVars r do
+      if (r.find? fun e => projOf? e == some (mkMVar h)).isSome && (← isPairHole h) then return some h
+    let .reduced e ← Meta.reduceMatcher? app.toExpr | return none
+    demandedHole? e
+  projOf? : Expr → Option Expr
+    | .proj ``Prod _ e => some e
+    | e => (pairProj? e).map (·.2)
 
 end Distillery.Tactic.Distill

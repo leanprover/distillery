@@ -742,9 +742,14 @@ takes one hole of type `T` as the witness. A spec states the entry of such a bin
 `T`, by `PureRefinement (CV := βc) (AV := βa) c a True Rel`. The solver of `D6` derives the entry of
 `c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
 
+A hole `?a : A × B` for the loop value becomes `(?x, ?y)` when a goal demands a component of it. A `match` with
+the pattern `(i, s)` demands both (`splitHoleDiscr?` of `PairPattern.lean`), and so does the value goal
+`PureRefinement c.1 ?a.1 True Eq` (`demandHole?` of `PureRefinement.lean`). For `?a : A × B × C`, the
+pattern `(i, q)` gives `(?x, ?q)`.
+
 `missingInvariant` reports a loop without an entry in the `invariants` section.
 
-**Acceptance.** Tests: `Regress/LoopVars`, `Regress/PairRead`, `Regress/LoopInvariant`. Cost: with an entry in the discrimination tree for each
+**Acceptance.** Tests: `Regress/LoopVars`, `Regress/PairRead`, `Regress/LoopInvariant`, `Regress/PairHoleDemand`. Cost: with an entry in the discrimination tree for each
 component, a loop with 48 variables takes 32 G instructions, and with `pairEntry?` 3.2 G.
 
 ### Covered by core
