@@ -107,6 +107,14 @@ theorem loadInt_storeInt_of_disjoint_inside {m : DataMem} {a x : BitVec 64} {n k
 grind_pattern loadInt_storeInt_of_disjoint_inside =>
   (Mem.storeInt m a n v).loadInt x k, Mem.Blocks.Disjoint [(a, n)] bs
 
+theorem retAddrAt_storeInt_of_disjoint {m : DataMem} {a p : BitVec 64} {n : Nat}
+    {bs : List (BitVec 64 × Nat)} (v : Int) (hd : Mem.Blocks.Disjoint [(a, n)] bs)
+    (hp : Mem.Blocks.Inside p 8 bs) : retAddrAt (m.storeInt a n v) p = retAddrAt m p := by
+  rw [retAddrAt_eq, retAddrAt_eq, loadInt_storeInt_of_disjoint_inside v hd hp]
+
+grind_pattern retAddrAt_storeInt_of_disjoint =>
+  retAddrAt (Mem.storeInt m a n v) p, Mem.Blocks.Disjoint [(a, n)] bs
+
 /-! ## The split -/
 
 section
