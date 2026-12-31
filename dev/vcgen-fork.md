@@ -346,7 +346,7 @@ value type `AVal`, the abstract `WP` instance, the `EPostsConcretization` instan
 program. The rule cache extends core's key, the spec proof,
 the concrete `WP` instance and the number of state arguments, by the concretization `γ`. The
 unification of `γ` with the concretization of the spec instantiates the spec, such as `?view` in
-`ofStateRepr fun s => ?view s.dmem`, and a spec such as `RefSpec.withInv` changes `γ` inside a run
+`ofStateRepr fun s => ?view s.dmem`, and a spec whose precondition has `wrp γ' …` changes `γ` inside a run
 (`Regress/TwoConcretizations`). The split rule and the rule of consequence have `γ` as a parameter
 (`WRPApp.schematicConcretization`). So a rule serves every goal with the same concrete side. The abstract program is the hole that the rule fills (`D4`). The abstract value
 type differs between goals of the same concrete program, and it is open when a hole such as the

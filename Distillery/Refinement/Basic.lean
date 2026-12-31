@@ -14,9 +14,8 @@ of `Std.WP`: every Hoare triple of `a` transports to `c`.
 `Refinement.transport` turns the triple `⦃Pa⦄ a ⦃Qa; Ea⦄` into
 `⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; ePosts γ E Qa Ea⦄`. `Refinement.bind` composes the refinements of
 the two programs of a bind, and `Refinement.comp` composes `c ⪯[γ₁] b` and `b ⪯[γ₂] a` to
-`c ⪯[γ₁.comp γ₂] a`. `Refinement.withInv_iff` moves the invariant `I` of `γ.withInv I` into the
-precondition and into the relations `Q` and `E`. `Refinement.fail` refines every concrete program by
-an abstract program whose `wp` is `⊥`.
+`c ⪯[γ₁.comp γ₂] a`. `Refinement.fail` refines every concrete program by an abstract program
+whose `wp` is `⊥`.
 -/
 
 public section
@@ -82,23 +81,6 @@ theorem Refinement.transport [Heyting CPred] {Pa : APred} {Qa : AVal → APred} 
     (h : ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄) (ha : ⦃Pa⦄ a ⦃Qa; Ea⦄) :
     ⦃P ⊓ γ.pred Pa⦄ c ⦃γ.post Q Qa; EPostsConcretization.ePosts γ E Qa Ea⦄ :=
   ⟨PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha.le_wp)) (wrp_transport h.le_wrp Qa Ea)⟩
-
-theorem Refinement.withInv_iff [Heyting CPred] {I : CPred} {opE : CPred → ERels → ERels}
-    [EPostsConcretization.WithInv CPred APred AVal CEPosts AEPosts opE] :
-    (⦃P⦄ c ⪯[γ.withInv I] a ⦃Q; E⦄) ↔ ⦃I ⊓ P⦄ c ⪯[γ] a ⦃fun cv av => I ⊓ Q cv av; opE I E⦄ := by
-  have hl {X Y : CPred} : P ⊓ (I ⊓ X) ⊑ Y ↔ (I ⊓ P) ⊓ X ⊑ Y := by
-    refine ⟨PartialOrder.rel_trans ?_, PartialOrder.rel_trans ?_⟩
-    · exact le_meet _ _ _ (PartialOrder.rel_trans (meet_le_left _ _) (meet_le_right _ _))
-        (meet_mono_left (meet_le_left _ _))
-    · exact le_meet _ _ _
-        (le_meet _ _ _ (PartialOrder.rel_trans (meet_le_right _ _) (meet_le_left _ _)) (meet_le_left _ _))
-        (PartialOrder.rel_trans (meet_le_right _ _) (meet_le_right _ _))
-  constructor <;> intro h <;> refine ⟨wrp_intro fun Qa Ea => ?_⟩ <;>
-    have h' := wrp_transport h.le_wrp Qa Ea
-  · rwa [γ.withInv_post, EPostsConcretization.WithInv.ePosts_withInv (opE := opE),
-      Concretization.withInv_pred, hl] at h'
-  · rwa [γ.withInv_post, EPostsConcretization.WithInv.ePosts_withInv (opE := opE),
-      Concretization.withInv_pred, hl]
 
 theorem Refinement.fail (hγ : γ.pred ⊥ = ⊥) (ha : ∀ Qa Ea, wp a Qa Ea = ⊥) :
     ⦃P⦄ c ⪯[γ] a ⦃Q; E⦄ :=

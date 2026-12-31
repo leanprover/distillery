@@ -6,8 +6,8 @@ import Demo.ArraysFrame
 
 `zipWithAddArrays₀` is `zipWithAddFrame` over the output array, synthesized by `distill`, and
 `zipWithAddArrays` is `zipWithAddArrays₀` with the array reads in place. The input arrays are the
-parameters `a` and `b`, named by their base addresses `A` and `B`. The precondition and the relation
-of the loop state the layout `ArrayLayout 8 64 [(A, a), (B, b)] O n` of `dmem`: the inputs hold
+parameters `a` and `b`, named by their base addresses `A` and `B`. The precondition and the loop
+invariant state the layout `ArrayLayout 8 64 [(A, a), (B, b)] O n` of `dmem`: the inputs hold
 `a` and `b`, and the output array of `n` words at `O` is apart from them. Each array is apart from
 the frame `Fr r₀ 0 0`, which discharges the assumption of each access that it misses the frame.
 -/
@@ -37,8 +37,7 @@ distill_def zipWithAddArrays₀ (A B O : BitVec 64) (r₀ : BitVec 64) (n : Nat)
   using [zipWithAddFrame]
     invariants
     · fun _ v (i : Nat) s =>
-      v ≐ₙ i ∧ i < n ∧ a.size = n ∧ b.size = n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem ∧
-        ZipApart (Fr r₀ 0 0) A B O n
+      v ≐ₙ i ∧ i < n ∧ ArrayLayout 8 64 [(A, a), (B, b)] O n s.dmem
     with finish
 
 sym_simp_def zipWithAddArrays (n : Nat) (a b : Array (BitVec 64)) :

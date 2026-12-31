@@ -6,27 +6,27 @@ import Demo.Frame
 
 `memmoveFrame₀` is `memmoveRegs₀` over the split state `FState`, synthesized by `distill`, for the
 frame `Fr rsp 0 0` of the return slot alone. Every access goes to `dmem` and assumes that it misses
-the frame. The precondition marks `rsp` as the stack address `sp`. The concretization has the
-invariant that the return slot holds the return address, so the assertion of the return holds and
-vanishes. `memmoveFrame` takes `rsp` for `sp`.
+the frame. The precondition marks `rsp` as the stack address `sp`. The precondition and the invariant of each
+loop state that the
+return slot holds the return address, so the assertion of the return holds and vanishes. `memmoveFrame`
+takes `rsp` for `sp`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
 open Distillery.Concretization (ofStateRepr)
-open scoped Distillery.WithInv
 
 namespace Distillery.Kraken
 
 distill_def memmoveFrame₀ (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
     StateT FState Demonic Unit from
-  ⦃fun _ => rsp ≐ₛ sp⦄
+  ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (memmoveRegs₀ rdi rsi rdx rsp rsp ra)
-    ⪯[ofStateRepr (FState.split (Fr rsp 0 0)) |>.withInv fun m => retAddrAt m rsp = some ra] memmoveFrame₀
+    ⪯[ofStateRepr (FState.split (Fr rsp 0 0))] memmoveFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
   using [memmoveRegs₀]
   invariants
-  · fun _ v i _ => v ≐ i
-  · fun _ v i _ => v ≐ i
+  · fun _ v i m => v ≐ i ∧ retAddrAt m rsp = some ra
+  · fun _ v i m => v ≐ i ∧ retAddrAt m rsp = some ra
   with finish
 
 sym_simp_def memmoveFrame (rdi rsi rdx rsp : BitVec 64) : StateT FState Demonic Unit from
@@ -67,6 +67,6 @@ theorem memmoveFrame.refines (rdi rsi rdx rsp sp : BitVec 64) (ra : Int64) :
       (memmoveRegs₀ rdi rsi rdx rsp rsp ra) ⪯[ofStateRepr (FState.split (Fr rsp 0 0))]
       (memmoveFrame rdi rsi rdx rsp)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
-  memmoveFrame.synth_spec rdi rsi rdx rsp ▸ Refinement.of_withInv (memmoveFrame₀.synth_spec rdi rsi rdx rsp sp ra)
+  memmoveFrame.synth_spec rdi rsi rdx rsp ▸ memmoveFrame₀.synth_spec rdi rsi rdx rsp sp ra
 
 end Distillery.Kraken

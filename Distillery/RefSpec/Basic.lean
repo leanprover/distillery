@@ -62,30 +62,6 @@ variable {ERels' : Type u'} [CompleteLattice ERels'] [Heyting CPred]
 
 end
 
-/-! ## Invariants
-
-`RefSpec.withInv` lifts every spec under `γ` to `γ.withInv I`. The command
-`open scoped Distillery.WithInv` registers it with the priority `default+100`. The specs of the control
-flow, such as `bind` and the loops, have a higher priority and hold for every concretization, so
-`distill` keeps `γ.withInv I` through the control flow. The specs of `pure` and `throw` have a
-lower priority, so the invariant `I` is a hypothesis of their goals. -/
-
-theorem RefSpec.withInv {CProg AProg : Type _} {CV AV : Type _} {CPred APred : Type w}
-    {CEPosts AEPosts : Type w'} {ERels : Type u} [CompleteLattice CPred] [CompleteLattice APred]
-    [CompleteLattice CEPosts] [CompleteLattice AEPosts] [WP CProg CV CPred CEPosts]
-    [WP AProg AV APred AEPosts] [CompleteLattice ERels]
-    [EPostsConcretization CPred APred AV CEPosts AEPosts ERels] [Heyting CPred]
-    {γ : Concretization CPred APred} {I : CPred} {c : CProg} {a : AProg} {Q : CV → AV → CPred}
-    {E : ERels} {opE : CPred → ERels → ERels}
-    [EPostsConcretization.WithInv CPred APred AV CEPosts AEPosts opE] :
-    ⦃I ⇨ wrp γ c a (fun cv av => I ⊓ Q cv av) (opE I E)⦄ c ⪯[γ.withInv I] a ⦃Q; E⦄ :=
-  Refinement.withInv_iff.mpr
-    ⟨PartialOrder.rel_trans meet_le_comm (meet_le_of_le_himp PartialOrder.rel_refl)⟩
-
-namespace WithInv
-attribute [scoped distill default+100] RefSpec.withInv
-end WithInv
-
 /-! ## The exit layer
 
 A layer `εc` that only the concrete program has returns its exceptions as abstract values. Its

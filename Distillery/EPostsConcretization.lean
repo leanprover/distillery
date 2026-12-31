@@ -191,51 +191,6 @@ instance : OnBind CPred APred AVal AVal' ((εc → CPred) × C) A (fun E => (⊥
 
 end
 
-/-! ## Invariants -/
-
-/-- The exception relation `E` under `γ.withInv I` is the exception relation `opE I E` under `γ`. The
-exception stacks determine `opE`. For `E : (εc → εa → σ → Prop) × EStack⟨⟩`, the first layer of
-`opE I E` is `fun ec ea => I ⊓ E.1 ec ea`. -/
-class WithInv (CPred APred : Type w) (AVal : Type v) (CEPosts : Type w₁) (AEPosts : Type w₂)
-    {ERels : Type u} [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
-    [CompleteLattice ERels] [EPostsConcretization CPred APred AVal CEPosts AEPosts ERels]
-    (opE : outParam (CPred → ERels → ERels)) : Prop where
-  ePosts_withInv (γ : Concretization CPred APred) (I : CPred) (E : ERels) (Qa : AVal → APred)
-    (Ea : AEPosts) :
-    ePosts (CEPosts := CEPosts) (γ.withInv I) E Qa Ea = ePosts (CEPosts := CEPosts) γ (opE I E) Qa Ea
-
-instance {AVal : Type v} : WithInv CPred APred AVal EStack⟨⟩ EStack⟨⟩ FrameOp.ignore where
-  ePosts_withInv _ _ _ _ _ := rfl
-
-instance {AVal : Type v} {εc εa : Type u} : WithInv CPred APred AVal (εc → CPred) (εa → APred)
-    (FrameOp.pointwise (FrameOp.pointwise meet)) where
-  ePosts_withInv γ I E _ Ea := γ.withInv_post I E Ea
-
-instance {AVal : Type v} {εc : Type u} : WithInv CPred APred AVal (εc → CPred) EStack⟨⟩
-    (FrameOp.pointwise (FrameOp.pointwise meet)) where
-  ePosts_withInv γ I E Qa _ := γ.withInv_post I E Qa
-
-section
-variable {AVal : Type v} {εc εa : Type u} {C : Type v₁} {A : Type v₂} {ERels : Type v₃}
-  [CompleteLattice C] [CompleteLattice ERels] [EPostsConcretization CPred APred AVal C A ERels]
-  {opE : CPred → ERels → ERels} [WithInv CPred APred AVal C A opE]
-
-instance : WithInv CPred APred AVal ((εc → CPred) × C) ((εa → APred) × A)
-    (FrameOp.prod (FrameOp.pointwise (FrameOp.pointwise meet)) opE) where
-  ePosts_withInv γ I E Qa Ea :=
-    Prod.ext (γ.withInv_post I E.1 Ea.1) (WithInv.ePosts_withInv γ I E.2 Qa Ea.2)
-
-instance {P : Type w₁} [CompleteLattice P] : WithInv CPred APred AVal ((εc → P) × C) ((εa → P) × A)
-    (FrameOp.prod (FrameOp.pointwise (FrameOp.pointwise FrameOp.ignore)) opE) where
-  ePosts_withInv γ I E Qa Ea := Prod.ext rfl (WithInv.ePosts_withInv γ I E.2 Qa Ea.2)
-
-instance : WithInv CPred APred AVal ((εc → CPred) × C) A
-    (FrameOp.prod (FrameOp.pointwise (FrameOp.pointwise meet)) opE) where
-  ePosts_withInv γ I E Qa Ea :=
-    Prod.ext (γ.withInv_post I E.1 Qa) (WithInv.ePosts_withInv γ I E.2 Qa Ea)
-
-end
-
 end EPostsConcretization
 
 end Distillery

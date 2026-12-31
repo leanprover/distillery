@@ -7,27 +7,26 @@ import Demo.Swap.Frame
 `reverseFrame₀` is `reverseRegs` over the split state `FState`, for the frame `Fr rsp 6 0`: the
 five saved registers below the return slot and the return slot of the call to `swap`. The call
 becomes `callFrame` of `swapFrame₀` by the call rule `RefSpec.callRegs_callFrame`, and
-`swapFrame₀.keepsFrame` proves that the call leaves the frame unchanged. The concretization has the
-invariant that the return slot of `reverse_` holds the return address. `reverseFrame` takes `rsp`
+`swapFrame₀.keepsFrame` proves that the call leaves the frame unchanged. The precondition and the
+loop invariant state that the return slot of `reverse_` holds the return address. `reverseFrame` takes `rsp`
 for `sp` and unfolds `callFrame`: the call is the push of an unknown return address, followed by
 the body of `swapFrame₀`.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Kraken Distillery.Kraken.AInstr
 open Distillery.Concretization (ofStateRepr)
-open scoped Distillery.WithInv
 
 namespace Distillery.Kraken
 
 distill_def reverseFrame₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp sp : BitVec 64)
     (ra : Int64) : StateT FState Demonic Unit from
-  ⦃fun _ => rsp ≐ₛ sp⦄
+  ⦃fun m => rsp ≐ₛ sp ∧ retAddrAt m rsp = some ra⦄
   (reverseRegs rdi rsi rax rbx r12 r14 r15 rsp ra)
-    ⪯[ofStateRepr (FState.split (Fr rsp 6 0)) |>.withInv fun m => retAddrAt m rsp = some ra] reverseFrame₀
+    ⪯[ofStateRepr (FState.split (Fr rsp 6 0))] reverseFrame₀
   ⦃fun _ _ _ => True; estack⟨⟩⦄
   using [reverseRegs, RefSpec.callRegs_callFrame]
   invariants
-  · fun _ v v' _ => v ≐ v'
+  · fun _ v v' m => v ≐ v' ∧ retAddrAt m rsp = some ra
   with finish
 
 sym_simp_def reverseFrame [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 rsp : BitVec 64) :
@@ -41,7 +40,7 @@ theorem reverseFrame.refines [Host] [FunDecls] [Embeds swap]
       (reverseFrame rdi rsi rax rbx r12 r14 r15 rsp)
       ⦃fun _ _ _ => True; estack⟨⟩⦄ :=
   reverseFrame.synth_spec rdi rsi rax rbx r12 r14 r15 rsp ▸
-    Refinement.of_withInv (reverseFrame₀.synth_spec rdi rsi rax rbx r12 r14 r15 rsp rsp ra)
+    reverseFrame₀.synth_spec rdi rsi rax rbx r12 r14 r15 rsp rsp ra
 
 /--
 info: def Distillery.Kraken.reverseFrame : BitVec 64 →

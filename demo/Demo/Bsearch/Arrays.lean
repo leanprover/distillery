@@ -26,8 +26,8 @@ distill_def bsearchArrays₀ (A key rax : BitVec 64) (r₀ : BitVec 64) (n : Nat
   using [bsearchFrame]
     invariants
     · fun done (l, h, _) ((lo, hi) : Nat × Nat) m => done = false ∧ l ≐ₙ lo ∧ h ≐ₙ hi ∧ lo ≤ hi ∧ hi ≤ n ∧
-        a.size = n ∧ n < 2 ^ 61 ∧ words 8 64 m.dmem A a.size = a.toList ∧
-        Mem.Mapped [(A, 8 * a.size)] m.dmem ∧ Mem.Blocks.Disjoint [(A, 8 * a.size)] (Fr r₀ 0 0)
+        words 8 64 m.dmem A a.size = a.toList ∧
+        Mem.Mapped [(A, 8 * a.size)] m.dmem
     with finish
 
 sym_simp_def bsearchArrays (key : BitVec 64) (n : Nat) (a : Array (BitVec 64)) :

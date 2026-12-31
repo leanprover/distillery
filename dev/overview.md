@@ -66,8 +66,8 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/Demonic/RefSpec.lean`: the triple form `RefSpec.pure_Demonic` of `PureRefinement` in
   `Demonic`. `Distillery/Demonic.lean` imports the five modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
-  state abstraction `ofStateRepr`, `Concretization.dropState`, the restriction `γ.withInv I` to an
-  invariant `I`, identity and composition.
+  state abstraction `ofStateRepr`, `Concretization.dropState`, identity and
+  composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
 * `Distillery/WRP.lean`: `wrp`, its rules of consequence, and the laws `wrp_pure` and

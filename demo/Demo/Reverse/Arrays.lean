@@ -31,8 +31,7 @@ distill_def reverseArrays₀ [Host] [Embeds swap] (rdi rsi rax rbx r12 r14 r15 r
   · fun _ (p, q, k, j) (i : Nat) s =>
         PureRefinement p i True (Index 8 rdi) ∧ PureRefinement q (n - 1 - i) True (Index 8 rdi) ∧
         k ≐ₙ (n - 1 - i) ∧ j ≐ₙ (i + 1) ∧ i < n - 1 - i ∧
-        ArrayLayout 8 64 [] rdi n s.dmem ∧ Mem.Blocks.Disjoint [(rdi, 8 * n)] (Fr rsp 6 0) ∧
-        Mem.Mapped (Fr rsp 6 0) s.frame
+        ArrayLayout 8 64 [] rdi n s.dmem ∧ Mem.Mapped (Fr rsp 6 0) s.frame
   with finish
 
 sym_simp_def reverseArrays (n : Nat) : StateT (Array (BitVec 64)) Demonic Unit from reverseArrays₀ n

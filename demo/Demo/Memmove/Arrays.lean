@@ -37,11 +37,9 @@ distill_def memmoveArrays₀ (O S : BitVec 64) (r₀ : BitVec 64) (n : Nat) (a :
   using [memmoveFrame]
     invariants
     · fun _ v (i : Nat) s =>
-        v ≐ₙ i ∧ 0 < i ∧ i ≤ n ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧
-          MoveApart (Fr r₀ 0 0) S O n
+        v ≐ₙ i ∧ 0 < i ∧ i ≤ n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem
     · fun _ v (i : Nat) s =>
-        v ≐ₙ i ∧ i < n ∧ a.size = n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem ∧
-          MoveApart (Fr r₀ 0 0) S O n
+        v ≐ₙ i ∧ i < n ∧ ArrayLayout 1 8 [(S, a)] O n s.dmem
     with finish
 
 sym_simp_def memmoveArrays (n : Nat) (a : Array (BitVec 8)) (back : Bool) :
