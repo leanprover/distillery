@@ -267,11 +267,13 @@ def PureEnv.mentionsKey (env : PureEnv) (e : Expr) : MetaM Bool := do
   return false
 
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
-on success, and otherwise the subterm of `cv` that no rule abstracts. -/
+on success, and otherwise the subterm of `cv` that no rule abstracts. No rule abstracts a value `?f c` with
+an open function `?f`: the rule that introduced `?f` does not determine it. -/
 partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree PureRule)
     (env : PureEnv) (goal : MVarId) : VCGenM (Option Expr) := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   let some cv₀ := pureRefinementCV? type | return some type
+  if cv₀.getAppFn.isMVar then return some cv₀
   let (cv, e?) ← simpTerm scope cv₀
   let (goal, type) ← match e? with
     | none => pure (goal, type)
@@ -304,16 +306,40 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
         continue
     if entries.size ≤ i && premises.isEmpty &&
         (← env.mentionsKey (← instantiateMVarsS (type.getArg! 3))) then
-      trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} abstracts to a variable of an entry"
-      return some cv
+      let t ← instantiateMVarsS (type.getArg! 3)
+      if isSameExpr t cv then return some cv
+      trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} abstracts to the concrete value {t}"
+      setMCtx mctx
+      return ← solveVia r t goal type
     trace[Elab.Tactic.Do.vcgen] "pure rule {r.rule.expr} applies with {premises.length} premises"
     for p in premises do
       -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and
       -- an argument that a solved premise assigns is skipped.
       if (← p.isAssigned) || !(← Meta.isProp (← p.getType)) then continue
-      if let some t ← solveCore scope rules env p then return some t
+      if let some t ← solveCore scope rules env p then return some (if t.getAppFn.isMVar then cv else t)
     return none
   return some cv
+where
+  /-- Solve `PureRefinement c ?x ?P R` by a rule `r` that proves `PureRefinement c t P₁ R`, where `t` mentions
+  an entry: the goal continues at `PureRefinement t ?x ?P₂ Eq`. For `t := c.toNat` and the entry
+  `PureRefinement c.toNat n True Eq`, the value is `n`. -/
+  solveVia (r : PureRule) (t : Expr) (goal : MVarId) (type : Expr) : VCGenM (Option Expr) := do
+    let args := type.getAppArgs
+    let head := type.getAppFn
+    let P₁ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
+    let P₂ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
+    let h₁ ← shareCommon (← mkFreshExprMVar (← mkAppNS head ((args.set! 3 t).set! 4 P₁)))
+    let .goals _ ← r.rule.apply h₁.mvarId! | return some args[2]!
+    let some v := head.constLevels![1]? | return some args[2]!
+    let eq ← mkAppNS (← mkConstS ``Eq [.succ v]) #[args[1]!]
+    let h₂ ← shareCommon (← mkFreshExprMVar
+      (← mkAppNS (← mkConstS ``Distillery.PureRefinement [v, v]) #[args[1]!, args[1]!, t, args[3]!, P₂, eq]))
+    let R ← instantiateMVarsS args[5]!
+    let prf ← mkAppNS (← mkConstS ``PureRefinement.trans_eq head.constLevels!)
+      #[args[0]!, args[1]!, args[2]!, args[3]!, P₁, P₂, R, t, h₁, h₂]
+    unless ← isDefEqS args[4]! (← mkAppNS (← mkConstS ``And) #[P₁, P₂]) do return some args[2]!
+    goal.assign prf
+    return (← solveCore scope rules env h₂.mvarId!).map fun _ => args[2]!
 
 /-- `true` iff `goal` is a `PureRefinement` goal, or a `PureRefinement` goal under `⊤ ⊑`. -/
 def isPureRefinementGoal (goal : MVarId) : SymM Bool := do

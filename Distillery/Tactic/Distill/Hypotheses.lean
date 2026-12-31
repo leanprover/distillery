@@ -10,8 +10,7 @@ import Lean.Meta.Sym.MaxFVar
 /-!
 # The introduction of hypotheses
 
-`introsWholeN` introduces a binder of type `Whole T` at the type `T`, and `substLiftedEq` rewrites
-the target with a lifted equation `h : x = t`.
+`substLiftedEq` rewrites the target with a lifted equation `h : x = t`.
 -/
 
 public section
@@ -21,22 +20,6 @@ open Lean.Elab.Tactic.VCGen
 open Std.WP Lean.Order
 
 namespace Distillery.Tactic.Distill
-
-/-- Introduce `n` binders of the target of `goal`. A binder type `Whole T` becomes `T`. -/
-def introsWholeN (goal : MVarId) (n : Nat) : VCGenM MVarId := do
-  let rec strip (e : Expr) : Nat → SymM Expr
-    | 0 => return e
-    | n + 1 => do
-      match e with
-      | .forallE x d b bi =>
-        let d := if d.isAppOfArity ``Whole 1 then d.appArg! else d
-        mkForallS x bi d (← strip b n)
-      | .letE x t v b nondep => mkLetS x t v (← strip b n) nondep
-      | _ => return e
-  let target ← goal.getType
-  let target' ← strip target n
-  let goal ← if isSameExpr target target' then pure goal else goal.replaceTargetDefEqFast target'
-  introsHygienicN goal n
 
 /-- Rewrite `x` to `t` in the target `G` of `goal` by `h : x = t`, if `G` mentions `x` and not `h`. -/
 def substLiftedEq (goal : MVarId) (x : FVarId) (t : Expr) (h : FVarId) : VCGenM MVarId :=

@@ -727,20 +727,18 @@ earlier entry `x = some 3` stays. `Scope.substs` contains only equations `x = t`
 
 **Acceptance.** Test: `Regress/MatchBoundValue`.
 
-### D15. Binders of type `Whole`
+### D15. Pairs stay one variable
 
 **Intent.** The value of the loop variables stays one variable `c`, so that the reads
 `have i := c.1; have s := c.2` at the start of a body become `have i := a.1; have s := a.2` in the
 abstract body. The abstract loop then has the form that the `do` elaborator gives to `let mut i` and
 `let mut s`, and prints with these names.
 
-**Change.** A spec binds the loop value by `∀ c : Whole βc` and the abstract witness by
-a supremum over `a'` (`RefSpec.forIn_fixLoop`). `mkPostPointwisePremise` binds the values `c` and `a` of the
-consequence premise `∀ c a s, post c a s ⊑ Q c a s` in the same way. `forallIntro?` applies no `@[vcgen_rintro]` rule
-to a binder of type `Whole T`, and `introsWholeN` of `Hypotheses.lean` introduces it at the type `T`. `rhsExistsIntro?`
-takes one hole of type `T` as the witness. A spec states the entry of such a binder at the type
-`T`, by `PureRefinement (CV := βc) (AV := βa) c a True Rel`. The solver of `D6` derives the entry of
-`c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
+**Change.** `SetsInit.lean` leaves core's rule `Prod.forall_intro` out of `@[distill_rintro]`, so every pair
+stays one variable. Before `forallIntro?` introduces a pair, it calls `introPairPattern?`, which
+introduces the components if an assertion about the pair has a pattern `(i, s)`. The solver of `D6`
+derives the entry of `c.2.1` from the entry of `c` when a goal mentions `c.2.1` (`PureEnv.pairEntry?`).
+`mkPostPointwisePremise` names its binders `c` and `a`.
 
 A hole `?a : A × B` for the loop value becomes `(?x, ?y)` when a goal demands a component of it. A `match` with
 the pattern `(i, s)` demands both (`splitHoleDiscr?` of `PairPattern.lean`), and so does the value goal

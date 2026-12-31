@@ -3,13 +3,14 @@ module
 public import Distillery.Refinement.Basic
 public import Distillery.PureRefinement.Basic
 public import Distillery.Tactic.Distill.Shim
+public import Distillery.Tactic.Distill.Sets
 
 /-!
 # Specs of the monad operations
 
 The module states and registers the `@[distill]` specs of `pure`, `bind`, `>=>`, `throw` and
-`tryCatch`, and registers the `@[distill_pure]` rules `PureRefinement.punit` of `PUnit.unit` and
-`PureRefinement.forInStep` of loop steps.
+`tryCatch`, and registers the `@[distill_pure]` rules `PureRefinement.punit` of `PUnit.unit`,
+`PureRefinement.forInStep` of loop steps and `PureRefinement.of_comp_eq` of relations `(f · = ·)`.
 -/
 
 public section
@@ -21,6 +22,8 @@ namespace Distillery
 universe u u' v w w'
 
 attribute [distill_pure] PureRefinement.punit PureRefinement.forInStep
+attribute [distill_pure 1] PureRefinement.of_comp_eq
+attribute [distill_simp] PureRefinement.comp_eq
 
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}

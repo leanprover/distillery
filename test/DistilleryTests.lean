@@ -31,6 +31,7 @@ import DistilleryTests.Regress.PostponedOpenArg
 import DistilleryTests.Regress.BinderHole
 import DistilleryTests.SymSimpSynth
 import DistilleryTests.StateSpecs
+import DistilleryTests.LiftedState
 import DistilleryTests.Regress.Split
 import DistilleryTests.Regress.Have
 import DistilleryTests.Regress.JoinPoint
@@ -94,6 +95,7 @@ import DistilleryTests.Regress.PureVal
 import DistilleryTests.Regress.PairHoleCond
 import DistilleryTests.Regress.PairHoleDemand
 import DistilleryTests.Regress.LetHoleArg
+import DistilleryTests.Regress.ImageRelation
 import DistilleryTests.Regress.PairRead
 import DistilleryTests.Regress.StructRead
 import DistilleryTests.Regress.InstancePair

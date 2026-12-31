@@ -41,13 +41,14 @@ example (m : Nat) : ∃ g : Nat → Nat,
 
 /-! ## An abstract function that needs a hidden component of the state
 
-The abstract state is the first component `t.1`, and the new first component is `t.2`. -/
+The abstract state is the first component `t.1`, and the new first component is `t.2`,
+which no rule abstracts. -/
 
 noncomputable def hidden : StateT (Nat × Nat) Demonic Unit := modify fun t => (t.2, t.1)
 
 /--
-error: distill: the synthesized abstract program mentions a variable that the run introduced, such as the concrete state:
-  fun x => b✝
+error: distill: no `@[distill_pure]` rule abstracts
+  s✝.snd
 -/
 #guard_msgs in
 distill_def hiddenA : StateT Nat Demonic Unit from

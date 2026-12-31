@@ -128,8 +128,8 @@ fun n c =>
     modifyIf (fun x => True) fun x_1 => x.fst
     modifyIf (fun x => True) fun x_1 => x.snd;
   if c = n then do
-    let a ← throw (Lbl.lbl 3)
-    __do_jp (a.fst, a.snd)
+    let av ← throw (Lbl.lbl 3)
+    __do_jp av
   else do
     let a ← pure (c, n)
     __do_jp (a.fst, a.snd)

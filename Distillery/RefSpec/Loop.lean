@@ -19,8 +19,8 @@ the invariant `fun _ c i _ => PureRefinement c i True Eq`, the abstract initial 
 condition `c = n` becomes `i = n`.
 
 The post of a body matches on the concrete step, and `distill` synthesizes the abstract step `ra` from
-the equation `ra = .yield a'` or `ra = .done a'`. The specs bind `c` and `a` at the types `Whole βc` and
-`Whole βa`, so a loop with the variables `i` and `s` runs with one loop value `c`. Its body starts with
+the equation `ra = .yield a'` or `ra = .done a'`. A loop with the variables `i` and `s` runs with one loop
+value `c`, a pair. Its body starts with
 `have i := c.1; have s := c.2`, and the abstract body gets `have i := a.1; have s := a.2`.
 
 Two questions determine the spec. The first is whether the loop has a `return`. The `do` elaborator then
@@ -118,7 +118,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
     {E : ERels}
     {cinit : βc} {ainit : βa}
     {fc : Unit → βc → CM (ForInStep βc)} {fa : (x : Unit) → (a : βa) → AM (ForInStep βa)}
-    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+    (hbody : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv false) (binderNameHint a (fc ())
         (binderNameHint a (inv false c) (inv false c a)))⦄ (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra => match rc with
@@ -147,7 +147,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
     {CR : Type w} {fc : Unit → Option CR × βc → CM (ForInStep (Option CR × βc))}
     {kr : Option CR × βc → CR → CM CV} {kc : Option CR × βc → CM CV}
     {fa : (x : Unit) → (a : βa) → AM (ForInStep (Option AV × βa))} {ka : βa → AM AV}
-    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+    (hbody : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv false) (binderNameHint a (fc ())
         (binderNameHint a (inv false c) (inv false c a)))⦄ (fc () (none, c)) ⪯[γ] (fa () a)
       ⦃fun rc ra => match rc with
@@ -157,7 +157,7 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
           ⌜kr (some v, c') v = Pure.pure w⌝ ⊓
             (⌜PureRefinement w v' P R⌝ ⊓ ⌜P⌝ ⊓ Q w v' ⊓ ⌜ra = .done (some v', a)⌝)
         | .yield (some _, _) => ⊥; opE₁ (opE E)⦄)
-    (hk : ∀ (c : Whole βc) (a : Whole βa),
+    (hk : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv true) (binderNameHint a (inv true c) (inv true c a))⦄
         (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃inv false cinit ainit⦄
@@ -279,14 +279,14 @@ variable [PreservesSup' γ.pred] [∀ (α : Type w) [Nonempty α], WPCont (AM α
 
 @[distill high-1] theorem forIn_fixLoop_exit
     {fc : Unit → βc → CM (ForInStep βc)} {kc : βc → CM CV}
-    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+    (hbody : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv false) (binderNameHint a (fc ())
         (binderNameHint a (inv false c) (inv false c a)))⦄ (fc () c) ⪯[γ] (fa () a)
       ⦃fun rc ra => match rc with
         | .yield c' => iSup fun a' => inv false c' a' ⊓ ⌜ra = .yield (none, a')⌝
         | .done c' => iSup fun a' => inv true c' a' ⊓ ⌜ra = .done (none, a')⌝;
        ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
-    (hk : ∀ (c : Whole βc) (a : Whole βa),
+    (hk : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv true) (binderNameHint a kc
         (binderNameHint a (inv true c) (inv true c a)))⦄ (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃inv false cinit ainit⦄ (forIn FixLoop.mk cinit fc >>= kc) ⪯[γ]
@@ -303,7 +303,7 @@ variable [PreservesSup' γ.pred] [∀ (α : Type w) [Nonempty α], WPCont (AM α
 @[distill high+1] theorem forIn_fixLoop_exit_earlyReturn {CR : Type w}
     {fc : Unit → Option CR × βc → CM (ForInStep (Option CR × βc))}
     {kr : Option CR × βc → CR → CM CV} {kc : Option CR × βc → CM CV}
-    (hbody : ∀ (c : Whole βc) (a : Whole βa),
+    (hbody : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv false) (binderNameHint a (fc ())
         (binderNameHint a (inv false c) (inv false c a)))⦄ (fc () (none, c)) ⪯[γ] (fa () a)
       ⦃fun rc ra => match rc with
@@ -314,7 +314,7 @@ variable [PreservesSup' γ.pred] [∀ (α : Type w) [Nonempty α], WPCont (AM α
             (⌜PureRefinement w v' P R⌝ ⊓ ⌜P⌝ ⊓ Q w v' ⊓ ⌜ra = .done (some v', a)⌝)
         | .yield (some _, _) => ⊥;
        ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
-    (hk : ∀ (c : Whole βc) (a : Whole βa),
+    (hk : ∀ (c : βc) (a : βa),
       ⦃binderNameHint c (inv true) (binderNameHint a (inv true c) (inv true c a))⦄
         (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃inv false cinit ainit⦄

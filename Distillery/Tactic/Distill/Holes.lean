@@ -472,7 +472,6 @@ def rhsWitness? (goal : MVarId) (pre rhs : Expr) : VCGenM (Option MVarId) := do
   let ι := args[if sup then 2 else 0]!
   let f := args[if sup then 3 else 1]!
   let ss := args.extract (if sup then 4 else 2)
-  let ι := if ι.isAppOfArity ``Whole 1 then ι.appArg! else ι
   let x ← shareCommon (← mkFreshExprMVar ι)
   let fx ← betaS f (#[x] ++ ss)
   let target ← goal.getType

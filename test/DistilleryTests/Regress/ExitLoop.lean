@@ -16,7 +16,7 @@ of the concrete body becomes `i = n`. `RefSpec.throw_exit` abstracts each `throw
 `pure`, and the equations of the relations assign the abstract values.
 
 The program `sum n` has the same state as its abstract program, under `ofStateRepr id`.
-`RefSpec.ofStateRepr.modify_exit` abstracts its `modify (· + 1)` to the same `modify`.
+`RefSpec.monadLift_ExceptT_exit` abstracts its `modify (· + 1)` to a `modify` without the exit layer.
 -/
 
 open Std.WP Lean.Order Distillery Distillery.Blocks
@@ -100,7 +100,7 @@ info: def Distillery.Blocks.ExitLoop.sumA : Nat → StateT Nat Demonic Unit :=
 fun n => do
   let r ←
     forIn { } (none, 0) fun x a => do
-        modify fun x => x + 1
+        modify fun a => a + 1
         if a.snd = n then pure (ForInStep.done (some PUnit.unit, a.snd)) else pure (ForInStep.yield (none, a.snd + 1))
   match r.fst with
     | some a => pure a

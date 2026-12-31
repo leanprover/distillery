@@ -93,10 +93,10 @@ distill_def pairA : StateT (Nat × Nat) Demonic Nat from
 /--
 info: def Distillery.StateSpecsTest.pairA : StateT (Nat × Nat) Demonic Nat :=
 do
-  let a ← get
-  set (a.snd, a.fst)
+  let i ← get
+  set (i.snd, i.fst)
   modify fun a => (a.snd, a.fst + a.snd)
-  pure a.snd
+  pure i.snd
 -/
 #guard_msgs in
 #print pairA
@@ -128,6 +128,21 @@ do
 #guard_msgs in
 #print wordA
 
+/-! The guard `x + 1 < 2 ^ 64` of the abstraction follows from the precondition. -/
+
+noncomputable def wordModify : StateT UInt64 Demonic Unit := modify fun s => s + 1
+
+distill_def wordModifyA : StateT Nat Demonic Unit from
+  ⦃fun s => s.toNat < 5⦄ wordModify ⪯[ofStateRepr UInt64.toNat] wordModifyA ⦃fun _ _ _ => True⦄
+  using [wordModify] with finish
+
+/--
+info: def Distillery.StateSpecsTest.wordModifyA : StateT Nat Demonic Unit :=
+modify fun a => a + 1
+-/
+#guard_msgs in
+#print wordModifyA
+
 /-! ## The identity -/
 
 noncomputable def same : StateT (Nat × Nat) Demonic Nat := do
@@ -142,9 +157,9 @@ distill_def sameA : StateT (Nat × Nat) Demonic Nat from
 /--
 info: def Distillery.StateSpecsTest.sameA : StateT (Nat × Nat) Demonic Nat :=
 do
-  let a ← get
+  let i ← get
   modify fun a => (a.snd, a.fst + a.snd)
-  pure (a.fst + a.snd)
+  pure (i.fst + i.snd)
 -/
 #guard_msgs in
 #print sameA

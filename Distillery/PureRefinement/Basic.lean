@@ -8,6 +8,12 @@ abstract value `av`: under the precondition `P`, the values are related by `Q`. 
 `@[distill_pure]` rules derive it by recursion over `cv`, and each bind of a concrete value `c` to
 an abstract value `x` contributes the hypothesis `PureRefinement c x True Q`.
 
+A relation `(f · = ·)` of a function `f` reduces to `Eq` at the value `f cv`. `PureRefinement.comp_eq`
+rewrites the hypotheses of a run to this form: `PureRefinement s x True (S.x · = ·)` becomes
+`PureRefinement s.x x True Eq`, so the read `s.x` abstracts to `x`. `PureRefinement.of_comp_eq` is the rule
+of the lowest priority for a goal under such a relation. If the relation of a goal is open, a rule for a
+specific `f` must select it, such as `PureRefinement c c.toNat True (UInt64.toNat · = ·)` for a word `c`.
+
 The relation of two pairs is `Eq` or a `ProdRel R S`, which relates the components. For a pair of a
 `BitVec 64` and a `Nat` with the abstract values `n : Nat` and `m : Nat`, `R` is `(·.toNat = ·)` and
 `S` is `Eq`. The rule `PureRefinement.prod_mk` derives `ProdRel R S`, and
@@ -17,12 +23,6 @@ The relation of two pairs is `Eq` or a `ProdRel R S`, which relates the componen
 public section
 
 namespace Distillery
-
-/-- The type `α`, as the type of a bound variable that `distill` introduces as one variable. The
-loop specs bind the value of the loop variables with it: for `∀ c : Whole (Nat × Nat), G c`, the
-run continues on `G c`, and the program reads the loop variables as `c.1` and `c.2`. For
-`∃ a : Whole (Nat × Nat), G a`, the witness is one hole. -/
-@[expose] def Whole (α : Type u) : Type u := α
 
 /-- Under the precondition `P`, the concrete value `cv` and the abstract value `av` are related
 by `Q`. -/
@@ -59,8 +59,18 @@ theorem PureRefinement.of_conc_eq {cv' : CV} (h : PureRefinement cv' av P Q) (e 
 theorem PureRefinement.trivial : PureRefinement cv av True fun _ _ => True :=
   fun _ => True.intro
 
+theorem PureRefinement.trans_eq {t : AV} (h : PureRefinement cv t P Q)
+    (h' : PureRefinement t av P' Eq) : PureRefinement cv av (P ∧ P') Q :=
+  fun ⟨hp, hp'⟩ => h' hp' ▸ h hp
+
 theorem PureRefinement.of_fun {f : CV → AV} : PureRefinement cv (f cv) True (f · = ·) :=
   PureRefinement.of_rel rfl
+
+theorem PureRefinement.of_comp_eq {f : CV → AV} (h : PureRefinement (f cv) av P Eq) :
+    PureRefinement cv av P (f · = ·) := h
+
+theorem PureRefinement.comp_eq {f : CV → AV} :
+    PureRefinement cv av P (f · = ·) = PureRefinement (f cv) av P Eq := rfl
 
 theorem PureRefinement.refl {c : CV} : PureRefinement c c True Eq :=
   PureRefinement.of_rel rfl

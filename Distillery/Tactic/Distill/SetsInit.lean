@@ -13,6 +13,10 @@ This module imports only core and `Distillery.Tactic.Distill.Sets`, so `@[vcgen_
 `Std.WP.Automation` tag them. The module adds them to `@[distill_simp]`
 and `@[distill_rintro]`. A toolchain update brings the new theorems of core along,
 and a theorem that a later module adds to `@[vcgen_simp]` stays out.
+
+The rule `Prod.forall_intro` stays out. `distill` introduces a pair as one variable `c`, whose
+components are the reads `c.1` and `c.2`, and `introPairPattern?` introduces the components of a pair
+that an assertion matches with a pattern `(i, s)`.
 -/
 
 public meta section
@@ -26,6 +30,7 @@ run_meta do
   for thm in thms.thms.values ++ thms.fallback.values do
     distillSimpExt.add thm
   for e in (rintroExt.getState (← getEnv)).values do
-    distillRIntroExt.add e
+    unless e.declName == ``Prod.forall_intro do
+      distillRIntroExt.add e
 
 end Distillery.Tactic.Distill

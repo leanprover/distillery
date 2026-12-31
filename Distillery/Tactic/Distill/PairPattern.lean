@@ -56,17 +56,16 @@ where
     | .lam n _ b _ => #[n] ++ lambdaNames b
     | _ => #[]
 
-/-- Introduce the components of a tuple `x : A₁ × … × Aₙ` in the target `∀ x : Whole _, G x` of `goal`, if an
+/-- Introduce the components of a tuple `x : A₁ × … × Aₙ` in the target `∀ x, G x` of `goal`, if an
 assertion about `x` in `G x` has a pattern `(x₁, …, xₙ)`. The new target is `G (x₁, …, xₙ)`. -/
 def introPairPattern? (goal : MVarId) : VCGenM (Option MVarId) := goal.withContext do
   let target ← goal.getType
-  let .forallE _ d body _ := target | return none
-  let T := if d.isAppOfArity ``Whole 1 then d.appArg! else d
+  let .forallE _ T body _ := target | return none
   unless T.isAppOfArity ``Prod 2 do return none
   let some names ← liftMetaM <| pairPatternNames? target | return none
   let (target', proj) ← liftMetaM <| split T names.toList body
   let g ← mkFreshExprSyntheticOpaqueMVar (← shareCommon target') (← goal.getTag)
-  goal.assign (.lam `x d (mkAppN g (proj (.bvar 0))) .default)
+  goal.assign (.lam `x T (mkAppN g (proj (.bvar 0))) .default)
   let names ← names.mapM fun n => do
     if isProgramName n then return n else Meta.mkFreshBinderNameForTactic n
   let .goal _ goal ← Sym.intros g.mvarId! names | return none

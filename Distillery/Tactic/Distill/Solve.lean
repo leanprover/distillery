@@ -135,8 +135,8 @@ def recordEqs (scope : Scope) (goal : MVarId) (start : Nat) (subst := false) : V
 
 /-- Strategy 1: simp the target, then introduce its binders. One pass over the binders matches each
 `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
-the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`:
-`introPairPattern?` splits it if an assertion about it has a pair pattern.
+the binders between two matches are introduced at once. `introPairPattern?` splits a pair if an
+assertion about it has a pair pattern.
 The introduced equations `x = t` are recorded in `Scope.eqs`, and in `Scope.substs` if `subst`
 holds. -/
 def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
@@ -155,17 +155,17 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
     match e with
     | .forallE _ d _ _ =>
       let mctx ← getMCtx
-      if d.isAppOfArity ``Whole 1 then
-        goal ← introsWholeN goal n
+      if d.isAppOfArity ``Prod 2 then
+        goal ← introsHygienicN goal n
         n := 0
         e ← goal.getType
         if let some goal' ← introPairPattern? goal then
           goal := goal'
           e ← goal.getType
           continue
-      let entries := if d.isAppOfArity ``Whole 1 then #[] else Sym.getMatch mctx rintros e
+      let entries := Sym.getMatch mctx rintros e
       unless entries.isEmpty do
-        goal ← introsWholeN goal n
+        goal ← introsHygienicN goal n
         n := 0
         if let some gs ← applyRIntroRules goal entries then
           return some (← recordEqs scope goal start subst, gs)
@@ -175,7 +175,7 @@ def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := fa
       n := n + 1
       e := b
     | _ => break
-  goal ← introsWholeN goal n
+  goal ← introsHygienicN goal n
   if goal == oldGoal then
     throwError "Failed to intro forall target {goal}"
   return some (← recordEqs scope goal start subst, [goal])

@@ -1,20 +1,20 @@
 diff -ruN a/Distillery/Tactic/Distill/RuleConstruction.lean b/Distillery/Tactic/Distill/RuleConstruction.lean
---- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 13:49:22.630926397 +0000
-+++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-30 13:49:22.644902035 +0000
+--- a/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-31 09:57:00.014771181 +0000
++++ b/Distillery/Tactic/Distill/RuleConstruction.lean	2026-12-31 09:57:00.019418644 +0000
 @@ -46,8 +46,8 @@
      (stateArgNames : Array Name := #[]) : MetaM Expr := do
    let .forallE _ α (.forallE _ β _ _) _ := postTy
      | throwError "expected a return relation, got {indentExpr postTy}"
 -  withLocalDeclD `cv α fun cv => do
 -  withLocalDeclD `av β fun av => do
-+  withLocalDeclD `c (← mkAppM ``Whole #[α]) fun cv => do
-+  withLocalDeclD `a (← mkAppM ``Whole #[β]) fun av => do
++  withLocalDeclD `c α fun cv => do
++  withLocalDeclD `a β fun av => do
      let ssNamesTypes := ssTypes.mapIdx fun i ty => (stateArgNames[i]?.getD `s, ty)
      withLocalDeclsDND ssNamesTypes fun ss' => do
        let lhs := postSpec.betaRev <| ss'.reverse ++ #[av, cv]
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 13:49:22.641493340 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 13:49:22.643096663 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2026-12-31 09:57:00.018751884 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-31 09:57:00.019712411 +0000
 @@ -22,6 +22,7 @@
  public import Lean.Meta.Sym.Simp.App
  public import Distillery.Tactic.Distill.DeadCode
@@ -29,14 +29,14 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  `∀` binder against the `@[vcgen_rintro]` rules once. A matching rule destructures the binder, and
 -the binders between two matches are introduced at once. The introduced equations `x = t` are
 -recorded in `Scope.eqs`, and in `Scope.substs` if `subst` holds. -/
-+the binders between two matches are introduced at once. No rule matches a binder of type `Whole T`:
-+`introPairPattern?` splits it if an assertion about it has a pair pattern.
++the binders between two matches are introduced at once. `introPairPattern?` splits a pair if an
++assertion about it has a pair pattern.
 +The introduced equations `x = t` are recorded in `Scope.eqs`, and in `Scope.substs` if `subst`
 +holds. -/
  def forallIntro? (scope : Scope) (oldGoal : MVarId) (target : Expr) (subst := false) :
      VCGenM (Option (Scope × List MVarId)) := do
    unless target.isForall do return none
-@@ -150,20 +153,29 @@
+@@ -150,15 +153,24 @@
    let mut n := 0
    repeat
      match e with
@@ -44,18 +44,17 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
 -      let entries := Sym.getMatch (← getMCtx) rintros e
 +    | .forallE _ d _ _ =>
 +      let mctx ← getMCtx
-+      if d.isAppOfArity ``Whole 1 then
-+        goal ← introsWholeN goal n
++      if d.isAppOfArity ``Prod 2 then
++        goal ← introsHygienicN goal n
 +        n := 0
 +        e ← goal.getType
 +        if let some goal' ← introPairPattern? goal then
 +          goal := goal'
 +          e ← goal.getType
 +          continue
-+      let entries := if d.isAppOfArity ``Whole 1 then #[] else Sym.getMatch mctx rintros e
++      let entries := Sym.getMatch mctx rintros e
        unless entries.isEmpty do
--        goal ← introsHygienicN goal n
-+        goal ← introsWholeN goal n
+         goal ← introsHygienicN goal n
          n := 0
          if let some gs ← applyRIntroRules goal entries then
            return some (← recordEqs scope goal start subst, gs)
@@ -65,15 +64,9 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
      | .letE _ _ _ b _ =>
        n := n + 1
        e := b
-     | _ => break
--  goal ← introsHygienicN goal n
-+  goal ← introsWholeN goal n
-   if goal == oldGoal then
-     throwError "Failed to intro forall target {goal}"
-   return some (← recordEqs scope goal start subst, [goal])
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 13:49:22.631253543 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 13:49:22.644454170 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2026-12-31 09:57:00.015031478 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-31 09:57:00.019781744 +0000
 @@ -48,7 +48,8 @@
      -- The surrounding grind context forces reducible transparency, under which the type of `mv`
      -- is not unfolded enough to elaborate `rhs`.
