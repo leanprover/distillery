@@ -8,6 +8,7 @@ public import Distillery.Tactic.Distill.DeadCode
 public import Distillery.Tactic.Distill.Driver
 public import Distillery.Tactic.Distill.Entails
 public import Distillery.Tactic.Distill.Frontend
+public import Distillery.Tactic.Distill.HolePattern
 public import Distillery.Tactic.Distill.Holes
 public import Distillery.Tactic.Distill.Hypotheses
 public import Distillery.Tactic.Distill.JoinPoint

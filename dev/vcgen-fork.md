@@ -9,7 +9,7 @@ This file is AI-generated.
    modules of `vcgen`, its frontend, the `Sym` unifier, and single declarations of other modules,
 3. a list of deviations, one patch each, in the order of `patches/vcgen/series`,
 4. hand-written modules: the goal metadata `WRPApp`, the counterparts `Shim` of the `vcgen` lemmas,
-   the holes of the abstract program `Holes`, the value solver `PureRefinement`, the functions that the
+   the holes of the abstract program `HolePattern` and `Holes`, the value solver `PureRefinement`, the functions that the
    patches call (`AbstractLet`, `Consequence`, `DeadCode`, `Hypotheses`, `Split`), the simp and rintro
    sets, `synth_def` and `sym_simp_synth`.
 

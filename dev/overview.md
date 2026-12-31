@@ -36,6 +36,7 @@ Three kinds of rules drive a run of `distill`:
   `RefSpec.throw_exit` and `RefSpec.throw_ExceptT` have the same key `throw`. A stack without an
   exit layer applies `RefSpec.throw_ExceptT`, and `distill` tries `RefSpec.throw_exit` only when
   `RefSpec.throw_ExceptT` fails. `Distillery/RefSpec/State.lean` registers
+  `RefSpec.get_StateT`, `RefSpec.set_StateT`, `RefSpec.modify_StateT` and
   `RefSpec.ofStateRepr.modify_exit`. The laws of `wrp`, such as `wrp_pure`, and of the triple, such
   as `Refinement.bind`, hold for every concrete program. The library registers none of them.
   The list of a run names definitions to unfold, such as `prog` in the example of `README.md`, and further rules. It takes
@@ -82,8 +83,8 @@ of the `Sym` unifier for the spec rules.
   `RefSpec.forIn_fixLoop_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`. The module doc states which spec applies to a loop.
 * `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` with
   their `@[distill]` registrations, and the `@[distill_pure]` registration of `PureRefinement.punit`.
-* `Distillery/RefSpec/State.lean`: the spec `RefSpec.ofStateRepr.modify_exit` of
-  `modify` through a concrete-only exception layer.
+* `Distillery/RefSpec/State.lean`: the specs of `get`, `set` and `modify` under `ofStateRepr view`, and
+  the spec `RefSpec.ofStateRepr.modify_exit` of `modify` through a concrete-only exception layer.
 * `Distillery/PureRefinement/Basic.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and the lemmas
   `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/RefSpec/Basic.lean` is the spec of `pure` with the premise
