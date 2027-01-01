@@ -81,7 +81,8 @@ of the `Sym` unifier for the spec rules.
   `RefSpec.forIn_fixLoop`, `RefSpec.forIn_fixLoop_earlyReturn`,
   `RefSpec.forIn_fixLoop_exit`, `RefSpec.forIn_fixLoop_exit_earlyReturn` and
   `RefSpec.forIn_fixLoop_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`, and the
-  specs `RefSpec.forIn_pure*` of loops over a list, an array or a range. The module doc states which spec
+  specs `RefSpec.forIn_pure*` of loops over a list, an array or a range, and `RefSpec.forIn'_pure*` of
+  loops with membership proofs. The module doc states which spec
   applies to a loop.
 * `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw`, `tryCatch` and `failure`
   with their `@[distill]` registrations, the specs `RefSpec.bind_exit` and `RefSpec.tail_exit` of a call that throws, and the `@[distill_pure]` registration of `PureRefinement.punit`.

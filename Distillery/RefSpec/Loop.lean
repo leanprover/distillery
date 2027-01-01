@@ -10,7 +10,7 @@ The specs relate two loops that run in lockstep: both bodies continue or both st
 the concrete loop value `c` to the abstract loop value `a`. The user states it in the `invariants` section
 of `distill`.
 
-There are two families of specs:
+There are three families of specs:
 
 * A `FixLoop` loop has the invariant `inv : LockstepInvariant βc βa CPred`. The assertion `inv false c a`
   holds before each iteration, and `inv true c a` holds after the loop. The specs hold under every
@@ -19,6 +19,8 @@ There are two families of specs:
   invariant `inv : Invariant α βc (βa → CPred)` of the `vcgen` specs. The assertion `inv pref suff c a`
   holds when the loop has run over the elements `pref` of `xs`, and the elements `suff` remain. The abstract
   loop runs over the abstract collection of `xs`.
+* A loop `for h : x in xs` has the same invariant. Its collection has an instance `PureForIn'`. The specs
+  `forIn'_pure*` mirror the specs `forIn_pure*`, and the abstract loop is a `forIn'` too.
 
 Example. For `forIn FixLoop.mk 0 fun _ c => if c = n then pure (.done c) else pure (.yield (c + 1))` and
 the invariant `fun _ c i _ => PureRefinement c i True Eq`, the abstract initial value is `0`, and the
@@ -44,7 +46,7 @@ The specs for an exit layer without `return` apply to `forIn xs i f >>= k`. Thei
 `forIn_fixLoop_exit_tail` and `forIn_pure_exit_tail` apply to a loop that is the last statement.
 
 `Refinement.forIn_fixLoop` is the law of fixpoint induction behind the first family, and
-`Refinement.forIn_list` is the law of list induction behind the second one.
+`Refinement.forIn'_list` is the law of list induction behind the other two.
 -/
 
 public section
@@ -111,17 +113,21 @@ theorem Refinement.forIn_fixLoop [MonadTail CM] [MonadTail AM] [PreservesSup' γ
   rw [FixLoop.forIn_eq]
   exact forIn_step hE (hbody c a) ih
 
-theorem Refinement.forIn_list {α : Type u₂} {xs : List α} (R : List α → List α → βc → βa → CPred)
-    {cinit : βc} {ainit : βa} {fc : α → βc → CM (ForInStep βc)} {fa : α → βa → AM (ForInStep βa)}
+theorem Refinement.forIn'_list {α : Type u₂} {xs : List α} (R : List α → List α → βc → βa → CPred)
+    {cinit : βc} {ainit : βa} {fc : (x : α) → x ∈ xs → βc → CM (ForInStep βc)}
+    {fa : (x : α) → x ∈ xs → βa → AM (ForInStep βa)}
     (hE : ∀ (k : ForInStep βa → APred) (Qa : βa → APred) (Ea : AEPosts), (∀ a, k (.done a) = Qa a) →
       EPostsConcretization.ePosts (CEPosts := CEPosts) γ E₁ k Ea ⊑
         EPostsConcretization.ePosts (CEPosts := CEPosts) γ E Qa Ea)
-    (hbody : ∀ pref cur suff (_h : xs = pref ++ cur :: suff) c a,
-      ⦃R pref (cur :: suff) c a⦄ (fc cur c) ⪯[γ] (fa cur a) ⦃stepPost (R (pref ++ [cur]) suff) Q; E₁⦄)
+    (hbody : ∀ pref cur suff (_h : xs = pref ++ cur :: suff) (hcur : cur ∈ xs) c a,
+      ⦃R pref (cur :: suff) c a⦄ (fc cur hcur c) ⪯[γ] (fa cur hcur a)
+        ⦃stepPost (R (pref ++ [cur]) suff) Q; E₁⦄)
     (hdone : ∀ c a, R xs [] c a ⊑ Q c a) :
-    ⦃R [] xs cinit ainit⦄ (forIn xs cinit fc) ⪯[γ] (forIn xs ainit fa) ⦃Q; E⦄ := by
-  suffices h : ∀ suff pref (_h : xs = pref ++ suff) c a,
-      ⦃R pref suff c a⦄ (forIn suff c fc) ⪯[γ] (forIn suff a fa) ⦃Q; E⦄ from h xs [] rfl cinit ainit
+    ⦃R [] xs cinit ainit⦄ (forIn' xs cinit fc) ⪯[γ] (forIn' xs ainit fa) ⦃Q; E⦄ := by
+  suffices h : ∀ suff pref (h : xs = pref ++ suff) c a,
+      ⦃R pref suff c a⦄ (forIn' suff c fun x hx => fc x (h ▸ List.mem_append_right pref hx)) ⪯[γ]
+        (forIn' suff a fun x hx => fa x (h ▸ List.mem_append_right pref hx)) ⦃Q; E⦄ from
+    h xs [] rfl cinit ainit
   intro suff
   induction suff with
   | nil =>
@@ -131,8 +137,21 @@ theorem Refinement.forIn_list {α : Type u₂} {xs : List α} (R : List α → L
     exact Refinement.pure_pure (hdone c a)
   | cons cur suff ih =>
     intro pref h c a
-    rw [List.forIn_cons, List.forIn_cons]
-    exact forIn_step hE (hbody pref cur suff h c a) (ih (pref ++ [cur]) (by simp [h]))
+    rw [List.forIn'_cons, List.forIn'_cons]
+    exact forIn_step hE (hbody pref cur suff h _ c a) (ih (pref ++ [cur]) (by simp [h]))
+
+theorem Refinement.forIn_list {α : Type u₂} {xs : List α} (R : List α → List α → βc → βa → CPred)
+    {cinit : βc} {ainit : βa} {fc : α → βc → CM (ForInStep βc)} {fa : α → βa → AM (ForInStep βa)}
+    (hE : ∀ (k : ForInStep βa → APred) (Qa : βa → APred) (Ea : AEPosts), (∀ a, k (.done a) = Qa a) →
+      EPostsConcretization.ePosts (CEPosts := CEPosts) γ E₁ k Ea ⊑
+        EPostsConcretization.ePosts (CEPosts := CEPosts) γ E Qa Ea)
+    (hbody : ∀ pref cur suff (_h : xs = pref ++ cur :: suff) c a,
+      ⦃R pref (cur :: suff) c a⦄ (fc cur c) ⪯[γ] (fa cur a) ⦃stepPost (R (pref ++ [cur]) suff) Q; E₁⦄)
+    (hdone : ∀ c a, R xs [] c a ⊑ Q c a) :
+    ⦃R [] xs cinit ainit⦄ (forIn xs cinit fc) ⪯[γ] (forIn xs ainit fa) ⦃Q; E⦄ := by
+  rw [← forIn'_eq_forIn xs cinit (fun x _ => fc x) fc fun _ _ _ => rfl,
+    ← forIn'_eq_forIn xs ainit (fun x _ => fa x) fa fun _ _ _ => rfl]
+  exact Refinement.forIn'_list R hE (fun pref cur suff h _ => hbody pref cur suff h) hdone
 
 end
 
@@ -552,7 +571,8 @@ variable {CEPosts AEPosts : Type w'} {ERels : Type u} {ERels₁ : Type u₁}
     ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
       (forIn xs (none, cinit) fc >>= fun s =>
         Break.runK.match_1 (fun _ => CM CV) s.fst (fun v => kr s v) (fun _ => kc s)) ⪯[γ]
-      (forIn xs' (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+      (forIn xs' (none, ainit) (fun x r =>
+        binderNameHint x fa <| binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
       ⦃Q; E⦄ := by
   refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
@@ -604,7 +624,8 @@ variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u
         (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
       (forIn xs cinit fc >>= kc) ⪯[γ]
-      (forIn xs' (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+      (forIn xs' (none, ainit) (fun x r =>
+        binderNameHint x fa <| binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
       ⦃Q; E⦄ := by
   refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
@@ -636,7 +657,8 @@ variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u
         (inv (ForIn.toList xs) [] c a))⦄ (Pure.pure c : CM βc) ⪯[γ] (ka a) ⦃Q; E⦄) :
     ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
       (forIn xs cinit fc) ⪯[γ]
-      (forIn xs' (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+      (forIn xs' (none, ainit) (fun x r =>
+        binderNameHint x fa <| binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
       ⦃Q; E⦄ :=
   bind_pure (forIn xs cinit fc) ▸ forIn_pure_exit inv hbody hk
@@ -663,7 +685,8 @@ variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u
     ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
       (forIn xs (none, cinit) fc >>= fun s =>
         Break.runK.match_1 (fun _ => CM CV) s.fst (fun v => kr s v) (fun _ => kc s)) ⪯[γ]
-      (forIn xs' (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+      (forIn xs' (none, ainit) (fun x r =>
+        binderNameHint x fa <| binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
         Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
       ⦃Q; E⦄ := by
   refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
@@ -674,6 +697,222 @@ variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u
     (cinit := (none, cinit)) (ainit := (none, ainit)) (fa := fun x r => fa x r.2) exit_ePosts_le ?_ ?_)).le_wrp
   · rintro pref cur suff h ⟨_ | _, c⟩ ⟨_ | _, a⟩
     · exact exit_step (earlyReturn_step (of_element (hbody pref cur suff h cur c a)) hk)
+    all_goals exact ⟨bot_le _⟩
+  · rintro ⟨_ | _, c⟩ ⟨_ | _, a⟩
+    · exact (hk c a).le_wrp
+    all_goals exact bot_le _
+
+end
+
+end
+
+/-! ## Loops over a collection with membership proofs
+
+The specs of `for h : x in xs`, for a collection with an instance `PureForIn'`. The abstract body takes the
+proof `hx : x ∈ xs'` for its own collection. -/
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {ρ : Type uρ} {α : Type uα}
+  [Monad CM] [Monad AM] [CompleteLattice CPred] [Heyting CPred] [CompleteLattice APred]
+  {d : Membership α ρ} [ForIn Id ρ α] [LawfulMemForInId ρ α] [ForIn' CM ρ α d] [PureForIn' CM ρ α]
+  [ForIn' AM ρ α d] [PureForIn' AM ρ α]
+  {γ : Concretization CPred APred} {βc βa CV AV : Type w} (inv : Invariant α βc (βa → CPred))
+  {xs xs' : ρ} {cinit : βc} {ainit : βa} {Q : CV → AV → CPred} {ka : βa → AM AV}
+
+section
+variable {CEPosts AEPosts : Type w'} {ERels : Type u} {ERels₁ : Type u₁}
+  [CompleteLattice CEPosts] [CompleteLattice AEPosts] [CompleteLattice ERels] [CompleteLattice ERels₁]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM] {opE : ERels → ERels₁} {E : ERels}
+
+@[distill default+195] theorem forIn'_pure
+    [EPostsConcretization CPred APred βa CEPosts AEPosts ERels]
+    [EPostsConcretization CPred APred (ForInStep βa) CEPosts AEPosts ERels₁]
+    [EPostsConcretization.OnBind CPred APred (ForInStep βa) βa CEPosts AEPosts opE]
+    {fc : (x : α) → x ∈ xs → βc → CM (ForInStep βc)} {fa : (x : α) → x ∈ xs' → (a : βa) → AM (ForInStep βa)}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) (hcur : cur ∈ xs) x
+      (hx : x ∈ xs') c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint hcur (fc cur) <| binderNameHint x fc <| binderNameHint hx (fc cur) <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur hcur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur hcur c) ⪯[γ] (fa x hx a)
+      ⦃fun rc ra => match rc with
+        | .yield c' => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield a'⌝
+        | .done c' => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done a'⌝; opE E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄ (forIn' xs cinit fc) ⪯[γ]
+      (forIn' xs' ainit fa)
+      ⦃fun c a => binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a (inv (ForIn.toList xs) [] c)
+        (inv (ForIn.toList xs) [] c a)); E⦄ := by
+  refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
+  cases hxs.rel
+  simp only [binderNameHint] at hbody ⊢
+  rw [PureForIn'.forIn'_eq (m := CM) xs, PureForIn'.forIn'_eq (m := AM) xs]
+  refine (Refinement.forIn'_list (γ := γ) (CM := CM) (AM := AM) (Q := inv (ForIn.toList xs) []) inv
+    (E := E) (E₁ := opE E) (fun _ _ _ _ => EPostsConcretization.OnBind.ePosts_le ..) (fun pref cur suff h hcur c a => ?_)
+    fun _ _ => PartialOrder.rel_refl).le_wrp
+  refine ⟨PartialOrder.rel_trans (of_element (hbody pref cur suff h _ cur (LawfulMemForInId.mem_toList_iff.mp hcur) c a)).le_wrp
+    (wrp_mono_post fun rc ra => ?_)⟩
+  cases rc <;> exact iSup_meet_ofProp_le fun _ h => h ▸ PartialOrder.rel_refl
+
+@[distill high-10] theorem forIn'_pure_earlyReturn {ERels₂ : Type u₂} [CompleteLattice ERels₂]
+    {opE₁ : ERels₁ → ERels₂}
+    [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
+    [EPostsConcretization CPred APred (Option AV × βa) CEPosts AEPosts ERels₁]
+    [EPostsConcretization CPred APred (ForInStep (Option AV × βa)) CEPosts AEPosts ERels₂]
+    [EPostsConcretization.OnBind CPred APred (Option AV × βa) AV CEPosts AEPosts opE]
+    [EPostsConcretization.OnBind CPred APred (ForInStep (Option AV × βa)) (Option AV × βa) CEPosts AEPosts
+      opE₁]
+    {CR : Type w} {fc : (x : α) → x ∈ xs → Option CR × βc → CM (ForInStep (Option CR × βc))}
+    {kr : Option CR × βc → CR → CM CV} {kc : Option CR × βc → CM CV}
+    {fa : (x : α) → x ∈ xs' → (a : βa) → AM (ForInStep (Option AV × βa))}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) (hcur : cur ∈ xs) x
+      (hx : x ∈ xs') c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint hcur (fc cur) <| binderNameHint x fc <| binderNameHint hx (fc cur) <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur hcur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur hcur (none, c)) ⪯[γ] (fa x hx a)
+      ⦃fun rc ra => match rc with
+        | .yield (none, c') => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done (none, c') => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done (none, a')⌝
+        | .done (some v, c') => iSup fun w => iSup fun v' => iSup fun P => iSup fun R =>
+          ⌜kr (some v, c') v = Pure.pure w⌝ ⊓
+            (⌜PureRefinement w v' P R⌝ ⊓ ⌜P⌝ ⊓ Q w v' ⊓ ⌜ra = .done (some v', a)⌝)
+        | .yield (some _, _) => ⊥; opE₁ (opE E)⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a (inv (ForIn.toList xs) [] c)
+        (inv (ForIn.toList xs) [] c a))⦄ (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
+      (forIn' xs (none, cinit) fc >>= fun s =>
+        Break.runK.match_1 (fun _ => CM CV) s.fst (fun v => kr s v) (fun _ => kc s)) ⪯[γ]
+      (forIn' xs' (none, ainit) (fun x hx r =>
+        binderNameHint x fa <| binderNameHint hx (fa x) <| binderNameHint r (fa x hx) (fa x hx r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ := by
+  refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
+  cases hxs.rel
+  simp only [binderNameHint] at hbody hk ⊢
+  rw [PureForIn'.forIn'_eq (m := CM) xs, PureForIn'.forIn'_eq (m := AM) xs]
+  refine (Refinement.bind (Refinement.forIn'_list (γ := γ) (CM := CM) (AM := AM)
+    (fun pref suff => noReturn (inv pref suff))
+    (Q := fun r r' => wrp γ (Break.runK.match_1 (fun _ => CM CV) r.1 (fun v => kr r v) (fun _ => kc r))
+      (afterLoop ka r') Q E)
+    (cinit := (none, cinit)) (ainit := (none, ainit)) (fc := fun x hx => fc x (LawfulMemForInId.mem_toList_iff.mp hx)) (fa := fun x hx r => fa x (LawfulMemForInId.mem_toList_iff.mp hx) r.2)
+    (fun _ _ _ _ => EPostsConcretization.OnBind.ePosts_le ..) ?_ ?_)
+    fun _ _ => ⟨PartialOrder.rel_refl⟩).le_wrp
+  · rintro pref cur suff h hcur ⟨_ | _, c⟩ ⟨_ | _, a⟩
+    · exact earlyReturn_step (of_element (hbody pref cur suff h _ cur (LawfulMemForInId.mem_toList_iff.mp hcur) c a)) hk
+    all_goals exact ⟨bot_le _⟩
+  · rintro ⟨_ | _, c⟩ ⟨_ | _, a⟩
+    · exact (hk c a).le_wrp
+    all_goals exact bot_le _
+
+end
+
+section
+variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u₁} {ERels₂ : Type u₂}
+  {εc : Type w} [CompleteLattice C] [CompleteLattice A] [CompleteLattice ERels] [CompleteLattice ERels₁]
+  [CompleteLattice ERels₂]
+  [MonadicWP CM CPred ((εc → CPred) × C)] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred A] [MonadicWP.IsDistrib AM] {opE : ERels → ERels₁} {opE₁ : ERels₁ → ERels₂}
+  [EPostsConcretization CPred APred AV C A ERels]
+  [EPostsConcretization CPred APred (Option AV × βa) C A ERels₁]
+  [EPostsConcretization CPred APred (ForInStep (Option AV × βa)) C A ERels₂]
+  [EPostsConcretization.OnBind CPred APred (Option AV × βa) AV C A opE]
+  [EPostsConcretization.OnBind CPred APred (ForInStep (Option AV × βa)) (Option AV × βa) C A opE₁]
+  {E : (εc → AV → CPred) × ERels} {fa : (x : α) → x ∈ xs' → (a : βa) → AM (ForInStep (Option AV × βa))}
+
+@[distill high-11] theorem forIn'_pure_exit {fc : (x : α) → x ∈ xs → βc → CM (ForInStep βc)} {kc : βc → CM CV}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) (hcur : cur ∈ xs) x
+      (hx : x ∈ xs') c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint hcur (fc cur) <| binderNameHint x fc <| binderNameHint hx (fc cur) <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur hcur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur hcur c) ⪯[γ] (fa x hx a)
+      ⦃fun rc ra => match rc with
+        | .yield c' => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done c' => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done (none, a')⌝;
+       ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a kc
+        (binderNameHint a (inv (ForIn.toList xs) [] c) (inv (ForIn.toList xs) [] c a)))⦄
+        (kc c) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
+      (forIn' xs cinit fc >>= kc) ⪯[γ]
+      (forIn' xs' (none, ainit) (fun x hx r =>
+        binderNameHint x fa <| binderNameHint hx (fa x) <| binderNameHint r (fa x hx) (fa x hx r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ := by
+  refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
+  cases hxs.rel
+  simp only [binderNameHint] at hbody hk ⊢
+  rw [PureForIn'.forIn'_eq (m := CM) xs, PureForIn'.forIn'_eq (m := AM) xs]
+  refine (exit_bind (Refinement.forIn'_list (fun pref suff => noExit (inv pref suff)) (ainit := (none, ainit))
+    (fa := fun x hx r => fa x (LawfulMemForInId.mem_toList_iff.mp hx) r.2) exit_ePosts_le ?_ ?_)).le_wrp
+  · rintro pref cur suff h hcur c ⟨_ | _, a⟩
+    · exact exit_step (noReturn_step (of_element (hbody pref cur suff h _ cur (LawfulMemForInId.mem_toList_iff.mp hcur) c a)) hk)
+    · exact ⟨bot_le _⟩
+  · rintro c ⟨_ | _, a⟩
+    · exact (hk c a).le_wrp
+    · exact bot_le _
+
+@[distill default+210] theorem forIn'_pure_exit_tail [LawfulMonad CM] {fc : (x : α) → x ∈ xs → βc → CM (ForInStep βc)}
+    {Q : βc → AV → CPred}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) (hcur : cur ∈ xs) x
+      (hx : x ∈ xs') c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint hcur (fc cur) <| binderNameHint x fc <| binderNameHint hx (fc cur) <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur hcur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur hcur c) ⪯[γ] (fa x hx a)
+      ⦃fun rc ra => match rc with
+        | .yield c' => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done c' => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done (none, a')⌝;
+       ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a (inv (ForIn.toList xs) [] c)
+        (inv (ForIn.toList xs) [] c a))⦄ (Pure.pure c : CM βc) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
+      (forIn' xs cinit fc) ⪯[γ]
+      (forIn' xs' (none, ainit) (fun x hx r =>
+        binderNameHint x fa <| binderNameHint hx (fa x) <| binderNameHint r (fa x hx) (fa x hx r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ :=
+  bind_pure (forIn' xs cinit fc) ▸ forIn'_pure_exit inv hbody hk
+
+@[distill high-9] theorem forIn'_pure_exit_earlyReturn {CR : Type w}
+    {fc : (x : α) → x ∈ xs → Option CR × βc → CM (ForInStep (Option CR × βc))}
+    {kr : Option CR × βc → CR → CM CV} {kc : Option CR × βc → CM CV}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) (hcur : cur ∈ xs) x
+      (hx : x ∈ xs') c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint hcur (fc cur) <| binderNameHint x fc <| binderNameHint hx (fc cur) <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur hcur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur hcur (none, c)) ⪯[γ] (fa x hx a)
+      ⦃fun rc ra => match rc with
+        | .yield (none, c') => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done (none, c') => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done (none, a')⌝
+        | .done (some v, c') => iSup fun w => iSup fun v' => iSup fun P => iSup fun R =>
+          ⌜kr (some v, c') v = Pure.pure w⌝ ⊓
+            (⌜PureRefinement w v' P R⌝ ⊓ ⌜P⌝ ⊓ Q w v' ⊓ ⌜ra = .done (some v', a)⌝)
+        | .yield (some _, _) => ⊥;
+       ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a (inv (ForIn.toList xs) [] c)
+        (inv (ForIn.toList xs) [] c a))⦄ (kc (none, c)) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
+      (forIn' xs (none, cinit) fc >>= fun s =>
+        Break.runK.match_1 (fun _ => CM CV) s.fst (fun v => kr s v) (fun _ => kc s)) ⪯[γ]
+      (forIn' xs' (none, ainit) (fun x hx r =>
+        binderNameHint x fa <| binderNameHint hx (fa x) <| binderNameHint r (fa x hx) (fa x hx r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ := by
+  refine ⟨CompleteLattice.ofProp_meet_le fun hxs => ?_⟩
+  cases hxs.rel
+  simp only [binderNameHint] at hbody hk ⊢
+  rw [PureForIn'.forIn'_eq (m := CM) xs, PureForIn'.forIn'_eq (m := AM) xs]
+  refine (exit_bind (Refinement.forIn'_list (fun pref suff => noReturn (inv pref suff))
+    (cinit := (none, cinit)) (ainit := (none, ainit)) (fa := fun x hx r => fa x (LawfulMemForInId.mem_toList_iff.mp hx) r.2) exit_ePosts_le ?_ ?_)).le_wrp
+  · rintro pref cur suff h hcur ⟨_ | _, c⟩ ⟨_ | _, a⟩
+    · exact exit_step (earlyReturn_step (of_element (hbody pref cur suff h _ cur (LawfulMemForInId.mem_toList_iff.mp hcur) c a)) hk)
     all_goals exact ⟨bot_le _⟩
   · rintro ⟨_ | _, c⟩ ⟨_ | _, a⟩
     · exact (hk c a).le_wrp
