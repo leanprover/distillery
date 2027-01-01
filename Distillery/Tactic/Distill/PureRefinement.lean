@@ -19,8 +19,9 @@ The environment `PureEnv` of the solver holds the rules of the entries. An entry
 contributes two backward rules: `hx` itself, keyed on `c`, and `PureRefinement.rel hx : Q c x`,
 keyed on its type. `RefSpec.pure_Demonic` introduces an entry at each bind, with a variable `c`. An
 entry with a compound `c`, such as the register read `t.regs.get64 .rsi` of a state `t`, abstracts
-that term. A hypothesis whose `c` is closed gives no entry. Of several entries for one term, the
-solver applies the most recent one. The scope of a work item carries the environment of its local
+that term. A hypothesis whose `c` is closed gives no entry. A program that reads its state twice has
+two entries for one term. Of these entries, the solver applies the most recent one whose `x` is in scope
+at the abstract value of the goal (`ValueScope`). The scope of a work item carries the environment of its local
 context (`Scope.pureEnv` in `Shim.lean`), so a branch sees only the entries of that branch.
 
 The solver closes a goal `PureRefinement cv ?av ?P Q` by recursion over `cv`, at the `simp`
@@ -54,6 +55,8 @@ structure PureRule where
   priority : Nat := 0
   /-- The index of the local declaration of an environment entry. -/
   index : Nat := 0
+  /-- The abstract value of an environment entry. -/
+  value : Expr := default
 
 instance : Inhabited PureRule where
   default := { key := default, rule := { expr := default, pattern := default, resultPos := [] } }
@@ -98,10 +101,25 @@ structure PureEnv where
   entries : DiscrTree PureRule := DiscrTree.empty
   /-- The rule `PureRefinement.rel hx`, keyed on `Q c x`. -/
   rels : DiscrTree PureRule := DiscrTree.empty
-  /-- The type and the proof of the most recent entry of each pair `c`, keyed on `c`. The entry of a
-  component such as `c.2.1` follows from it (`pairEntry?`). -/
-  pairs : Std.HashMap ExprPtr (Expr × Expr) := {}
+  /-- The types and the proofs of the entries of each pair `c`, the most recent one first, keyed on `c`.
+  The entry of a component such as `c.2.1` follows from one of them (`pairEntry?`). -/
+  pairs : Std.HashMap ExprPtr (List (Expr × Expr)) := {}
   deriving Inhabited
+
+/-- The variables that an abstract value can mention: `vars`, and the variables of `lctxs`. -/
+structure ValueScope where
+  lctxs : Array LocalContext
+  vars : Std.HashSet FVarId
+
+/-- The scope of the abstract value `e`: the variables of `e` and of the local contexts of its holes.
+For the hole `?f i`, it is `i` and the local context of `?f`. For the value `i + 1`, it is `i`. -/
+def valueScope (e : Expr) : MetaM ValueScope := do
+  let lctxs ← (e.collectMVars {}).result.mapM fun h => return (← h.getDecl).lctx
+  return { lctxs, vars := .ofArray (collectFVars {} e).fvarIds }
+
+/-- `true` iff the variables of `e` are in scope. -/
+def ValueScope.covers (vs : ValueScope) (e : Expr) : Bool :=
+  !e.hasAnyFVar fun x => !(vs.vars.contains x || vs.lctxs.any (·.contains x))
 
 /-- The `PureRefinement` goal `PureRefinement c c' True R` at the universes of `T` and `τ`. -/
 def mkEntryType (T τ c c' R : Expr) : VCGenM Expr := do
@@ -189,18 +207,20 @@ partial def anyRelEntries (type h : Expr) : SymM (Array (Expr × Expr)) := do
     hs := hs ++ (← anyRelEntries (← shareCommon (← instantiateMVars (← Meta.inferType h))) h)
   return hs
 
-/-- The type and the proof of the entry of `c`, for a pair `c` with an entry, a component of such a
+/-- The type and the proof of the most recent entry of `c` in the scope `vs`, for a pair `c` with an entry, a component of such a
 pair, or a local definition of one. For the entry `PureRefinement c x True Eq` and the term `c.2.1`, the type is
 `PureRefinement c.2.1 x.2.1 True Eq`. -/
-partial def PureEnv.pairEntry? (env : PureEnv) (c : Expr) : SymM (Option (Expr × Expr)) := do
-  if let some e := env.pairs[ExprPtr.mk c]? then return some e
+partial def PureEnv.pairEntry? (env : PureEnv) (vs : ValueScope) (c : Expr) :
+    SymM (Option (Expr × Expr)) := do
+  if let some es := env.pairs[ExprPtr.mk c]? then
+    return es.find? (fun (type, _) => vs.covers (type.getArg! 3)) <|> es.head?
   if let .fvar x := c then
     let some val ← x.getValue? | return none
-    let some (type, h) ← env.pairEntry? (← shareCommon val) | return none
+    let some (type, h) ← env.pairEntry? vs (← shareCommon val) | return none
     return some (← mkAppNS type.getAppFn (type.getAppArgs.set! 2 c), h)
   let fst := c.isAppOfArity ``Prod.fst 3
   unless fst || c.isAppOfArity ``Prod.snd 3 do return none
-  let some (type, h) ← env.pairEntry? c.appArg! | return none
+  let some (type, h) ← env.pairEntry? vs c.appArg! | return none
   let some (e₁, e₂) ← componentEntries? type h | return none
   return some (if fst then e₁ else e₂)
 
@@ -210,9 +230,9 @@ def mkEntryProof (type h : Expr) : SymM Expr := do
   mkAppNS (← mkConstS ``id [0]) #[type, h]
 
 /-- The solver rule of the entry `hx : PureRefinement c x True Q`. -/
-def mkEntryRule (hx : Expr) (index : Nat) : SymM PureRule := do
+def mkEntryRule (hx x : Expr) (index : Nat) : SymM PureRule := do
   let (key, _) ← Sym.mkPatternFromExprWithKey hx [] selectCV
-  return { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index }
+  return { key, rule := ← (← mkBackwardRuleFromExpr hx).shareCommon, index, value := x }
 
 /-- Add the entries of the local declaration `decl` to `env`. The entries are read from the type of
 `decl` in the `simp` normal form of the run: a precondition that `solve` lifts into a hypothesis,
@@ -239,7 +259,7 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
     -- and the variable of its entry can be out of the scope of a later hole.
     unless c.hasFVar do continue
     let hx ← mkEntryProof type h
-    let entry ← mkEntryRule hx decl.index
+    let entry ← mkEntryRule hx (type.getArg! 3) decl.index
     let args := type.getAppArgs
     let rel ← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel type.getAppFn.constLevels!)
       #[args[0]!, args[1]!, args[2]!, args[3]!, args[5]!, hx]
@@ -250,7 +270,8 @@ def PureEnv.insertLocal (env : PureEnv) (scope : Lean.Elab.Tactic.VCGen.Scope) (
           env.keys
       entries := Sym.insertPattern env.entries entry.key entry
       rels := Sym.insertPattern env.rels relRule.pattern { key := relRule.pattern, rule := relRule }
-      pairs := if (type.getArg! 0).isAppOfArity ``Prod 2 then env.pairs.insert (ExprPtr.mk c) (type, h)
+      pairs := if (type.getArg! 0).isAppOfArity ``Prod 2 then
+          env.pairs.alter (ExprPtr.mk c) fun es? => some ((type, h) :: es?.getD [])
         else env.pairs }
   return env
 
@@ -267,10 +288,11 @@ def PureEnv.mentionsKey (env : PureEnv) (e : Expr) : MetaM Bool := do
   return false
 
 /-- Solve the goal `PureRefinement cv ?av ?P Q` from the environment and the rules. Returns `none`
-on success, and otherwise the subterm of `cv` that no rule abstracts. No rule abstracts a value `?f c` with
+on success, and otherwise the subterm of `cv` that no rule abstracts. The entries whose abstract value is
+in the scope `vs` come first. No rule abstracts a value `?f c` with
 an open function `?f`: the rule that introduced `?f` does not determine it. -/
 partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree PureRule)
-    (env : PureEnv) (goal : MVarId) : VCGenM (Option Expr) := goal.withContext do
+    (env : PureEnv) (vs : ValueScope) (goal : MVarId) : VCGenM (Option Expr) := goal.withContext do
   let type ← instantiateMVarsS (← goal.getType)
   let some cv₀ := pureRefinementCV? type | return some type
   if cv₀.getAppFn.isMVar then return some cv₀
@@ -287,16 +309,19 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
   let mctx ← getMCtx
   -- The most recent entry of a concrete term comes first: a later read of the state rebinds it.
   let mut entries := (Sym.getMatch mctx env.entries cv).insertionSort (·.index > ·.index)
+  if entries.size > 1 then
+    let (inScope, rest) := entries.partition (vs.covers ·.value)
+    entries := inScope ++ rest
   if entries.isEmpty then
-    if let some (type, h) ← env.pairEntry? cv then
-      entries := #[← mkEntryRule (← mkEntryProof type h) 0]
+    if let some (type, h) ← env.pairEntry? vs cv then
+      entries := #[← mkEntryRule (← mkEntryProof type h) (type.getArg! 3) 0]
   if entries.isEmpty then
     if let some val ← cv.fvarId?.bindM (·.getValue?) then
       let val ← shareCommon val
       trace[Elab.Tactic.Do.vcgen] "pure goal {type}: the value of the local definition {cv}"
       let g ← shareCommon (← mkFreshExprMVar (← mkAppNS type.getAppFn (type.getAppArgs.set! 2 val)))
       goal.assign g
-      return ← solveCore scope rules env g.mvarId!
+      return ← solveCore scope rules env vs g.mvarId!
   let candidates := entries ++ (Sym.getMatch mctx rules cv).insertionSort (·.priority > ·.priority)
   trace[Elab.Tactic.Do.vcgen] "pure goal {type}: {entries.size} entries, {candidates.size} candidates"
   for h : i in [0:candidates.size] do
@@ -316,7 +341,7 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
       -- The rule returns the argument metavariables of its premises: a proof premise is a goal, and
       -- an argument that a solved premise assigns is skipped.
       if (← p.isAssigned) || !(← Meta.isProp (← p.getType)) then continue
-      if let some t ← solveCore scope rules env p then return some (if t.getAppFn.isMVar then cv else t)
+      if let some t ← solveCore scope rules env vs p then return some (if t.getAppFn.isMVar then cv else t)
     return none
   return some cv
 where
@@ -339,7 +364,7 @@ where
       #[args[0]!, args[1]!, args[2]!, args[3]!, P₁, P₂, R, t, h₁, h₂]
     unless ← isDefEqS args[4]! (← mkAppNS (← mkConstS ``And) #[P₁, P₂]) do return some args[2]!
     goal.assign prf
-    return (← solveCore scope rules env h₂.mvarId!).map fun _ => args[2]!
+    return (← solveCore scope rules env vs h₂.mvarId!).map fun _ => args[2]!
 
 /-- `true` iff `goal` is a `PureRefinement` goal, or a `PureRefinement` goal under `⊤ ⊑`. -/
 def isPureRefinementGoal (goal : MVarId) : SymM Bool := do
@@ -425,7 +450,8 @@ def solvePureRefinement (scope : Lean.Elab.Tactic.VCGen.Scope) (env : PureEnv) (
     let av₀ ← shareCommon (← mkFreshExprMVar T₀)
     let P₀ ← shareCommon (← mkFreshExprMVar (mkSort .zero))
     let aux ← shareCommon (← mkFreshExprMVar (← mkAppNS head #[args[0]!, T₀, args[2]!, av₀, P₀, R₀]))
-    if let some t ← solveCore scope (distillPureExt.getState (← getEnv)) env aux.mvarId! then
+    let vs ← valueScope (← instantiateMVarsS args[3]!)
+    if let some t ← solveCore scope (distillPureExt.getState (← getEnv)) env vs aux.mvarId! then
       throwError "distill: no `@[distill_pure]` rule abstracts{indentExpr t}"
     let (T, R) := (← instantiateMVarsS T₀, ← instantiateMVarsS R₀)
     unless (← isDefEqS args[1]! T) && (← isDefEqS args[5]! R) do
@@ -483,7 +509,7 @@ def closeByEntry (env : PureEnv) (goal : MVarId) : VCGenM Bool := goal.withConte
     if let .goals gs ← r.rule.apply goal then
       if ← gs.allM (·.isAssigned) then return true
   unless type.isApp && type.appFn!.isApp do return false
-  let some (entry, h) ← env.pairEntry? type.appFn!.appArg! | return false
+  let some (entry, h) ← env.pairEntry? (← valueScope type.appArg!) type.appFn!.appArg! | return false
   let args := entry.getAppArgs
   unless ← isDefEqS type (← betaS args[5]! #[args[2]!, args[3]!]) do return false
   goal.assign (← mkAppNS (← mkConstS ``Distillery.PureRefinement.rel entry.getAppFn.constLevels!)

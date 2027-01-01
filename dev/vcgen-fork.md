@@ -551,10 +551,12 @@ The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
   entries are read from the type of the hypothesis in the `simp` normal form of the run. `solve`
   lifts a precondition into a hypothesis without `simp`, and the demo states its register entries
   by the precondition `RegsRel [(.rdi, rdi), …]`, which only `simp` unfolds (`Regress/SimpEntry`).
-- **Entries before rules.** The candidates are the entries that match `c`, the most recent first,
+- **Entries before rules.** The candidates are the entries that match `c`, those in scope at the abstract
+  value first and the most recent first among them,
   then the `@[distill_pure]` rules by priority. The variable `x` of an entry is already bound in the
   abstract program, and a rule would compute a second abstraction of `c` without the link to `x`.
-  A later read of the state rebinds `c`, so the most recent entry is the current one. Core puts the
+  A later read of the state rebinds `c`, so the most recent entry is the current one. An entry from a
+  nested program, such as a call, is out of scope after that program (`ValueScope`). Core puts the
   local specs below the global ones, at `eval_prio low`: a local spec of `vcgen` states a fact about a
   program, and chooses no term.
 - **First applicable candidate.** The solver applies the first candidate whose rule unifies with

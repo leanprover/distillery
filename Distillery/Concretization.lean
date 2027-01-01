@@ -75,11 +75,43 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
   simp only [Concretization.post, iSup_apply, iSup_prop_eq_exists, meet_apply,
     meet_prop_eq_and]
 
+/-- The identity concretization. -/
+@[expose] def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
+  pred := _root_.id
+  pred_mono h := h
+
+@[simp, grind norm] theorem id_pred {Pred : Type w} [CompleteLattice Pred] (X : Pred) :
+    (Concretization.id (Pred := Pred)).pred X = X := rfl
+
+instance {Pred : Type w} [CompleteLattice Pred] :
+    PreservesSup' (Concretization.id (Pred := Pred)).pred where
+  map_sup := PreservesSup.map_sup (f := (_root_.id : Pred → Pred))
+
+/-- The concretization of a state representation `st : Cσ → Aσ` over the concretization `γ` of the
+base monads: `pred P cs = γ.pred (P (st cs))`. For two states,
+`(ofStateReprT st₁ (ofStateRepr st₂)).pred P cs₁ cs₂ = P (st₁ cs₁) (st₂ cs₂)`. -/
+@[expose] def ofStateReprT {Cσ Aσ : Type w} {L M : Type v} [CompleteLattice L] [CompleteLattice M]
+    (st : Cσ → Aσ) (γ : Concretization L M) : Concretization (Cσ → L) (Aσ → M) where
+  pred P := fun cs => γ.pred (P (st cs))
+  pred_mono h := fun cs => γ.pred_mono (h (st cs))
+
+@[simp, grind norm] theorem ofStateReprT_pred {Cσ Aσ : Type w} {L M : Type v} [CompleteLattice L]
+    [CompleteLattice M] (st : Cσ → Aσ) (γ : Concretization L M) (P : Aσ → M) :
+    (ofStateReprT st γ).pred P = fun cs => γ.pred (P (st cs)) := rfl
+
+instance {Cσ Aσ : Type w} {L M : Type v} [CompleteLattice L] [CompleteLattice M] (st : Cσ → Aσ)
+    (γ : Concretization L M) [PreservesSup' γ.pred] : PreservesSup' (ofStateReprT st γ).pred where
+  map_sup s := by
+    funext cs
+    simp only [ofStateReprT_pred, sup_apply, PreservesSup'.map_sup (f := γ.pred)]
+    congr 1
+    funext v
+    exact propext ⟨fun ⟨_, ⟨f, hf, he⟩, hv⟩ => ⟨_, ⟨f, hf, rfl⟩, by subst he; exact hv.symm⟩,
+      fun ⟨_, ⟨f, hf, he⟩, hv⟩ => ⟨_, ⟨f, hf, rfl⟩, by subst he; exact hv.symm⟩⟩
+
 /-- The concretization of a state representation `st : Cσ → Aσ`: `pred P cs = P (st cs)`. -/
-@[expose] def ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
-    Concretization (Cσ → L) (Aσ → L) where
-  pred P := fun cs => P (st cs)
-  pred_mono h := fun cs => h (st cs)
+abbrev ofStateRepr {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
+    Concretization (Cσ → L) (Aσ → L) := ofStateReprT st id
 
 @[simp, grind norm] theorem ofStateRepr_pred {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
     (st : Cσ → Aσ) (P : Aσ → L) : (ofStateRepr st).pred P = fun cs => P (st cs) := rfl
@@ -87,16 +119,6 @@ theorem post_mono_post (r : Concretization CPred APred) {CVal AVal : Type _}
 @[simp high] theorem ofStateRepr_pred_bot {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L]
     (st : Cσ → Aσ) : (ofStateRepr st).pred (⊥ : Aσ → L) = ⊥ :=
   funext fun cs => (bot_apply (st cs)).trans (bot_apply cs).symm
-
-instance {Cσ Aσ : Type w} {L : Type v} [CompleteLattice L] (st : Cσ → Aσ) :
-    PreservesSup' (ofStateRepr (L := L) st).pred where
-  map_sup s := by
-    funext cs
-    simp only [ofStateRepr_pred, sup_apply]
-    congr 1
-    funext v
-    exact propext ⟨fun ⟨f, hf, hv⟩ => ⟨_, ⟨f, hf, rfl⟩, hv⟩,
-      fun ⟨_, ⟨f, hf, he⟩, hv⟩ => ⟨f, hf, by subst he; exact hv⟩⟩
 
 /-- Composition: `(r₁.comp r₂).pred = r₁.pred ∘ r₂.pred`. -/
 @[expose] def comp {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred BPred)
@@ -137,18 +159,6 @@ instance {BPred : Type w} [CompleteLattice BPred] (r₁ : Concretization CPred B
       exact ⟨x, hx, rfl⟩
     · rintro ⟨x, hx, rfl⟩
       exact ⟨_, ⟨x, hx, rfl⟩, rfl⟩
-
-/-- The identity concretization. -/
-@[expose] def id {Pred : Type w} [CompleteLattice Pred] : Concretization Pred Pred where
-  pred := _root_.id
-  pred_mono h := h
-
-@[simp, grind norm] theorem id_pred {Pred : Type w} [CompleteLattice Pred] (X : Pred) :
-    (Concretization.id (Pred := Pred)).pred X = X := rfl
-
-instance {Pred : Type w} [CompleteLattice Pred] :
-    PreservesSup' (Concretization.id (Pred := Pred)).pred where
-  map_sup := PreservesSup.map_sup (f := (_root_.id : Pred → Pred))
 
 end Concretization
 

@@ -102,3 +102,6 @@ import DistilleryTests.Regress.InstancePair
 import DistilleryTests.DistillCongr
 import DistilleryTests.Regress.VacuousBranch
 import DistilleryTests.Regress.ModuleClient
+import DistilleryTests.ForInLoop
+import DistilleryTests.ThrowingCallee
+import DistilleryTests.Regress.NestedRead

@@ -105,6 +105,80 @@ refines `pure av` under the relation `E.1 ec av`. -/
   rw [ExceptT.bind_throw]
   exact RefSpec.throw_exit ec av
 
+/-! ### Calls that throw
+
+`RefSpec.bind_exit` relates a call `c₁ >>= c₂` of a program `c₁` that throws, for an abstract program `a₁`
+that throws too. The abstract caller matches on the result of `a₁.run`: a value continues with `a₂`, and
+an exception `ea` returns the value `h ea`. `RefSpec.tail_exit` relates a call in tail position.
+
+The concrete programs match every program of the monad, so the two specs are not registered. For a program
+`callee` and its abstract program `calleeA`, the arguments
+`RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)` and
+`RefSpec.tail_exit (c := callee _) (a := calleeA _)` of `distill` apply them to the calls of `callee`. -/
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
+  {A : Type (max w w')} {ERels : Type u} {ERels' : Type u'} {εc εa CV AV CV₂ AV₂ : Type w}
+  [Monad CM] [Monad AM]
+  [CompleteLattice CPred] [Heyting CPred] [CompleteLattice APred] [CompleteLattice C] [CompleteLattice A]
+  [MonadicWP CM CPred C] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred A] [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] [CompleteLattice ERels']
+  [EPostsConcretization CPred APred AV C A ERels] [EPostsConcretization CPred APred AV₂ C A ERels']
+  {opE : ERels' → ERels} [EPostsConcretization.OnBind CPred APred AV AV₂ C A opE]
+  {γ : Concretization CPred APred}
+
+theorem RefSpec.bind_exit {c₁ : ExceptT εc CM CV} {a₁ : ExceptT εa AM AV}
+    {c₂ : CV → ExceptT εc CM CV₂} {a₂ : AV → AM AV₂} {h : εa → AV₂}
+    {Q : CV₂ → AV₂ → CPred} {E : (εc → AV₂ → CPred) × ERels'} :
+    ⦃wrp γ c₁ a₁ (fun cv av => wrp γ (c₂ cv) (a₂ av) Q E)
+        ((fun ec ea => E.1 ec (h ea), opE E.2) : (εc → εa → CPred) × ERels)⦄
+      (c₁ >>= c₂) ⪯[γ] (a₁.run >>= fun r => match r with
+        | .ok av => a₂ av
+        | .error ea => Pure.pure (h ea)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  have ha : wp (a₁.run >>= fun r => match r with
+      | .ok av => a₂ av
+      | .error ea => Pure.pure (h ea)) Qa Ea
+      = wp a₁ (fun av => wp (a₂ av) Qa Ea) (fun ea => Qa (h ea), Ea) := by
+    rw [MonadicWP.wp_bind_eq, ExceptT.wp_apply_eq]
+    congr 1
+    funext r
+    cases r
+    · exact MonadicWP.wp_pure_eq _ _ _
+    · rfl
+  rw [ha]
+  refine PartialOrder.rel_trans (wrp_transport PartialOrder.rel_refl _ _)
+    (PartialOrder.rel_trans (WP.wp_mono (fun cv => ?_) ?_) (MonadicWP.wp_wp_le_wp_bind c₁ c₂ _ _))
+  · exact iSup_le _ _ fun av => wrp_transport PartialOrder.rel_refl Qa Ea
+  · rw [EPostsConcretization.ePosts_cons, EPostsConcretization.ePosts_cons_exit]
+    exact Prod.mk_le _ _ _ (fun ec => iSup_le _ _ fun ea =>
+      le_iSup (fun av => E.1 ec av ⊓ γ.pred (Qa av)) (h ea))
+      (EPostsConcretization.OnBind.ePosts_le (opE := opE) γ E.2 _ _ Ea)
+
+omit [Monad CM] [MonadicWP.IsLaxDistrib CM] in
+theorem RefSpec.tail_exit {c : ExceptT εc CM CV} {a : ExceptT εa AM AV} {h : εa → AV} {Q : CV → AV → CPred}
+    {E : (εc → AV → CPred) × ERels} :
+    ⦃wrp γ c a Q ((fun ec ea => E.1 ec (h ea), E.2) : (εc → εa → CPred) × ERels)⦄ c ⪯[γ]
+      (a.run >>= fun r => match r with
+        | .ok av => Pure.pure av
+        | .error ea => Pure.pure (h ea)) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  have ha : wp (a.run >>= fun r => match r with
+      | .ok av => Pure.pure av
+      | .error ea => Pure.pure (h ea)) Qa Ea = wp a Qa (fun ea => Qa (h ea), Ea) := by
+    rw [MonadicWP.wp_bind_eq, ExceptT.wp_apply_eq]
+    congr 1
+    funext r
+    cases r <;> exact MonadicWP.wp_pure_eq _ _ _
+  rw [ha]
+  refine PartialOrder.rel_trans (wrp_transport PartialOrder.rel_refl _ _) (WP.wp_mono_epost ?_)
+  rw [EPostsConcretization.ePosts_cons, EPostsConcretization.ePosts_cons_exit]
+  exact Prod.mk_le _ _ _ (fun ec => iSup_le _ _ fun ea =>
+    le_iSup (fun av => E.1 ec av ⊓ γ.pred (Qa av)) (h ea)) PartialOrder.rel_refl
+
+end
+
 /-! ## Exceptions
 
 A `throw` discards its continuation, so `throw ec >>= k` refines `throw ea` whenever `throw ec`
@@ -159,6 +233,71 @@ variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : T
   refine PartialOrder.rel_trans ?_ (MonadicWP.le_wp_tryCatch_ExceptT_apply cx ch)
   refine WP.wp_mono (x := cx) PartialOrder.rel_refl (Prod.mk_le _ _ _ (fun ec => ?_) PartialOrder.rel_refl)
   exact iSup_le _ _ fun ea => wrp_transport PartialOrder.rel_refl Qa Ea
+
+end
+
+/-! ## Failure, for `OptionT`
+
+The program `failure` discards its continuation, as `throw` does. -/
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {CEPosts AEPosts : Type w'}
+  {ERels : Type u} {CV AV : Type w}
+  [Monad CM] [Monad AM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice CEPosts]
+  [CompleteLattice AEPosts]
+  [MonadicWP CM CPred CEPosts] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred AEPosts] [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AV CEPosts AEPosts ERels]
+  {γ : Concretization CPred APred}
+  {Q : CV → AV → CPred} {E : (Unit → Unit → CPred) × ERels}
+
+@[distill low] theorem RefSpec.failure_OptionT :
+    ⦃E.1 () ()⦄ (failure : OptionT CM CV) ⪯[γ] (failure : OptionT AM AV) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  have ha : wp (failure : OptionT AM AV) Qa Ea ⊑ Ea.1 () :=
+    PartialOrder.rel_of_eq <| (OptionT.wp_apply_eq _ Qa Ea).trans <|
+      MonadicWP.wp_pure_eq (m := AM) none (pushOption Qa Ea.1) Ea.2
+  refine PartialOrder.rel_trans (meet_mono_right (γ.pred_mono ha)) ?_
+  exact PartialOrder.rel_trans (le_iSup (fun ea => E.1 () ea ⊓ γ.pred (Ea.1 ea)) ())
+    (MonadicWP.le_wp_throw_OptionT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
+      (eposts := EPostsConcretization.ePosts γ E Qa Ea) ())
+
+@[distill high] theorem RefSpec.failure_bind_OptionT [LawfulMonad CM] {CV₁ : Type w}
+    (k : CV₁ → OptionT CM CV) :
+    ⦃E.1 () ()⦄ (failure >>= k) ⪯[γ] (failure : OptionT AM AV) ⦃Q; E⦄ := by
+  have h : (failure >>= k) = (failure : OptionT CM CV) := OptionT.bind_throw (e := ()) k
+  rw [h]
+  exact RefSpec.failure_OptionT
+
+end
+
+section
+variable {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}
+  {A : Type (max w w')} {ERels : Type u} {CV AV : Type w}
+  [Monad CM] [Monad AM]
+  [CompleteLattice CPred] [CompleteLattice APred] [CompleteLattice C] [CompleteLattice A]
+  [MonadicWP CM CPred C] [MonadicWP.IsLaxDistrib CM]
+  [MonadicWP AM APred A] [MonadicWP.IsDistrib AM]
+  [CompleteLattice ERels] [EPostsConcretization CPred APred AV C A ERels]
+  {γ : Concretization CPred APred} {Q : CV → AV → CPred} {E : (Unit → AV → CPred) × ERels}
+
+@[distill 50] theorem RefSpec.failure_OptionT_exit (av : AV) :
+    ⦃E.1 () av⦄ (failure : OptionT CM CV) ⪯[γ] (Pure.pure av : AM AV) ⦃Q; E⦄ := by
+  refine ⟨wrp_intro fun Qa Ea => ?_⟩
+  rw [MonadicWP.wp_pure_eq]
+  refine PartialOrder.rel_trans ?_
+    (MonadicWP.le_wp_throw_OptionT_apply (m := CM) (α := CV) (post := γ.post Q Qa)
+      (eposts := EPostsConcretization.ePosts γ E Qa Ea) ())
+  rw [EPostsConcretization.ePosts_cons_exit]
+  exact le_iSup (fun av' => E.1 () av' ⊓ γ.pred (Qa av')) av
+
+@[distill high-1] theorem RefSpec.failure_bind_OptionT_exit [LawfulMonad CM] {CV₁ : Type w} (av : AV)
+    (k : CV₁ → OptionT CM CV) :
+    ⦃E.1 () av⦄ (failure >>= k) ⪯[γ] (Pure.pure av : AM AV) ⦃Q; E⦄ := by
+  have h : (failure >>= k) = (failure : OptionT CM CV) := OptionT.bind_throw (e := ()) k
+  rw [h]
+  exact RefSpec.failure_OptionT_exit av
 
 end
 

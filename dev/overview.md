@@ -67,7 +67,7 @@ of the `Sym` unifier for the spec rules.
 * `Distillery/Demonic/RefSpec.lean`: the triple form `RefSpec.pure_Demonic` of `PureRefinement` in
   `Demonic`. `Distillery/Demonic.lean` imports the five modules.
 * `Distillery/Concretization.lean`: `Concretization`, its postcondition reification `post`, the
-  state abstraction `ofStateRepr`, `Concretization.dropState`, identity and
+  state abstractions `ofStateReprT` and `ofStateRepr`, `Concretization.dropState`, identity and
   composition.
 * `Distillery/EPostsConcretization.lean`: `EPostsConcretization`, the type of exception relations for
   a pair of exception stacks, and the concrete exception postconditions for an exception relation.
@@ -80,12 +80,15 @@ of the `Sym` unifier for the spec rules.
   `Refinement.forIn_fixLoop` of fixpoint induction over `FixLoop` loops, and the specs
   `RefSpec.forIn_fixLoop`, `RefSpec.forIn_fixLoop_earlyReturn`,
   `RefSpec.forIn_fixLoop_exit`, `RefSpec.forIn_fixLoop_exit_earlyReturn` and
-  `RefSpec.forIn_fixLoop_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`. The module doc states which spec applies to a loop.
-* `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw` and `tryCatch` with
-  their `@[distill]` registrations, and the `@[distill_pure]` registration of `PureRefinement.punit`.
-* `Distillery/RefSpec/State.lean`: the specs of `get`, `set` and `modify` under `ofStateRepr view`.
-* `Distillery/RefSpec/Lift.lean`: the specs of operations that `ExceptT` or `OptionT` lifts, and of
-  operations below a concrete-only `ExceptT` layer.
+  `RefSpec.forIn_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`, and the
+  specs `RefSpec.forIn_pure*` of loops over a list, an array or a range. The module doc states which spec
+  applies to a loop.
+* `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw`, `tryCatch` and `failure`
+  with their `@[distill]` registrations, the specs `RefSpec.bind_exit` and `RefSpec.tail_exit` of a call that throws, and the `@[distill_pure]` registration of `PureRefinement.punit`.
+* `Distillery/RefSpec/State.lean`: the specs of `get`, `set`, `modify`, `modifyGet` and `read` under
+  `ofStateReprT view γ`.
+* `Distillery/RefSpec/Lift.lean`: the specs of operations that `ExceptT`, `OptionT`, `StateT` or
+  `ReaderT` lifts, and of operations below a concrete-only `ExceptT` or `OptionT` layer.
 * `Distillery/PureRefinement/Basic.lean`: `PureRefinement`, the
   refinement of a pure concrete value by an abstract value under a guard, and the lemmas
   `PureRefinement.bind` and `PureRefinement.map` of the `distill_congr` rules. `RefSpec.pure` in `Distillery/RefSpec/Basic.lean` is the spec of `pure` with the premise
