@@ -136,6 +136,36 @@ fun xs => do
 #guard_msgs in
 #print eachA
 
+/-! The rewrite with `bind_pure_unit` removes the code after the loop. -/
+
+noncomputable def eachTail (xs : List Nat) : ExceptT Nat (StateT S Demonic) PUnit :=
+  forIn' xs PUnit.unit fun x _ _ =>
+    if x < 3 then (throw x : ExceptT Nat (StateT S Demonic) PUnit) >>= fun _ => pure (.yield PUnit.unit)
+    else pure (.yield PUnit.unit)
+
+example (xs : List Nat) : each xs = eachTail xs := by
+  simp only [each, bind_pure_unit, eachTail]
+
+distill_def eachTailA (xs : List Nat) : StateT Nat Demonic PUnit from
+  ⦃fun _ => True⦄ (eachTail xs) ⪯[ofStateRepr S.x] eachTailA
+    ⦃fun a b _ => PureRefinement a b True Eq; (fun _ b _ => b = PUnit.unit, estack⟨⟩)⦄
+  using [eachTail]
+  invariants
+  · fun _ _ c a _ => PureRefinement c a True Eq
+
+/--
+info: def Distillery.ForInMemTest.eachTailA : List Nat → StateT Nat Demonic PUnit :=
+fun xs => do
+  let r ←
+    forIn' xs (none, PUnit.unit) fun x hx b =>
+        if x < 3 then pure (ForInStep.done (some PUnit.unit, b.snd)) else pure (ForInStep.yield (none, PUnit.unit))
+  match r.fst with
+    | some a => pure a
+    | none => pure r.snd
+-/
+#guard_msgs in
+#print eachTailA
+
 noncomputable def find (xs : List Nat) : ExceptT Nat (StateT S Demonic) Nat := do
   for _h : x in xs do
     if x < 3 then throw x

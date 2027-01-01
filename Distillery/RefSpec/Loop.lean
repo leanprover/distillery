@@ -42,8 +42,10 @@ exit layer, which has no counterpart in the abstract stack. A `throw` of the con
 | no `return` | `forIn_fixLoop`, `forIn_pure`  | `forIn_fixLoop_exit`, `forIn_pure_exit` |
 | `return`    | `forIn_fixLoop_earlyReturn`, `forIn_pure_earlyReturn` | `forIn_fixLoop_exit_earlyReturn`, `forIn_pure_exit_earlyReturn` |
 
-The specs for an exit layer without `return` apply to `forIn xs i f >>= k`. Their variants
-`forIn_fixLoop_exit_tail` and `forIn_pure_exit_tail` apply to a loop that is the last statement.
+The specs for an exit layer without `return` apply to `forIn xs i f >>= k`. The `do` elaborator puts such a
+`k` after every loop, and after a last loop, `k` is `fun _ => pure ()`. A rewrite with `bind_pure_unit`
+removes this `k`. The variants `forIn_fixLoop_exit_tail`, `forIn_pure_exit_tail` and
+`forIn'_pure_exit_tail` apply to the remaining `forIn xs i f`.
 
 `Refinement.forIn_fixLoop` is the law of fixpoint induction behind the first family, and
 `Refinement.forIn'_list` is the law of list induction behind the other two.
