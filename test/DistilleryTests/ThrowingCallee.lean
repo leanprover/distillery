@@ -1,5 +1,6 @@
 import Distillery.Demonic.StateT
 import Distillery.RefSpec.State
+import Distillery.RefSpec.Loop
 import Distillery.Tactic.Distill.Congr
 
 /-!
@@ -90,5 +91,123 @@ do
 -/
 #guard_msgs in
 #print tailA
+
+/-! An exit relation that is an equation gives the handler of the call as well. -/
+
+distill_def zeroA : StateT Nat Demonic Nat from
+  ⦃fun _ => True⦄ caller ⪯[ofStateRepr S.x] zeroA
+    ⦃fun a b _ => PureRefinement a b True Eq; (fun _ b _ => b = 0, estack⟨⟩)⦄
+  using [caller, RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)]
+
+/--
+info: def Distillery.CalleeTest.zeroA : StateT Nat Demonic Nat :=
+do
+  let r ← (calleeA 3).run
+  match r with
+    | Except.ok a => do
+      let r ← (calleeA 4).run
+      match r with
+        | Except.ok a_1 => pure (a + a_1)
+        | Except.error ea => pure 0
+    | Except.error ea => pure 0
+-/
+#guard_msgs in
+#print zeroA
+
+/-! The argument `s.x` of the call depends on the state, so the spec of `callee` relates two arguments. -/
+
+theorem callee_spec (n m : Nat) :
+    ⦃fun _ => PureRefinement n m True Eq⦄ (callee n) ⪯[ofStateRepr S.x] (calleeA m)
+      ⦃fun a b _ => PureRefinement a b True Eq; (fun e b _ => PureRefinement e b True Eq, estack⟨⟩)⦄ :=
+  ⟨fun s h => by cases h.rel; exact (calleeA.synth_spec n).le_wrp s trivial⟩
+
+noncomputable def readCaller : ExceptT Nat (StateT S Demonic) Nat := do
+  let s ← get
+  let x ← callee s.x
+  pure (x + 1)
+
+distill_def readCallerA : StateT Nat Demonic Nat from
+  ⦃fun _ => True⦄ readCaller ⪯[ofStateRepr S.x] readCallerA
+    ⦃fun a b _ => PureRefinement a b True Eq; (fun e b _ => PureRefinement e b True Eq, estack⟨⟩)⦄
+  using [readCaller, callee_spec, RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)]
+
+/--
+info: def Distillery.CalleeTest.readCallerA : StateT Nat Demonic Nat :=
+do
+  let i ← get
+  let r ← (calleeA i).run
+  match r with
+    | Except.ok a => pure (a + 1)
+    | Except.error ea => pure ea
+-/
+#guard_msgs in
+#print readCallerA
+
+/-! In a loop, an exception of the call leaves the loop, as an early return does. -/
+
+noncomputable def sum (xs : List Nat) : ExceptT Nat (StateT S Demonic) Nat := do
+  let mut r := 0
+  for _ in xs do
+    let y ← callee 3
+    r := r + y
+  return r
+
+distill_def sumA (xs : List Nat) : StateT Nat Demonic Nat from
+  ⦃fun _ => True⦄ (sum xs) ⪯[ofStateRepr S.x] sumA
+    ⦃fun a b _ => PureRefinement a b True Eq; (fun e b _ => PureRefinement e b True Eq, estack⟨⟩)⦄
+  using [sum, RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)]
+  invariants
+  · fun _ _ c a _ => PureRefinement c a True Eq
+
+/--
+info: def Distillery.CalleeTest.sumA : List Nat → StateT Nat Demonic Nat :=
+fun xs => do
+  let r ←
+    forIn xs (none, 0) fun x b => do
+        let r ← (calleeA 3).run
+        match r with
+          | Except.ok a =>
+            have r := b.snd + a;
+            pure (ForInStep.yield (none, r))
+          | Except.error ea => pure (ForInStep.done (some ea, b.snd))
+  match r.fst with
+    | some a => pure a
+    | none => pure r.snd
+-/
+#guard_msgs in
+#print sumA
+
+noncomputable def sumUntil : ExceptT Nat (StateT S Demonic) Nat := do
+  let mut r := 0
+  repeat'
+    let y ← callee 3
+    r := r + y
+    if 9 < r then break
+  return r
+
+distill_def sumUntilA : StateT Nat Demonic Nat from
+  ⦃fun _ => True⦄ sumUntil ⪯[ofStateRepr S.x] sumUntilA
+    ⦃fun a b _ => PureRefinement a b True Eq; (fun e b _ => PureRefinement e b True Eq, estack⟨⟩)⦄
+  using [sumUntil, RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)]
+  invariants
+  · fun _ c a _ => PureRefinement c a True Eq
+
+/--
+info: def Distillery.CalleeTest.sumUntilA : StateT Nat Demonic Nat :=
+do
+  let r ←
+    forIn { } (none, 0) fun x b => do
+        let r ← (calleeA 3).run
+        match r with
+          | Except.ok a =>
+            have r := b.snd + a;
+            if 9 < r then pure (ForInStep.done (none, r)) else pure (ForInStep.yield (none, r))
+          | Except.error ea => pure (ForInStep.done (some ea, b.snd))
+  match r.fst with
+    | some a => pure a
+    | none => pure r.snd
+-/
+#guard_msgs in
+#print sumUntilA
 
 end Distillery.CalleeTest

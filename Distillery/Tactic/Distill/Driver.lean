@@ -97,6 +97,7 @@ public def emitVC (scope : Scope) (goal : Grind.Goal) (reason : SolveResult.Stop
     | .closed => return
     | .goal mvarId => goal := { goal with mvarId }
     | .noProgress => pure ()
+  goal.mvarId.withContext do assignEquations (← instantiateMVarsS (← goal.mvarId.getType))
   if ← closeByRefl goal.mvarId then return
   if record then
     goal ← processHypotheses goal

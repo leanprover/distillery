@@ -1,6 +1,6 @@
 diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Solve.lean
---- a/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.762291469 +0000
-+++ b/Distillery/Tactic/Distill/Solve.lean	2026-12-30 11:15:21.765723270 +0000
+--- a/Distillery/Tactic/Distill/Solve.lean	2027-01-01 09:08:34.451354011 +0000
++++ b/Distillery/Tactic/Distill/Solve.lean	2027-01-01 09:08:34.460458196 +0000
 @@ -11,6 +11,7 @@
  public import Lean.Elab.Tactic.VCGen.Simp
  public import Lean.Elab.Tactic.VCGen.RuleCache
@@ -10,8 +10,8 @@ diff -ruN a/Distillery/Tactic/Distill/Solve.lean b/Distillery/Tactic/Distill/Sol
  public import Distillery.Tactic.Distill.Entails
  public import Lean.Elab.Tactic.VCGen.JoinPoint
 diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Driver.lean
---- a/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.762000757 +0000
-+++ b/Distillery/Tactic/Distill/Driver.lean	2026-12-30 11:15:21.765356815 +0000
+--- a/Distillery/Tactic/Distill/Driver.lean	2027-01-01 09:08:34.451459818 +0000
++++ b/Distillery/Tactic/Distill/Driver.lean	2027-01-01 09:08:34.459177083 +0000
 @@ -78,11 +78,13 @@
  With `record := false`, as for a goal of dead code, the condition is simplified and cleaned up, which
  assigns the holes of its equations, and then dropped.
@@ -28,15 +28,16 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
    if reason matches .noEntailment .. | .noProgress .. then
      -- An invariant from an `invariants` alternative is assigned while the target is built, as in
      -- `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the invariant.
-@@ -94,6 +96,7 @@
+@@ -94,6 +96,8 @@
      | .closed => return
      | .goal mvarId => goal := { goal with mvarId }
      | .noProgress => pure ()
++  goal.mvarId.withContext do assignEquations (← instantiateMVarsS (← goal.mvarId.getType))
 +  if ← closeByRefl goal.mvarId then return
    if record then
      goal ← processHypotheses goal
      if goal.inconsistent then return
-@@ -140,8 +143,17 @@
+@@ -140,8 +144,17 @@
        continue
      match ← solve s.scope goal.mvarId with
      | .stop reason =>
@@ -56,8 +57,8 @@ diff -ruN a/Distillery/Tactic/Distill/Driver.lean b/Distillery/Tactic/Distill/Dr
        -- from the worklist later see the invariant MVar already assigned.
        -- Non-invariant subgoals go to the worklist as usual and will eventually go through `emitVC`.
 diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/Frontend.lean
---- a/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.760345557 +0000
-+++ b/Distillery/Tactic/Distill/Frontend.lean	2026-12-30 11:15:21.763472945 +0000
+--- a/Distillery/Tactic/Distill/Frontend.lean	2027-01-01 09:08:34.451526027 +0000
++++ b/Distillery/Tactic/Distill/Frontend.lean	2027-01-01 09:08:34.459242139 +0000
 @@ -431,8 +431,11 @@
    let hole? ← unsealAbstractHole goal.mvarId
    let holeDecl? ← hole?.mapM (·.getDecl)
@@ -73,8 +74,8 @@ diff -ruN a/Distillery/Tactic/Distill/Frontend.lean b/Distillery/Tactic/Distill/
      if n > result.invariants.size then
        logWarningAt alt s!"Invariant alternative `inv{n}` does not match any invariant goal."
 diff -ruN a/Distillery/Tactic/Distill/Vendor/Util.lean b/Distillery/Tactic/Distill/Vendor/Util.lean
---- a/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 11:15:21.748674841 +0000
-+++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2026-12-30 11:15:21.763556900 +0000
+--- a/Distillery/Tactic/Distill/Vendor/Util.lean	2027-01-01 09:08:34.447011490 +0000
++++ b/Distillery/Tactic/Distill/Vendor/Util.lean	2027-01-01 09:08:34.452676816 +0000
 @@ -18,7 +18,8 @@
  open Lean.Elab.Tactic.VCGen Lean.Elab.Tactic.VCGen.SpecAttr
  

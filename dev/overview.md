@@ -80,7 +80,7 @@ of the `Sym` unifier for the spec rules.
   `Refinement.forIn_fixLoop` of fixpoint induction over `FixLoop` loops, and the specs
   `RefSpec.forIn_fixLoop`, `RefSpec.forIn_fixLoop_earlyReturn`,
   `RefSpec.forIn_fixLoop_exit`, `RefSpec.forIn_fixLoop_exit_earlyReturn` and
-  `RefSpec.forIn_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`, and the
+  `RefSpec.forIn_fixLoop_exit_tail` for every concretization `γ` with `PreservesSup' γ.pred`, and the
   specs `RefSpec.forIn_pure*` of loops over a list, an array or a range. The module doc states which spec
   applies to a loop.
 * `Distillery/RefSpec/Basic.lean`: the specs of `pure`, `bind`, `>=>`, `throw`, `tryCatch` and `failure`

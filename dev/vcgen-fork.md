@@ -537,6 +537,9 @@ condition `x = x'` under the entry `PureRefinement x x' True Eq` (`Regress/Ident
 `Regress/OuterKeys`, `PureRefinement`, `WordAbsEngine`). A hypothesis about a closed term, such as
 the state that a precondition fixes to a literal, gives no entry: the rules abstract the term, and
 the variable of the entry can be out of the scope of a later hole.
+An equation in a verification condition assigns a hole at a pattern (`assignEquations`): for
+`?h ea = 0`, the exit relation `b = 0` at a call under `RefSpec.bind_exit`, `?h := fun _ => 0`
+(`ThrowingCallee`).
 
 The solver works on a goal `PureRefinement c ?x ?P R` with these rules:
 

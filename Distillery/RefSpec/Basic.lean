@@ -114,7 +114,10 @@ an exception `ea` returns the value `h ea`. `RefSpec.tail_exit` relates a call i
 The concrete programs match every program of the monad, so the two specs are not registered. For a program
 `callee` and its abstract program `calleeA`, the arguments
 `RefSpec.bind_exit (c₁ := callee _) (a₁ := calleeA _)` and
-`RefSpec.tail_exit (c := callee _) (a := calleeA _)` of `distill` apply them to the calls of `callee`. -/
+`RefSpec.tail_exit (c := callee _) (a := calleeA _)` of `distill` apply them to the calls of `callee`.
+
+For a call `callee s.x` whose argument depends on the state, the spec of `callee` relates two arguments:
+`⦃fun _ => PureRefinement n m True Eq⦄ (callee n) ⪯[γ] (calleeA m) ⦃Q; E⦄`. -/
 
 section
 variable {CM AM : Type w → Type v} {CPred APred : Type w} {C : Type w'}

@@ -40,8 +40,8 @@ exit layer, which has no counterpart in the abstract stack. A `throw` of the con
 | no `return` | `forIn_fixLoop`, `forIn_pure`  | `forIn_fixLoop_exit`, `forIn_pure_exit` |
 | `return`    | `forIn_fixLoop_earlyReturn`, `forIn_pure_earlyReturn` | `forIn_fixLoop_exit_earlyReturn`, `forIn_pure_exit_earlyReturn` |
 
-The specs for an exit layer without `return` apply to `forIn xs i f >>= k`. For a loop `l` that is the last
-statement, `RefSpec.forIn_exit_tail` rewrites `l` to `l >>= pure`.
+The specs for an exit layer without `return` apply to `forIn xs i f >>= k`. Their variants
+`forIn_fixLoop_exit_tail` and `forIn_pure_exit_tail` apply to a loop that is the last statement.
 
 `Refinement.forIn_fixLoop` is the law of fixpoint induction behind the first family, and
 `Refinement.forIn_list` is the law of list induction behind the second one.
@@ -424,6 +424,24 @@ variable [MonadTail CM] [MonadTail AM] [PreservesSup' γ.pred] [∀ (α : Type w
   · exact exit_step (noReturn_step (hbody c a) hk)
   · exact ⟨bot_le _⟩
 
+@[distill default+210] theorem forIn_fixLoop_exit_tail [LawfulMonad CM]
+    {fc : Unit → βc → CM (ForInStep βc)} {Q : βc → AV → CPred}
+    (hbody : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv false) (binderNameHint a (fc ())
+        (binderNameHint a (inv false c) (inv false c a)))⦄ (fc () c) ⪯[γ] (fa () a)
+      ⦃fun rc ra => match rc with
+        | .yield c' => iSup fun a' => inv false c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done c' => iSup fun a' => inv true c' a' ⊓ ⌜ra = .done (none, a')⌝;
+       ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv true) (binderNameHint a (inv true c) (inv true c a))⦄
+        (Pure.pure c : CM βc) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃inv false cinit ainit⦄ (forIn FixLoop.mk cinit fc) ⪯[γ]
+      (forIn FixLoop.mk (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ :=
+  bind_pure (forIn FixLoop.mk cinit fc) ▸ forIn_fixLoop_exit inv hbody hk
+
 @[distill high+1] theorem forIn_fixLoop_exit_earlyReturn {CR : Type w}
     {fc : Unit → Option CR × βc → CM (ForInStep (Option CR × βc))}
     {kr : Option CR × βc → CR → CM CV} {kc : Option CR × βc → CM CV}
@@ -456,14 +474,6 @@ variable [MonadTail CM] [MonadTail AM] [PreservesSup' γ.pred] [∀ (α : Type w
   all_goals exact ⟨bot_le _⟩
 
 end
-
-omit [Monad AM] [Heyting CPred] [MonadicWP.IsLaxDistrib CM] [MonadicWP.IsDistrib AM] in
-@[distill default+210] theorem forIn_exit_tail [LawfulMonad CM] {ρ : Type uρ} {α : Type uα} [ForIn CM ρ α]
-    {βc AV : Type w} [EPostsConcretization CPred APred AV C A ERels] {Q : βc → AV → CPred}
-    {E : (εc → AV → CPred) × ERels} {xs : ρ} {cinit : βc} {fc : α → βc → CM (ForInStep βc)} {a : AM AV} :
-    ⦃wrp γ (forIn xs cinit fc >>= Pure.pure) a Q E⦄ (forIn xs cinit fc) ⪯[γ] a ⦃Q; E⦄ := by
-  rw [bind_pure]
-  exact ⟨PartialOrder.rel_refl⟩
 
 end
 
@@ -609,6 +619,27 @@ variable {C : Type w'} {A : Type (max w w')} {ERels : Type u} {ERels₁ : Type u
   · rintro c ⟨_ | _, a⟩
     · exact (hk c a).le_wrp
     · exact bot_le _
+
+@[distill default+210] theorem forIn_pure_exit_tail [LawfulMonad CM] {fc : α → βc → CM (ForInStep βc)}
+    {Q : βc → AV → CPred}
+    (hbody : ∀ pref cur suff (_h : ForIn.toList xs = pref ++ cur :: suff) x c a,
+      ⦃binderNameHint pref inv <| binderNameHint suff (inv pref) <| binderNameHint cur fc <|
+        binderNameHint x fc <| binderNameHint c (inv pref (cur :: suff)) <| binderNameHint a (fc cur) <|
+        binderNameHint a (inv pref (cur :: suff) c) <|
+        ⌜PureRefinement cur x True Eq⌝ ⊓ inv pref (cur :: suff) c a⦄ (fc cur c) ⪯[γ] (fa x a)
+      ⦃fun rc ra => match rc with
+        | .yield c' => iSup fun a' => inv (pref ++ [cur]) suff c' a' ⊓ ⌜ra = .yield (none, a')⌝
+        | .done c' => iSup fun a' => inv (ForIn.toList xs) [] c' a' ⊓ ⌜ra = .done (none, a')⌝;
+       ((fun e ra => iSup fun v => E.1 e v ⊓ ⌜ra = .done (some v, a)⌝), opE₁ (opE E.2))⦄)
+    (hk : ∀ (c : βc) (a : βa),
+      ⦃binderNameHint c (inv (ForIn.toList xs) []) (binderNameHint a (inv (ForIn.toList xs) [] c)
+        (inv (ForIn.toList xs) [] c a))⦄ (Pure.pure c : CM βc) ⪯[γ] (ka a) ⦃Q; E⦄) :
+    ⦃⌜PureRefinement xs xs' True Eq⌝ ⊓ inv [] (ForIn.toList xs) cinit ainit⦄
+      (forIn xs cinit fc) ⪯[γ]
+      (forIn xs' (none, ainit) (fun x r => binderNameHint r (fa x) (fa x r.2)) >>= fun r =>
+        Break.runK.match_1 (fun _ => AM AV) r.1 (fun v => Pure.pure v) (fun _ => ka r.2))
+      ⦃Q; E⦄ :=
+  bind_pure (forIn xs cinit fc) ▸ forIn_pure_exit inv hbody hk
 
 @[distill high-9] theorem forIn_pure_exit_earlyReturn {CR : Type w}
     {fc : α → Option CR × βc → CM (ForInStep (Option CR × βc))}

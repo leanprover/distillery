@@ -395,8 +395,8 @@ def fillAbstractHole (goal : MVarId) (info : WRPApp) :
 /-- Give the holes that a rule left in the abstract program of the filled hole `filled` the hole's
 context. A rule creates its holes in the goal's context, which also holds the variables that the run
 introduced, such as the concrete state or a concrete loop value. The holes of a delayed assignment
-`?h xs := ?b` take the context of `?h` extended by `xs`, the scope of a solution of the pattern
-`?h xs`. The variables `xs` keep the order of the goal's context, by which `Sym` decides the scope of a
+`?h xs := ?b` take the context of `?h` extended by the new variables of `xs`, the scope of a solution of
+the pattern `?h xs`. The variables `xs` keep the order of the goal's context, by which `Sym` decides the scope of a
 metavariable. So a later step recognizes a variable of the run as outside of the hole (`outsideHole?`),
 and abstracts it through its entry. The maximal free variable of a term with a hole depends on the
 hole's context, so the cache of `Sym.getMaxFVar?` starts afresh after a change. -/
@@ -408,6 +408,7 @@ def restoreHoleScope (filled : Option (MetavarDecl × Array Expr × Expr)) : VCG
   let decls := (xs.filterMap (bLCtx.find? ·.fvarId!)).qsort (·.index < ·.index)
   unless decls.size == xs.size do return
   for xd in decls do
+    if lctx.contains xd.fvarId then continue
     let out (e : Expr) := e.hasAnyFVar (!lctx.contains ·)
     if out (← instantiateMVars xd.type) || xd.value?.any out then return
     lctx := lctx.addDecl xd

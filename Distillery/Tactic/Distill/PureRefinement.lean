@@ -309,12 +309,12 @@ partial def solveCore (scope : Lean.Elab.Tactic.VCGen.Scope) (rules : DiscrTree 
   let mctx ← getMCtx
   -- The most recent entry of a concrete term comes first: a later read of the state rebinds it.
   let mut entries := (Sym.getMatch mctx env.entries cv).insertionSort (·.index > ·.index)
-  if entries.size > 1 then
-    let (inScope, rest) := entries.partition (vs.covers ·.value)
-    entries := inScope ++ rest
-  if entries.isEmpty then
+  let (inScope, rest) := entries.partition (vs.covers ·.value)
+  entries := inScope ++ rest
+  if inScope.isEmpty then
     if let some (type, h) ← env.pairEntry? vs cv then
-      entries := #[← mkEntryRule (← mkEntryProof type h) (type.getArg! 3) 0]
+      let r ← mkEntryRule (← mkEntryProof type h) (type.getArg! 3) 0
+      entries := if vs.covers r.value then #[r] ++ rest else rest.push r
   if entries.isEmpty then
     if let some val ← cv.fvarId?.bindM (·.getValue?) then
       let val ← shareCommon val
@@ -424,6 +424,23 @@ def assignValue (e v : Expr) : SymM Bool := do
   clause.cell.mvarId!.assign f
   h.assign (← mkHoleValue doms clause.body)
   return true
+
+/-- Assign the holes at a pattern in the equations of the conjunction `φ`: for `?h a b = b + 1`, assign
+`?h := fun a b => b + 1`. An equation whose other side has a variable that `?h` cannot read stays. -/
+partial def assignEquations (φ : Expr) : SymM Unit := do
+  match_expr φ with
+  | And φ ψ => assignEquations φ; assignEquations ψ
+  | Eq _ a b => unless ← go a b do discard <| go b a
+  | _ => return
+where
+  go (e v : Expr) : SymM Bool := do
+    let e ← instantiateMVarsS e
+    let v ← instantiateMVarsS v
+    let .mvar h := e.getAppFn | return false
+    let lctx := (← h.getDecl).lctx
+    if v.hasAnyFVar fun x => !lctx.contains x && !e.hasAnyFVar (· == x) then return false
+    if v.hasAnyMVar (· == h) then return false
+    assignValue e v
 
 /-- Close the goal `PureRefinement cv ?av P_goal Q`. The rules create their metavariables in the
 context of the goal, so the solver runs at fresh holes for the abstract value, the precondition and an
